@@ -335,6 +335,8 @@
       const g = Array.isArray(box.closet) ? box.closet : [];
       return { 谁: c.name, id: c.id, 衣柜: g.length ? g.map(x => ({ 场合: x.occasion || x.name || "（没写场合）", 衣服: (x.sets || []).map(s => ({ 名字: s.name, 描述: clip(s.note, 160) })) })) : "（空）" };
     });
+    // 照片和衣服：聊到照片、衣服才带（见 assistant.js 的 EXTRA_WHEN）
+    if (ctx.photoInfo) out.照片和衣服 = chars.map(c => Object.assign({ 谁: c.name, id: c.id }, ctx.photoInfo(c.id) || {}));
     // 日历：前后两个月
     const cal = (ctx.calendarGet && ctx.calendarGet()) || {};
     const now = Date.now(), lo = now - 62 * 864e5, hi = now + 62 * 864e5;

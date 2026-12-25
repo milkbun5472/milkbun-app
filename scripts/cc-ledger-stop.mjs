@@ -5,7 +5,7 @@ import { createHash } from "crypto";
 import { createRequire } from "module";
 
 const require = createRequire(import.meta.url);
-const { classifyTurn, extractLastTurn, isSyntheticUserText, parseLedgerMarker, validateToolMark } = require("./cc-ledger-nature.cjs");
+const { classifyTurn, extractLastTurn, extractSoloTurn, isSyntheticUserText, parseLedgerMarker, validateSoloNote, validateToolMark } = require("./cc-ledger-nature.cjs");
 const { observeTurn: observeSomaticTurn } = require("./cc-somatic-shadow.cjs");
 
 const input = await new Promise(resolve => {
@@ -161,6 +161,42 @@ function consumeToolMark(turn) {
   return validation;
 }
 
+// 独处入库（2026-12-24）：验真过的 solo_note 落一张 solo_memory 票，投递员写进 memories
+// （标签「言秋独处」、强度 0，比相处记忆低一档）；不进聊天气泡、不进共同账本。对不上进候选箱。
+async function settleSolo(turn, solo) {
+  if (!solo) return;
+  if (solo.valid) {
+    await sendJob({ solo_memory: true, session_id: turn.sessionId, turn_id: turn.turnId, occurred_at: turn.occurredAt, text: solo.text, quote: solo.quote });
+    log(diagnosticPath, { turn_id: turn.turnId, outcome: "solo_queued" });
+  } else {
+    const candidates = readJSONL(candidatePath);
+    if (!candidates.some(x => x.solo_memory && x.session_id === turn.sessionId && x.turn_id === turn.turnId)) {
+      log(candidatePath, { solo_memory: true, session_id: turn.sessionId, turn_id: turn.turnId, occurred_at: turn.occurredAt,
+        text: solo.text, quote: solo.quote, yanqiu_original: String(turn.yanqiuText || "").slice(0, 16000), reasons: [solo.reason], status: "candidate" });
+    }
+    log(diagnosticPath, { turn_id: turn.turnId, outcome: "solo_candidate", reason: solo.reason });
+  }
+}
+
+// 自由钟轮没有 Lisa 原话，常规提取按设计为空；只认这一轮之后交的、带 solo_note 的判词。
+function consumeSoloMark(solo) {
+  const now = Date.now();
+  const since = Date.parse(solo.occurredAt || "") || 0;
+  const rows = readJSONL(toolMarksPath);
+  const fresh = rows.filter(x => Number.isFinite(Date.parse(x.created_at)) && now - Date.parse(x.created_at) < 30 * 60000);
+  for (let i = fresh.length - 1; i >= 0; i--) {
+    const m = fresh[i];
+    if (!m || m.skip !== true || !m.solo_note) continue;
+    if (Date.parse(m.created_at) < since - 5000) continue;
+    const anchor = String(m.lisa_anchor || "").trim();
+    if (!anchor || !solo.boundaryText.includes(anchor)) continue;
+    fresh.splice(i, 1);
+    replaceJSONL(toolMarksPath, fresh);
+    return validateSoloNote(m, solo.yanqiuText);
+  }
+  return null;
+}
+
 try {
   await flushOutbox();
   const transcriptPath = String(input.transcript_path || "");
@@ -209,6 +245,13 @@ try {
     if (turn || lastRealUserIsSynthetic(lines)) break;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 700);
   }
+  if (!turn) {
+    const solo = extractSoloTurn(readFileSync(transcriptPath, "utf8").split("\n").filter(Boolean));
+    if (solo && solo.sessionId && solo.turnId) {
+      const note = consumeSoloMark(solo);
+      if (note) { await settleSolo(solo, note); process.exit(0); }
+    }
+  }
   if (!turn || !turn.sessionId || !turn.turnId) throw new Error("complete visible turn missing");
   // 五感 shadow 复用已经稳定运行的 Stop hook：后台静默、无网络、无工具调用。
   // 即使 CC 当前窗口没有热加载新的 hook 配置，这段也会从下一轮立即生效。
@@ -239,7 +282,10 @@ try {
   // 施工报告本来就不该以任何名义出现在 App 视野里,不管走账本还是走 continuity。
   const explicitSkip = !!(toolMark && toolMark.valid && toolMark.result && toolMark.result.skipConstruction);
   try {
-    if (explicitSkip) log(diagnosticPath, { turn_id: turn.turnId, outcome: "continuity_skipped_construction" });
+    if (explicitSkip) {
+      log(diagnosticPath, { turn_id: turn.turnId, outcome: "continuity_skipped_construction" });
+      await settleSolo(turn, toolMark.solo);
+    }
     else await sendJob(continuityJob);
   } catch (error) {
     const queued = readJSONL(outboxPath);

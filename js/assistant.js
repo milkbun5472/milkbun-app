@@ -1045,14 +1045,15 @@
     (list || []).forEach(c => {
       const n = c && c.name ? String(c.name) : "";
       if (!n) return;
-      const at = f.lastIndexOf(n);
+      const rk = String((c && c.remark) || "").trim();   // 她平时叫的多半是备注名
+      const at = Math.max(f.lastIndexOf(n), rk.length > 1 ? f.lastIndexOf(rk) : -1);
       if (at >= 0) hit.push({ id: c.id, at: at });
     });
     hit.sort((a, b) => b.at - a.at);
     return new Set(hit.slice(0, max || SNAP_FULL_MAX).map(x => x.id));
   }
 
-  function snapshot(ctx, focus) {
+  function snapshot(ctx, focus, dir) {
     const list = ctx.characters || [];
     const bulk = list.reduce((n, c) => n + String(c.persona || "").length + String(c.appearance || "").length, 0);
     const allFit = bulk <= SNAP_TOTAL;
@@ -1162,22 +1163,22 @@
       虚拟时间: (() => { try { return TARGETS.vclock.read(ctx).map(r => ({ id: r.id, 哪只钟: r.name, 现在: JSON.parse(r.text) })); } catch (e) { return "（读不出来）"; } })(),
       ...(/mcp|MCP|转接|工具.{0,4}(连|调|用)不/.test(String(focus || "")) && typeof window !== "undefined" && window.MCP && window.MCP.status ? { MCP现状: window.MCP.status(),
         MCP怎么看: "对着「这次开机」那栏说哪台卡在哪：提到跨域/CORS 或连不上＝服务端没放行网页，填转接地址绕过去；是旧的sse 又没填转接＝网页直连不了，得先搭转接；HTTP 401/403＝令牌没填或填错；404＝地址路径不对；转接连不上＝Worker 没部署好或地址抄错。还没试过＝让她去设置里那台点「测一下」再来。别编没看到的原因。" } : {}),
-      ...(typeof window !== "undefined" && window.AssistExtras ? pruneExtra(window.AssistExtras.snapshotExtra(ctx, hot), focus) : {}) };
+      ...(typeof window !== "undefined" && window.AssistExtras ? pruneExtra(window.AssistExtras.snapshotExtra(ctx, hot), focus, dir) : {}) };
   }
 
   // 快照里那几大块按需带（她 2026-10-17「是不是喂太多东西了回复好慢」）：
   //   记忆库、衣柜、日历、行程这些，只有这会儿聊到（她这句或前面几句里提了）才放进去；没提就只留一行说这轮没带。
   const EXTRA_WHEN = {
-    记忆库: /记忆|记得|记住|忘|回忆|memory/i, 衣柜: /衣|穿|外套|裙|裤|鞋|搭配|造型/, 日历: /日历|纪念日|几号|生日|日子|提醒|节日|周年/,
+    照片和衣服: /照片|自拍|合照|合影|拍照|拍出来|生图|出图|画出来|重拍|衣|穿|裙|裤|鞋|造型/, 记忆库: /记忆|记得|记住|忘|回忆|memory/i, 衣柜: /衣|穿|外套|裙|裤|鞋|搭配|造型/, 日历: /日历|纪念日|几号|生日|日子|提醒|节日|周年/,
     行程: /行程|日程|安排|在干嘛|在干什么|去哪|几点|今天.{0,6}(干|做)/, 情侣空间: /空间|情侣|恋人|闺蜜|挚友|家人|愿望|档案|申请信|邀请|情书|在一起/,
     表情包: /表情/, 小房间: /房间/, 线下设置: /线下|见面/, 桌面布局: /桌面|主屏|组件|图标/,
     // 线路：问「走哪条」「为什么贵／慢／老失败／报错／不回」时才带（js/assistant-extras.js 的 ROUTE_RULES 和 recentCalls）
     线路怎么选: /线路|模型|api|接口|调用|走哪|哪条|贵|花钱|费用|扣费|额度|token|慢|失败|报错|不回|没反应|没动静|中转|站子/i,
     最近调用: /线路|模型|api|接口|调用|走哪|哪条|贵|花钱|费用|扣费|额度|token|慢|失败|报错|不回|没反应|没动静|中转|站子/i
   };
-  function pruneExtra(o, focus) {
+  function pruneExtra(o, focus, dir) {   // 生图频道里【照片和衣服】每轮都带：在那儿说「这张怎么怪怪的」也是在问照片（她 2026-12-25）
     const f = String(focus || ""), skipped = [];
-    Object.keys(EXTRA_WHEN).forEach(k => { if (o && k in o && !EXTRA_WHEN[k].test(f)) { delete o[k]; skipped.push(k); } });
+    Object.keys(EXTRA_WHEN).forEach(k => { if (o && k in o && !(dir === "img" && k === "照片和衣服") && !EXTRA_WHEN[k].test(f)) { delete o[k]; skipped.push(k); } });
     if (skipped.length) o.这轮没带的 = skipped.join("、") + "（她这会儿没聊到；她一提起，下一轮就带上。别凭空猜里面有什么）";
     return o;
   }
@@ -1381,10 +1382,11 @@
     // ⚠️她此刻开着的那一页上的人也算「在说谁」：站在 V 的聊天里说「TA的卡有点 ooc」，
     //   一个名字都没提，可指的就是TA——这张卡必须是全的。
     const here = pageOf(ctx.page);
+    // 站在群里问：最近说话的那三个人也算在说的（放最前面，她话里点了谁还是谁优先）
     const focus = chatWindow(history).map(m => String(m && m.text || "")).concat(
-      [String(question || ""), (here && here.who) || ""]).join("\n");
+      [String(question || ""), (here && here.who) || ""]).reduce((all, x) => all.concat(x), ((here && here.members) || []).slice(-3)).join("\n");
     const _ch = curChannel();
-    const snap = channelSnap(snapshot(ctx, focus), _ch);
+    const snap = channelSnap(snapshot(ctx, focus, _ch && _ch.dir), _ch);
     const cfg = loadCfg();
     const uName = (ctx.profile && ctx.profile.name) || "她";
     const ts = TS();
@@ -1407,7 +1409,7 @@
       + "⚠️「哪儿不对劲 / 报错 / 没生效」不属于这一类——那是要你帮她查的，照查。\n"
       + "查毛病的时候先看下面的现状快照，指出最可能卡在哪一步、怎么验证。常见成因："
       + "文风存了但这一局没切过去（线下顶栏「文风」那条会显示「未设文风」）；自定义文风与通用叙事准则冲突；"
-      + "模型不认可选字段；出图被上游审核拒。这种时候通常不需要改动稿，除非改一处设置就能解决。\n\n"
+      + "模型不认可选字段；出图被上游审核拒；照片里衣服不对——看快照【照片和衣服】：先看那张的「TA那身来自」和画面描述，再看固定服装锁是不是压住了新换的那身，说得出是哪一样就直接说，该改固定服装的出 profile 卡。照片本身你看不到，要看就请她截图。这种时候通常不需要改动稿，除非改一处设置就能解决。\n\n"
       + "【你能动手改的东西·只有这几样】\n"
       + "· style 文风预设（写给 AI 的文风提示词；id 留空＝新建一份）\n"
       + "· persona 角色人设　· appearance 角色外貌（配角也用这两样：配角的简介就是它的 persona，id 填快照「配角」那一栏的 id）\n"
@@ -1741,7 +1743,7 @@
     const Z = typeof SCREEN_ZH !== "undefined" ? SCREEN_ZH : {};
     const zh = Z[pg.screen] || "";
     if (!zh) return null;
-    return { zh: zh, man: SCREEN_MAN[pg.screen] || "", who: pg.charName || "", whoId: pg.charId || "" };
+    return { zh: zh, man: SCREEN_MAN[pg.screen] || "", who: pg.charName || "", whoId: pg.charId || "", members: pg.members || [] };
   }
   function pageLine(pg) {
     // 线下是盖在聊天页上面的一层，screen 还是 thread（群友 2026-10-26：线下改了十轮字色都是黑的——
@@ -1756,6 +1758,8 @@
         + "台词自带内联字色，要改台词颜色就直接写 [data-wk=\"offsay\"]，带 !important。";
     }
     const p = pageOf(pg); if (!p) return "";
+    if (pg.groupId) return "【她此刻在哪儿】她正开着群「" + pg.groupName + "」（id＝" + pg.groupId + "）" + (pg.groupOff ? "的【线下见面】那一层" : "的聊天窗")
+      + "，群里有：" + p.members.join("、") + "。她说「这个群」「这里」指的就是它；说「TA」又没点名的，先看是不是最近说话、发照片的那个人（" + (p.members[p.members.length - 1] || "") + "），拿不准就问一句是谁。";
     return "【她此刻在哪儿】她正开着「" + p.zh + "」"
       + (p.who ? "，这一页上是「" + p.who + "」" : "")
       + (p.whoId ? "（id＝" + p.whoId + "，要改这个聊天窗的气泡就填这个 id，别再问她是谁）" : "")

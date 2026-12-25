@@ -116,7 +116,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const p30 = K.planOf({ min: 30 }), p0 = K.planOf({});
   assert.ok(p0.words === 2500 && p30.words > p0.words && p30.songs >= 5 && /每期大约 30 分钟/.test(K.instruction(Object.assign({}, show, { min: 30 }), { hosts: [{ name: "A" }] })) && !/800 字/.test(K.instruction(Object.assign({}, show, { type: "morning", min: 30 }), { hosts: [{ name: "A" }] })), "每期多长自己填，字数歌数跟着走");
   assert.ok(/"radiosaveshow"/.test(RS) && /"radiosaveep"/.test(RS) && /window\.saveImgOriginal\(url/.test(RS), "节目照和这一期的图能存");
-  assert.ok(!/refs\.length === hosts\.length/.test(RS) && (RS.match(/refs\.length \? refs\.slice\(0, 4\) : null/g) || []).length === 2, "电台生图：谁有参考照带谁的");
+  assert.ok(!/refs\.length === hosts\.length/.test(RS) && (RS.match(/refs\.length \? refs\.slice\(0, 10\) : null/g) || []).length === 2, "电台生图：谁有参考照带谁的");
   assert.ok(/if \(at <= shown\) return; shown = at; setSent\(r\.ks\[at\]\)/.test(RS), "字幕只往前换，不来回闪");
   assert.ok(/ctxFor\(hosts\[0\], \{ queryText: topic, loreScope: "creative", loreText: topic \}\), recentChat: "" \}/.test(app) && /retrieveMemories\(memLibRef\.current, c\.id, topic, \{ limit: 3/.test(app), "记忆按节目挑，其他几位主持也各带几条");
   assert.ok(/loreScope: "creative", loreText: topic/.test(app) && /\{ \.\.\.ctxFor\(w, \{ loreScope: "creative"/.test(app) && /别册、电台/.test(src("js/screens-ui.js")), "电台、别册读世界书「故事创作」那一章");

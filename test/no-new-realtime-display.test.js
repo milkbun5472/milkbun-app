@@ -6,7 +6,8 @@
 const test = require("node:test"); const assert = require("node:assert"); const fs = require("fs"); const path = require("path");
 // app.js 20→21（2026-12-04 v90.759）：beforeFirstTalk 比「第一次说话是哪一天」，日记按现实日子记（diarySameDay 同一口径），确实是现实时间
 // app.js 21→22（2026-12-05）：hisVisitDays 按现实日子记 TA 哪天来过，跟她打卡（ymd(new Date())）同一口径
-const BASE = {"sim.js":1,"app.js":22,"camera.js":2,"ask-slip.js":1,"char-day-thoughts.js":2,"chat-stamp.js":2,"collage.js":1,"components.js":14,"date-game.js":1,"dreamjournal.js":1,"dwell.js":1,"engine.js":4,"fairy-garden.js":1,"gaze.js":1,"heart.js":1,"impression-core.js":1,"ledger.js":2,"live.js":1,"phone-ui.js":6,"phone-watch.js":1,"phone.js":2,"pomodoro.js":2,"screens-ui.js":22,"screens.js":6,"shike-core.js":2,"shike.js":1,"shua.js":2,"stamp-duel-ui.js":8,"stamp-run-ui.js":7,"stamps.js":3,"stories.js":2,"study.js":7,"tarot.js":1,"temporal-anchor.js":2,"theater.js":2,"trpg.js":1,"weekly.js":2};
+// 2026-12-25 上调：app 22→25 造物集「刚才／今天／昨天」两头都是现实时间、秋秋看的「上次在哪花的调用」是日志；maker 换下来的旧版本是存档时间；maker-more 每天备一份按现实日子数
+const BASE = {"maker.js":1,"maker-more.js":1,"sim.js":1,"app.js":25,"camera.js":2,"ask-slip.js":1,"char-day-thoughts.js":2,"chat-stamp.js":2,"collage.js":1,"components.js":14,"date-game.js":1,"dreamjournal.js":1,"dwell.js":1,"engine.js":4,"fairy-garden.js":1,"gaze.js":1,"heart.js":1,"impression-core.js":1,"ledger.js":2,"live.js":1,"phone-ui.js":6,"phone-watch.js":1,"phone.js":2,"pomodoro.js":2,"screens-ui.js":22,"screens.js":6,"shike-core.js":2,"shike.js":1,"shua.js":2,"stamp-duel-ui.js":8,"stamp-run-ui.js":7,"stamps.js":3,"stories.js":2,"study.js":7,"tarot.js":1,"temporal-anchor.js":2,"theater.js":2,"trpg.js":1,"weekly.js":2};
 // 2026-11-29：camera.js 2 处是 vDate 缺席时的兜底（回看已过 vDate）；components.js +1 是 topicDayOf 数配额用现实时间；study.js +1 是学习打卡按现实日子记。
 // 2026-12-21 上调（都是本来就该照现实的）：components 12→14 导入真实聊天记录那页的日期；screens-ui 20→22 信用卡账单是哪个月的（真钱、真日子）；
 //   study 6→7 冲刺计划按现实日期排；sim 0→1 拿不到 fmtStamp 时的兜底

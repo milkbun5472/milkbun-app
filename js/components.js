@@ -2562,7 +2562,7 @@ function lazyScreen(name, group, zh) {
  ["HealthApp", "health", "健康"], ["AstroApp", "astro", "星测"], ["BieceApp", "biece", "别册"], ["SimApp", "sim", "模拟器"], ["RadioApp", "radio", "电台"], ["ZhaoyingApp", "zhaoying", "照影"], ["NetRoomApp", "netroom", "联机"], ["StampBookApp", "stamps", "邮票册"], ["ShikeApp", "shike", "时刻"], ["ImpressionApp", "impression", "月度印象"], ["DwellApp", "dwell", "同居"], ["WatchTogether", "watch", "一起看"],
  ["Us", "screens", "情侣空间"], ["NestApp", "nest", "秋秋小窝"], ["MakerApp", "maker", "造物集"], ["StyleLabApp", "stylelab", "文风台"], ["TrpgApp", "trpg", "跑团"], ["ShuaApp", "shua", "片刻"], ["Pomodoro", "pomodoro", "番茄钟"],
  ["Cast", "screens", "人格档案馆"], ["CastForm", "screens", "角色档案"], ["Ties", "screens", "关系网"], ["WorldBook", "screens", "世界书"], ["ForumAnonWrap", "screens", "匿名"], ["Shop", "screens", "购物"], ["Takeout", "screens", "外卖"], ["MyKinPage", "screens", "亲属卡"], ["KinshipBill", "screens", "亲属卡账单"], ["ListenTogether", "screens", "一起听"], ["Config", "screens", "设置"], ["MemoryLib", "screens", "记忆库"], ["Diary", "screens", "日记"], ["MyWallet", "screens", "钱包"], ["CharWallet", "screens", "TA 的钱包"], ["EmoteMatrix", "screens", "表情包"], ["Favorites", "screens", "收藏"], ["Carry", "screens", "随身"], ["MyCloset", "screens", "衣柜"]].forEach(a => lazyScreen(a[0], a[1], a[2]));
-// 带去造物集（她 2026-12-24「那和我们自带的app呢」）：全库唯一一处。看大图、长按一条消息、转发朋友圈和论坛的帖子都走这里。
+// 带去造物集（她 2026-12-24「那和我们自带的app呢」）：全库唯一一处。看大图、转发朋友圈和论坛的帖子都走这里（长按气泡那格她同一天让拿掉了：「直接拿掉」）。
 //   先挑给哪个 app，挑了就开它，东西直接摆进去；图在这儿压到 1600，小窗里吃得下。没造过 app 的人看不到这几颗按钮
 const makerHas = () => { try { const l = loadJSON("x_makerApps", []); return Array.isArray(l) && l.some(a => a && a.id); } catch (e) { return false; } };
 async function carryToMaker(o) {
@@ -12585,6 +12585,7 @@ function ChatThread({
   ficWriting,
   onSendTransfer,
   onRespondTransfer,
+  onSignGift,          // 送到了，在盒子上签收
   onOpenGift,          // 拆开TA寄来的那个盒子（她 2026-09-19）
   onOpenMoments,
   onOpenMaker,
@@ -13522,7 +13523,7 @@ function ChatThread({
       avatar: charAvEl(),
       myAvatar: meAvEl()
     });
-    if (m.kind === "gift") return h(GiftCard, { key: i, m: m, isU: m.role === "user", now: now, onOpenGift: onOpenGift,
+    if (m.kind === "gift") return h(GiftCard, { key: i, m: m, isU: m.role === "user", now: now, onOpenGift: onOpenGift, onSignGift: onSignGift,
       avatar: charAvEl(),
       myAvatar: meAvEl() });
     if (m.kind === "takeout") return h(TakeoutCard, { key: i, m: m, isU: m.role === "user", now: now, character: character,
@@ -14897,14 +14898,14 @@ function CallScreen({
       style: { top: "calc(env(safe-area-inset-top) + 56px)", right: 16, zIndex: 6, width: 220, padding: 12, borderRadius: 14, background: "rgba(20,20,22,0.92)", color: "#fff", fontFamily: F_BODY } },
     h("div", { style: { fontSize: "calc(12px * var(--app-fs, 1))", opacity: 0.75, marginBottom: 8 } }, "这张拍谁（一次一张，选几个就是合照）"),
     shotCands.map(p => { const on = shotSel.includes(p.id); return h("button", { key: p.id, "data-wk": "callshotwho", "data-on": on ? "1" : "0",
-      onClick: () => setShotSel(v => on ? v.filter(x => x !== p.id) : v.concat(p.id).slice(-4)),
+      onClick: () => setShotSel(v => on ? v.filter(x => x !== p.id) : v.concat(p.id).slice(-10)),
       style: { display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 40, background: "transparent", border: "none", color: "#fff", fontSize: "calc(13px * var(--app-fs, 1))", textAlign: "left" } },
       h("span", { style: { width: 18, height: 18, borderRadius: 5, border: "1.5px solid #fff", background: on ? "#fff" : "transparent", color: "#111", fontSize: 12, display: "inline-flex", alignItems: "center", justifyContent: "center" } }, on ? "✓" : ""), p.name); }),
     h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },
       h("button", { onClick: () => setShotPick(false), style: { flex: 1, minHeight: 40, borderRadius: 10, border: "1px solid rgba(255,255,255,.3)", background: "transparent", color: "#fff" } }, "取消"),
       h("button", { disabled: !shotSel.length, onClick: () => { setShotPick(false); onShot(shotSel.slice()); }, style: { flex: 1, minHeight: 40, borderRadius: 10, border: "none", background: "#fff", color: "#111", opacity: shotSel.length ? 1 : 0.4 } }, "拍"))) : null,
   onShot ? h("button", {
-    onClick: () => { if (bgBusy) return; if (shotCands.length > 1) { setShotSel(v => v.length ? v : shotCands.map(p => p.id).slice(0, 4)); setShotPick(v => !v); } else onShot(); },
+    onClick: () => { if (bgBusy) return; if (shotCands.length > 1) { setShotSel(v => v.length ? v : shotCands.map(p => p.id).slice(0, 10)); setShotPick(v => !v); } else onShot(); },
     disabled: bgBusy,
     "aria-label": bg ? "再拍一张这通的画面" : "拍一张这通的画面",
     className: "absolute active:opacity-60 flex items-center",
@@ -17598,7 +17599,7 @@ function FicShareCard({ m, isU }) {
 //   他送她的那一路是【盖子一直合着，可名字已经印在吊牌上】——既没有拆的动作，
 //   也没藏住东西，两头不靠。这次就是把那一路接上已有的掀盖，不是新做一个动画。
 // ⚠️拆过就一直是开的（opened 存在消息上）。每次进来重新合上，它就从惊喜变成烦。
-function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
+function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift, onSignGift }) {
   const t = useTheme();
   const name = (m.item && m.item.name) || m.name || "礼物";
   const note = (m.item && m.item.note) || "";
@@ -17611,7 +17612,14 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
   const open = toChar ? !!m.delivered : (!sealed || !!m.opened);
   let footer;
   if (toChar) footer = m.hand ? "当面交到 TA 手上" : (m.delivered ? "已送达 · TA 收到了" : (m.arriveTs ? "在路上 · 还有 " + giftFmtLeft(m.arriveTs - (now || Date.now())) : "已送出"));
-  else footer = canOpen ? "TA 给你寄的 · 点一下拆开" : "TA 给你寄的 · 在「我的」查看物流";
+  else {
+    // 跟着购物「我的」里那一单走：随时能拆，送到了就在盒子上签收
+    const left = Number(m.arriveTs || 0) - (now || Date.now());
+    const FATE = { signed: "已签收 · 在「我的物品」里", canceled: "这一单你取消了", returned: "你退货了", regift: "你转送给别人了" };
+    footer = FATE[m.fate] || (canOpen ? (m.arriveTs ? (left > 0 ? "在路上 · 还有 " + giftFmtLeft(left) + " · " : "送到了 · ") : "TA 给你寄的 · ") + "点一下拆开"
+      : m.arriveTs ? (left > 0 ? "在路上 · 还有 " + giftFmtLeft(left) : "送到了 · 点一下签收") : "TA 给你寄的");
+  }
+  const canSign = !toChar && !canOpen && !m.fate && !!m.orderId && !!m.arriveTs && m.arriveTs <= (now || Date.now()) && typeof onSignGift === "function";
   // ⚠️礼物这一张【故意不挂 data-wk="card"】：它不是一块圆角卡面，是盒身／丝带／盖子
   //   分层画出来的一个包裹。套上统一圆角只会把这张画切坏。
   const KRAFT = "#e6d8bd", KRAFT_D = "#d8c6a3", RIBBON = "#b8443c", RIBBON_D = "#93332d";
@@ -17620,11 +17628,13 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
     background: "linear-gradient(90deg," + RIBBON_D + "," + RIBBON + " 42%," + RIBBON_D + ")" }, extra) });
   return h("div", { className: "py-1 flex items-start gap-2 " + (isU ? "justify-end" : "justify-start") },
     !isU && avatar ? avatar : null,
-    h(canOpen ? "button" : "div", Object.assign({ style: { width: 224, textAlign: "left" } },
+    h(canOpen || canSign ? "button" : "div", Object.assign({ style: { width: 224, textAlign: "left" } },
+      canSign ? { onClick: () => onSignGift(m), className: "active:opacity-80", "aria-label": "签收这份礼物" } : {},
       canOpen ? { onClick: () => onOpenGift(m), className: "active:opacity-80", "aria-label": "拆开这份礼物" } : {}),
       // 她给这件东西画过图：封着的盒子不露，送出去的（她送TA的）和拆开了的挂在盒子上面
       m.imageRef && open ? h(GoodsPic, { imgKey: m.imageRef, style: { width: "100%", height: 132, borderRadius: 9, marginBottom: 6 } }) : null,
-      h("div", { style: { position: "relative", height: 118, filter: "drop-shadow(0 2px 4px rgba(46,38,29,.16))" } },
+      // 寄语长了盒子跟着长高：原来吊牌是浮着的，会撑出盒子、盖住底下那行「点一下签收」（2026-12-25）
+      h("div", { style: { position: "relative", minHeight: 118, boxSizing: "border-box", padding: "50px 12px 12px " + (RIB_X + 20) + "px", filter: "drop-shadow(0 2px 4px rgba(46,38,29,.16))" } },
         // 盒身
         h("div", { style: { position: "absolute", left: 0, right: 0, top: 28, bottom: 0, borderRadius: "3px 3px 9px 9px",
           background: "linear-gradient(180deg," + KRAFT + "," + KRAFT_D + ")" } }),
@@ -17641,7 +17651,7 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
           h("div", { style: { position: "absolute", left: 6, top: -3, width: 17, height: 12, borderRadius: "3px 9px 9px 9px", background: RIBBON, transform: "rotate(12deg)" } }),
           h("div", { style: { position: "absolute", left: -3, top: 0, width: 12, height: 8, borderRadius: 4, background: RIBBON_D } })),
         // 吊牌：一张挂在丝带上的小纸片，名字写在上面
-        h("div", { style: { position: "absolute", left: RIB_X + 20, right: 12, top: 50, padding: "11px 11px 12px 16px",
+        h("div", { style: { position: "relative", padding: "11px 11px 12px 16px",
           background: "#fbf7ee", borderRadius: "2px 8px 8px 2px", border: "1px solid rgba(70,52,28,.16)",
           boxShadow: "0 1px 2px rgba(46,38,29,.10)", transform: "rotate(-1.2deg)" } },
           // 吊牌上只写名字（她 2026-09-03：「礼物盒上这个英文 for u 不要了」）。
@@ -17653,7 +17663,7 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
             paddingTop: 6, borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, transShow(note)) : null,
           // 吊牌上打的那个孔
           h("div", { style: { position: "absolute", left: 6, top: "50%", marginTop: -2.5, width: 5, height: 5, borderRadius: 999, background: "rgba(70,52,28,.22)" } }))),
-      h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.04em", color: t.fog, textAlign: isU ? "right" : "left" } }, footer)),
+      h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.04em", color: canSign ? t.accent : t.fog, textAlign: isU ? "right" : "left" } }, footer)),
     isU && myAvatar ? myAvatar : null);
 }
 // 外卖小票（她 2026-09-27：角色给她点外卖，要跟购物的礼物盒分开）。
@@ -19699,7 +19709,6 @@ const MSG_MENU = {
   reshoot: ["只重拍这张图", "picture"],
   // 联机房里的照片（合照）存进手机相册（她 2026-11-26「还有可以保存的吧合照」）
   saveimg: ["保存图片", "picture"],
-  maker: ["带去造物集", "maker"],
   multi: ["多选", "checklist"], recall: ["撤回", "undo"],
   // 单独删一条（群里读者 2026-10-02：「有时候不需要多选，只需要删除这条就行」）。
   // 跟撤回不一样：撤回是TA看得见的「撤回了一条消息」，删除只是从你这边的记录里抹掉。
@@ -19721,8 +19730,6 @@ if (typeof window !== "undefined") window.msgSaveRef = msgSaveRef;
 function menuItemsForKind(m, canSpeak) {
   const g = menuItemsForKind0(m, canSpeak);
   if (msgSaveRef(m) && !g.some(x => x.indexOf("saveimg") >= 0)) g[0] = (g[0] || []).concat(["saveimg"]);
-  // 带去造物集：普通的字和图片能带，卡片、撤回的不带
-  if (typeof makerHas === "function" && makerHas() && m && !m.recalled && !m.pending && (msgSaveRef(m) || ((!m.kind || m.kind === "text") && String(m.content || "").trim()))) g[0] = (g[0] || []).concat(["maker"]);
   // 「给自己」里画的那张（她 2026-12-13「自己的生图能不能重拍」）：跟 TA 的照片一样给「只重拍这张图」
   if (m && m.selfDrawn && m.role === "user" && !g.some(x => x.indexOf("reshoot") >= 0)) g[1] = (g[1] || []).concat(["reshoot"]);
   return g;
@@ -22403,6 +22410,9 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
     const rule = () => h("span", { className: "flex-1", style: { height: 1, background: "linear-gradient(90deg, transparent, " + offA(t.tint, offDark(t) ? 0.55 : 0.42) + ", transparent)" } });
     const head = (editable || timeEl) ? h("div", { className: "flex items-center justify-end gap-3", style: { marginBottom: 4 } }, timeEl || null, editable ? actions : null) : null;
     if (editing) return h("div", { className: "my-3" }, head, editBox);
+    // 「你换上了……」那句能留能删（她 2026-12-24「有时候只是想换拍照不想他顺手写进下一轮」）：删了 TA 就不知道，这一场拍照照样穿那身
+    const drop = m.wear === "me" && editable && onDelete ? h("div", { style: { textAlign: "center" } }, h("button", { "data-wk": "offweardrop", onClick: () => { onDelete(m.id, msgIndex); window.__toast && window.__toast("删了，拍照还是穿这身"); }, className: "active:opacity-50",
+      style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, minHeight: 36, padding: "0 12px", textDecoration: "underline", textUnderlineOffset: 3 } }, "只拍照穿，删掉这句")) : null;
     return h("div", { className: "my-3.5", "data-wk": "offnarr", "data-short": nShort ? "1" : "0" }, head,
       nShort
         ? h("div", { className: "flex items-center gap-3" }, rule(),
@@ -22416,7 +22426,7 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc((var(--off-fs, 14px) - 1px) * var(--app-fs, 1))", letterSpacing: 1, lineHeight: 1.85, color: t.fog, whiteSpace: "pre-wrap", padding: "0 6px" } },
               offSplit(nText).map((x, i) => x.k === "prose" ? x.s
                 : h("span", { key: i, style: { color: offReadable(t.tint, t.bg), fontWeight: 600 } }, x.s))),
-            h("div", { className: "flex", style: { marginTop: 8 } }, rule())));
+            h("div", { className: "flex", style: { marginTop: 8 } }, rule())), drop);
   }
   return h("div", { className: "my-2.5", "data-wk": "offmsg", "data-me": isUser ? "1" : "0", "data-kind": m.kind || "text" },
     // 思考链画在这一拍的【上面】，和单聊同一个位置、同一个组件：一行字加箭头，没有框。

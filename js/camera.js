@@ -576,7 +576,7 @@
       const by = genArt ? chars.find(c => c.id === artBy) : null;
       if (genArt && !by) { props.toast && props.toast("先挑谁来画"); return; }
       if (!genIds.length) { props.toast && props.toast(genArt ? "先挑画里是谁" : "先挑画面里有谁"); return; }
-      const ids = genArt ? genIds.slice(0, 4) : genIds.slice(), art = by ? { by: by.id, name: by.name, style: artStyle.trim(), ids } : null;
+      const ids = genArt ? genIds.slice(0, 10) : genIds.slice(), art = by ? { by: by.id, name: by.name, style: artStyle.trim(), ids } : null;
       const job = { ids, scene: genScene, art, blob: null, err: "" };
       job.p = (async () => { try { job.blob = art ? await props.onDrawArt(art.by, ids, genScene, art.style) : await props.onGen(genIds, genScene, genWho, { frame: genFrame, fits: fitsFor(genIds) }); return await toRoll(job.blob, "画的", ids, genScene, true, art); }
         catch (e) { job.err = String(e && e.message || e); return ""; } })();
@@ -865,7 +865,7 @@
         paint: ["M4 4h16v16H4z", "M7 7h10v10H7z", "M7 15l3-3 2 2 2-3 3 4"],
         book: ["M4 5c3-1 5-1 8 1v14c-3-2-5-2-8-1z", "M20 5c-3-1-5-1-8 1v14c3-2 5-2 8-1z"]
       };
-      const goArt = () => { setGenArt(true); setGenMulti(true); setGenIds(l => l.slice(0, 4)); if (!artBy) setArtBy((chars.find(c => !c.npc) || chars[0] || {}).id || ""); switchMode("gen"); };
+      const goArt = () => { setGenArt(true); setGenMulti(true); setGenIds(l => l.slice(0, 10)); if (!artBy) setArtBy((chars.find(c => !c.npc) || chars[0] || {}).id || ""); switchMode("gen"); };
       const goGen = (who, multi) => { setGenArt(false); setGenWho(who); setGenMulti(multi); if (!multi && genIds.length > 1) setGenIds(genIds.slice(0, 1)); switchMode("gen"); };
       return h("div", { "data-wk": "campage", "data-part": "hub", className: "h-full flex flex-col", style: { background: "linear-gradient(180deg,#ffe3ee 0%,#fff6f9 38%,#fdfbfc 100%)", color: "#2b2230" } },
         typeof Head === "function" ? h(Head, { zh: "相机", bg: "transparent", onBack: props.onBack }) : null,
@@ -970,7 +970,7 @@
       onSave: async r => { if (r && r.mine && typeof saveFile === "function") await saveFile(new File([r.mine], "拼贴-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".jpg", { type: "image/jpeg" })); } });
     if (mode === "gen") {
       // 写真／合照：跟首页同一张粉色底，几块白卡片一块一块往下填，最底下那颗粉橙的「画一张」
-      const people2 = people, max = genArt ? 4 : genMulti ? (props.groupMax || 10) : 1;
+      const people2 = people, max = genArt ? 10 : genMulti ? (props.groupMax || 10) : 1;
       const tog = id => setGenIds(l => l.indexOf(id) >= 0 ? l.filter(x => x !== id) : max === 1 ? [id] : l.length >= max ? l : l.concat([id]));
       const INK = "#2b2230", SUB = "#9a8592", PINK = "#ff5f9e";
       const card = (part, title, hint, kid) => h("div", { "data-wk": "camgencard", "data-part": part, style: { background: "#fff", borderRadius: 22, padding: "14px 14px 16px", marginBottom: 12, boxShadow: "0 10px 26px -18px rgba(160,60,110,.55)" } },

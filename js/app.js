@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.725";
+const APP_VERSION = "v91.746";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -4379,6 +4379,17 @@ function App() {
   // ⚠️状态也要带上：收了/退了那条是 kind:"system"，而 system 那一类压根不进模型历史
   //   （见 replyNow 里 history 那道过滤，亲属卡 kinbill 的注释里写着同一个坑）。
   //   所以状态写进卡本身这一句——卡是原地改 status 的，它在历史里，system 那条不在。
+  // TA 寄给她的礼物走到哪一步了（她 2026-12-25「看看我们的礼物签收有没有问题」）：原来 TA 只记得「寄了一份」，
+  //   在路上、送到了、她拆没拆、收没收、随盒子写了什么，一样都不知道
+  const giftStateForModel = (m, uName) => {
+    if (!m || m.dir !== "toMe") return "";
+    const note = String((m.item && m.item.note) || "").trim(), left = Number(m.arriveTs || 0) - Date.now();
+    const st = { signed: "已经送到，" + uName + " 签收了", canceled: uName + " 把这一单取消了", returned: uName + " 把它退货了", regift: uName + " 收到以后转送给别人了" }[m.fate]
+      || (m.arriveTs ? (left > 0 ? "还在路上，大约还有 " + gapPhrase(left) + "到" : "已经送到，" + uName + " 还没签收") : "");
+    const op = m.fate || !Object.prototype.hasOwnProperty.call(m, "opened") ? "" : m.opened ? uName + " 拆开看过是什么了" : uName + " 还没拆，不知道里面是什么";
+    const all = [note ? "你随盒子写的那张卡片：「" + note + "」" : "", st, op].filter(Boolean).join("；");
+    return all ? "（" + all + "）" : "";
+  };
   const transferLineForModel = (m, fromName, toName, charId) => {
     // 红包（她 2026-10-23）：钱跟转账走同一套，只是她发过来、还没拆的那一个，他不知道里面多少
     if (m.packet) {
@@ -7780,7 +7791,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     })(),
     giftLog: (() => {
       const given = (carryGiftsRef.current[char.id] || []).map(g => g.name).filter(Boolean);
-      const got = (inventory || []).filter(x => x.fromCharId === char.id).map(x => x.name).filter(Boolean);
+      const got = (inventory || []).filter(x => x.fromCharId === char.id && !paidOnly(x)).map(x => x.name).filter(Boolean);
       const parts = [];
       // ⚠️这两行原来是反的：given 取自 carryGifts（＝【TA收到的】，见 state 那行注释），
       //   却写着「你送给用户过」——TA会以为那件东西是自己送出去的，当着她的面谢错人。
@@ -8364,6 +8375,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         //   解梦馆一次全有（施工规则/four-surfaces-same-context.md）。
         const body = m.kind === "transfer"
           ? transferLineForModel(m, m.dir === "toMe" ? (m.senderName || char.name) : uName, m.dir === "toMe" ? uName : (m.senderName || char.name), char.id)
+          : m.kind === "gift" ? m.content + giftStateForModel(m, uName)
           : (isOff && offNeedsDigest && m.role !== "user" && offSeen > OFF_VERBATIM) ? offlineBeatDigest(m.content) : m.content;
         // 通话（她 2026-09-06：「语音视频聊天好像不挂进上下文」）：这条回执的 content
         // 只有「视频通话 已结束 · 时长 02:01」，通话里说了什么全在 sum 那一栏，
@@ -9981,6 +9993,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // cap：合照那一路要在同一段提示词里装两个人，衣柜清单得收着点（不传就走默认 600）
   const closetTextFor = (charId, cap) => (typeof carryClosetText === "function")
     ? carryClosetText((carryRef.current || {})[charId], cap) : "";
+  // 出图时这个人穿哪身、是从哪儿来的：固定服装锁 ＞ 此刻穿着 ＞ 衣柜 ＞ 照人设配（跟 buildPhotoPrompt 单人照同一个先后）
+  const wearPick = (c, st) => { const lock = String((c && c.photoOutfit) || "").trim(), now = freshLiveStateValue(st, "wearing");
+    return lock ? { from: "固定服装锁", wear: lock } : now ? { from: "状态卡此刻穿着", wear: now } : c && closetTextFor(c.id) ? { from: "从衣柜里挑一身", wear: "" } : { from: "都没有，照人设和场景配", wear: "" }; };
+  const wearNote = (c, st) => { const w = wearPick(c, st); return (w.from + (w.wear ? "：" + w.wear : "")).slice(0, 200); };
+  // 好几个人一起拍：名单上原来只有脸，他们各自穿的什么一件都没带，固定服装锁也不管用（她 2026-12-25「为啥线下衣服对不上」）。
+  //   出图那一刻照上面同一个先后给每个人补上；已经写好衣服的（这一场「我换」挑的那身）不动
+  const castDress = (cast, scopeKey, me) => !cast ? cast : cast.map(x => {
+    if (!x || x.outfit || x.photoOutfit || x.closet) return x;
+    if (x.id === "__me") return me ? { ...x, outfit: me.outfit || "", closet: me.closet || "" } : x;
+    const c = characters.find(y => y && y.id === x.id); if (!c) return x;
+    const w = wearPick(c, liveStateForScope(c.id, scopeKey));
+    return w.wear ? { ...x, outfit: w.wear } : { ...x, closet: closetTextFor(c.id, 240) };
+  });
   // 线下能不能拍：接了图像 API + 这个人有外貌或参考照。合照另要两张参考照都在。
   // 照片只落成文字时的一句原因（单聊、群聊两处共用）
   const photoNoDrawWhy = (char, kind) => !(typeof imgApiReady === "function" && imgApiReady())
@@ -10036,7 +10061,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         saveMainProfile(p);
       }
     }
-    const line = { id: "n_" + now, role: "narration", content: char ? (char.remark || char.name) + "换上了" + v + "。" : "你换上了" + v + "。", ts: now };
+    const line = { id: "n_" + now, role: "narration", content: char ? (char.remark || char.name) + "换上了" + v + "。" : "你换上了" + v + "。", ...(char ? {} : { wear: "me" }), ts: now };
     if (scope.groupId) pushGOffMsg(scope.groupId, line); else pushOffMsg(scope.scopeKey, line);
     toast(char ? "状态卡上的穿着换好了" : (forever ? "以后出图都穿这身" : "这一场出图都穿这身"));
   };
@@ -10185,7 +10210,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (wRef) refs.push(wRef.img);
       const sceneForPhoto = (freshPlace ? "（此刻人在：" + freshPlace + "）" : "") + (freshCond ? "（身体状态：" + freshCond + "，要在画面上看得出来）" : "") + scene;
       const _cpS = (couplesRef.current || {})[char.id];
-      const prompt = buildPhotoPrompt(sub, sceneForPhoto, st, { pov: kind === "me" ? povFor(char) : null, kind: drawKind, me, cast, ...(arg.third && (kind === "duo" || kind === "group") && typeof photoSceneShotLine === "function" ? { shotLine: photoSceneShotLine() } : {}), notLover: !!(_cpS && _cpS.status === "together" && !spaceLover(_cpS)), closet: kind === "me" ? (me.closet || "") : closetTextFor(char.id), contRef: !!contBlobKey, contRefIndex: contBlobKey ? refs.length - (wRef ? 1 : 0) : 0, worldRefIndex: wRef ? refs.length : 0, worldRefLabel: wRef ? wRef.label : "" });
+      const wearSaid = ["view", "part", "art", "me"].indexOf(kind) >= 0 ? "" : wearNote(soloOf || char, st);
+      const prompt = buildPhotoPrompt(sub, sceneForPhoto, st, { pov: kind === "me" ? povFor(char) : null, kind: drawKind, me, cast: castDress(cast, scopeKey, me), ...(arg.third && (kind === "duo" || kind === "group") && typeof photoSceneShotLine === "function" ? { shotLine: photoSceneShotLine() } : {}), notLover: !!(_cpS && _cpS.status === "together" && !spaceLover(_cpS)), closet: kind === "me" ? (me.closet || "") : closetTextFor(char.id), contRef: !!contBlobKey, contRefIndex: contBlobKey ? refs.length - (wRef ? 1 : 0) : 0, worldRefIndex: wRef ? refs.length : 0, worldRefLabel: wRef ? wRef.label : "" });
       const minimalPrompt = buildMinimalPhotoPrompt(sub, { kind: drawKind, cast });
       // 他画的画（art）：换一份画作提示词，不喂参考照（她 2026-12-21）；出图仍是这一次
       const _artP = kind === "art" && typeof buildCharArtPrompt === "function" ? buildCharArtPrompt(char, scene) : "";
@@ -10197,9 +10223,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         await idbImgPut(key, out.blob);
         const back = await idbImgGet(key).catch(() => null);
         if (!back || !back.size) throw new Error("图生成好了，但没能存进本机图库（iOS 存储偶发抽风，重拍一张多半就好）");
-        patch({ pending: false, imgKey: key });
+        patch({ pending: false, imgKey: key, wear: wearSaid });
       } else if (out.url) {
-        patch({ pending: false, imgUrl: out.url });
+        patch({ pending: false, imgUrl: out.url, wear: wearSaid });
       } else { throw new Error("没拿到图"); }
       return true;
     } catch (e) {
@@ -15497,7 +15523,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             : m.kind === "takeout" ? "[你给 " + uName + " 点了外卖：" + ((m.takeout && m.takeout.shop) ? "「" + m.takeout.shop + "」的" : "") + ((m.takeout && m.takeout.items) || []).join("、")
               + ((m.takeout && m.takeout.note) ? "（你在单子上写给 Ta 的那句：「" + m.takeout.note + "」）" : "")
               + (m.arriveTs && m.arriveTs > Date.now() ? "（骑手还在路上，大约还有 " + gapPhrase(m.arriveTs - Date.now()) + "到）" : "（已经送到了）") + "]"
-            : m.kind === "gift" ? "[你给对方寄了一份礼物：" + (m.name || (m.item && m.item.name) || "礼物") + "]"
+            : m.kind === "gift" ? "[你给对方寄了一份礼物：" + (m.name || (m.item && m.item.name) || "礼物") + giftStateForModel(m, uName) + "]"
             // 自己做过的事也点名：这一条原来是「沈清和 向你转了 ¥200」，他自述里叫自己名字，像在转述别人
             : m.kind === "transfer" ? transferLineForModel(m, "你（" + char.name + "）", uName, charId)
             : m.kind === "mykinbill" ? (m.ok ? "【你刷了 " + uName + " 给你的亲属卡：「" + (m.item || "") + "」" + moneyText(m.amount || 0, charId) + "，钱从她那儿扣了" + (m.remain != null ? "，还剩 " + moneyText(m.remain, charId) : "") + "】"
@@ -17246,6 +17272,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 拍她的（他帮她拍／她自拍）和拍他的各认各的上一张，不然没参考照时会把对方那张脸当锚
         // 重拍的就是这一张：它画坏了才要重拍，不拿它自己当参考（她 2026-11-06）
         .find(m => m && m.kind === "selfie" && m.imgKey && m.sid !== sid && (Date.now() - (Number(m.ts) || 0)) < 6 * 3600000 && ((m.photoKind === "me" || m.photoKind === "myself" || m.photoKind === "myshot") === meShot));
+      const wearSaid = meShot || ["view", "part", "art"].indexOf(photoKind) >= 0 ? "" : wearNote(realChar, (statesRef.current || {})[charId] || {});
       const out = await shootCharPhoto({ char, realChar, charId, photoKind, photoScene, meShot, mySelf, uName, askAngle, prevShot });
       // 合照锁脸降级要说出来,别让「两个陌生人」看起来像生成成功
       if (out && out.degraded && out.degraded !== "site-no-ref") toast(out.degraded === "softened" ? "审核不让真人照片配酒/烟/刀，画面里换成了茶和折扇——脸保住了" : out.degraded === "minimal" ? "审核挡了两次，这张只拍了人像、没带场景。要是脸不像，多半是中转站没真用上参考照——再拍一次或换个图像通道" : out.degraded === "softened-no-ref" ? "审核挡了两次，换掉酒/烟/刀才出得来，而且没用上参考照——脸可能不像" : ((out.degraded === "duo-single-ref" ? "只锁了 " + char.name + " 的脸" : "没用上参考照") + (out.refError ? "：" + out.refError : "")), 9000);
@@ -17257,10 +17284,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 回读验证：iOS 的 IndexedDB 偶发写成功读不出 → 别装成功，大声报出来
         const back = await idbImgGet(key).catch(() => null);
         if (!back || !back.size) throw new Error("图生成好了，但没能存进本机图库（iOS 存储偶发抽风，让 TA 重拍一张多半就好）");
-        pChat(chatKey, p => p.map(m => m.sid === sid ? { ...m, pending: false, imgKey: key } : m));
+        pChat(chatKey, p => p.map(m => m.sid === sid ? { ...m, pending: false, imgKey: key, wear: wearSaid } : m));
       } else if (out.url) {
         // 跨域取不到 blob，直接用图片 URL 显示
-        pChat(chatKey, p => p.map(m => m.sid === sid ? { ...m, pending: false, imgUrl: out.url } : m));
+        pChat(chatKey, p => p.map(m => m.sid === sid ? { ...m, pending: false, imgUrl: out.url, wear: wearSaid } : m));
       } else { throw new Error("没拿到图"); }
     } catch (e) {
       const em = String(e.message || "");
@@ -17299,8 +17326,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         : gCast ? gCast.map(x => x.refPhoto)
         : gPhotoKind === "duo" ? [spk.refPhoto, (meOfGroup(groupId) || {}).refPhoto].filter(Boolean)
         : [sub.refPhoto].filter(Boolean);
-      const gPhotoOpts = gCast ? { kind: "duo", me, cast: gCast, closet: closetTextFor(spk.id) } : { kind: gPhotoKind, me, closet: meShot ? sub._closet : (spk.id ? closetTextFor(spk.id) : ""), pov: meShot && !mySelf ? povFor(spk) : null };
+      const gPhotoOpts = gCast ? { kind: "duo", me, cast: castDress(gCast, "", me), closet: closetTextFor(spk.id) } : { kind: gPhotoKind, me, closet: meShot ? sub._closet : (spk.id ? closetTextFor(spk.id) : ""), pov: meShot && !mySelf ? povFor(spk) : null };
       const prompt = gIsView ? buildScenePrompt(spk, gPhotoScene, { forText: false }) : gIsPart ? buildScenePrompt(spk, gPhotoScene, { body: true }) : buildPhotoPrompt(sub, gPhotoScene, st, gPhotoOpts);
+      const wearSaid = gNoFace || meShot ? "" : wearNote(spk, st);
       const gMinimal = gNoFace ? null : buildMinimalPhotoPrompt(sub, gCast ? { kind: "duo", cast: gCast } : { kind: gPhotoKind });
       // 频道里养着小家伙、这张提到了它（名字或种类）：它也进画面，用它定好的那张样子当参照（她 2026-11-20「聊天里面合照」）
       let _petAdd = "", _petRef = null;
@@ -17312,11 +17340,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         await idbImgPut(key, out.blob);
         const back = await idbImgGet(key).catch(() => null);
         if (!back || !back.size) throw new Error("图生成好了，但没能存进本机图库（iOS 存储偶发抽风，让 TA 重拍一张多半就好）");
-        pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, imgKey: key } : m));
+        pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, imgKey: key, wear: wearSaid } : m));
         // 她自己的那张再挂一份进图片仓库：群里的人回话时跟她发的真照片一样看得到画面（同单聊 drawChatSelfie）
         if (mySelf) { try { const ref = await imgToVault(await blobToDataUrl(out.blob)); if (String(ref || "").indexOf("iv_") === 0) pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, imageRef: ref } : m)); } catch (e) {} }
       } else if (out.url) {
-        pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, imgUrl: out.url } : m));
+        pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, imgUrl: out.url, wear: wearSaid } : m));
       } else { throw new Error("没拿到图"); }
     } catch (e) {
       pGChat(groupId, p => p.map(m => m.sid === gsid ? { ...m, pending: false, failed: true, failErr: String((e && e.message) || "").slice(0, 300) } : m));
@@ -17406,7 +17434,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (act === "shike") { pinToShike(activeChar.id, m); return; }
     if (act === "reshoot" && m && m.selfDrawn) { selfRedraw(threadKey, idx); return; }
     if (act === "reshoot") { reshootChatSelfie(threadKey, idx, activeChar.id); return; }
-    if (act === "maker") { carryToMaker({ title: m.role === "user" ? "我说的" : (m.senderName || (activeChar && screen !== "gthread" ? activeChar.remark || activeChar.name : "") || "TA") + "说的", text: m.kind && m.kind !== "text" && msgSaveRef(m) ? "" : m.content, image: msgSaveRef(m), from: "聊天" }); return; }
     if (act === "saveimg") { const ref = window.msgSaveRef && window.msgSaveRef(m); if (ref && typeof saveImgOriginal === "function") saveImgOriginal(ref, (m.kind === "emote" ? "表情" : "图片") + "-" + new Date().toISOString().slice(0, 10)).then(ok => { if (!ok) toast("没存成，图可能已经不在了"); }).catch(() => toast("没存成")); return; }
     if (act === "copy") {
       copyText(gameChatText(m)).then(ok => toast(ok ? "已复制" : "复制不了，长按那段自己选"));
@@ -19381,7 +19408,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 群里的一句收进【说这句的那个角色】名下；她自己说的那句，没有角色可挂，就提示一下
     if (act === "shike") { pinToShike(m.senderId && characters.some(c => c.id === m.senderId && !c.npc) ? m.senderId : null, m); return; }
     if (act === "reshoot") { reshootGroupSelfie(groupId, idx); return; }
-    if (act === "maker") { carryToMaker({ title: m.role === "user" ? "我说的" : (m.senderName || (activeChar && screen !== "gthread" ? activeChar.remark || activeChar.name : "") || "TA") + "说的", text: m.kind && m.kind !== "text" && msgSaveRef(m) ? "" : m.content, image: msgSaveRef(m), from: "聊天" }); return; }
     if (act === "saveimg") { const ref = window.msgSaveRef && window.msgSaveRef(m); if (ref && typeof saveImgOriginal === "function") saveImgOriginal(ref, (m.kind === "emote" ? "表情" : "图片") + "-" + new Date().toISOString().slice(0, 10)).then(ok => { if (!ok) toast("没存成，图可能已经不在了"); }).catch(() => toast("没存成")); return; }
     if (act === "copy") {
       copyText(m.content || "").then(ok => toast(ok ? "已复制" : "复制不了，长按那段自己选"));
@@ -22272,7 +22298,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // app 挂着的世界书（她 2026-12-24「想生图 挂世界书这种」）：角色自己那份里已经带上的不再念一遍
   const makerLore = (ids, had) => (ids || []).map(id => (loreRef.current || []).find(e => e && e.id === id)).filter(e => e && String(e.payload || "").trim() && String(had || "").indexOf(String(e.payload).trim()) < 0);
   const makerLoreText = (ids, had) => { const l = makerLore(ids, had).filter(e => e.category !== "生图"); return l.length ? "【挂上的世界书】（这个 app 里的事都照这些设定来）\n" + l.map(loreLine).join("\n\n") + "\n\n" : ""; };
-  // 画一张图：画什么、什么画风都由 app 说；带了人就照他们的长相，参考照最多四张
+  // 画一张图：画什么、什么画风都由 app 说；带了人就照他们的长相；参考图一共 GROUP_SHOT_MAX 张，她自己挑的照片先占（最多占 6），剩下的给长相参考
   // app 里转发到聊天：照平常转发一样只放进去，不替她催回复。带了图先发照片（TA 看得见画面），再发卡
   const makerSend = async o => {
     const img = o.image ? await imgToVault(o.image) : "", head = "〔从「" + o.app.name + "」这个小 app 里转来的" + (o.title ? "：" + o.title : "") + "〕", names = [];
@@ -22294,7 +22320,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const makerChat = async o => {
     const char = (characters || []).find(c => c && c.id === o.id); if (!char) throw new Error("这个人不在了");
     const nm = char.remark || char.name;
-    return (chatsRef.current[char.id] || []).filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m) && (m.role === "user" || m.role === "assistant")).slice(-Math.max(1, Math.min(60, Number(o.n) || 30)))
+    return (chatsRef.current[char.id] || []).filter(m => m && !m.recalled && !isOocMsg(m) && contextAllowsMessage(m) && (m.role === "user" || m.role === "assistant")).slice(-Math.max(1, Math.min(300, Number(o.n) || 30)))
       .map(m => ({ from: m.role === "user" ? "me" : nm, text: String(htmlCardBriefOf(m.content) || m.content || "").slice(0, 1000), ts: m.ts || 0 }));
   };
   const makerRemember = async o => {
@@ -22305,9 +22331,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!(typeof imgApiReady === "function" && imgApiReady())) throw new Error("先去 设置·图像API 配一条线路");
     const lead = o.ids.find(id => id !== "me") || null, refs = [], meN = userName((lead && profileFor(lead)) || profile);
     const who = o.ids.map(id => id === "me" ? (m => ({ id: "me", name: m.name || meN, appearance: m.appearance || "", refPhoto: m.refPhoto || null }))(photoMe(meN, lead)) : (characters || []).find(c => c && c.id === id)).filter(Boolean);
-    who.forEach(x => { if (x.refPhoto && refs.length < 4 && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
+    who.forEach(x => { if (x.refPhoto && refs.length < GROUP_SHOT_MAX - Math.min(6, (o.images || []).length) && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
     const look = who.map(x => "「" + x.name + "」" + (refs.indexOf(x.refPhoto) >= 0 ? "：长相照第 " + (refs.indexOf(x.refPhoto) + 1) + " 张参考图" : "") + (x.appearance ? "；" + String(x.appearance).replace(/\s+/g, " ").slice(0, 240) : "")).join("\n");
-    const own = (o.images || []).slice(0, 4), own0 = refs.length; own.forEach(u => refs.push(u));   // 她从手机里挑的照片：排在长相参考后面
+    const own = (o.images || []).slice(0, GROUP_SHOT_MAX - refs.length), own0 = refs.length; own.forEach(u => refs.push(u));   // 她从手机里挑的照片：排在长相参考后面
     const hung = makerLore(o.lore).map(e => (e.title ? "〔" + e.title + "〕" : "") + String(e.payload).replace(/\s+/g, " ").trim().slice(0, 500)).join("\n"), auto = typeof imgLorePart === "function" ? imgLorePart(o.ids.filter(id => id !== "me"), o.ask) : "";
     const prompt = "【画面】" + o.ask + "\n" + (look ? "【画面里的人】只有下面这几个，一个不少\n" + look + "\n" + (own0 ? "参考图只决定长相：画风、机位、姿势、表情、衣服都照【画面】来。\n" : "") : "")
       + (own.length ? "【照着画的图】第 " + own.map((_, i) => own0 + i + 1).join("、") + " 张参考图是用户自己选的照片，里面有什么、什么样子照着来，怎么用看【画面】。\n" : "")
@@ -22353,11 +22379,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + "【这一次要写的】\n" + o.ask + (o.json ? "\n\n只交一个 JSON，不要解释，键照这个来：\n" + o.json : "\n\n直接交写好的内容，不要解释。")
       // 前面那份离正文太远，写着写着就忘：贴着要求再说一遍（跟线下同一个道理）
       + (rules.length ? "\n\n【长期准则·这一篇照样要守】\n" + rules.map(x => "写" + x[0] + "时：" + x[1].map(t => "「" + t.trim() + "」").join("")).join("\n") + "\n照这些话的意思守，换个说法也算犯。" : "");
-    const raw = await callAI(api, sys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? undefined : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
-    if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return t; }
+    // 双语（她 2026-12-24「咋没翻译」）：开着的人写的字带中文，交给 app 之前在 js/maker-zh.js 那一处劈开
+    const biWho = ppl.filter(c => probeBiLine(c)), MZ = window.MakerZh, han = ppl.some(c => hanLangOf(c));
+    const biSys = biWho.length ? probeBiLine(biWho[0]) + (ppl.length > 1 ? "（只对" + biWho.map(c => "「" + c.name + "」").join("") + "说的、写的字这样写，别人照常）" : "") + (o.json ? "从给定的几个值里选的、颜色、数字照要求填，不加竖线。" : "分几段的，每一段自己占一行，各写各的「原文 | 中文」。") : "";
+    const raw = await callAI(api, sys + biSys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? undefined : biWho.length && o.onText ? (d, full) => o.onText(d, MZ.live(full)) : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
+    if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return biWho.length ? MZ.text(t, han) : MZ.note(t); }
     let d = null; try { d = extractJSON(raw); } catch (e) {} if (!d) { try { d = looseJSONWalk(raw); } catch (e) {} }
     if (!d || typeof d !== "object") throw new Error("写回来的格式不对：" + String(raw || "").slice(0, 120));
-    return d;
+    return biWho.length ? MZ.deep(d, han) : MZ.note(d);
   };
   // 工作间里一起造的过程，她点了「记进记忆」才写：TA用第一人称记一小段，她看过、能改，再存（2026-12-23）
   const makerDeskMem = async o => {
@@ -22375,7 +22404,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const emos = o.emote ? makerEmoteList([char.id]).slice(0, 80) : [];
     const d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·TA说话", images: o.images || [],
       instruction: userName(profileFor(char.id) || profile) + " 在手机上用一个叫「" + o.app + "」的小 app，里面发生了下面这件事，轮到你了。\n" + makerLoreText(o.lore) + o.ask + (o.images && o.images.length ? "\n跟着的 " + o.images.length + " 张照片是" + userName(profileFor(char.id) || profile) + "从手机里选给你看的。" : "") + "\n" + stampVoice(char, true) + MAKER_VOICE_RULE.replace(/TA/g, "你") + "\n用你自己的口气，照你此刻的心情和你们的关系来。" + (emos.length ? "\n想配表情包就在 emote 里填一个名字，只能从这些里挑，用不上就留空：" + emos.map(e => e.keyword).join("、") : ""), schemaHint: emos.length ? "{\"say\":\"你说的或者写的话\",\"emote\":\"表情名，可空\"}" : "{\"say\":\"你说的或者写的话\"}" });
-    const t = String((d && d.say) || "").trim(); if (!t) throw new Error("TA 没说出话来");
+    const t0 = String((d && d.say) || "").trim(); if (!t0) throw new Error("TA 没说出话来");
+    const t = window.MakerZh.text(t0, hanLangOf(char));   // 开着双语时 runProbe 自己加了「原文 | 中文」，在这儿劈开
     if (o.emote) { const e = d.emote ? emoteMatch(emos, String(d.emote)) : null, url = e ? await makerEmoteUrl(e) : ""; return { text: t, emote: url ? { name: e.keyword, url } : null }; }
     return t;
   };
@@ -22395,7 +22425,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 每天备一份：她在 app 里点过头的那几个，每天第一次醒来写一份存进去。三天没打开的先停着；成不成一天只写一次
   const makerDailySweep = async () => {
     if (!autoRefreshOn("maker") || !window.AutoGate) return; const today = schedDayKey(new Date());
-    for (const a of (loadJSON("x_makerApps", []) || []).filter(x => x && x.daily && Date.now() - (x.opened || 0) < 3 * 86400000).slice(0, 5)) {
+    for (const a of (loadJSON("x_makerApps", []) || []).filter(x => x && x.daily && Date.now() - (x.opened || 0) < 3 * 86400000)) {
       await window.AutoGate.run("maker|" + a.id, today, async () => {
         const r = loadJSON("x_mkDaily_" + a.id, null); if (!r || !r.ask) return false; if (window.LazyMods) await window.LazyMods.load("maker");
         const was = window.Maker.dataOf(a.id)[r.saveAs], last = was && was.value ? (typeof was.value === "string" ? was.value : JSON.stringify(was.value)).slice(0, 1500) : ""; let wx = "";
@@ -22461,7 +22491,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const char = (characters || []).find(c => c && c.id === by);
     if (!char) throw new Error("先挑谁来画");
     const meName = userName(camP()), refs = [];
-    const cast = (ids || []).map(id => id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, 4)
+    const cast = (ids || []).map(id => id === "me" ? { ...meSubject(null, meName, camMe()), id: "me", name: meName } : (characters || []).find(c => c && c.id === id)).filter(Boolean).slice(0, GROUP_SHOT_MAX)
       .map(c => { if (c.refPhoto) refs.push(c.refPhoto); return { name: c.name, appearance: c.appearance || "", self: c.id === by, ref: c.refPhoto ? refs.length : 0 }; });
     if (!cast.length) throw new Error("先挑画里是谁");
     const sc = (style ? "画法：" + style + "。" : "画法他自己挑一种，照他的性子和会不会画来。") + (String(scene || "").trim() || "画的就是这" + (cast.length > 1 ? "几个人在一起" : "个人") + "，姿势和神情照他心里的样子来");
@@ -27561,7 +27591,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }).filter(Boolean).join("；");
       const scene = "这是一通视频通话里对面那一头的画面：" + (bits || "此刻的样子") + "。像手机前置摄像头拍到的，光是TA此刻所在地方本来的光。";
       const refs = (cast ? cast.map(x => x.refPhoto) : [lead.refPhoto]).filter(Boolean);
-      const prompt = buildPhotoPrompt(lead, scene, st, { kind: cast ? "group" : "self", cast: cast, closet: closetTextFor(lead.id) });
+      const prompt = buildPhotoPrompt(lead, scene, st, { kind: cast ? "group" : "self", cast: castDress(cast, cur.chatKey), closet: closetTextFor(lead.id) });
       const out = await generateSelfieImage(prompt, refs.length ? refs : null, { minimalPrompt: buildMinimalPhotoPrompt(lead, { kind: cast ? "group" : "self", cast: cast }) });
       if (!out || !out.blob) throw new Error((out && out.err) || "没出图");
       const key = "img_call_" + Date.now();
@@ -35842,7 +35872,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   都是点了才拍、一张一次生图；封面照这一期头版的头条和看点排成杂志封面（PosterLayout 那一套）。
   const weeklyShoot = async (kind, p) => {
     if (!(typeof imgApiReady === "function" && imgApiReady())) { toast("先去 设置·图像API 配一下"); return null; }
-    const people = (p.charIds || []).map(id => characters.find(c => c && c.id === id)).filter(c => c && c.refPhoto).slice(0, 4);
+    const people = (p.charIds || []).map(id => characters.find(c => c && c.id === id)).filter(c => c && c.refPhoto).slice(0, GROUP_SHOT_MAX);
     if (!people.length) { toast("要先给TA传一张参考照，才锁得住脸"); return null; }
     const lead = people[0];
     // 每个人带上自己的衣服（她 2026-10-14：「封面中间是个王爷，但穿的现代装」——原来名单里只有脸，衣柜只给了第一个人，
@@ -35894,7 +35924,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         ? (m => ({ name: m.name || userName(profile), appearance: m.appearance || "", refPhoto: m.refPhoto || null }))(photoMe(userName(profile), _peer || null))
         : characters.find(c => c.id === tok)).filter(Boolean);
       const refs = [];
-      who.forEach(x => { if (x.refPhoto && refs.length < 4 && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
+      who.forEach(x => { if (x.refPhoto && refs.length < GROUP_SHOT_MAX && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
       const look = who.map(x => "「" + (x.remark || x.name) + "」" + (x.refPhoto && refs.indexOf(x.refPhoto) >= 0 ? "：长相照第 " + (refs.indexOf(x.refPhoto) + 1) + " 张参考图" : "")
         + (x.appearance ? "；" + String(x.appearance).replace(/\s+/g, " ").slice(0, 160) : "")).join("\n");
       const kind = req.kind;
@@ -38095,6 +38125,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     saveJSON("x_shopOrders", n);
     return n;
   });
+  // 她自己挑的、TA 只出钱（代付／替你付的）：不是 TA 送的
+  const paidOnly = o => /代付|替你付/.test(String((o && o.payLabel) || ""));
+  // 聊天里那个礼物盒跟着这一单走：签收、退货、转送都记回盒子上。旧盒子没记单号，拿同一刻同一件去认
+  const markGiftCard = (o, fate) => { if (!o || !o.fromCharId || o.kind === "takeout") return;
+    const oid = o.orderId || o.id, hit = m => m && m.kind === "gift" && m.dir === "toMe" && (m.orderId ? m.orderId === oid : !!(m.item && m.item.name === o.name) && Math.abs((Number(m.ts) || 0) - (Number(o.orderTs || o.ts) || 0)) < 5000);
+    pChat(o.fromCharId, p => p.some(hit) ? p.map(m => hit(m) ? { ...m, opened: true, fate: fate, fateTs: Date.now() } : m) : p); };
   const addOrder = o => {
     // 东西真到手了，想要清单里那一条就该消掉——不管是自己买的还是TA送的
     if (o && o.name) dropWish(o.name);
@@ -38115,24 +38151,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const promoteOrders = () => {
     const now = Date.now();
-    let changed = false;
-    const n = ordersRef.current.map(o => {
-      if (o.status === "shipping" && o.arriveTs <= now) {
-        changed = true;
-        return { ...o, status: "receiving" };
-      }
-      return o;
-    });
-    if (changed) saveOrders(n);
+    const due = o => o.status === "shipping" && o.arriveTs <= now;
+    // 照最新那份改：拿旧的一份整个盖回去，会把刚下的那单盖没
+    if (ordersRef.current.some(due)) saveOrders(p => p.map(o => due(o) ? { ...o, status: "receiving" } : o));
   };
   // 我送给角色的礼物到点：入 TA 的随身物品(永久) + TA 才 cue 到收到、做出反应
   const promoteGifts = () => {
     const now = Date.now();
     const due = giftOutRef.current.filter(g => g.arriveTs <= now);
     if (!due.length) return;
-    const rest = giftOutRef.current.filter(g => g.arriveTs > now);
-    giftOutRef.current = rest;
-    setGiftOut(rest); saveJSON("x_giftOut", rest);
+    const gone = new Set(due.map(g => g.id));
+    giftOutRef.current = giftOutRef.current.filter(g => !gone.has(g.id));
+    setGiftOut(p => { const n = p.filter(g => !gone.has(g.id)); giftOutRef.current = n; saveJSON("x_giftOut", n); return n; });
     due.forEach(g => {
       // 标记聊天里的礼物卡已送达
       pChat(g.charId, p => p.map(m => m.kind === "gift" && m.giftId === g.id ? { ...m, delivered: true } : m));
@@ -38391,7 +38421,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const giftSame = (a, b) => { a = giftKey(a); b = giftKey(b); if (!a || !b) return false; if (a === b || a.includes(b) || b.includes(a)) return true;
       const short = a.length <= b.length ? a : b, long = short === a ? b : a, need = Math.max(6, Math.ceil(short.length * 0.7));
       for (let i = 0; i + need <= short.length; i++) if (long.includes(short.slice(i, i + need))) return true; return false; };
-    const _gDup = (ordersRef.current || []).find(o => o && o.fromCharId === charId && !(o.kind === "takeout" || o.takeout) && Date.now() - (Number(o.ts) || 0) < 3 * 86400000 && giftSame(o.name, name));
+    //   签收以后单子就不在订单里了，所以我的物品、聊天里那几个盒子也一起查；她拿 TA 手机自己买的不拦
+    const _gDup = extra && extra.byUser ? null : (ordersRef.current || []).concat((inventoryRef.current || []).map(x => ({ ...x, ts: x.orderTs || x.addedTs })),
+      (chatsRef.current[charId] || []).filter(m => m && m.kind === "gift" && m.dir === "toMe" && !m.recalled).map(m => ({ name: (m.item && m.item.name) || m.name, fromCharId: charId, ts: m.ts })))
+      .find(o => o && o.fromCharId === charId && !(o.kind === "takeout" || o.takeout) && Date.now() - (Number(o.ts) || 0) < 3 * 86400000 && giftSame(o.name, name));
     if (_gDup) return;
     { const _w = wishRef.current || []; const _left = _w.filter(x => !(x && giftSame(x.name, name))); if (_left.length !== _w.length) { wishRef.current = _left; saveJSON("x_shopWish", _left); setWish(_left); } }
     const price = giftPrice(charId, name, rawPrice);
@@ -38400,9 +38433,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     walletSpend(charId, price, "给 " + meName + " 买的 " + name, "gift");
     // opened:false＝盒子还封着（她 2026-09-19）。⚠️名字【也】进不了吊牌，拆开才露——
     //   原来盒子是合着的、名字却印在吊牌上，等于既没拆的动作也没藏住东西，两头不靠。
-    pChat(charId, p => [...p, { role: "assistant", kind: "gift", dir: "toMe", item: { name, price, note }, opened: false,
-      content: "[礼物] " + char.name + " 给你寄了：" + name, ts: Date.now(), read: false, turnId: "gf_" + Date.now(), ...(extra || {}) }]);
-    addOrder({ name, price, fromCharId: charId, cat: null, payLabel: (char.remark || char.name) + " 送的" });
+    // 盒子和「我的」里那一单是同一单：单号、几点到两边一致
+    const _gid = Date.now() + "_" + Math.floor(Math.random() * 1e6), orderId = "od_" + _gid, arriveTs = Date.now() + deliverMsForCat(null, name);
+    pChat(charId, p => [...p, { role: "assistant", kind: "gift", dir: "toMe", item: { name, price, note }, opened: false, orderId, arriveTs,
+      content: "[礼物] " + char.name + " 给你寄了：" + name, ts: Date.now(), read: false, turnId: "gf_" + _gid, ...(extra || {}) }]);
+    addOrder({ id: orderId, arriveTs, name, price, fromCharId: charId, cat: null, payLabel: (char.remark || char.name) + " 送的" });
   };
   // 角色给她点外卖（她 2026-09-27：「角色给我点外卖怎么区分是出购物的礼物卡还是外卖卡」）。
   // 原来只有一个 gift 字段，外卖和礼物全从那儿走，再拿名字去猜品类——那不叫区分，叫猜。
@@ -38561,12 +38596,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!o) return;
     saveOrders(p => p.filter(x => x.id !== orderId));
     setInventory(inv => {
-      const n = [{ id: "iv_" + Date.now() + "_" + Math.floor(Math.random() * 10000), name: o.name, fromCharId: o.fromCharId || null, addedTs: Date.now(),
+      const n = [{ id: "iv_" + Date.now() + "_" + Math.floor(Math.random() * 10000), name: o.name, fromCharId: o.fromCharId || null, addedTs: Date.now(), orderId: o.id, orderTs: o.ts || 0,
         // 退货要知道这件是谁付的、付了多少（她 2026-10-31 群友许愿「买重的东西可以退货」）：订单那几样原样带进来
         ...(o.price != null ? { price: o.price, payLabel: o.payLabel || "", mask: orderMaskOf(o), ...(o.kinCharId ? { kinCharId: o.kinCharId } : {}) } : {}), ...(o.cat ? { cat: o.cat } : {}) }, ...inv];
       saveJSON("x_inventory", n);
       return n;
     });
+    markGiftCard(o, "signed");
     toast("已入库「" + o.name + "」");
   };
   // ============================================================
@@ -38689,6 +38725,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const o = ordersRef.current.find(x => x.id === orderId);
     if (!o) return;
     saveOrders(p => p.filter(x => x.id !== orderId));
+    markGiftCard(o, "regift");
     sendGiftToChar(charId, o.name, o.cat, true);
   };
   // 退货 / 取消订单（群友许愿 2026-10-31「买重的东西可以退货」）：钱原路退回【真正付钱的那个人】。
@@ -38699,7 +38736,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const kinM = /^刷了 (.+) 的亲属卡$/.exec(String(o.payLabel || ""));
     const kinId = o.kinCharId || (kinM ? ((kinshipCardsRef.current || []).find(cd => { const c = characters.find(x => x.id === cd.charId); return c && c.name === kinM[1]; }) || {}).charId : null);
     if (kinId) return { type: "kin", charId: kinId };
-    if (o.fromCharId) return { type: "char", charId: o.fromCharId, how: /代付/.test(String(o.payLabel || "")) ? "代付" : "送的" };
+    if (o.fromCharId) return { type: "char", charId: o.fromCharId, how: /代付|替你付/.test(String(o.payLabel || "")) ? "代付" : "送的" };
     return { type: "me", mask: orderMaskOf(o) };
   };
   // what: "order"（待发货/待收货）| "item"（我的物品）
@@ -38722,6 +38759,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       : payer.type === "kin" ? money + " 退回 " + cName + " 的账上，亲属卡的额度也还回去。"
       : money + " 退回 " + cName + " 的钱包——是TA" + (payer.how === "代付" ? "付" : "买") + "的。";
     requestAppConfirm(verb + "「" + x.name + "」？", toWho + (payer.charId ? "TA的私聊里会留一条，TA下次说话就知道了。" : "") + "东西会从这儿拿走，不能撤回。", () => {
+      markGiftCard(x, cancel ? "canceled" : "returned");
       if (isItem) dropInv(id); else saveOrders(p => p.filter(v => v.id !== id));
       const why = (cancel ? "取消订单退款：" : "退货退款：") + x.name;
       if (amt && payer.type === "me") changeWallet(amt, why, "shop", { where: "购物", mask: payer.mask });
@@ -39857,6 +39895,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
 
   // 秋秋多管的几样要的读写口（她 2026-10-14「都做吧」）：整页和悬浮屏是同一个秋秋，两处都 spread 这一份，别各写各的
+  // 群里（她 2026-12-25「在谁的聊天窗口问不能知道吗」）：原来报的是上一个打开过的单聊那个人；改报这个群和群里的人，刚说过话的排后面
+  const dockPage = () => (g => { if (!g) return { screen: screen, charName: (offlineChar || activeChar || {}).name || "", charId: (offlineChar || activeChar || {}).id || "" };
+        const off = !!offlineGroup, last = {}, ms = off ? ((groupOfflinesRef.current[g.id] || []).find(x => x && !x.endTs) || {}).msgs || [] : groupChatsRef.current[g.id] || [];
+        ms.slice(-60).forEach((m, i) => { if (m && m.senderId) last[m.senderId] = i + 1; });
+        return { screen: off ? "gthread" : screen, charName: "", charId: "", groupName: g.name || "这个群", groupId: g.id, groupOff: off,
+          members: (g.memberIds || []).map(id => (characters || []).find(c => c && c.id === id)).filter(Boolean).sort((a, b) => (last[a.id] || 0) - (last[b.id] || 0)).map(c => c.name) }; })(offlineChar ? null : offlineGroup || (screen === "gthread" ? activeGroup : null));
   const assistExtraCtx = () => ({
     // 跳转卡（她 2026-10-16）：攻略那条的 app 键大多就是屏幕名，几个对不上的在这儿换一下；认不得的就不跳
     onOpenPage: (app, entryId, sub) => {
@@ -39908,6 +39952,24 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     },
     memList: () => memLibRef.current || [],
     onSaveMemLib: list => saveMemLib(list),
+    // 照片和衣服（她 2026-12-25「秋秋能看到这种生图问题吗」）：出图认的那几样现在各是什么，最近几张照当时用的是哪身
+    photoInfo: id => {
+      const c = characters.find(x => x && x.id === id); if (!c) return null;
+      const st = (statesRef.current || {})[id] || {}, ago = t => { const n = (Date.now() - Number(t || 0)) / 3600000; return n < 1 ? "一小时内" : Math.round(n) + " 小时前"; };
+      const offs = offlinesRef.current[id] || loadJSON("x_offline:" + id, []) || [], chat = chatsRef.current[id] || loadJSON("x_chat:" + id, []) || [];   // 没点开过的那几份还没读进内存
+      const open = offs.find(x => x && !x.endTs), inG = groups.filter(g => g && (g.memberIds || []).indexOf(id) >= 0).map(g => [g.id, (groupOfflinesRef.current[g.id] || loadJSON("x_goffline:" + g.id, []) || []).find(x => x && !x.endTs)]).filter(x => x[1]);
+      const shot = (where, m) => ({ 在哪拍的: where, 多久前: ago(m.ts), 类型: { self: "TA自拍", other: "拍TA", duo: "合照", group: "好几个人", me: "TA拍她", myself: "她自拍", myshot: "拍她", view: "空景", part: "只拍局部", art: "TA画的画" }[m.photoKind] || String(m.photoKind || ""),
+        画面描述: String(m.desc || "").slice(0, 200), TA那身来自: m.senderId && m.senderId !== id ? "（这张是别人发的，TA 是一起入镜的）" : m.wear || "（没记）", ...(m.failed ? { 没拍成: String(m.failErr || "").slice(0, 160) } : {}) });
+      const own = m => m && m.kind === "selfie" && !m.recalled, list = chat.filter(own).map(m => ["线上", m]).concat(...offs.slice(-3).concat(open || []).filter((x, i, a) => a.indexOf(x) === i).map(s => (s.msgs || []).filter(own).map(m => ["线下", m])),
+        ...inG.map(([g, s]) => (s.msgs || []).filter(m => own(m) && (m.senderId === id || (m.cast || []).some(x => x && x.id === id))).map(m => ["群线下", m])),
+        ...groups.filter(g => g && (g.memberIds || []).indexOf(id) >= 0).map(g => (groupChatsRef.current[g.id] || loadJSON("x_gchat:" + g.id, []) || []).filter(m => own(m) && (m.senderId === id || (m.cast || []).some(x => x && x.id === id))).map(m => ["群聊「" + (g.name || "群") + "」", m])));
+      const myOf = who => { const P = meOf(who) || {}; return { 资料里固定的那身: String(P.photoOutfit || "").slice(0, 200) || "（空）", 她衣柜里有衣服: !!myClosetText(who) }; };
+      return { 固定服装锁: String(c.photoOutfit || "").slice(0, 300) || "（空）",
+        状态卡穿着: st.wearing ? String(st.wearing).slice(0, 200) + (freshLiveStateValue(st, "wearing") ? "（" + ago(st.wearingUpdatedAt) + "写的，还算数）" : "（超过 18 小时没更新，出图不认了）") : "（空）",
+        衣柜里有衣服: !!closetTextFor(id), 现在单拍会用: wearNote(c, st),
+        她那边: { ...myOf(id), 单聊线下这一场我换的: open ? open.meOutfit || "（没挑）" : "（没在线下）", ...(inG.length ? { 群线下这一场我换的: inG.map(([, s]) => s.meOutfit || "（没挑）").join("；") } : {}) },
+        最近的照片: list.sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0)).slice(-5).map(x => shot(x[0], x[1])) };
+    },
     closetOf: id => ((carryRef && carryRef.current ? carryRef.current : carry)[id] || {}).outfit || {},
     onSaveCloset: (id, box) => saveCarrySection(id, "outfit", box),
     calendarGet: () => calendar,
@@ -40998,6 +41060,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (!key) return;
       pChat(activeChar.id, p => p.map(x => (x.kind === "gift" && x.turnId === key) ? { ...x, opened: true } : x));
     },
+    // 送到了，直接在盒子上签收：跟购物「我的」点收下是同一件事
+    onSignGift: msg => { const o = msg && (ordersRef.current || []).find(x => x.id === msg.orderId);
+      if (o) receiveUse(o.id); else { markGiftCard({ id: msg.orderId, fromCharId: activeChar.id, name: "" }, "signed"); toast("这一单已经处理过了"); } },
     onOpenMoments: () => openMomProfile(activeChar.id, false),
     // ＋ 面板里的造物集（她 2026-12-23）：进去以后选人先替她选好这个TA，返回回到这个聊天
     onOpenMaker: () => { window.__makerFrom = activeChar.id; setScreen("maker"); },
@@ -43347,7 +43412,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const me = st.withMe !== false ? photoMe("她", st.writerId) : null;
       const lines = ppl.filter(c => String(c.appearance || "").trim()).map(c => c.name + "：" + String(c.appearance).trim().slice(0, 600))
         .concat(me && String(me.appearance || "").trim() ? [me.name + "：" + String(me.appearance).trim().slice(0, 600)] : []);
-      return { text: lines.length ? "【画面里的人长这样】（脸、发色、瞳色、发型、体型照这里画；有参考照的脸照参考照，背影和侧影也要对得上）\n" + lines.join("\n") : "", refs: ppl.map(c => c.refPhoto).concat(me ? [me.refPhoto] : []).filter(Boolean).slice(0, 4) }; },
+      return { text: lines.length ? "【画面里的人长这样】（脸、发色、瞳色、发型、体型照这里画；有参考照的脸照参考照，背影和侧影也要对得上）\n" + lines.join("\n") : "", refs: ppl.map(c => c.refPhoto).concat(me ? [me.refPhoto] : []).filter(Boolean).slice(0, GROUP_SHOT_MAX) }; },
     toast: toast,
     gen: (st, instruction) => {
       const w = liveChars.find(c => c.id === st.writerId);
@@ -44590,7 +44655,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 她此刻开着哪一页 + 这一页上是谁（她 2026-09-03 点名要的「页面上下文」）：
       // 有了它，「这一页」「这里」「TA」才有指代对象，秋秋不用反问是哪一页。
       // ⚠️id 也要给：不然它没法填 patch 的 id，只能反问「你说的是谁」——她正开着那个窗口
-      page: { screen: screen, charName: (offlineChar || activeChar || {}).name || "", charId: (offlineChar || activeChar || {}).id || "" },
+      page: dockPage(),
       // 她 2026-09-03：「还可以跟随全局 api 或者单独设定一个」。
       // active 是【跟随全局】那一档要走的线路（＝线上主模型，和线下/后台的兜底同一条）；
       // 挑了别的线路的话由 Assistant.activeFor 解析，解析只写在那一处。

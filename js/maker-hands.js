@@ -8,7 +8,7 @@
   const h = (...a) => React.createElement(...a);
   const S = v => String(v == null ? "" : v);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
-  const PHOTO_MAX = 6, SEE_MAX = 4, SAY_MAX = 1500, WIDGET_MAX = 400000;
+  const PHOTO_MAX = 20, SEE_MAX = 9, SAY_MAX = 1500, WIDGET_MAX = 400000;
   const say = m => { if (g.__toast) g.__toast(m); };
 
   // ───────── 收拾 app 递过来的东西 ─────────
@@ -91,7 +91,7 @@
         h("textarea", { ref: box, "data-wk": "input", "aria-label": "要画什么", value: ask, rows: 2, maxLength: 600, onChange: e => setAsk(e.target.value), placeholder: "画面里有什么，什么画风，还是要像照片", style: Object.assign(css.field(c), { marginTop: 8, background: "transparent" }) }),
         h(Small, { c, top: 12 }, "画里有谁（长相照各自的外貌和参考照，不选就不指定）"),
         h("div", { className: "overflow-x-auto", style: { display: "flex", gap: 12, padding: "4px 3px 6px" } }, all.map(p => { const on = ids.indexOf(p.id) >= 0;
-          return h("button", { key: p.id, "data-wk": "makerpickone", "data-on": on ? "1" : "0", "aria-pressed": on, onClick: () => setIds(l => on ? l.filter(x => x !== p.id) : l.length >= 4 ? l : l.concat([p.id])), style: { flexShrink: 0, width: 58, background: "transparent", border: "none", padding: 0, textAlign: "center", color: c.ink } },
+          return h("button", { key: p.id, "data-wk": "makerpickone", "data-on": on ? "1" : "0", "aria-pressed": on, onClick: () => setIds(l => on ? l.filter(x => x !== p.id) : l.length >= 10 ? l : l.concat([p.id])), style: { flexShrink: 0, width: 58, background: "transparent", border: "none", padding: 0, textAlign: "center", color: c.ink } },
             h("div", { style: { display: "inline-block", padding: 2, borderRadius: "50%", boxShadow: on ? "0 0 0 2.5px " + c.dye : "none" } }, h(Avatar, { character: p, size: 42 })), h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), marginTop: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.remark || p.name)); })),
         h("div", { style: { display: "flex", gap: 8, marginTop: 10 } }, [["wide", "横"], ["square", "方"], ["tall", "竖"]].map(x => h("button", { key: x[0], "data-wk": "makerbtn", "data-part": "drawsize", "aria-pressed": size === x[0], onClick: () => setSize(x[0]), style: Object.assign(css.btn(c, size === x[0]), { minWidth: 44, padding: "0 12px", borderWidth: 1 }) }, x[1])),
           h("button", { "data-wk": "makerbtn", "data-part": "photodraw", disabled: task.busy, onClick: go, className: task.busy ? "animate-pulse" : "", style: Object.assign(css.btn(c, true), { flex: 1, padding: "0 8px" }) }, task.busy ? "在画…" : "画出来")),

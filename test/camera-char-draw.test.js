@@ -6,6 +6,7 @@ const build = new Function(cut(eng, "function buildCharArtPrompt(", "\n}\n") + "
 const run = async (by, ids, scene, style) => {
   let got; const env = { imgApiReady: () => true, characters: [{ id: "a", name: "阿甲", persona: "美术生", appearance: "黑发", refPhoto: "RA" }, { id: "b", name: "阿乙", appearance: "金发" }],
     userName: () => "小林", camP: () => ({}), camMe: () => null, meSubject: () => ({ appearance: "短发", refPhoto: "RM" }), buildCharArtPrompt: build, generateSelfieImage: async (p, r, o) => { got = { p, r, o }; return { blob: "B" }; } };
+  env.GROUP_SHOT_MAX = 10;
   const f = new Function(...Object.keys(env), cut(app, "const cameraDrawArt = async", "\n  };\n") + "return cameraDrawArt;")(...Object.values(env));
   assert.equal(await f(by, ids, scene, style), "B"); return got;
 };

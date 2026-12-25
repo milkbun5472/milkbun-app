@@ -9,7 +9,7 @@
   const S = v => String(v == null ? "" : v);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const say = m => { if (g.__toast) g.__toast(m); };
-  const LOG = "x_makerLog", LOG_MAX = 40, LOG_DAYS = 3, REC_MAX = 60, YK = id => "x_mkDaily_" + id;
+  const LOG = "x_makerLog", LOG_MAX = 40, LOG_DAYS = 3, REC_MAX = 300, YK = id => "x_mkDaily_" + id;
 
   // ───────── 近况 ─────────
   const oneLine = (s, n) => S(s).replace(/\s+/g, " ").trim().slice(0, n);
@@ -22,6 +22,8 @@
     if (had) l = l.filter(x => x !== had);
     saveJSON(LOG, l.concat([{ a: app.id, n: app.name, t: open ? "" : t, to, ts: now, ...(open ? { open: ((had && had.open) || 0) + 1 } : {}) }]).slice(-LOG_MAX)); return true;
   }
+  // 改名单：去掉的人，以前记给TA的那几笔也一起收掉；一个都不剩就整份收
+  const keepLog = (id, ids) => { const l = logs(); if (l.some(x => x.a === id)) saveJSON(LOG, l.map(x => x.a === id ? Object.assign({}, x, { to: (x.to || []).filter(y => ids.indexOf(y) >= 0) }) : x).filter(x => x.a !== id || x.to.length)); };
   const dropLog = id => { const l = logs(); if (l.some(x => x.a === id)) saveJSON(LOG, l.filter(x => x.a !== id)); };
 
   // ───────── 每天备一份 ─────────
@@ -82,5 +84,5 @@
       h(Small, { c, top: 14 }, note || (st === "done" ? "TA 听到的是上面这些字，听错了直接改。声音只交给这个 app 留着放。" : "录完能听、能改字，点了「就用这段」才交给这个 app。")));
   }
 
-  g.MakerMore = { addLog, dropLog, logs, dailyOf, cleanDaily, YK, PostPage, RecordPage, REC_MAX };
+  g.MakerMore = { addLog, dropLog, keepLog, logs, dailyOf, cleanDaily, YK, PostPage, RecordPage, REC_MAX };
 })(typeof window !== "undefined" ? window : globalThis);

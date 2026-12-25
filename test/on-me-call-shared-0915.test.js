@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {app,engine,cut,fixture,wire,evaluate} = require('./_group-background-fixture.cjs');
-const read = cut(app,'  const onMeFor =','  const ctxFor =');
+const read = cut(app,'  const onMeFor =','\n');
 const format = cut(engine,'function onMeLine(','function buildBundle(');
 test('随身物共用读取真实 onMe 标记和写入端额度，库存变化立即生效',()=>{
   // toggleOnMe 的 patchInv(id,{onMe:!it.onMe}) 写入布尔标记，物品本身保留 id/name。
