@@ -79,3 +79,8 @@ test("按标签分区能只看一个标签", () => {
   assert.match(CODE, /"data-wk": "memtagpick"/);
   assert.match(CODE, /wallBy === "tag" && tagPick \? list\.filter/);
 });
+
+test("便签墙能按情绪浓度排", () => {
+  assert.match(CODE, /\["emo", "按情绪浓度"\]/);
+  assert.match(CODE, /wallBy === "emo" \? byEmo\(list\)\.slice\(0, memShown\)/);
+});
