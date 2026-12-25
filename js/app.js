@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.822";
+const APP_VERSION = "v91.823";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -38056,6 +38056,37 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!musicReady) { toast("先在一起听里选择音乐源"); return; }
     playSong({ id: "sg_card_" + sg.neteaseId, source: "netease", neteaseId: String(sg.neteaseId), title: sg.title || "一首歌", artist: sg.artist || "", cover: sg.cover || null, gdPicId: sg.gdPicId || undefined, gdLyricId: sg.gdLyricId || undefined });
   };
+  // 造物集的 app 点一张歌单来放（她 2026-12-25「还有添加网易云歌单」）：一起听里建的、她网易云账号里的、贴链接进来的都行。
+  //   还是在这边的播放器里放、走「播放全部」同一条路，app 只拿得到名字和首数
+  window.__listenLists = async () => {
+    const L = listenRef.current || {}, out = (L.playlists || []).filter(x => x && (x.songs || []).length).map(x => ({ id: "l:" + x.id, name: x.name || "一张歌单", count: x.songs.length, from: "listen" }));
+    if ((L.songs || []).length) out.unshift({ id: "l:all", name: "全部", count: L.songs.length, from: "listen" });
+    if (musicProvider === "gd" || !neteaseApi || !neteaseCookie) return out;
+    try { const acc = await musicRequest("/user/account"), uid = acc && acc.profile && acc.profile.userId; if (!uid) return out;
+      const d = await musicRequest("/user/playlist?uid=" + uid + "&limit=100");
+      return out.concat(((d && d.playlist) || []).filter(x => x && x.id && x.trackCount).map(x => ({ id: "c:" + x.id, name: x.name || "一张歌单", count: x.trackCount, from: "netease" }))); } catch (e) { return out; }
+  };
+  window.__listenPlayList = async (ref, shuffle) => {
+    const L = listenRef.current || {}, s = String(ref || "").trim();
+    if (s.indexOf("l:") === 0) {
+      const k = s.slice(2), pl = k === "all" ? { name: "全部", songs: L.songs } : (L.playlists || []).find(x => x.id === k), ss = (pl && pl.songs) || [];
+      if (!ss.length) throw new Error("这张歌单是空的，或者已经删掉了");
+      saveListen(p => ({ ...p, playMode: shuffle ? "shuffle" : "order" }));
+      playSong(ss[shuffle ? Math.floor(Math.random() * ss.length) : 0], ss.map(x => x.id)); return { name: pl.name, count: ss.length };
+    }
+    const m = s.match(/^c:(\d+)$/) || s.match(/playlist[^\s]*?[?&]id=(\d{3,})/i) || s.match(/playlist\/(\d{3,})/i) || s.match(/^(\d{5,})$/);
+    if (!m) throw new Error(/163cn\.tv/i.test(s) ? "这是短链接，里面没有歌单号。用浏览器打开它，把打开以后的长链接贴过来" : "没认出是哪张歌单，要歌单的分享链接");
+    if (musicProvider === "gd") throw new Error("现在用的音乐源拉不了歌单，去一起听的设置里换成网易云");
+    if (!neteaseApi) throw new Error("先在一起听的设置里接好网易云");
+    let d = null, name = ""; try { d = await musicRequest("/playlist/track/all?id=" + m[1] + "&limit=500"); } catch (e) { throw new Error("歌单没拉下来：" + (e && e.message || e)); }
+    let rows = ((d && d.songs) || []).map(x => { const i = neteaseTrackInfo(x, { preferShort: true }); return { ...i, cover: i.cover || null }; }).filter(x => x && x.id);
+    if (!rows.length) throw new Error("这张歌单是空的，或者是别人设成私密的");
+    try { const q = await musicRequest("/playlist/detail?id=" + m[1]); name = (q && q.playlist && q.playlist.name) || ""; } catch (e) {}
+    if (shuffle) { const i = Math.floor(Math.random() * rows.length); rows = rows.slice(i).concat(rows.slice(0, i)); }
+    playNeteaseList(rows); if (shuffle) saveListen(p => ({ ...p, playMode: "shuffle" }));
+    return { name: name || "网易云歌单", count: rows.length };
+  };
+  window.__listenPause = () => { const el = audioElRef.current; if (el && !el.paused && playerSongIdRef.current !== KEEPALIVE_ID) { el.pause(); setPlayer(p => ({ ...p, playing: false })); return true; } return false; };
   const shareSquare = (post, c, roomId) => {
     if (!post || !c) return;
     const snap = LQ().shareSnap(post);
