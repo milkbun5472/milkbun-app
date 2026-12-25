@@ -105,3 +105,8 @@ test("七夕海报：斜铺的银河、两岸两颗亮星、飞过的喜鹊；�
   assert.ok(seg.includes('key: "band"') && seg.includes('star("s1"') && seg.includes('bird("m1"'));
   assert.ok(!L.find(e => e.id === "qixi27").rolls.includes("节前在准备"));
 });
+test("赛车海报：速度线、方格旗、起跑灯、终点格子线", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "racing" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "checker"') && seg.includes('key: "flag"') && seg.includes('key: "lights"') && seg.includes('"sp" + i'));
+});
