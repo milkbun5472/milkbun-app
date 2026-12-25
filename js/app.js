@@ -7553,6 +7553,42 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return sc;
   };
   try { window.__composeScore = composeScore; } catch (e) {}
+  // 唱出来（她 2026-12-26「再接一个 minimax」→ 做吧）：歌词＋曲风交给 MiniMax 官方写歌接口，出一首有人唱的；
+  //   不另开设置：语音、视频、图像那几处填过的 MiniMax 密钥谁有用谁；音频进 aud 库，存的只是那把钥匙
+  const mmMusicCred = () => {
+    const ok = (k, b, g) => k ? { key: k, base: (typeof cleanBaseUrl === "function" ? cleanBaseUrl(b) : b) || "https://api.minimax.io", groupId: g || "" } : null;
+    try { const a = loadTtsApi(); if (a && (a.provider || "minimax") === "minimax" && a.apiKey) return ok(a.apiKey, a.baseUrl, a.groupId); } catch (e) {}
+    try { const v = loadJSON("x_videoApi", null); if (v && v.apiKey && (!v.vendor || v.vendor === "minimax")) return ok(v.apiKey, String(v.baseUrl || "").replace(/\/v[12](?:\/.*)?$/i, ""), ""); } catch (e) {}
+    try { const ps = (loadImgApiProfiles().profiles || []).find(q => q && q.apiKey && (q.apiFormat === "minimax" || /minimax/i.test(String(q.baseUrl || "")))); if (ps) return ok(ps.apiKey, String(ps.baseUrl || "").replace(/\/v1(?:\/.*)?$/i, ""), ""); } catch (e) {}
+    return null;
+  };
+  const singSong = async o => {
+    const cr = mmMusicCred(); if (!cr) throw new Error("要先填一个 MiniMax 密钥（设置里语音、视频或图像任一处都行）");
+    const lyrics = String((o && o.lyrics) || "").trim().slice(0, 3000); if (!lyrics) throw new Error("唱出来要有歌词");
+    const prompt = String((o && o.style) || "").trim().slice(0, 300) || "抒情流行";
+    let lastErr = null;
+    for (const model of ["music-2.0", "music-1.5"]) {
+      const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 300000);
+      let raw = "";
+      try {
+        const r = await fetch(cr.base + "/v1/music_generation" + (cr.groupId ? "?GroupId=" + encodeURIComponent(cr.groupId) : ""), { method: "POST", signal: ctrl.signal,
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr.key },
+          body: JSON.stringify({ model, prompt, lyrics, output_format: "hex", audio_setting: { sample_rate: 44100, bitrate: 256000, format: "mp3" } }) });
+        raw = await r.text();
+      } catch (e) { throw new Error(e && e.name === "AbortError" ? "等太久了，再试一次" : "连不上 MiniMax：" + ((e && e.message) || e)); } finally { clearTimeout(to); }
+      let d; try { d = JSON.parse(raw); } catch (e) { throw new Error("MiniMax 没返回 JSON：" + raw.slice(0, 100)); }
+      const br = d.base_resp || {};
+      if (br.status_code && br.status_code !== 0) { lastErr = new Error("MiniMax：" + (br.status_msg || br.status_code)); if (/model/i.test(String(br.status_msg || ""))) continue; throw lastErr; }
+      const hex = String((d.data && d.data.audio) || "").replace(/[^0-9a-f]/gi, "");
+      if (!hex) throw new Error("这首没唱出来，再试一次");
+      const arr = new Uint8Array(hex.length >> 1); for (let i = 0; i < arr.length; i++) arr[i] = parseInt(hex.substr(i * 2, 2), 16);
+      const key = "sing:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await idbAudPut(key, new Blob([arr], { type: "audio/mpeg" }));
+      return key;
+    }
+    throw lastErr || new Error("这首没唱出来");
+  };
+  try { window.__singSong = singSong; window.__singReady = () => !!mmMusicCred(); } catch (e) {}
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
   const ylExtra = async (year, cid, kind) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
@@ -7576,6 +7612,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (!it.song) throw new Error("先让他写一首歌");
       const sc = await composeScore(cid, { title: it.song.title, style: it.song.style, lyrics: it.song.lyrics });
       ylPut(year, cid, { score: sc }); return true;
+    }
+    if (kind === "sing") {
+      if (!it.song) throw new Error("先让他写一首歌");
+      ylPut(year, cid, { sung: await singSong(it.song) }); return true;
     }
     if (kind === "song") {
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·一首歌",

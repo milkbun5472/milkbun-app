@@ -18159,7 +18159,10 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       h("div", { style: { fontFamily: fc, fontSize: fz(14), lineHeight: 1.85, whiteSpace: "pre-line", color: ink } }, T(it.song.lyrics)),
       it.score ? h("div", { "data-wk": "yearletterscore", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + line, color: ink } }, h(MusicScorePlayer, { score: it.score, title: "他编的曲" }))
         : h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "score", disabled: !!busy, onClick: () => go("score"), className: "active:opacity-60 disabled:opacity-40",
-          style: { marginTop: 10, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "score" ? "在写谱…" : "让他编个曲")) : null,
+          style: { marginTop: 10, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "score" ? "在写谱…" : "让他编个曲"),
+      it.sung ? h("div", { "data-wk": "yearlettersung", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + line, color: ink } }, lab("他唱给你听"), h(SungAudio, { k: it.sung, title: it.song.title }))
+        : (typeof window.__singReady === "function" && window.__singReady() ? h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "sing", disabled: !!busy, onClick: () => go("sing"), className: "active:opacity-60 disabled:opacity-40",
+          style: { marginTop: 10, marginLeft: 8, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "sing" ? "在唱，要等一两分钟…" : "让他唱出来") : null)) : null,
     typeof YL.missing === "function" && YL.missing(it).length ? h("div", { "data-yl-noshot": "1", style: { textAlign: "center", margin: "14px 22px 0" } },
       h("button", { type: "button", "data-wk": "yearletterfill", disabled: !!busy, onClick: async () => { if (busy) return; setBusy("fill"); setErr(""); try { await YL.fill(yid.year, yid.cid); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } }, className: "active:opacity-60 disabled:opacity-40",
         style: { minHeight: 36, padding: "0 16px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "fill" ? "在补…" : "信封里好像还漏了几样，补上")) : null,
@@ -18172,6 +18175,15 @@ function YearLetterExtras({ yid, pp, fc, who }) {
 // ── 编曲（她 2026-12-26「不做唱出来，就是根据歌词曲风做编曲」→ A：他写谱，app 自己演奏）──────────────
 //   谱的格式：{ bpm, meter, key, chordInst, melodyInst, bass, drums, sections:[{ name, bars, chords:[每小节一个], melody:"E4:1 G4:0.5 R:0.5 …" }] }
 //   合成全在手机里（Web Audio），不接外部接口、不花钱；听起来像八音盒或电子琴，不是真乐队
+// 唱出来的那一首：音频在 aud 库里，按钥匙取出来放；能存到手机
+function SungAudio({ k, title }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => { let u = "", live = true; idbAudGet(k).then(b => { if (live && b) { u = URL.createObjectURL(b); setUrl(u); } }).catch(() => {}); return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [k]);
+  if (!url) return h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", opacity: .6 } }, "这首的音频不在这台手机上了");
+  return h("div", { "data-wk": "sungaudio" },
+    h("audio", { controls: true, src: url, style: { width: "100%" } }),
+    h("a", { href: url, download: (title || "这首歌") + ".mp3", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", opacity: .7, color: "inherit" } }, "存到手机"));
+}
 const SCORE_INST = ["piano", "guitar", "strings", "pad", "musicbox", "flute", "bell"];
 const SCORE_INST_ZH = { piano: "钢琴", guitar: "吉他", strings: "弦乐", pad: "铺底", musicbox: "八音盒", flute: "长笛", bell: "钟琴" };
 const SCORE_NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -18309,6 +18321,7 @@ function ComposeTrySetting() {
   const YL = useYearLetters();
   const list = YL && typeof YL.chatted === "function" ? YL.chatted() : [];
   const [who, setWho] = useState(""), [title, setTitle] = useState(""), [style, setStyle] = useState(""), [lyrics, setLyrics] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [sc, setSc] = useState(null);
+  const [singBusy, setSingBusy] = useState(false), [sung, setSung] = useState("");
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const c = list.find(x => x.id === who);
   const go = async () => { if (!c || busy || typeof window.__composeScore !== "function") return; setBusy(true); setErr(""); setSc(null);
@@ -18328,7 +18341,13 @@ function ComposeTrySetting() {
     h("button", { type: "button", "data-wk": "composego", onClick: go, disabled: !c || busy || !(style.trim() || lyrics.trim()), className: "active:opacity-70 disabled:opacity-40",
       style: { marginTop: 10, padding: "8px 16px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(13) } }, busy ? (c ? (c.remark || c.name) + " 在写谱…" : "在写…") : c ? "让 " + (c.remark || c.name) + " 编曲" : "先挑一个人"),
     err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, err) : null,
-    sc ? h("div", { style: { marginTop: 12, color: t.ink } }, h(MusicScorePlayer, { score: sc, title: title || "无题" })) : null);
+    sc ? h("div", { style: { marginTop: 12, color: t.ink } }, h(MusicScorePlayer, { score: sc, title: title || "无题" })) : null,
+    h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, lineHeight: 1.5 } }, "唱出来：把上面的歌词和曲风交给 MiniMax，出一首有人唱的。要先在设置里填过 MiniMax 密钥（语音、视频、图像任一处），按 MiniMax 那边计费，一首要等一两分钟。"),
+      h("button", { type: "button", "data-wk": "singgo", disabled: singBusy || !lyrics.trim(), onClick: async () => { setSingBusy(true); setErr(""); setSung("");
+          try { setSung(await window.__singSong({ style, lyrics })); } catch (e) { setErr(String((e && e.message) || e).slice(0, 100)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
+        style: { marginTop: 8, padding: "8px 16px", borderRadius: 10, border: "1px solid " + t.ink, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }, singBusy ? "在唱，要等一两分钟…" : "唱出来"),
+      sung ? h("div", { style: { marginTop: 10, color: t.ink } }, h(SungAudio, { k: sung, title: title || "试听" })) : null));
 }
 // 情侣空间「我们的情书」里那一排：这个人写过的每年那封，读年末的信那一份（不另存）；开空间之前写的也在
 function YearLetterShelf({ c }) {

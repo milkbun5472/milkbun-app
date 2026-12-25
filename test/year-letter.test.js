@@ -131,3 +131,11 @@ test("编曲：composeScore 出谱、本机合成、年末的信和设置里的�
   const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
   assert.ok(ui.includes("h(ComposeTrySetting") || ui.includes("ComposeTrySetting"));
 });
+
+test("唱出来：MiniMax 写歌接口、复用已有密钥、年末的信和试听里都有", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("/v1/music_generation") && app.includes("window.__singSong") && app.includes('kind === "sing"'));
+  assert.ok(app.includes("loadTtsApi()") && app.includes('"x_videoApi"'));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function SungAudio") && cp.includes('"data-wk": "singgo"') && cp.includes('"data-part": "sing"'));
+});
