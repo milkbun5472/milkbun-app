@@ -323,3 +323,8 @@ test("被折成两行的结尾标签（</scrip 换行 t>）放进小窗前接回
   assert.strictEqual(f("<p>a\nb</p>"), "<p>a\nb</p>");
   assert.ok(cp.includes("const html = htmlTagMend(rawHtml);"));
 });
+
+test("年度小报底下能「重做一张」，只重做小报不重写信", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('"data-wk": "yearletterreportredo"') && cp.includes('onClick: () => { setRepErr(""); go("report"); }'));
+});
