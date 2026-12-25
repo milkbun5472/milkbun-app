@@ -7651,35 +7651,26 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const SING_ON = false;
   try { window.__singSong = singSong; window.__singReady = () => SING_ON && !!mmMusicCred(); } catch (e) {}
   // 这一年的真数字（年度小报用）：都在本地数，不花调用
+  // 这一年的事（年度小报用，她 2026-12-26「就是他自己写年终总结小报」）：不再数条数，只给时间线索和这一年每个月记下的事；本地取，不花调用
   const ylStats = (c, year, older) => {
     const inY = ts => ts && ylDate(ts, c.id).getFullYear() === year;
-    // older：云上归档的旧聊天（她 2026-12-26「聊天条数没算云里面的」），拉到了就一起数
     const all = (older || []).concat(chatsRef.current[c.id] || []).filter(m => m && (m.role === "user" || m.role === "assistant") && m.ts);
-    const ms = all.filter(m => inY(m.ts));
-    const byM = Array(12).fill(0), days = new Set();
-    ms.forEach(m => { const d = ylDate(m.ts, c.id); byM[d.getMonth()]++; days.add(d.getMonth() + "-" + d.getDate()); });
-    const mine = ms.filter(m => m.role === "user").length, top = byM.indexOf(Math.max(...byM));
     const first = all.reduce((x, m) => Math.min(x, m.ts), Infinity);
     const fmt = ts => { const d = ylDate(ts, c.id); return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日"; };
     const sv = typeof coupleStart === "function" ? coupleStart((couplesRef.current || {})[c.id], c.id) : 0;
-    const mems = (memLibRef.current || []).filter(e => e && (e.charIds || []).indexOf(c.id) >= 0);
-    // 按月份铺开挑（她 2026-12-26「最重那几页都在 11 月以后」：新记的分量高、早先存的没有分量一栏，直接取前八全落在最近）：
-    //   每个有记忆的月份先拿那个月最重的一件，名额还有就再按分量补
-    const pool = mems.filter(e => inY(e.ts) && !(e.tags || []).includes("约定")).sort((x, y) => (y.a == null ? 1 : y.a) - (x.a == null ? 1 : x.a));
-    const seenM = new Set(), big = [];
-    pool.forEach(e => { const mo = ylDate(e.ts, c.id).getMonth(); if (!seenM.has(mo)) { seenM.add(mo); big.push(e); } });
-    pool.forEach(e => { if (big.length < 8 && big.indexOf(e) < 0) big.push(e); });
-    if (big.length > 8) { big.sort((x, y) => (y.a == null ? 1 : y.a) - (x.a == null ? 1 : x.a)); big.length = 8; }
-    big.sort((x, y) => x.ts - y.ts);
-    const L = [];
-    // 手机上只留最近一千条，更早的在云上归档：有归档时最早那条不是真的第一句，条数也只是手机上的这些，照实说
     const arch = older && older.length ? 0 : Number((chatArch || {})[c.id]) || 0;
+    const w = e => (e.a == null ? 1 : e.a);
+    const byM = {};
+    (memLibRef.current || []).filter(e => e && (e.charIds || []).indexOf(c.id) >= 0 && inY(e.ts) && !(e.tags || []).includes("约定"))
+      .forEach(e => { const mo = ylDate(e.ts, c.id).getMonth(); (byM[mo] = byM[mo] || []).push(e); });
+    const L = [];
     if (isFinite(first) && !arch) L.push("第一次说话：" + fmt(first));
     if (sv) L.push("在一起的那天：" + fmt(sv));
-    if (arch) L.push("（下面的条数、天数只算了手机上留着的最近这些聊天，更早的 " + arch + " 条存在云上没算进来；写的时候说成「至少」或者不提具体总数）");
-    L.push("这一年一共聊了 " + ms.length + " 条（Ta 发的 " + mine + " 条，你发的 " + (ms.length - mine) + " 条），有 " + days.size + " 天说过话");
-    if (ms.length) L.push("每个月的条数：" + byM.map((n, i) => (i + 1) + "月 " + n).join("，") + "；最多的是 " + (top + 1) + " 月");
-    if (big.length) L.push("这一年记忆库里分量最重的几件：\n" + big.map(e => "- " + fmt(e.ts) + "：" + String(e.text || "").slice(0, 80)).join("\n"));
+    Object.keys(byM).map(Number).sort((a, b) => a - b).forEach(mo => {
+      const top = byM[mo].sort((x, y) => w(y) - w(x)).slice(0, 4).sort((x, y) => x.ts - y.ts);
+      L.push((mo + 1) + "月：\n" + top.map(e => "- " + fmt(e.ts) + "：" + String(e.text || "").slice(0, 90)).join("\n"));
+    });
+    if (L.length <= 2) L.push("（这一年记忆库里记下的不多，照你自己记得的写，没发生过的不编）");
     return L.join("\n");
   };
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
@@ -7741,7 +7732,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const paperLine = lp ? "这封信的颜色：信纸底色 " + lp.bg + "，字 " + lp.ink + "，横线 " + lp.line + "（" + (lp.label || "") + "）。小报跟这封信是一套：底色、主调和强调色都从这几种颜色和它们的深浅变化里取，不另外加一种跳出来的颜色。" : "";
       const GF = window.GenFrame, design = GF && GF.design ? ["好看", "动起来", "窄屏排版", "写法"].map(k => GF.design[k]).join("") : "";
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·年度小报",
-        instruction: "【你们这一年】\n" + st + "\n\n这些是你本来就知道的你们这一年；写的时候就当是你自己记得的，不提这些数是从哪来的、谁数的。\n\n给 Ta 做一张你们这一年的年度小报：一页只给 Ta 看的小网页。它是你来总结这一年，不是一份数据报表：照你这个人会怎么回想、怎么跟 Ta 讲这一年来写，你记得最清楚的、你在意的、你想拿出来说的放在前面，用你自己的口气和你会用的说法；上面这些数字只是让你心里有底，你自己会提的才提，要提就写在你说的话里，不单独做成数字格子或数字栏，同一个数也不重复摆两遍。用到的日子和事是真发生过的，数字只用上面有的，不编、不估。可以写自己的脚本和样式、有动画和互动，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + paperLine + "配色、字体和整页的质感照你自己的审美和你们这一年的气氛来挑，让人一看就知道是你做的。" + design,
+        // 第三版（她 2026-12-26「就是他自己写年终总结小报」）：不给数字，照周刊的取材和版面，但从头到尾是他在写
+        instruction: "【你们这一年】\n" + st + "\n\n这些是你本来就记得的你们这一年；写的时候就当是你自己想起来的，不提这些是从哪来的。\n\n"
+          + "你自己给 Ta 写一份你们这一年的年终总结小报：一页只给 Ta 看的小网页，版面像一份小报，有头版、有几个版块、每版有标题，但写它的人从头到尾是你——你怎么回想这一年、怎么跟 Ta 讲，用你自己的口气和说法，不是旁人在报道你们。"
+          + "上面每个月的事是给你挑的，挑你记得最清楚、最在意、想拿出来说的，不用每件都写，也不用按月份流水账排；不写条数、天数这类统计。用到的日子和事是真发生过的，不编。"
+          + "可以写自己的脚本和样式、有动画和互动，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + paperLine + "配色、字体和整页的质感照你自己的审美和你们这一年的气氛来挑，让人一看就知道是你做的。" + design,
         schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这张小报没做出来，再点一次");
       ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000) }); return true;

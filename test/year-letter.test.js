@@ -283,21 +283,7 @@ test("给我造个 app：他先想造什么，走造物集写法写出来挂进�
   assert.ok(mk.includes("g.Maker = { patchApp,"));
 });
 
-test("年度小报接回来：给本地数的真数字不给信，数字只用给的，走造物集好看写法", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const i = app.indexOf('if (kind === "report")'); const seg = app.slice(i, app.indexOf('if (kind === "zine" || kind === "app")', i));
-  assert.ok(i > 0 && seg.includes("ylStats(c, year === \"try\"") && !seg.includes("gist") && seg.includes("数字只用上面有的") && seg.includes("不是一份数据报表") && seg.includes("GF.design"));
-  assert.ok(app.includes("const ylStats = (c, year, older) =>"));
-  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes('["report", "做一张年度小报", it.report]') && cp.includes("h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr, fileName: \"年度小报\" })"));
-});
 
-test("年度小报：试写那封按它写的那一年数；不提秋秋机；手机上只有一部分时照实说", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const i = app.indexOf('if (kind === "report")'); const seg = app.slice(i, app.indexOf('if (kind === "zine" || kind === "app")', i));
-  assert.ok(seg.includes('year === "try" ? (it.yr') && !/instruction:[^\n]*秋秋机/.test(seg) && seg.includes("不提这些数是从哪来的"));
-  assert.ok(app.includes("更早的 \" + arch + \" 条存在云上没算进来"));
-});
 
 test("信上那个 app 的「打开」：看造物集单子认在不在，没载就先载，不把没载当删了", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
@@ -343,13 +329,15 @@ test("年度小报：云上归档的旧聊天拉来一起数；不再给它说�
   assert.ok(!seg.includes("约定\") && e.open"));
 });
 
-test("年度小报：给信的色号、颜色从信上取；记忆按月份铺开挑", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.ok(app.includes("letterPaper(it.paper || \"cream\")") && app.includes("不另外加一种跳出来的颜色"));
-  assert.ok(app.includes("if (!seenM.has(mo)) { seenM.add(mo); big.push(e); }"));
-});
 
-test("年度小报：数字写在他说的话里，不单独做成数字格子", () => {
+
+test("年度小报（他自己写的年终总结）：不给数字，给每个月的事；他的口气、小报版面；试写按真年份；颜色从信纸取；不提秋秋机", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.ok(app.includes("要提就写在你说的话里，不单独做成数字格子或数字栏"));
+  const i = app.indexOf('if (kind === "report")'); const seg = app.slice(i, app.indexOf('if (kind === "zine" || kind === "app")', i));
+  assert.ok(seg.includes('year === "try" ? (it.yr') && !seg.includes("gist") && !/instruction:[^\n]*秋秋机/.test(seg));
+  assert.ok(seg.includes("写它的人从头到尾是你") && seg.includes("不写条数、天数这类统计") && seg.includes("letterPaper(it.paper || \"cream\")") && seg.includes("GF.design"));
+  const j = app.indexOf("const ylStats = (c, year, older) =>"); const st = app.slice(j, app.indexOf("\n  };", j));
+  assert.ok(!st.includes("一共聊了") && st.includes(".slice(0, 4)") && st.includes("月：\\n"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('["report", "做一张年度小报", it.report]'));
 });
