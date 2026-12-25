@@ -16104,6 +16104,11 @@ function HtmlCard({ html, onAct, maxH }) {
 //   只挂在 TransText 那一处（单聊、群聊、小房间都走它）；心声卡那种整张卡就是网页的不挂，免得把样子弄坏
 function HtmlCardBox({ html, bare }) {
   const t = useTheme();
+  // bare（年末的信里那个小东西）走造物集同一个小窗（GenFrame.appDoc）：断网、localStorage 垫好、alert 不卡死——
+  //   她 2026-12-26「点不了」：原来直接塞进 iframe，脚本一碰 localStorage 就报错，整页的点击都没绑上
+  const GF = typeof window !== "undefined" ? window.GenFrame : null;
+  const bareDoc = bare ? (GF && GF.appDoc ? GF.appDoc(String(html), { theme: {} }, 2) : String(html)) : "";
+  const bareSandbox = GF && GF.APP_SANDBOX ? GF.APP_SANDBOX : "allow-scripts";
   const [tab, setTab] = useState("view");
   const [full, setFull] = useState(false), [fullCode, setFullCode] = useState(false);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
@@ -16114,13 +16119,13 @@ function HtmlCardBox({ html, bare }) {
     bare ? { paddingTop: "calc(env(safe-area-inset-top, 0px) + 54px)", background: "#f3eee4", boxSizing: "border-box" } : {}) },
     // bare（年末的信里那页小报）：卡上不挂工具条，代码收在全屏这一页左上角
     bare && fullCode ? h("pre", { "data-wk": "htmlcardcode", style: { flex: "1 1 auto", margin: 0, overflow: "auto", padding: "14px 14px 20px", background: "#22252a", color: "#e6e6e6", fontSize: fs(11), lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-all", userSelect: "text", WebkitUserSelect: "text" } }, String(html))
-      : h("iframe", { srcDoc: String(html), sandbox: "allow-scripts", referrerPolicy: "no-referrer", style: { flex: "1 1 auto", width: "100%", border: "none", colorScheme: "light" } }),
+      : h("iframe", { srcDoc: bare ? bareDoc : String(html), sandbox: bare ? bareSandbox : "allow-scripts", referrerPolicy: "no-referrer", style: { flex: "1 1 auto", width: "100%", border: "none", colorScheme: "light" } }),
     bare ? h("button", { type: "button", "data-wk": "htmlcardfullcode", onClick: () => setFullCode(v => !v),
       style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", left: 12, height: 34, padding: "0 12px", borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(12) } }, fullCode ? "看网页" : "看代码") : null,
     h("button", { type: "button", "data-wk": "htmlcardfullclose", onClick: () => setFull(false), "aria-label": "退出全屏",
       style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", right: 12, width: 34, height: 34, borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(16), lineHeight: "34px" } }, "\u2715")), document.body) : null;
   if (bare) return h("div", { "data-wk": "htmlcardbox", "data-part": "bare", style: { width: "100%", minWidth: 0 } },
-    h(HtmlCard, { html }),
+    h("iframe", { "data-wk": "htmlcardbareframe", srcDoc: bareDoc, sandbox: bareSandbox, referrerPolicy: "no-referrer", title: "小东西", style: { display: "block", width: "100%", height: 460, border: "none", background: "#fff", colorScheme: "light" } }),
     h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "full", onClick: () => setFull(true), className: "active:opacity-60",
       style: { display: "block", margin: "6px 0 0 auto", padding: 0, border: "none", background: "none", color: "inherit", opacity: .6, fontSize: fs(11.5), textDecoration: "underline" } }, "全屏看"),
     fullPage);

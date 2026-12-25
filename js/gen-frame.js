@@ -105,5 +105,12 @@
     return "<!doctype html><meta charset=\"utf-8\">" + CSP_TAG + "<style>html,body{margin:0;height:100%;overflow:hidden}iframe{display:block;width:100%;height:100%;border:0}</style><iframe sandbox=\"" + APP_SANDBOX + "\" srcdoc=\""
       + body.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + "\"></iframe>";
   }
-  g.GenFrame = { bridge, pickHtml, withBridge, safeInsets, withSafe, uiRules, appDoc, APP_CSP, APP_SANDBOX };
+  // 好看、动起来、窄屏排版、写法：写给模型「做一页好看能用的网页」的几段，造物集和年末的信里那个小东西共用（她 2026-12-26「不像我们模拟器和造物集可以做出更厉害的东西」）
+  const design = {
+    "好看": "\n【好看】先想清楚它在现实里是一样什么东西，整个页面就长成那样东西：底、材质、形状、按钮、字的摆法都从它身上来，用户一打开就认得出。不做成白底上摞圆角卡片、一排药丸按钮、紫蓝渐变那种到处都一样的页面。一屏里有一个主角，它最大、最显眼，别的让着它；字号拉开至少三档，正文 14px 以上；颜色定一个主调、一个跳出来的强调色，不用一堆颜色。深浅、阴影、纹理用 CSS 渐变和 SVG 画出来。中文字体可以用系统自带的：\"Songti SC\" 宋体、\"Kaiti SC\" 楷体、\"PingFang SC\" 黑体，数字可以用等宽体。",
+    "动起来": "\n【动起来】做了一件事，东西要有相应的动作：放下、翻开、滑出来、盖上去，用 CSS 动画，半秒上下；等模型写的时候画面里有东西在动，让人知道它在干活，不是只把按钮变灰。空着的时候也好看，不留一大片白。",
+    "窄屏排版": "\n【窄屏排版】先按 360px 宽排一遍。标题自己占一行；标签、价钱、状态、时间放到标题下面一行，不跟标题挤在同一行。标签、价钱、按钮上的字不折行（white-space: nowrap），名字、介绍、用户填的和模型写的字长短说不准，一律让它能折行；一行放不下就把字写短，或者让整个标签换到下一行（flex-wrap: wrap）；并排的按钮放不下就上下排。分列的格子写 minmax(0, 1fr)，不写光秃秃的 1fr；横排里会变长的那一块写 min-width: 0。不把字缩到 12px 以下来硬塞。底下固定的栏给内容留出它的高度，不盖住最后一行。",
+    "写法": "\n【写法】点击用 addEventListener 绑，不写 onclick=\"\"；用户写的、模型写的字放进页面用 textContent，不拼进 innerHTML；按钮高度不小于 44px，输入框字号不小于 16px；没有内容时说一句能做什么；不用 alert、confirm、prompt；最外层的变量不叫 top、location、window、document，浏览器占着。"
+  };
+  g.GenFrame = { bridge, pickHtml, withBridge, safeInsets, withSafe, uiRules, appDoc, APP_CSP, APP_SANDBOX, design };
 })(typeof window !== "undefined" ? window : globalThis);

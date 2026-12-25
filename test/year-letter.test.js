@@ -266,3 +266,14 @@ test("新年合照不一定冲着镜头：互动照两个人平时的样子来",
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("认真拍不等于两个人摆好姿势看镜头") && app.includes("不一定看镜头："));
 });
+
+test("小东西走造物集同一个小窗、同一套好看的写法：点得动、localStorage 不报错", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("GF.appDoc(String(html), { theme: {} }, 2)") && cp.includes('"data-wk": "htmlcardbareframe"'));
+  const gf = fs.readFileSync(path.join(__dirname, "..", "js", "gen-frame.js"), "utf8");
+  assert.ok(gf.includes("const design = {") && gf.includes('"好看": "\\n【好看】'));
+  const mk = fs.readFileSync(path.join(__dirname, "..", "js", "maker.js"), "utf8");
+  assert.ok(mk.includes('g.GenFrame.design["好看"]') && !mk.includes('+ "\\n【好看】'));
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('["好看", "动起来", "窄屏排版", "写法"].map(k => window.GenFrame.design[k])'));
+});
