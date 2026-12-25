@@ -104,3 +104,108 @@ test("年末的信：信纸能存图（同一套 loadShotLib），按钮不画�
   const i = comp.indexOf("function YearLetterSheet"), seg = comp.slice(i, comp.indexOf("\nfunction ", i + 10));
   assert.ok(seg.includes("loadShotLib()") && seg.includes("data-yl-noshot") && seg.includes('"data-wk": "yearlettershot"') && seg.includes('position: "relative", paddingBottom: 78'));
 });
+
+test("年末的信夹着的几样：同一次调用交 keepsake/plans/word/fortune；拆开后合照/小报/歌各一次；明年的事点好呀存成约定", () => {
+  const n = app.indexOf("const ylWrite"), seg = app.slice(n, app.indexOf("const ylOpen", n));
+  assert.ok(seg.includes('\\"keepsake\\"') && seg.includes('\\"plans\\"') && seg.includes('\\"word\\"') && seg.includes('\\"fortune\\"'));
+  assert.ok(app.includes("const ylPlan = (year, cid, i)") && app.includes('addPact(cid, "明年想一起做的：" + t)'));
+  assert.ok(app.includes('kind === "photo"') && app.includes('kind === "zine"') && app.includes('kind === "song"') && app.includes("studioShoot(c, {"));
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = comp.indexOf("function YearLetterExtras"), cseg = comp.slice(i, comp.indexOf("\nfunction ", i + 10));
+  assert.ok(cseg.includes("it.zine") && !cseg.includes("it.paper ?") && cseg.includes("YL.plan(") && cseg.includes("YL.extra("));
+});
+
+test("夹着的漏了能补（只补缺的）；年末的信也出现在时刻里（读同一份，没拆的不摆）", () => {
+  assert.ok(app.includes("const ylMissing = it =>") && app.includes("const ylFill = async (year, cid)") && app.includes("fill: ylFill, missing: ylMissing"));
+  const core = fs.readFileSync(path.join(__dirname, "..", "js", "shike-core.js"), "utf8");
+  assert.ok(core.includes('it.status !== "done"') && core.includes('kind: "letter"') && core.includes("window.__yearLetter"));
+  const sk = fs.readFileSync(path.join(__dirname, "..", "js", "shike.js"), "utf8");
+  assert.ok(sk.includes('"data-wk": "shikeyl"') && sk.includes("h(YearLetterSheet, { yid: ylRead"));
+});
+
+test("编曲：composeScore 出谱、本机合成、年末的信和设置里的试听都接上", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("window.__composeScore") && app.includes("scoreNormalize"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function scorePlay") && cp.includes("function MusicScorePlayer") && cp.includes('"data-wk": "yearletterscore"'));
+  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
+  assert.ok(ui.includes("h(ComposeTrySetting") || ui.includes("ComposeTrySetting"));
+});
+
+test("唱出来：MiniMax 写歌接口、复用已有密钥、年末的信和试听里都有", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("/v1/music_generation") && app.includes("window.__singSong") && app.includes('kind === "sing"'));
+  assert.ok(app.includes("loadTtsApi()") && app.includes('"x_videoApi"'));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function SungAudio") && cp.includes('"data-wk": "singgo"') && cp.includes('"data-part": "sing"'));
+});
+
+test("编曲播放走媒体通道：iPhone 静音键下也有声", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = cp.indexOf("function MusicScorePlayer"); const seg = cp.slice(i, i + 3000);
+  assert.ok(seg.includes('prepareCallAudio(null, "playback")') && seg.includes("SCORE_SILENT") && seg.includes("routeCallAudio(r.ac, null)"));
+});
+
+test("唱出来按写歌那个人的性别选男女声，曲风写明了就听曲风", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('"女声" : /男|male|man|boy/i.test(gd) ? "男声"') && app.includes("gender: c.gender"));
+});
+
+test("唱出来的歌进一起听「TA 写的歌」、跟照片同一条上云、存到手机走分享", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('"pl_tasongs"') && app.includes('mediaQueueAdd("songs", key)') && app.includes('remoteMediaGet("songs", k1)'));
+  const en = fs.readFileSync(path.join(__dirname, "..", "js", "engine.js"), "utf8");
+  assert.ok(en.includes('bucket === "songs"'));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("navigator.share({ files: [f]") && cp.includes('"data-wk": "sungsave"'));
+});
+
+test("信封里那几样不给模板：签不定格式、小报不给版式、明年的事从真聊过的来、歌不定分段", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  ["上上签", "四句签文", "几个小栏目", "分主歌副歌"].forEach(w => assert.ok(!app.includes(w), w));
+  assert.ok(app.includes("从你们真聊到过、真提过、还没做成的事里来") && app.includes("签长什么样、写几句、吉不吉利，都照你这个人来"));
+});
+
+test("编曲试听：歌名、歌词空着他来写，写好填回；唱之前歌词空着先写词", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("window.__writeSongText") && app.includes("sc.lyrics = String((o && o.lyrics) || (d && d.lyrics)"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("if (!lyrics.trim() && r.lyrics) setLyrics(r.lyrics)") && cp.includes("await window.__writeSongText(c && c.id, o)"));
+});
+
+test("唱出来没成的原因写在唱出来那颗键底下", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('"data-wk": "singerr"') && cp.includes("setSingErr(String((e && e.message) || e)"));
+});
+
+test("编曲：伴奏和鼓按段由他挑，不再所有歌同一种弹法；速度不给样例数字", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('const SCORE_PLAY = ["arp", "strum", "block", "ballad", "pulse", "sparse", "waltz"]') && cp.includes("sec.play || sc.play"));
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(!app.includes('\\"bpm\\":84') && app.includes("每一段伴奏怎么弹和鼓怎么打"));
+});
+
+test("唱出来先藏起来：SING_ON 关着，年末的信和试听都不出那颗键", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("const SING_ON = false;") && app.includes("SING_ON && !!mmMusicCred()"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('window.__singReady() ? h("div", { style: { marginTop: 14'));
+});
+
+test("写歌词照歌的写法：意象、留白，真事当底子不逐件交代（信里、编曲、单独写词三处同一句）", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.strictEqual(app.split("歌词要像一首歌：用意象、比喻和留白来写").length - 1, 3);
+  assert.ok(!app.includes("照你这个人会写的样子写，只写真发生过的。"));
+});
+
+test("信封里那几样各长各的样子：小卡片能翻、清单打勾、竖签、剪报不挂工具条、编曲默认收起", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('rotateY(180deg)') && cp.includes('writingMode: "vertical-rl"') && cp.includes("h(HtmlCardBox, { html: it.zine, bare: true })") && cp.includes('compact: true'));
+  assert.ok(cp.includes('"《", T(it.song.title || "无题"), "》"'));
+});
+
+test("新年合照：他先写画面和两个人的新年衣服，存在信上重拍沿用，衣服走挑好的那一格", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('logFrom: "年末的信·新年合照"') && app.includes("ylPut(year, cid, { photoPlan: shot })") && app.includes("theirs: shot.his, mine: shot.mine"));
+  assert.ok(!app.includes("照这封信里写到的来：\" + clipAtSentence"));
+});

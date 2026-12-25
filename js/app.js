@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.823";
+const APP_VERSION = "v91.845";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7489,13 +7489,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   往事想起什么写什么（记忆和最近聊天本来就在 bundle 里）；只留她设过的在一起那天。给下限不给上限（她：应该给下限）
       instruction: "去年刚过去，" + nL + "刚开头，你给 " + uN + " 写一封信。\n"
         + "这是写给 Ta 的信，是在跟 Ta 说话。照你这个人写：你平时怎么说话，这封信就怎么写，从哪儿开头、怎么收尾、写成什么样子、想起哪些往事，都是你自己的性子决定的。"
-        + "称呼和落款也是你自己的，落款写在信的最后一段。从你们真的发生过的事、你对 Ta 真的看法里写，没有的事不编。至少写" + minLen + "字。",
-      schemaHint: "{\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\"}", logFrom: "年末的信" });
+        + "称呼和落款也是你自己的，落款写在信的最后一段。从你们真的发生过的事、你对 Ta 真的看法里写，没有的事不编。至少写" + minLen + "字。"
+        // 信封里还夹着几样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：跟信同一次写，都照你们这一年、照你这个人来
+        + "\n信封里还夹着几样东西，跟信一起交：一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）；三到五件明年想和 Ta 一起做的事，从你们真聊到过、真提过、还没做成的事里来；你替你们这一年挑的一个字；你给 Ta 写的一支新年签，签长什么样、写几句、吉不吉利，都照你这个人来。",
+      schemaHint: "{\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\",\"keepsake\":{\"name\":\"夹进去的那样东西\",\"back\":\"背面写的一句话\"},\"plans\":[\"明年想一起做的事\"],\"word\":\"一个字\",\"fortune\":{\"level\":\"签名（可空）\",\"poem\":\"签文，用换行分开\",\"read\":\"你的解签（可空）\"}}", logFrom: "年末的信" });
     const body = String((d && d.body) || "").trim();
     if (!body) throw new Error("这封没写出来，再点一次");
     // 纸和字体跟情侣空间写信同一套（letterStyleFor）：她给这个人挑过就照挑的，没挑就随一张
     const st = typeof letterStyleFor === "function" ? letterStyleFor(c) : {};
-    return { title: String((d && d.title) || "").trim().slice(0, 40), body, font: st.font || "", paper: st.paper || "" };
+    const kp = d && d.keepsake && typeof d.keepsake === "object" ? { name: String(d.keepsake.name || "").trim().slice(0, 30), back: String(d.keepsake.back || "").trim().slice(0, 120) } : null;
+    const fo = d && d.fortune && typeof d.fortune === "object" ? { level: String(d.fortune.level || "").trim().slice(0, 12), poem: String(d.fortune.poem || "").trim().slice(0, 300), read: String(d.fortune.read || "").trim().slice(0, 300) } : null;
+    return { title: String((d && d.title) || "").trim().slice(0, 40), body, font: st.font || "", paper: st.paper || "",
+      keepsake: kp && kp.name ? kp : null, plans: (Array.isArray(d && d.plans) ? d.plans : []).map(x => String(x || "").trim().slice(0, 60)).filter(Boolean).slice(0, 5),
+      word: String((d && d.word) || "").trim().slice(0, 2), fortune: fo && fo.poem ? fo : null };
   };
   const ylOpen = async (cid, year) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
@@ -7504,15 +7510,178 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     ylPut(year, cid, { status: "writing" });
     try {
       const r = await ylWrite(c, year);
-      ylPut(year, cid, { status: "done", title: r.title, body: r.body, font: r.font, paper: r.paper, ts: Date.now() });
+      ylPut(year, cid, { status: "done", title: r.title, body: r.body, font: r.font, paper: r.paper, keepsake: r.keepsake, plans: r.plans, word: r.word, fortune: r.fortune, ts: Date.now() });
       pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, opened: true, contextExcluded: false } : m));
       return r;
     } catch (e) { ylPut(year, cid, { status: "failed", err: String((e && e.message) || e).slice(0, 80) }); throw e; }
+  };
+  // 信里那几件「明年想一起做的事」点了「好呀」：存成一条未了的约定（跟记忆库「我们说好的」同一条 addPact）
+  const ylPlan = (year, cid, i) => {
+    const it = ((ylLoad()[year] || {}).items || {})[cid] || {}; const t = (it.plans || [])[i];
+    if (!t || (it.plansOk || []).indexOf(i) >= 0) return;
+    addPact(cid, "明年想一起做的：" + t);
+    ylPut(year, cid, { plansOk: (it.plansOk || []).concat([i]) });
+  };
+  // 夹着的四样漏了（她 2026-12-26「万一模型生成失败或者偷懒没写几项咋办」）：只补缺的那几样，已经有的不动，一次调用
+  const ylMissing = it => { const m = []; if (!it.keepsake) m.push("keepsake"); if ((it.plans || []).length < 3) m.push("plans"); if (!it.word) m.push("word"); if (!it.fortune) m.push("fortune"); return m; };
+  const ylFill = async (year, cid) => {
+    const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
+    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    if (it.status !== "done") throw new Error("先拆开这封信");
+    const miss = ylMissing(it); if (!miss.length) return true;
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    const want = { keepsake: "一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）", plans: "三到五件明年想和 Ta 一起做的事，从你们真聊到过、真提过、还没做成的事里来" + ((it.plans || []).length ? "（已经写了：" + it.plans.join("；") + "，别重复，凑够三到五件）" : ""), word: "你替你们这一年挑的一个字", fortune: "你给 Ta 写的一支新年签，签长什么样、写几句、吉不吉利，都照你这个人来" };
+    const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·补上夹着的",
+      instruction: "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600) + "\n\n信封里还要夹上这几样，照这封信、照你们这一年、照你这个人来：" + miss.map(k => want[k]).join("；") + "。",
+      schemaHint: "{\"keepsake\":{\"name\":\"\",\"back\":\"\"},\"plans\":[\"\"],\"word\":\"\",\"fortune\":{\"level\":\"\",\"poem\":\"\",\"read\":\"\"}}（只交要补的那几栏）" });
+    const patch = {};
+    if (miss.indexOf("keepsake") >= 0 && d && d.keepsake && d.keepsake.name) patch.keepsake = { name: String(d.keepsake.name).trim().slice(0, 30), back: String(d.keepsake.back || "").trim().slice(0, 120) };
+    if (miss.indexOf("plans") >= 0 && Array.isArray(d && d.plans)) { const add = d.plans.map(x => String(x || "").trim().slice(0, 60)).filter(x => x && (it.plans || []).indexOf(x) < 0); patch.plans = (it.plans || []).concat(add).slice(0, 5); }
+    if (miss.indexOf("word") >= 0 && d && d.word) patch.word = String(d.word).trim().slice(0, 2);
+    if (miss.indexOf("fortune") >= 0 && d && d.fortune && d.fortune.poem) patch.fortune = { level: String(d.fortune.level || "").trim().slice(0, 12), poem: String(d.fortune.poem).trim().slice(0, 300), read: String(d.fortune.read || "").trim().slice(0, 300) };
+    if (!Object.keys(patch).length) throw new Error("这次还是没补上，再点一次");
+    ylPut(year, cid, patch); return true;
+  };
+  // 编曲（她 2026-12-26 选 A：他写谱、app 自己弹）：照歌词和曲风写一份谱；年末的信那首歌和设置里的「编曲试听」都走这一个
+  const composeScore = async (cid, o) => {
+    const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("先挑一个人");
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "编曲",
+      instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "") + (o && o.lyrics ? "歌词：\n" + String(o.lyrics).slice(0, 2000) + "\n" : "")
+        // 空着的他来写（她 2026-12-26「编曲试听为啥不会写曲名和歌词」）：歌名、歌词没给就一起写，写了的照原样用
+        + (!(o && o.title) || !(o && o.lyrics) ? "\n这首歌" + [!(o && o.title) ? "的歌名" : "", !(o && o.lyrics) ? "的歌词" : ""].filter(Boolean).join("和") + "还空着，你先照" + (o && o.style ? "这个曲风" : "你自己想写的") + "写出来，再给它编曲。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。" : "")
+        + "\n照这首歌的歌词和曲风，你亲手给它写一份编曲谱：你自己定速度、调、拍子、分几段（照这首歌需要的来）、每一小节一个和弦、每一段的主旋律、用哪几样乐器、每一段伴奏怎么弹和鼓怎么打（段和段之间可以不一样，照这一段要的情绪来）。旋律要好唱、有起伏，副歌比主歌更亮更高，落在和弦里的音上；和弦进行照曲风来。整首 24 到 40 小节。",
+      schemaHint: "{" + (!(o && o.title) ? "\"title\":\"歌名\"," : "") + (!(o && o.lyrics) ? "\"lyrics\":\"歌词，用换行分开\"," : "") + (!(o && o.style) ? "\"style\":\"曲风一句话\"," : "") + "\"bpm\":\"速度，每分钟几拍\",\"meter\":\"3 或 4\",\"key\":\"调\",\"chordInst\":\"piano|guitar|strings|pad|musicbox\",\"melodyInst\":\"piano|flute|bell|strings|musicbox\",\"bass\":true,\"play\":\"整首默认伴奏：arp 分解和弦|strum 每拍扫弦|block 长和弦|ballad 低音起头往上分解|pulse 八分连拍|sparse 稀疏两下|waltz 三拍子\",\"drums\":\"none|soft|beat|brush 刷子|half 半速|four 四踩\",\"sections\":[{\"name\":\"段名\",\"play\":\"这一段的伴奏（可空＝用整首的）\",\"drums\":\"这一段的鼓（可空）\",\"bars\":\"小节数\",\"chords\":[\"每小节一个和弦记号，如 C、Am、F、G7\"],\"melody\":\"音名八度:拍数，空格隔开，如 E4:1 G4:0.5 R:0.5；R 是休止；这一段的拍数加起来等于小节数×拍子\"}]}" });
+    const sc = typeof scoreNormalize === "function" ? scoreNormalize(d) : null;
+    if (!sc) throw new Error("这份谱没写成，再试一次");
+    sc.title = String((o && o.title) || (d && d.title) || "").trim().slice(0, 40);
+    sc.lyrics = String((o && o.lyrics) || (d && d.lyrics) || "").trim().slice(0, 3000);
+    sc.style = String((o && o.style) || (d && d.style) || "").trim().slice(0, 80);
+    return sc;
+  };
+  try { window.__composeScore = composeScore; } catch (e) {}
+  // 唱之前歌词还空着：让挑的那个人先写（歌名空着也一起写），一次调用
+  const writeSongText = async (cid, o) => {
+    const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("歌词空着的话，先挑一个人来写");
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "写歌",
+      instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "")
+        + "\n写一首歌" + (o && o.style ? "，照这个曲风" : "，写什么、什么曲风你自己定") + "：" + (o && o.title ? "" : "歌名、") + (o && o.style ? "" : "曲风一句话、") + "完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
+      schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
+    const ly = String((d && d.lyrics) || "").trim(); if (!ly) throw new Error("这首没写出来，再试一次");
+    return { title: String((o && o.title) || (d && d.title) || "").trim().slice(0, 40), style: String((o && o.style) || (d && d.style) || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) };
+  };
+  try { window.__writeSongText = writeSongText; } catch (e) {}
+  // 唱出来（她 2026-12-26「再接一个 minimax」→ 做吧）：歌词＋曲风交给 MiniMax 官方写歌接口，出一首有人唱的；
+  //   不另开设置：语音、视频、图像那几处填过的 MiniMax 密钥谁有用谁；音频进 aud 库，存的只是那把钥匙
+  const mmMusicCred = () => {
+    const ok = (k, b, g) => k ? { key: k, base: (typeof cleanBaseUrl === "function" ? cleanBaseUrl(b) : b) || "https://api.minimax.io", groupId: g || "" } : null;
+    try { const a = loadTtsApi(); if (a && (a.provider || "minimax") === "minimax" && a.apiKey) return ok(a.apiKey, a.baseUrl, a.groupId); } catch (e) {}
+    try { const v = loadJSON("x_videoApi", null); if (v && v.apiKey && (!v.vendor || v.vendor === "minimax")) return ok(v.apiKey, String(v.baseUrl || "").replace(/\/v[12](?:\/.*)?$/i, ""), ""); } catch (e) {}
+    try { const ps = (loadImgApiProfiles().profiles || []).find(q => q && q.apiKey && (q.apiFormat === "minimax" || /minimax/i.test(String(q.baseUrl || "")))); if (ps) return ok(ps.apiKey, String(ps.baseUrl || "").replace(/\/v1(?:\/.*)?$/i, ""), ""); } catch (e) {}
+    return null;
+  };
+  const singSong = async o => {
+    const cr = mmMusicCred(); if (!cr) throw new Error("要先填一个 MiniMax 密钥（设置里语音、视频或图像任一处都行）");
+    const lyrics = String((o && o.lyrics) || "").trim().slice(0, 3000); if (!lyrics) throw new Error("唱出来要有歌词");
+    let prompt = String((o && o.style) || "").trim().slice(0, 300) || "抒情流行";
+    // 谁写的谁的声音（她 2026-12-26「女生写的歌能让女生唱吗」）：曲风里自己写了男声／女声／对唱就听曲风的；性别没填就交给 MiniMax
+    const gd = String((o && o.gender) || "");
+    if (!/男声|女声|对唱|合唱|童声|male|female|vocal/i.test(prompt)) { const v = /女|female|woman|girl/i.test(gd) ? "女声" : /男|male|man|boy/i.test(gd) ? "男声" : ""; if (v) prompt += "，" + v + "演唱"; }
+    let lastErr = null;
+    for (const model of ["music-2.0", "music-1.5"]) {
+      const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 300000);
+      let raw = "";
+      try {
+        const r = await fetch(cr.base + "/v1/music_generation" + (cr.groupId ? "?GroupId=" + encodeURIComponent(cr.groupId) : ""), { method: "POST", signal: ctrl.signal,
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr.key },
+          body: JSON.stringify({ model, prompt, lyrics, output_format: "hex", audio_setting: { sample_rate: 44100, bitrate: 256000, format: "mp3" } }) });
+        raw = await r.text();
+      } catch (e) { throw new Error(e && e.name === "AbortError" ? "等太久了，再试一次" : "连不上 MiniMax：" + ((e && e.message) || e)); } finally { clearTimeout(to); }
+      let d; try { d = JSON.parse(raw); } catch (e) { throw new Error("MiniMax 没返回 JSON：" + raw.slice(0, 100)); }
+      const br = d.base_resp || {};
+      if (br.status_code && br.status_code !== 0) { lastErr = new Error("MiniMax：" + (br.status_msg || br.status_code)); if (/model/i.test(String(br.status_msg || ""))) continue; throw lastErr; }
+      const hex = String((d.data && d.data.audio) || "").replace(/[^0-9a-f]/gi, "");
+      if (!hex) throw new Error("这首没唱出来，再试一次");
+      const arr = new Uint8Array(hex.length >> 1); for (let i = 0; i < arr.length; i++) arr[i] = parseInt(hex.substr(i * 2, 2), 16);
+      // 存进「一起听」本地歌那一格（同一个库、同一套播放），再跟照片一样排队上云；自动收进「TA 写的歌」歌单
+      const key = "sg_sing" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const blob = new Blob([arr], { type: "audio/mpeg" });
+      await idbAudioPut(key, blob);
+      try { mediaQueueAdd("songs", key); mediaDrain(1); } catch (e) {}
+      try { addSungSong(key, o); } catch (e) {}
+      return key;
+    }
+    throw lastErr || new Error("这首没唱出来");
+  };
+  // 「TA 写的歌」：一起听里固定一张歌单（id 固定，不跟着改名换），唱出来的每首自动收进来，删试听那块也不受影响
+  const addSungSong = (key, o) => {
+    const who = (o && o.who) || "";
+    const song = { id: key, source: "local", title: String((o && o.title) || "").trim() || "无题", artist: who, sung: true, ts: Date.now() };
+    saveListen(p => { const pls = p.playlists || []; const has = pls.some(x => x.id === "pl_tasongs");
+      const next = has ? pls.map(x => x.id === "pl_tasongs" ? { ...x, songs: [song, ...(x.songs || [])] } : x) : [{ id: "pl_tasongs", name: "TA 写的歌", songs: [song], ts: Date.now() }, ...pls];
+      return { ...p, playlists: next }; });
+  };
+  // 先藏起来（她 2026-12-26「藏吧」）：MiniMax 写歌不对新用户开放了，别家官方都没有免费额度；代码留着，以后有路子再把 SING_ON 打开
+  const SING_ON = false;
+  try { window.__singSong = singSong; window.__singReady = () => SING_ON && !!mmMusicCred(); } catch (e) {}
+  // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
+  const ylExtra = async (year, cid, kind) => {
+    const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
+    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    if (it.status !== "done") throw new Error("先拆开这封信");
+    const gist = "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600);
+    if (kind === "photo") {
+      // 新年合照（她 2026-12-26「新年合照的 prompt 和衣服是啥」→ 改吧）：先让他照这封信和你们俩，自己写这张照片的画面和两个人各穿什么，
+      //   存在信上（重拍沿用）；衣服走照相馆「挑好的衣服」那一格，整柜清单和固定服装就不再跟它打架
+      let shot = it.photoPlan;
+      if (!shot || !shot.scene) {
+        const p0 = apiFor(c.id); if (!p0) throw new Error("先去 设置 → 模 配一条线路");
+        const me0 = profileFor(c.id) || profile, uN0 = (me0 && me0.name) || userName(profile);
+        const d = await runProbe(p0, ctxFor(c), { voice: true, logFrom: "年末的信·新年合照",
+          instruction: gist + "\n\n新年刚开头，你想和 " + uN0 + " 拍一张新年合照。照这封信、你们俩的关系和你自己的样子，写这张照片给出图的人看："
+            + "在哪、什么光、周围有什么、你们俩在做什么、离得多近、什么表情，是你心里新年刚开头的那一刻；再替你们俩各挑一身新年穿的衣服（不是平常那身，款式、颜色、料子写清楚），照你的审美和你们的关系来。不写镜头参数和画质词。",
+          schemaHint: "{\"scene\":\"画面，一段话，150 字以内\",\"his\":\"你穿的那一身\",\"mine\":\"Ta 穿的那一身\"}" });
+        const tidy = v => String(v || "").trim().replace(/、/g, "，").slice(0, 120);
+        shot = { scene: String((d && d.scene) || "").trim().slice(0, 300), his: tidy(d && d.his), mine: tidy(d && d.mine) };
+        if (!shot.scene) throw new Error("这张没想好怎么拍，再点一次");
+        ylPut(year, cid, { photoPlan: shot });
+      }
+      const row = await studioShoot(c, { scene: "新年刚开头，" + shot.scene, theirs: shot.his, mine: shot.mine });
+      if (!row || !(row.imgKey || row.imgUrl)) throw new Error("这张没拍成");
+      ylPut(year, cid, { photo: { imgKey: row.imgKey || "", imgUrl: row.imgUrl || "" } }); return true;
+    }
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    if (kind === "zine") {
+      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·年度小报",
+        instruction: gist + "\n\n照这封信和你们这一年，做一页只给 Ta 看的小网页，关于你们这一年。里面放什么、长什么样，都照你这个人来；只写真发生过的，不编。内联样式，不用外部资源和脚本，在手机上竖着看。",
+        schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
+      const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这页没做出来");
+      ylPut(year, cid, { zine: html.slice(0, 60000) }); return true;   // 不叫 paper：paper 是信纸颜色
+    }
+    if (kind === "score") {
+      if (!it.song) throw new Error("先让他写一首歌");
+      const sc = await composeScore(cid, { title: it.song.title, style: it.song.style, lyrics: it.song.lyrics });
+      ylPut(year, cid, { score: sc }); return true;
+    }
+    if (kind === "sing") {
+      if (!it.song) throw new Error("先让他写一首歌");
+      ylPut(year, cid, { sung: await singSong(Object.assign({}, it.song, { gender: c.gender, who: c.remark || c.name })) }); return true;
+    }
+    if (kind === "song") {
+      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·一首歌",
+        instruction: gist + "\n\n再给 Ta 写一首歌，写你们这一年和明年：歌名、你想要的曲风一句话、完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
+        schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
+      const ly = String((d && d.lyrics) || "").trim(); if (!ly) throw new Error("这首没写出来");
+      ylPut(year, cid, { song: { title: String(d.title || "").trim().slice(0, 40), style: String(d.style || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) } }); return true;
+    }
+    return false;
   };
   // 给信箱、私聊信封、情侣空间读的那几样（设置里那一块 2026-12-26 撤了）
   try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
+    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing,
     quiet: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true, quiet: true } }); },
     reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); } }; } catch (e) {}
   // 生日零点那封信：TA本人亲笔，走跟TA说话同一条（专线 → 线上）；落成聊天里一张信封，点开读全文
@@ -37186,7 +37355,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const resolvePlayUrl = async song => {
     if (!song) return null;
     if (song.source === "keepalive") return KEEPALIVE_WAV;
-    if (song.source === "local") { const blob = await idbAudioGet(song.id); return blob ? URL.createObjectURL(blob) : null; }
+    if (song.source === "local") {
+      // 歌单里的是复制出来的一份，id 后面多一截 _plxxxx；本机没有就去云上拉（唱出来的歌跟照片一样上云），拉回来留一份
+      const k0 = String(song.id), k1 = k0.replace(/_pl[a-z0-9]{1,4}$/, "");
+      let blob = await idbAudioGet(k0).catch(() => null) || (k1 !== k0 ? await idbAudioGet(k1).catch(() => null) : null);
+      if (!blob && /^sg_sing/.test(k1) && typeof remoteMediaGet === "function") { blob = await remoteMediaGet("songs", k1); if (blob) idbAudioPut(k1, blob).catch(() => {}); }
+      return blob ? URL.createObjectURL(blob) : null;
+    }
     if (song.source === "netease") {
       if (!musicReady) return null;
       if (musicProvider === "gd") {

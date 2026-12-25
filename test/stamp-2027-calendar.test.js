@@ -148,3 +148,19 @@ test("少年时海报：课本横格、页边红线、相合伞、纸飞机、�
   const seg = src.slice(src.indexOf('cur.lim.deco === "youth" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('key: "lines"') && seg.includes('key: "umb"') && seg.includes('key: "plane"') && seg.includes('key: "note"'));
 });
+test("圣诞 2027 跟今年不一样：同 series，海报换成酒红底挂饰、小暖灯、亮片", () => {
+  const x = L.find(e => e.id === "xmas27"); assert.equal(x.series, "xmas"); assert.equal(x.deco, "xmas27");
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "xmas27" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('bauble("o1"') && seg.includes('"lb" + i') && seg.includes('"sk" + i'));
+});
+
+test("圣诞 2027：每张一件只在这一晚才会发生的奇迹", () => {
+  const x = L.find(e => e.id === "xmas27");
+  assert.ok(x.line.includes("最可能发生奇迹的一晚") && x.hook.includes("奇迹"));
+});
+test("新年海报：翻页日历 31→1、2026 淡出 2027 亮起、细线金烟火", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf("nyr ? (() => {"), src.indexOf("// 年前（她 2026-12-26"));
+  assert.ok(seg.includes('key: "cal"') && seg.includes('key: "years"') && seg.includes('fw("f1"'));
+});

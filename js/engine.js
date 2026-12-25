@@ -6896,7 +6896,7 @@ function mediaQueueAdd(bucket, k) {
 async function mediaLocalRead(bucket, k) {
   // ⚠️两个都用【只读本机】那一支：走 idbVaultGet 的话，本机没有的它会去 VPS 拉一份
   //   回来，然后我们再把这份刚拉回来的原样传上去——一次白跑的来回。
-  try { return bucket === "vault" ? await idbVaultGetOnly(k) : await idbImgGetOnly(k); }
+  try { return bucket === "vault" ? await idbVaultGetOnly(k) : bucket === "songs" ? (typeof idbAudioGet === "function" ? await idbAudioGet(k) : null) : await idbImgGetOnly(k); }
   catch (e) { return null; }
 }
 async function mediaDrain(limit) {

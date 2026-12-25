@@ -16,7 +16,7 @@
 
   // ── 界面 ───────────────────────────────────────────────────
   const loadCovers = () => { try { return (typeof loadJSON === "function" ? loadJSON(COVER_KEY, {}) : {}) || {}; } catch (e) { return {}; } };
-  const KIND_ZH = { meet: "认识", us: "我们", bday: "生日", fest: "节日", first: "第一次", pin: "收着的", kept: "TA 存的", manual: "我开的", group: "群里", world: "那天的世界" };
+  const KIND_ZH = { meet: "认识", us: "我们", bday: "生日", fest: "节日", first: "第一次", pin: "收着的", kept: "TA 存的", manual: "我开的", group: "群里", world: "那天的世界", letter: "年末的信" };
   // 时刻卡的底图：那天的照片（自拍在 IDB 图库里，用 useIdbImgUrl 取；她发的照片是 iv_ 门牌）
   // 时刻的图点开看大图、存到手机（她 2026-10-16）：黑底整屏、整张不裁，点空白处关
   function MomentArtBig({ img, onClose, onSave }) {
@@ -99,6 +99,7 @@
     // 收着的那些在这儿改（总结、删、自己开一张）后要重算，pinTick 就是那一下
     const [pinTick, setPinTick] = useState(0);
     const [rawOpen, setRawOpen] = useState({});
+    const [ylRead, setYlRead] = useState(null);   // 时刻里点开的那封年末的信 { year, cid }
     const [summing, setSumming] = useState("");
     const [creating, setCreating] = useState(null);
     const ctx = { chats: props.chats, lib: props.memLib, couples: props.couples, profile: props.profile, uName, offlines: props.offlines, calendar: props.calendar,
@@ -287,10 +288,12 @@
             h("div", { "data-wk": "shikenote", className: "min-h-0", style: { maxHeight: "20%", flexShrink: 1, overflowY: "auto", background: "rgba(0,0,0,.28)", border: "1px solid rgba(255,255,255,.18)",
               borderRadius: 12, padding: "8px 12px", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 2, color: "rgba(255,255,255,.65)", marginBottom: 5 } },
-                rawOpen[m.key] ? "原话" : m.what.kind === "mem" ? "那天记下的事" : m.what.kind === "chat" ? "那天你们说的话" : m.what.kind === "summary" ? "那一段" : m.what.kind === "pin" ? "收着的原话" : "那一天"),
+                rawOpen[m.key] ? "原话" : m.what.kind === "mem" ? "那天记下的事" : m.what.kind === "chat" ? "那天你们说的话" : m.what.kind === "summary" ? "那一段" : m.what.kind === "pin" ? "收着的原话" : m.what.kind === "letter" ? "信的开头" : "那一天"),
               ((rawOpen[m.key] && m.raw) ? m.raw : m.what.lines).length
                 ? ((rawOpen[m.key] && m.raw) ? m.raw : m.what.lines).map((x, k) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: "rgba(255,255,255,.95)", marginBottom: 4, whiteSpace: "pre-wrap" } }, x))
                 : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.7)" } }, "那天没留下记录。"),
+              m.kind === "letter" ? h("button", { "data-wk": "shikeyl", onClick: () => setYlRead({ year: m.ylYear, cid: cur.id }), className: "active:opacity-60",
+                style: { marginTop: 6, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "读这封信") : null,
               // 「让 TA 说说」（她 2026-10-03 点的第 5 条）：TA用自己的口气回忆这一天，点了才调一次
               (notes[cur.id] || {})[m.key] ? h("div", { "data-wk": "shikesay", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed rgba(255,255,255,.3)" } },
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 2, color: "rgba(255,255,255,.65)", marginBottom: 6 } }, (cur.remark || cur.name) + " 说"),
@@ -328,6 +331,8 @@
       };
       return h("div", { className: "h-full flex flex-col", "data-wk": "shikedetail", style: Object.assign({ position: "relative" }, shell(t)) },
         h("input", { ref: fileRef, type: "file", accept: "image/*", onChange: onFile, style: { display: "none" } }),
+        ylRead && typeof YearLetterSheet === "function" && window.__yearLetter ? (() => { const it = ((window.__yearLetter.load()[ylRead.year] || {}).items || {})[ylRead.cid];
+          return it ? appDialogPortal(h(YearLetterSheet, { yid: ylRead, postYear: ylRead.year + 1, title: it.title, body: it.body, who: cur.remark || cur.name, character: cur, font: it.font, paper: it.paper, year: it.label || ylRead.year, onClose: () => setYlRead(null) }), () => setYlRead(null), "yearletter") : null; })() : null,
         big ? h(MomentArtBig, { img: big.img, onClose: () => setBig(null), onSave: async () => {
           const ref = big.img.imgKey || big.img.ref;
           const ok = typeof saveImgOriginal === "function" ? await saveImgOriginal(ref, big.name) : false;

@@ -3364,6 +3364,8 @@
   // 答完以后选项还摆着（她 2026-12-26「选了答案复盘的时候看不到选项了，不能对着看」）：只读，正确那个打 ✓，选错的那个打 ✗
   function QuizReviewOpts(props) {
     const x = props.x, picked = String(props.picked == null ? "" : props.picked), accent = props.accent, right = String(x.answer == null ? "" : x.answer);
+    // A（透明度）只在闯关页里定义；这里自己带一份（她 2026-12-26 报错「A is not defined」）
+    const A = function (c, a) { return typeof paletteAlpha === "function" ? paletteAlpha(c, a) : c; };
     if (x.type !== "choice" || !(x.options || []).length) return null;
     return h("div", { "data-wk": "questreviewopts", style: { marginTop: 10 } }, x.options.map(function (o) {
       const isR = String(o.id) === right, isP = String(o.id) === picked, bad = isP && !isR;

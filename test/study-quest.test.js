@@ -105,3 +105,11 @@ test("填空：题面不放答案和候选、几种写法都进 aliases；复核
   assert.ok((src.match(/QUIZ_FILL_RULE/g) || []).length >= 7);
   assert.ok(src.includes("题面自己给了提示、候选或例子，她照着题面写的、在题干里说得通的，算对"));
 });
+
+test("答完对照选项那块自己带 A（透明度），不靠闯关页里的那个", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "study.js"), "utf8");
+  const i = src.indexOf("function QuizReviewOpts"), j = src.indexOf("  function QuizAnswerPad", i);
+  const h = (t, p, ...c) => ({ t, p, c });
+  const f = new Function("h", "STUDY_SKIN", "F_BODY", "F_DISPLAY", src.slice(i, j) + ";return QuizReviewOpts;")(h, { red: "#c00", line: "#ccc", ink: "#000", fog: "#999" }, "a", "b");
+  assert.ok(f({ x: { type: "choice", answer: "A", options: [{ id: "A", label: "x" }, { id: "B", label: "y" }] }, picked: "B", accent: "#e77" }));
+});
