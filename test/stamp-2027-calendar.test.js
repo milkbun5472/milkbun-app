@@ -78,3 +78,9 @@ test("520 海报：心电线跳成一颗心、对话气泡 520、正在输入", 
   const seg = src.slice(src.indexOf('cur.lim.deco === "520" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('key: "pulse"') && seg.includes('key: "bubble"') && seg.includes('key: "typing"'));
 });
+test("端午海报：江水、划过的龙舟、五彩香囊；补了衣服", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "duanwu" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "river"') && seg.includes('key: "boat"') && seg.includes('key: "sachet"'));
+  assert.ok(L.find(e => e.id === "duanwu27").fit);
+});
