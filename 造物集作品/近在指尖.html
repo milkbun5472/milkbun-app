@@ -199,8 +199,8 @@ function h(tag,o,...kids){const [t,...c]=tag.split("."),e=document.createElement
 const svg=(s)=>{const d=document.createElement("div");d.innerHTML=s;return d.firstElementChild};
 const ic=(d,s=24)=>svg(`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`);
 // 两个开关：TA说的话自动念；做成了什么让TA聊天时知道
-let set={voice:false,log:true,clean:false,daily:true,touch:true,whole:true};const note=t=>set.log?qiu.log(t):Promise.resolve(false);
-let vt=0,vn=0;function autoSay(t){clearTimeout(vt);if(!set.voice||!t||!P)return;const id=P.id,n=++vn;vt=setTimeout(()=>qiu.speak({who:id,text:t,quiet:true}).catch(e=>{if(n!==vn)return;set.voice=false;qiu.save("set",set);qiu.toast("念不出来，先关掉了："+cut(e&&e.message,60))}),350)}
+let set={voice:false,log:true,clean:false,daily:true,touch:true,whole:true,bg:"",vol:60};const note=t=>set.log?qiu.log(t):Promise.resolve(false);
+let vt=0,vn=0;function autoSay(t){clearTimeout(vt);if(!set.voice||!t||!P)return;const id=P.id,n=++vn;vt=setTimeout(()=>{duck(true);qiu.speak({who:id,text:t,quiet:true}).catch(e=>{if(n!==vn)return;set.voice=false;qiu.save("set",set);qiu.toast("念不出来，先关掉了："+cut(e&&e.message,60))}).then(()=>{if(n===vn)duck(false)})},350)}
 const oops=e=>qiu.toast(cut(e&&e.message||"没成",90));
 
 // ───── 能碰的地方、怎么碰 ─────
@@ -484,10 +484,10 @@ async function addOne(){try{const [p]=await qiu.pick({max:1,title:"选一个人"
 async function fromPhone(){try{const [u]=await qiu.photo({max:1,title:P.name+"的立绘",ask:P.name+"的半身立绘，正面看着镜头，一只手抬起来手心朝前"});if(!u)return;const k=uid();imgs[k]=u;await qiu.save("img:"+k,u);const l={id:uid(),name:"第 "+(P.looks.length+1)+" 身",img:k,pts:JSON.parse(JSON.stringify(PTS)),faces:{},style:""};P.looks.push(l);P.look=l.id;await keep();await enter();if(P.pack)openSheet(()=>[h("h2",null,"认一下位置"),h("p.sub",null,"让模型看着这张立绘，把头发、脸、手这些各在哪儿圈出来，碰起来才对得上"),h("button.btn",{tap:()=>locate("look")},"认位置（一次调用）"),h("button.btn.q",{tap:()=>{closeSheet();startPins()}},"我自己挪")])}catch(e){oops(e)}}
 function openSheet(f){if(f===lookSheet||f===drawSheet)peekCloset();if(f!==lookSheet)tossing=false;if(game&&!game.over)stopGame();sheet=f;endWant();$("#over").hidden=false;paint();$("#sheet").scrollTop=0}
 function paint(){const w=h("div",{id:"xw"},h("button",{id:"x","aria-label":"关上",tap:closeSheet},ic(XI,20)));$("#sheet").replaceChildren(w,...sheet().flat(3).filter(x=>x!=null&&x!==false))}
-function closeSheet(){sheet=null;quiet=0;$("#over").hidden=true;$("#sheet").replaceChildren()}
+function closeSheet(){if(sheet===sleepSheet&&bgOn!==(set.bg||"")&&!game)setTimeout(()=>{if(!game&&!sheet)set.bg?hum(set.bg):hush()},0);sheet=null;quiet=0;$("#over").hidden=true;$("#sheet").replaceChildren()}
 $("#over").addEventListener("click",e=>e.target.id==="over"&&closeSheet());
 $("#who").addEventListener("click",()=>openSheet(whoSheet));
-const swRow=(k,t,sub)=>h("button.sw",{role:"switch","aria-checked":String(!!set[k]),tap:()=>{set[k]=!set[k];qiu.save("set",set);if(k==="voice"&&!set.voice){clearTimeout(vt);qiu.hush().catch(()=>{})}paint()}},h("span",null,t,h("small",null,sub)),h("i"));
+const swRow=(k,t,sub)=>h("button.sw",{role:"switch","aria-checked":String(!!set[k]),tap:()=>{set[k]=!set[k];qiu.save("set",set);if(k==="voice"&&!set.voice){clearTimeout(vt);qiu.hush().catch(()=>{})}paint()}},h("span",null,t,sub?h("small",null,sub):null),h("i"));
 const whoSheet=()=>[h("h2",null,"设置"),swRow("voice","TA说的话自动念出来","没念过的一句花一次语音，念过的再念不花"),swRow("log","让TA知道我在这儿做了什么","关掉就不记、也不再问；开着的话TA聊天时可能提起"),swRow("touch","TA会自己伸手过来","你半天没动的时候，偶尔伸手戳你一下"),h("div.lab",{style:"margin-top:18px"},"换个人"),h("div.chips",{style:"margin:12px 0 16px"},people.map(p=>h("button",{"aria-pressed":String(!!P&&p.id===P.id),tap:()=>{keep();openPerson(p).catch(oops)}},p.name))),h("button.btn",{tap:addOne},"再选一个人")];
 
 // 说句话
@@ -635,6 +635,7 @@ const best=(k,u)=>P.best&&P.best[k]?h("em",null,"最好 "+P.best[k]+u):null;
 let ptab="with";
 const playSheet=()=>[h("h2",null,"跟"+P.name),h("div.tabs",{role:"tablist"},[["with","待在一起"],["game","小游戏"],["mine","自己做的"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(ptab===k),tap:()=>{ptab=k;paint()}},t))),P.pack?null:h("p.sub",null,"先让"+P.name+"有反应，玩的时候TA才有话说"),...(ptab==="with"?withTab():ptab==="game"?gameTab():mineTab())];
 const withTab=()=>[h("button.play",{tap:()=>openSheet(sleepSheet)},h("b",null,"哄我睡"),h("span",null,"屏幕慢慢暗下来，手放在TA心口，听心跳和TA小声说话")),
+ h("button.play",{tap:()=>{pullLists();openSheet(soundSheet)}},bgOn||listNow?h("em",null,cut(listNow||sndName(bgOn),8)):null,h("b",null,"背景音"),h("span",null,"雨声、海浪、自己传的声音，或者放一张网易云歌单")),
  h("button.play",{tap:()=>openSheet(careSheet)},h("b",null,"帮TA做点事"),h("span",null,"擦头发、喂一口、贴创可贴、量体温、系领带")),
  h("button.play",{tap:()=>taTouch()},h("b",null,"换TA碰我"),h("span",null,"TA的手会伸过来，抓不抓得住看你")),
  h("button.play",{tap:()=>openSheet(shotSheet)},(P.shots||[]).length?h("em",null,P.shots.length+" 张"):null,h("b",null,"拍合照"),h("span",null,"你和TA一张，照TA现在这身，一张一次调用")),
@@ -687,18 +688,45 @@ const truthSheet=()=>[h("h2",null,"真心话"),h("p.sub",null,"抽到哪个问�
 async function askTruth(){const q=cut(qn,200);if(!q)return qiu.toast("先写个问题");if(asking)return;asking=true;qa="";paint();const id=P.id;try{const v=cut(await qiu.say({who:id,ask:`你和${me.name}面对面玩真心话，轮到你答，说好了不许编。${me.name}问：「${q}」。照实答，答的是你自己真有过的事、真的想法；实在不想说可以耍赖，但要让人看得出你在躲什么。几句话就行。`}),900);if(P.id===id){qa=v;said(q,v);autoSay(v);P.near=clamp(P.near+2,0,100);keep();note(`玩真心话，问了TA「${q.slice(0,20)}」`).catch(()=>{})}}catch(e){oops(e)}asking=false;if(sheet===truthSheet)paint()}
 // ───── 哄睡 ─────
 let sleepT=20,noise=null;
-function hush(){if(noise){const n=noise;noise=null;try{n.g.gain.linearRampToValueAtTime(.0001,ac.currentTime+2.5);setTimeout(()=>{try{n.s.stop()}catch(e){}},2700)}catch(e){}}}
-function hum(kind){hush();if(!kind)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const b=ac.createBuffer(1,ac.sampleRate*6,ac.sampleRate),d=b.getChannelData(0);let p=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;p=(p+.03*w)/1.03;d[i]=kind==="sea"?p*3.2:p*1.6+w*.16}for(let i=0;i<4000;i++)d[i]=d[i]*i/4000+d[d.length-4000+i]*(1-i/4000);const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;s.loop=true;s.loopEnd=(d.length-4000)/ac.sampleRate;f.type="lowpass";f.frequency.value=kind==="sea"?620:2600;g.gain.value=.0001;g.gain.linearRampToValueAtTime(kind==="sea"?.3:.16,ac.currentTime+3);s.connect(f).connect(g).connect(ac.destination);s.start();noise={s,g,kind}}catch(e){}}
+// 背景音：自带的雨声、海浪，和她自己传的。平时放的那段（set.bg）和哄睡那段（set.hum）是两个选择，同时只响一个
+let snds=[],bgOn="";const volOf=k=>(k==="sea"?.5:k==="rain"?.27:1)*Math.max(.0001,(set.vol==null?60:set.vol)/100);
+const actx=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();return ac};
+function hush(){bgOn="";if(noise){const n=noise;noise=null;try{n.g.gain.cancelScheduledValues(ac.currentTime);n.g.gain.setValueAtTime(n.g.gain.value,ac.currentTime);n.g.gain.linearRampToValueAtTime(.0001,ac.currentTime+1.6)}catch(e){}setTimeout(()=>{try{n.s.stop&&n.s.stop()}catch(e){}if(n.el){n.el.pause();URL.revokeObjectURL(n.url)}},1700)}}
+async function hum(kind){if(kind===bgOn&&noise)return;hush();if(!kind)return;bgOn=kind;try{const a=actx(),g=a.createGain();g.gain.value=.0001;g.connect(a.destination);
+ if(kind.startsWith("f:")){const u=await getSnd(kind.slice(2));if(bgOn!==kind)return;if(!u){bgOn="";return qiu.toast("这段声音找不到了，重新传一次")}const url=URL.createObjectURL(blobOf(u)),el=new Audio(url);el.loop=true;a.createMediaElementSource(el).connect(g);noise={s:{},g,kind,el,url};await el.play()}
+ else{const b=a.createBuffer(1,a.sampleRate*6,a.sampleRate),d=b.getChannelData(0);let p=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;p=(p+.03*w)/1.03;d[i]=kind==="sea"?p*3.2:p*1.6+w*.16}for(let i=0;i<4000;i++)d[i]=d[i]*i/4000+d[d.length-4000+i]*(1-i/4000);const s=a.createBufferSource(),f=a.createBiquadFilter();s.buffer=b;s.loop=true;s.loopEnd=(d.length-4000)/a.sampleRate;f.type="lowpass";f.frequency.value=kind==="sea"?620:2600;s.connect(f).connect(g);s.start();noise={s,g,kind}}
+ if(noise&&noise.kind===kind)noise.g.gain.linearRampToValueAtTime(volOf(kind),a.currentTime+2)}catch(e){if(bgOn===kind){const n=noise;hush();if(kind.startsWith("f:")&&e&&e.name!=="NotAllowedError")qiu.toast("这段声音放不出来，换个 mp3 或 m4a 试试")}}}
+const setVol=()=>{if(noise)try{noise.g.gain.cancelScheduledValues(ac.currentTime);noise.g.gain.setTargetAtTime(volOf(noise.kind),ac.currentTime,.08)}catch(e){}};
+// TA开口的时候背景音让一让
+function duck(on){if(noise)try{noise.g.gain.cancelScheduledValues(ac.currentTime);noise.g.gain.setTargetAtTime(volOf(noise.kind)*(on?.35:1),ac.currentTime,.25)}catch(e){}}
+const blobOf=u=>{const i=u.indexOf(","),b=atob(u.slice(i+1)),n=new Uint8Array(b.length);for(let k=0;k<b.length;k++)n[k]=b.charCodeAt(k);return new Blob([n],{type:(/^data:([^;,]+)/.exec(u)||[])[1]||"audio/mpeg"})};
+const getSnd=id=>qiu.load("snd:"+id,"");
+// 手机不让网页自己出声：打开以后她第一下碰到屏幕，才接着放上次那段
+addEventListener("pointerdown",()=>{if(set.bg&&!bgOn&&!(game&&game.k==="sleep"))hum(set.bg)},true);
+document.addEventListener("visibilitychange",()=>{if(!noise)return;if(document.hidden){if(noise.el&&!(game&&game.k==="sleep"))noise.el.pause()}else{actx();if(noise.el)noise.el.play().catch(()=>{})}});
+async function addSnd(){let f=null;try{f=await qiu.file({title:"传一段声音",note:"歌、白噪音、录音都行，会一直循环放。mp3、m4a、wav 都可以。"})}catch(e){return oops(e)}if(!f)return;const ext=(/\.(\w+)$/.exec(f.name)||[])[1]||"",T={mp3:"mpeg",m4a:"mp4",aac:"aac",wav:"wav",ogg:"ogg",flac:"flac",opus:"ogg"}[ext.toLowerCase()];if(!f.url||!(T||/^audio\//.test(f.type)))return qiu.toast("这个不是声音文件");
+ try{const id=uid(),u="data:"+(T?"audio/"+T:f.type)+";base64,"+f.url.slice(f.url.indexOf(",")+1);await qiu.save("snd:"+id,u);snds.push({id,name:cut(f.name.replace(/\.\w+$/,""),20)||"一段声音"});await qiu.save("snds",snds);pickSnd("f:"+id)}catch(e){oops(e)}}
+let sndFor="bg",sndDel=false;
+function pickSnd(k){if(sndFor==="hum")set.hum=k;else set.bg=k;qiu.save("set",set);if(k)hum(k);else hush();if(sheet)paint()}
+const sndName=k=>!k?"不放":k==="rain"?"雨声":k==="sea"?"海浪":(snds.find(x=>"f:"+x.id===k)||{name:"不见了"}).name;
+const sndBox=which=>{const v=(which==="hum"?set.hum:set.bg)||"";return[h("div.chips",null,["","rain","sea",...snds.map(x=>"f:"+x.id)].map(k=>h("button",{"aria-pressed":String(v===k),tap:()=>{sndFor=which;if(sndDel&&k.startsWith("f:")){const id=k.slice(2);snds=snds.filter(x=>x.id!==id);if(set.bg===k)set.bg="";if(set.hum===k)set.hum="";if(bgOn===k)hush();qiu.remove("snd:"+id);qiu.save("snds",snds);qiu.save("set",set);if(!snds.length)sndDel=false;return paint()}pickSnd(k)}},sndName(k),sndDel&&k.startsWith("f:")?h("small",null,"点了删掉"):null))),
+ h("div.two",{style:"margin-top:10px"},h("button.btn.q",{tap:()=>{sndFor=which;addSnd()}},"传一段自己的"),snds.length?h("button.btn.q",{tap:()=>{sndDel=!sndDel;paint()}},sndDel?"不删了":"删掉几段"):null)]};
+let lists=null,listTx="",listBusy="",listNow="";
+async function pullLists(){lists=null;try{lists=await qiu.lists()}catch(e){lists=[];errs.list=/没有这个能力|not a function/.test(String(e&&e.message))?"先把秋秋机更新到最新，才能放歌单":cut(e&&e.message,80)}if(sheet===soundSheet&&!typingIn())paint()}
+async function goList(o,k){if(listBusy)return;listBusy=k;errs.list="";paint();try{set.bg="";qiu.save("set",set);hush();const v=await qiu.playList(Object.assign({shuffle:!!set.shuf},o));listNow=v.name;listTx="";qiu.toast("在放「"+cut(v.name,16)+"」，"+v.count+" 首")}catch(e){errs.list=/没有这个能力|not a function/.test(String(e&&e.message))?"先把秋秋机更新到最新，才能放歌单":cut(e&&e.message,120)}listBusy="";if(sheet===soundSheet)paint()}
+const soundSheet=()=>{const vol=h("input",{"aria-label":"背景音大小"}),n=h("b",null,(set.vol==null?60:set.vol)+"%");Object.assign(vol,{type:"range",min:0,max:100,step:5,value:set.vol==null?60:set.vol});vol.addEventListener("input",()=>{set.vol=Number(vol.value);n.textContent=set.vol+"%";setVol()});vol.addEventListener("change",()=>qiu.save("set",set));const row=(t,L)=>L.length?[h("div.lab",{style:"margin:10px 0 4px;font-size:13px"},t),h("div.chips",null,L.map(x=>h("button",{disabled:!!listBusy,"aria-pressed":String(listNow===x.name),tap:()=>goList({id:x.id},x.id)},cut(x.name,24),h("small",null,listBusy===x.id?"在拉…":x.count+" 首"))))]:null;
+ return[h("h2",null,"背景音"),h("p.sub",null,"待在这儿的时候一直循环放，下次打开接着放"),sndBox("bg"),h("label.sld",{style:"margin-top:8px"},"大小",vol,n),
+ h("div.lab",{style:"margin-top:20px"},"放一张歌单，用秋秋机的播放器放，出去了也不停"),errs.list?h("div.err",null,errs.list):null,h("div.fld",{style:"margin-top:10px"},h("input",{maxlength:400,placeholder:"贴网易云歌单的分享链接",value:listTx,type:v=>{listTx=v}})),h("div.two",{style:"margin-top:10px"},h("button.btn",{disabled:!!listBusy,tap:()=>cut(listTx,1)?goList({link:cut(listTx,400)},"link"):qiu.toast("先贴歌单链接")},listBusy==="link"?"在拉…":"放这张"),h("button.btn.q",{tap:async()=>{try{await qiu.pause();listNow="";paint()}catch(e){oops(e)}}},"停下歌单")),swRow("shuf","打乱顺序放",""),!lists?h("p.sub",null,"在找歌单…"):lists.length?h("div.closet",null,row("一起听里的",lists.filter(x=>x.from!=="netease")),row("网易云里的",lists.filter(x=>x.from==="netease"))):h("p.sub",null,"一起听里还没有歌单。在那边接好网易云、登录以后，你的歌单会出现在这儿"),h("div",{style:"height:84px"})]};
 const sleepSheet=()=>[h("h2",null,"哄我睡"),h("p.sub",null,"屏幕会一点点暗下来，TA的心跳慢慢变慢"),
  h("div.lab",null,"多久"),h("div.chips",null,[10,20,40].map(n=>h("button",{"aria-pressed":String(sleepT===n),tap:()=>{sleepT=n;paint()}},n+" 分钟"))),
- h("div.lab",null,"外面的声音"),h("div.chips",null,[["","安静"],["rain","雨声"],["sea","海浪"]].map(([k,t])=>h("button",{"aria-pressed":String((set.hum||"")===k),tap:()=>{set.hum=k;qiu.save("set",set);paint()}},t))),
+ h("div.lab",null,"外面的声音，在放歌单的话选「不放」就好，睡着了会替你停"),sndBox("hum"),
  swRow("lie","手不用一直放着","开着：心跳一直在。关着：手拿开就安静下来，放回去再接着"),swRow("voice","TA说的话自动念出来","没念过的一句花一次语音，念过的再念不花"),
  errs.sleep?h("div.err",null,errs.sleep):null,h("button.btn",{style:"margin-top:14px",tap:gSleep},"躺好，开始"),
  h("button.btn.q",{disabled:!!busy,tap:()=>{closeSheet();run({k:"sleep",req:{who:[P.id,"me"],ask:`${me.name}躺下准备睡了，${P.name}在旁边陪着，隔很久才小声说一句。写十六句，照先后来：前面几句还在随口聊，中间越来越短、越来越慢，最后几句像是怕吵醒人。说的都是${P.name}会说的具体的事，或者就几个字，不催睡、不讲大道理、不数数。每句三十字以内，只写说出口的话。`,json:'{"lines":["",""]}'}})}},(P.sleep||[]).length?"换一批睡前的话（一次调用）":"先让TA备几句睡前的话（一次调用）")];
-function gSleep(){const L=P.sleep||[],T=sleepT*60;let t=0,bt=0,off=0,say=6,n=0,hid=0;begin({k:"sleep",quit:"起来",end(){hush();$("#dim").style.opacity=0;$("#lull").classList.remove("on");vn++;qiu.hush().catch(()=>{});if(t>120)note(`让TA哄着睡，躺了 ${Math.round(t/60)} 分钟`).catch(()=>{})},on(){},tick(dt){t+=dt;const u=Math.min(1,t/Math.min(480,T*.6)),here=set.lie||cur.down;off=here?0:off+dt;bpmTo=bpm=66-u*16;blush=0;$("#dim").style.opacity=(.18+u*.64).toFixed(3);
+function gSleep(){const L=P.sleep||[],T=sleepT*60;let t=0,bt=0,off=0,say=6,n=0,hid=0;begin({k:"sleep",quit:"起来",end(){hush();if(t<T&&set.bg)setTimeout(()=>{if(!game)hum(set.bg)},1800);$("#dim").style.opacity=0;$("#lull").classList.remove("on");vn++;qiu.hush().catch(()=>{});if(t>120)note(`让TA哄着睡，躺了 ${Math.round(t/60)} 分钟`).catch(()=>{})},on(){},tick(dt){t+=dt;const u=Math.min(1,t/Math.min(480,T*.6)),here=set.lie||cur.down;off=here?0:off+dt;bpmTo=bpm=66-u*16;blush=0;$("#dim").style.opacity=(.18+u*.64).toFixed(3);
   if(here){bt+=dt*bpm/60;if(bt>=1){bt-=1;thud(.55*(1-u*.35))}if(cur.down&&Math.random()<.012)motes(...cur.xy,1)}
   say-=dt;if(say<=0&&L.length&&n<L.length&&off<4){$("#lull").textContent=L[n];$("#lull").classList.add("on");if(!L[n].v)autoSay(L[n]);n++;hid=5+L[n-1].length*.16;say=Math.max(14,T*.8/L.length)}if(hid>0&&(hid-=dt)<=0)$("#lull").classList.remove("on");
-  hud(here||t<4?"":"手放回TA心口",Math.max(0,Math.ceil((T-t)/60))+" 分钟");if(t>=T)stopGame()}});hum(set.hum);$("#lull").textContent=set.lie?"闭上眼睛就好":"把手放在"+P.name+"心口";$("#lull").classList.add("on");hid=4}
+  hud(here||t<4?"":"手放回TA心口",Math.max(0,Math.ceil((T-t)/60))+" 分钟");if(t>=T){stopGame();try{qiu.pause().catch(()=>{})}catch(e){}}}});hush();hum(set.hum);$("#lull").textContent=set.lie?"闭上眼睛就好":"把手放在"+P.name+"心口";$("#lull").classList.add("on");hid=4}
 // ───── TA 伸手过来 ─────
 const FINGER=c=>`<svg viewBox="0 0 120 250"><g fill="${c}" stroke="${mixC(c,-.28)}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M30 250V176c0-22 10-34 18-40V22c0-20 28-20 28 0v96c6-10 22-8 24 4 8-4 18 2 18 14v62c0 24-8 40-14 52z"/><path d="M48 136c-16 2-30 12-32 28-1 14 10 20 22 18M76 118v34M100 124v30" fill="none"/></g><path d="M54 20c2-9 14-9 16 0v11c-4 4-12 4-16 0z" fill="#fff" opacity=".45"/></svg>`;
 const mixC=(c,k)=>{const n=parseInt(c.slice(1),16),f=v=>clamp(Math.round(k<0?v*(1+k):v+(255-v)*k),0,255);return"#"+((f(n>>16)<<16)+(f(n>>8&255)<<8)+f(n&255)).toString(16).padStart(6,"0")};
@@ -834,7 +862,7 @@ async function cutOut(u,big=460){const i=await loadIm(u),r=Math.min(1,900/i.natu
  const w=x1-x0+1,hh=y1-y0+1,k=Math.min(1,big/hh,big*1.4/w),o=document.createElement("canvas");o.width=Math.round(w*k);o.height=Math.round(hh*k);const y=o.getContext("2d");y.imageSmoothingQuality="high";y.drawImage(c,x0,y0,w,hh,0,0,o.width,o.height);return o.toDataURL("image/png")}
 
 (async()=>{now=new Date(await qiu.now());[me,cast,people]=await Promise.all([qiu.me().catch(()=>me),qiu.cast().catch(()=>[]),qiu.load("people",[])]);me=Object.assign({name:"我"},me);me.name=me.name||"我";cast=cast||[];
- set=Object.assign(set,await qiu.load("set",{})||{});myG=await qiu.load("games",[])||[];mine=await qiu.load("mine",[])||[];mine.forEach(reg);sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);poked();await resume()})().catch(oops);
+ set=Object.assign(set,await qiu.load("set",{})||{});myG=await qiu.load("games",[])||[];snds=await qiu.load("snds",[])||[];mine=await qiu.load("mine",[])||[];mine.forEach(reg);sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);poked();await resume()})().catch(oops);
 </script>
 </body>
 </html>

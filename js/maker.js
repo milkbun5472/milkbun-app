@@ -41,14 +41,15 @@
     saveList([app].concat(listAll())); return app;
   }
   // ── app 存的图：图本身进图库，它自己那一格里只留一个记号（整张塞进去几张就把存储撑满了）；读的时候再换回图 ──
-  const IMG_RE = /data:image\/[\w.+-]+;base64,[A-Za-z0-9+\/=]{3000,}/g, REF_RE = /qiu-img:(mk_img_\w+)/g;
+  // 声音也一样（她 2026-12-25「自己上传背景音」）：记号里写 mk_aud_，好跟图分开
+  const IMG_RE = /data:(?:image|audio)\/[\w.+-]+;base64,[A-Za-z0-9+\/=]{3000,}/g, REF_RE = /qiu-img:(mk_(?:img|aud)_\w+)/g;
   // 给她看的那些图：选人时跟着存进来的头像不算（她 2026-12-24「为啥角色头像会在这里」）
-  const picsIn = v => [...new Set([...S(JSON.stringify(v)).replace(/\\*"avatar(?:Image)?\\*"\s*:\s*\\*"qiu-img:[^"\\]*/gi, "").matchAll(REF_RE)].map(m => m[1]))];
+  const picsIn = v => [...new Set([...S(JSON.stringify(v)).replace(/\\*"avatar(?:Image)?\\*"\s*:\s*\\*"qiu-img:[^"\\]*/gi, "").matchAll(REF_RE)].map(m => m[1]).filter(k => k.indexOf("mk_img_") === 0))];
   const refsIn = v => [...new Set([...S(JSON.stringify(v)).matchAll(REF_RE)].map(m => m[1]))];
   async function swap(v, re, fn) { if (v === undefined) return v; const t = JSON.stringify(v), hit = [...new Set(t.match(re) || [])]; if (!hit.length) return v; const to = new Map(); for (const x of hit) to.set(x, await fn(x)); return JSON.parse(t.replace(re, x => to.get(x))); }
   // known：这次打开以后见过的图 → 记号，同一张不存两遍
   const stow = (id, v, known) => swap(v, IMG_RE, async u => { const has = known && known.get(u); if (has) return "qiu-img:" + has;
-    const k = "mk_img_" + id + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await idbImgPut(k, await (await fetch(u)).blob()); if (known) known.set(u, k); return "qiu-img:" + k; });
+    const k = (u.indexOf("data:audio") === 0 ? "mk_aud_" : "mk_img_") + id + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await idbImgPut(k, await (await fetch(u)).blob()); if (known) known.set(u, k); return "qiu-img:" + k; });
   const unstow = (v, known) => swap(v, REF_RE, async x => { const k = x.slice(8), u = S(await imageRefToDataUrl(k)); if (u && known) known.set(u, k); return u; });
   const dropImgs = keys => keys.forEach(k => { if (typeof idbImgDel === "function") Promise.resolve(idbImgDel(k)).catch(() => {}); });
   // 存一格，顺手把这个 app 再也没人提到的图收掉
@@ -172,7 +173,7 @@
     + "\n- qiu.hand({ title, text, image, data })：带着东西跳进用户的另一个 app。先弹一页让用户挑去哪个，挑了就打开那个，返回 true；没挑返回 false。放成按钮。qiu.given()：刚打开时问一句有没有别处带东西过来（别的 app，或者用户在聊天、相册、朋友圈、论坛里点了「带去造物集」），有就返回 { from 哪个 app, title, text, image, data }，没有是 null；只拿得到一次，拿到就直接摆进该放的地方，要留就 qiu.save。"
     + "\n- 翻译不用做：角色写的、说的是外语时，秋秋机会自己在页面上那段字后面挂一颗「译」，点开就是中文；拿到手的都是原文，照常显示、照常存。"
     + "\n- 写字和让TA说话时可以加 cheap: true：抽签、起名、打分、分类这种不用写得好的杂活走用户便宜的那条线路，省用户的钱；要写得像样的（信、日记、TA说的话）别加。"
-    + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。"
+    + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。qiu.lists()：能整张放的歌单，[{ id, name, count, from: \"listen\" 一起听里的／\"netease\" 用户网易云账号里的 }]。qiu.playList({ id 或 link 网易云歌单的分享链接, shuffle })：整张连着放，返回 { name, count }。qiu.pause()：停下正在放的歌。用户自己传的声音走 qiu.file，拿到 data: 地址转成 Blob 再给 <audio>，能直接 qiu.save。"
     + "\n- qiu.toast(一句话)：弹一句提示。qiu.copy(文字)：复制。qiu.close()：退出这个 app。"
     + "\n【花钱的地方】qiu.write、qiu.say、qiu.draw、qiu.speak 每调一次就花用户一次调用：只在用户点了按钮以后才调，不在打开时自动调，不循环调，失败了显示原因和一个「再试一次」让用户自己点。写的过程中按钮变成不能点，界面上看得出正在写。"
     + "\n【好看】先想清楚它在现实里是一样什么东西，整个页面就长成那样东西：底、材质、形状、按钮、字的摆法都从它身上来，用户一打开就认得出。不做成白底上摞圆角卡片、一排药丸按钮、紫蓝渐变那种到处都一样的页面。一屏里有一个主角，它最大、最显眼，别的让着它；字号拉开至少三档，正文 14px 以上；颜色定一个主调、一个跳出来的强调色，不用一堆颜色。深浅、阴影、纹理用 CSS 渐变和 SVG 画出来。中文字体可以用系统自带的：\"Songti SC\" 宋体、\"Kaiti SC\" 楷体、\"PingFang SC\" 黑体，数字可以用等宽体。"
@@ -585,6 +586,9 @@
       file: ([o]) => { if (filePick) throw new Error("上一次还没挑完"); o = o && typeof o === "object" ? o : {}; return new Promise(ok => setFilePick({ req: o, done: v => { setFilePick(null); ok(v || null); } })); },
       songs: async () => songList().map(x => ({ id: x.id, title: S(x.title) || "一首歌", artist: S(x.artist) })),
       play: async ([id]) => { const x = songList().find(y => y.id === S(id)); if (!x) throw new Error("一起听里没有这首"); if (typeof g.__listenPlay !== "function") throw new Error("一起听还没准备好"); g.__listenPlay(x); return true; },
+      lists: async () => { if (typeof g.__listenLists !== "function") throw new Error("一起听还没准备好"); return g.__listenLists(); },
+      playList: async ([o]) => { o = o && typeof o === "object" ? o : { id: o }; if (typeof g.__listenPlayList !== "function") throw new Error("一起听还没准备好"); return g.__listenPlayList(S(o.id || o.link).slice(0, 600), !!o.shuffle); },
+      pause: async () => typeof g.__listenPause === "function" ? g.__listenPause() : false,
       __zh: async ([l]) => g.MakerZh.ask(l, dataOf(app.id), (pr.current.allChars || []).reduce((a, x) => a.concat(x.name, x.remark), []).concat(S((pr.current.me || {}).name))), __tr: async ([s]) => g.MakerZh.tr(S(s).slice(0, 6000)),
       toast: async ([s]) => { say(S(s).slice(0, 80)); }, copy: async ([s]) => { await copyText(S(s)); say("复制好了"); }, close: async () => { onBack(); }
     };
@@ -641,12 +645,13 @@
   // 给 app 一个文件（照片走 qiu.photo）：她自己点按钮去挑——小窗里点不出选文件，iPhone 也要她亲手点一下。
   //   文字类给原文；别的给 data: 地址。一个最多 FILE_MAX。
   const FILE_MAX = 8000000;
+  const isAudio = f => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(f.name);
   const isText = f => /^text\/|json|xml|csv/i.test(f.type) || /\.(txt|md|csv|json|srt|lrc|ass|log|html?|xml)$/i.test(f.name);
   const asUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(S(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
   function FilePage({ c, req, app, early, onDone }) {
     const ref = useRef(null), [busy, setBusy] = useState(false);
     const take = async l => { const f = l[0]; if (!f) return; setBusy(true);
-      try { if (f.size > FILE_MAX) throw new Error("这个文件太大了（超过 8 MB）");
+      try { if (f.size > (isAudio(f) ? 20000000 : FILE_MAX)) throw new Error(isAudio(f) ? "这段声音太大了（超过 20 MB）" : "这个文件太大了（超过 8 MB）");
         const out = { name: f.name, type: f.type || "", size: f.size };
         if (isText(f)) out.text = (await f.text()).slice(0, 2000000); else out.url = await asUrl(f);
         onDone(out); } catch (x) { say(S(x && x.message || x).slice(0, 80)); setBusy(false); } };
@@ -654,7 +659,7 @@
     return h("div", { "data-wk": "makerfile", className: "flex flex-col", style: { position: "absolute", inset: 0, zIndex: 6, background: c.bg, color: c.ink } },
       h(Top, { c, zh: S(req.title).slice(0, 14) || "挑一个文件", onBack: () => onDone(null) }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "18px", fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, lineHeight: 1.7, whiteSpace: "pre-wrap" } },
-        (req.note ? S(req.note).slice(0, 120) + "\n\n" : "") + "「" + app.name + "」想要一个文件。挑好以后只交给它，它不联网，发不出去。最多 8 MB。"),
+        (req.note ? S(req.note).slice(0, 120) + "\n\n" : "") + "「" + app.name + "」想要一个文件。挑好以后只交给它，它不联网，发不出去。最多 8 MB，声音最多 20 MB。"),
       h("div", { style: { flexShrink: 0, padding: "10px 16px", paddingBottom: "calc(12px + " + COMPOSER_PAD_BOTTOM + ")" } },
         h("button", { "data-wk": "makerbtn", "data-part": "filego", disabled: busy, onClick: () => ref.current && ref.current.click(), style: Object.assign(css.btn(c, true), { width: "100%", minHeight: 48, opacity: busy ? .5 : 1 }) }, busy ? "在读…" : "从手机里挑一个"),
         h("input", { ref, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: e => { const l = [...(e.target.files || [])]; e.target.value = ""; take(l); } })));
