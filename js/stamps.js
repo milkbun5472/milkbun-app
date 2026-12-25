@@ -829,7 +829,7 @@
   }
   // 每期限时主题一套颜色：[海报底色, 字和边的亮色]。新的一期加一行，海报、左边小邮票、邮戳圈都跟着变（她 2026-10-27：「为啥每次都要截图才去补」）
   // 2027 全年那 21 期（2026-12-26）各配一对底色和亮色；这一行别折（测试按一行读）
-  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"],     valentine: ["#3a1420", "#e8c4a8"], circus: ["#3e1a1a", "#e2c27a"], whiteday: ["#3e4658", "#f4f1ea"], heian: ["#3d2a3a", "#e9b9c9"], aprilfool: ["#2b3a52", "#f6d365"], rain: ["#2a3a46", "#a9c3d1"], travel: ["#3a3324", "#e8c98f"], "520": ["#5c1a2b", "#ff8fa8"], duanwu: ["#1f3a2a", "#c6e0a3"], grad: ["#1f2b44", "#e4c77d"], sea: ["#123a4a", "#9fe0e6"], matsuri: ["#2a1a3a", "#ffb36b"], qixi: ["#1e2250", "#e7c8f5"], racing: ["#1a1a1a", "#e8473a"], midautumn: ["#2a2240", "#f3d98a"], magic: ["#24204a", "#c9b6ff"], cyber: ["#140f2a", "#3ff0e0"], firstsnow: ["#2c3644", "#eef3f8"], youth: ["#21405a", "#bfe3f2"] };
+  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"],     valentine: ["#3a1420", "#e8c4a8"], circus: ["#3e1a1a", "#e2c27a"], whiteday: ["#43405e", "#f4f1ea"], heian: ["#3d2a3a", "#e9b9c9"], aprilfool: ["#2b3a52", "#f6d365"], rain: ["#2a3a46", "#a9c3d1"], travel: ["#3a3324", "#e8c98f"], "520": ["#5c1a2b", "#ff8fa8"], duanwu: ["#1f3a2a", "#c6e0a3"], grad: ["#1f2b44", "#e4c77d"], sea: ["#123a4a", "#9fe0e6"], matsuri: ["#2a1a3a", "#ffb36b"], qixi: ["#1e2250", "#e7c8f5"], racing: ["#1a1a1a", "#e8473a"], midautumn: ["#2a2240", "#f3d98a"], magic: ["#24204a", "#c9b6ff"], cyber: ["#140f2a", "#3ff0e0"], firstsnow: ["#2c3644", "#eef3f8"], youth: ["#21405a", "#bfe3f2"] };
   // 时间线卡（群里 2026-10-29「除了 if 卡也可以调节时间线」）：同一个他，换一个时间点
   const TIME_ZH = { before: "认识你之前", early: "刚认识那阵子", later1: "一年后", laterN: "几年后" };
   function StampBookApp(props) {
@@ -1128,18 +1128,21 @@
         })() : null,
         cur.lim && cur.lim.deco === "whiteday" ? (() => {
           // 白色情人节（她 2026-12-26「三头花重新画，整个重新设计，不要一个风格全部卡池都用」）：不用细线，用实心、柔和的渐变——
-          //   右上一条半透明的白缎带斜垂下来、打一个结；左下散着几颗糖纸包着的糖；几点柔光慢慢亮灭
-          const ribbon = h("svg", { key: "ribbon", viewBox: "0 0 120 160", style: { position: "absolute", right: -6, top: -4, width: 128, height: 170, pointerEvents: "none" } },
-            h("defs", null, h("linearGradient", { id: "wdRib", x1: "0", y1: "0", x2: "1", y2: "1" }, h("stop", { offset: "0", stopColor: "#ffffff", stopOpacity: ".95" }), h("stop", { offset: ".55", stopColor: "#e9ecf2", stopOpacity: ".85" }), h("stop", { offset: "1", stopColor: "#b9c3d4", stopOpacity: ".7" }))),
-            h("path", { d: "M120 0 C 96 20, 92 40, 74 52 C 66 58, 62 70, 70 92 C 76 110, 66 132, 56 160 L 46 160 C 56 132, 64 112, 58 94 C 50 72, 54 56, 64 46 C 80 34, 86 16, 104 0 Z", fill: "url(#wdRib)" }),
-            h("path", { d: "M68 50 C 46 30, 26 38, 30 52 C 34 64, 56 60, 68 50 Z", fill: "url(#wdRib)" }), h("path", { d: "M68 50 C 86 30, 108 34, 104 50 C 100 62, 80 60, 68 50 Z", fill: "url(#wdRib)" }),
-            h("path", { d: "M66 52 C 58 66, 52 78, 44 92 L 52 90 L 54 98 C 60 84, 64 70, 70 54 Z", fill: "#dfe4ec", opacity: .9 }),
-            h("ellipse", { cx: 68, cy: 50, rx: 7, ry: 6, fill: "#ffffff" }), h("path", { d: "M36 46 C 44 42, 54 46, 62 50 M100 46 C 92 42, 82 46, 74 50", stroke: "#c9d1de", strokeWidth: 1, fill: "none", opacity: .7 }));
+          //   右上一只浅蓝回礼盒；左下散着几颗糖纸包着的糖；几点柔光慢慢亮灭
+          // 缎带像挽联（她 2026-12-26 笑说「好像哭丧用的」）→ 换成一只浅蓝回礼盒，盖子掀开一点，里面冒出几点亮光
+          const gift = h("svg", { key: "gift", viewBox: "0 0 90 90", style: { position: "absolute", right: 10, top: 10, width: 92, height: 92, transform: "rotate(10deg)", pointerEvents: "none", filter: "drop-shadow(0 6px 10px rgba(0,0,0,.35))" } },
+            h("defs", null, h("linearGradient", { id: "wdBox", x1: "0", y1: "0", x2: "0", y2: "1" }, h("stop", { offset: "0", stopColor: "#d6e6f7" }), h("stop", { offset: "1", stopColor: "#a9c4e2" }))),
+            h("path", { d: "M45 34 L 40 18 M45 34 L 52 16 M45 34 L 46 12", stroke: "#fff6d8", strokeWidth: 1.6, strokeLinecap: "round", opacity: .85 }),
+            h("circle", { cx: 40, cy: 16, r: 2, fill: "#fff6d8" }), h("circle", { cx: 53, cy: 14, r: 1.6, fill: "#fff6d8" }), h("circle", { cx: 46, cy: 10, r: 1.4, fill: "#fff6d8" }),
+            h("rect", { x: 18, y: 44, width: 54, height: 38, rx: 3, fill: "url(#wdBox)" }),
+            h("rect", { x: 41, y: 44, width: 8, height: 38, fill: "#fdfbf6" }),
+            h("g", { transform: "rotate(-14 16 38)" }, h("rect", { x: 14, y: 30, width: 60, height: 12, rx: 3, fill: "#c3d8ef" }), h("rect", { x: 40, y: 30, width: 8, height: 12, fill: "#fdfbf6" }),
+              h("path", { d: "M44 30 C 36 20, 26 22, 28 28 C 30 32, 38 31, 44 30 Z M44 30 C 52 20, 62 22, 60 28 C 58 32, 50 31, 44 30 Z", fill: "#fdfbf6" })));
           const candy = (k, x, y, rot, body, twist) => h("svg", { key: k, viewBox: "0 0 44 20", style: { position: "absolute", left: x, top: y, width: 44, height: 20, transform: "rotate(" + rot + "deg)", pointerEvents: "none", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.25))" } },
             h("path", { d: "M2 4 L 12 10 L 2 16 Z M42 4 L 32 10 L 42 16 Z", fill: twist }), h("ellipse", { cx: 22, cy: 10, rx: 11, ry: 8, fill: body }),
             h("ellipse", { cx: 18.5, cy: 7, rx: 4, ry: 2, fill: "#fff", opacity: .55 }));
           const glow = (k, l, t, d) => h("span", { key: k, style: { position: "absolute", left: l + "%", top: t + "%", width: 7, height: 7, borderRadius: 9, background: "#fff", boxShadow: "0 0 10px 3px rgba(255,255,255,.6)", opacity: .2, pointerEvents: "none", animation: "stGlow 3.4s ease-in-out " + d + "s infinite" } });
-          return [h("style", { key: "wds" }, "@keyframes stGlow{0%,100%{opacity:.15}50%{opacity:.8}}"), ribbon,
+          return [h("style", { key: "wds" }, "@keyframes stGlow{0%,100%{opacity:.15}50%{opacity:.8}}"), gift,
             candy("c1", 14, "70%", -18, "#f4f1ea", "#dfe6f2"), candy("c2", 46, "78%", 12, "#cfe0f3", "#f4f1ea"), candy("c3", 20, "82%", 34, "#e9dff2", "#f4f1ea"),
             glow("g1", 18, 30, 0), glow("g2", 80, 46, 1.2), glow("g3", 64, 70, 2.1), glow("g4", 30, 56, 1.6)];
         })() : null,
