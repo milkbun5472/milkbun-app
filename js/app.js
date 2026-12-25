@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.748";
+const APP_VERSION = "v91.749";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -14922,6 +14922,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         //   十个角色寄十条围巾会写出同一句话。只说这一栏该承担什么。
         + "note 是你【随盒子附的那张小卡片】：为什么挑这个给 Ta，或者你想让 Ta 拿到时想起什么。"
         + "一两句，用你自己的话；没什么想说的就不填，空着比凑一句客套话强。"
+        // 存心送一样的（她 2026-12-25「万一他就是故意送好几件一样的呢」）：三天内重样的默认当成重复不寄，这一格是他自己说「我就是要再送」
+        + "一次送好几件一样的，件数写进 name、price 写总价。这几天已经送过一样的、这回是你存心再送，就在 gift 里加 again:true；不加会当成还是上回那份，不会再寄。"
         // ── 她没开口要，你自己想给（v71.75，她 2026-09-19 转小红书群里读者那段：
         //    「你就很挂念他嘛，然后这个意思其实言外之意就是期待你的角色给你送礼物」）
         // ⚠️原来这一条通篇只管【你说了就得真做】——那是一道防他放空炮的闸，
@@ -16716,7 +16718,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           ok: _r.ok, why: _r.why || "", remain: _r.remain, content: "[亲属卡] " + (_r.ok ? "刷了你的亲属卡：" : "刷你的亲属卡没刷过（" + _r.why + "）：") + _it, ts: Date.now(), turnId, read: false }]);
         delivered = true;
       }
-      if (parsed.gift && parsed.gift.name && String(parsed.gift.name).toLowerCase() !== "null") { postCharGift(charId, String(parsed.gift.name), parsed.gift.price, parsed.gift.note); delivered = true; }
+      if (parsed.gift && parsed.gift.name && String(parsed.gift.name).toLowerCase() !== "null") { postCharGift(charId, String(parsed.gift.name), parsed.gift.price, parsed.gift.note, String(parsed.gift.again) === "true" ? { again: true } : undefined); delivered = true; }
       if (parsed.takeout && postCharTakeout(charId, parsed.takeout)) delivered = true;
       // TA 自己存一刻（她 2026-10-03 点的第 4 条）：进 x_shikePins，相册里多一张「TA 存的」。侧房和配角不存
       if (_lockSrc && (parsed.lockscreen === true || Number(parsed.lockscreen) > 0)) {
@@ -38444,7 +38446,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const short = a.length <= b.length ? a : b, long = short === a ? b : a, need = Math.max(6, Math.ceil(short.length * 0.7));
       for (let i = 0; i + need <= short.length; i++) if (long.includes(short.slice(i, i + need))) return true; return false; };
     //   签收以后单子就不在订单里了，所以我的物品、聊天里那几个盒子也一起查；她拿 TA 手机自己买的不拦
-    const _gDup = extra && extra.byUser ? null : (ordersRef.current || []).concat((inventoryRef.current || []).map(x => ({ ...x, ts: x.orderTs || x.addedTs })),
+    const _gDup = extra && (extra.byUser || extra.again) ? null : (ordersRef.current || []).concat((inventoryRef.current || []).map(x => ({ ...x, ts: x.orderTs || x.addedTs })),
       (chatsRef.current[charId] || []).filter(m => m && m.kind === "gift" && m.dir === "toMe" && !m.recalled).map(m => ({ name: (m.item && m.item.name) || m.name, fromCharId: charId, ts: m.ts })))
       .find(o => o && o.fromCharId === charId && !(o.kind === "takeout" || o.takeout) && Date.now() - (Number(o.ts) || 0) < 3 * 86400000 && giftSame(o.name, name));
     if (_gDup) return;

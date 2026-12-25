@@ -33,3 +33,8 @@ test("TA 知道礼物走到哪一步、自己随盒子写了什么；旧盒子�
   assert.match(f({ ...m, fate: "signed" }, "她"), /签收了/);
   assert.equal(f({ dir: "toMe", item: {} }, "她"), ""); assert.equal(f({ dir: "toChar" }, "她"), "");
 });
+test("TA 存心再送一件一样的（again）就真的寄", () => {
+  const { st, postCharGift } = rig(); postCharGift("c", "灰色围巾"); postCharGift("c", "灰色围巾"); assert.equal(st.spent, 1);
+  postCharGift("c", "灰色围巾", 1, "", { again: true }); assert.equal(st.spent, 2); assert.equal(st.chat.length, 2);
+  assert.match(app, /就在 gift 里加 again:true/); assert.match(app, /String\(parsed\.gift\.again\) === "true"/);
+});
