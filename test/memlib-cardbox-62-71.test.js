@@ -70,9 +70,12 @@ test("记忆开头不再是「关于角色「X」自己的，」：提示词不�
 
 test("太长的能让模型拆成几条：跟导入旧长期记忆同一个拆条，原条进归档", () => {
   const app = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "app.js"), "utf8");
-  const i = app.indexOf("const splitLongMemEntry"), seg = app.slice(i, i + 2200);
-  assert.ok(i > 0 && seg.includes("splitMemoryToEntries(bgActive, ctxFor(char)") && seg.includes("archived: true"));
-  assert.ok(app.includes("onSplitLong: splitLongMemEntry,"));
+  const i = app.indexOf("const splitLongMemEntries"), seg = app.slice(i, i + 2600);
+  assert.ok(i > 0 && seg.includes("splitMemoriesBatch(bgActive, ctxFor(char)") && seg.includes("archived: true"));
+  assert.ok(app.includes("onSplitLong: splitLongMemEntries,"));
+  // 群总结先拆再存
+  const g = app.slice(app.indexOf("const maybeSummarizeGroup = "), app.indexOf("const maybeSummarizeGroup = ") + 3500);
+  assert.ok(g.includes("splitMemoryToEntries(bgActiveRef.current, ctxFor(ch), summary.trim())") && g.includes("isDupMem(x.text, owners"));
 });
 
 test("按标签分区能只看一个标签", () => {

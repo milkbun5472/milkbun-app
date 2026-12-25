@@ -5717,25 +5717,27 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     } catch (e) { toast("导入失败：" + (e.message || "重试")); }
     finally { endLane("c:" + charId); }
   };
-  // 记忆墙「太长的」→ 让模型拆成几条（她 2026-12-26「只是编辑并不会帮我拆短或者变成好几条」）：
-  //   跟「导入旧长期记忆」同一个拆条（splitMemoryToEntries）；拆出来的每条照原条的谁记得、情绪、未了、日子，原条收进归档（能恢复）
-  const splitLongMemEntry = async id => {
-    const e0 = (memLibRef.current || []).find(x => x && x.id === id);
-    if (!e0) return 0;
+  // 记忆墙「太长的」→ 让模型拆成几条（她 2026-12-26「只是编辑并不会帮我拆短」→「不能多选几条一起拆吗」）：
+  //   勾几条一次调用一起拆（splitMemoriesBatch，一次最多 12 条）；拆出来的每条照原条的谁记得、情绪、未了、日子，原条收进归档（能恢复）
+  const splitLongMemEntries = async ids => {
+    const src = (ids || []).map(id => (memLibRef.current || []).find(x => x && x.id === id)).filter(Boolean).slice(0, 12);
+    if (!src.length) return 0;
     if (!bgActive) { toast("请先到设置配置 API"); return 0; }
-    const char = characters.find(c => (e0.charIds || []).indexOf(c.id) >= 0) || characters[0];
+    const char = characters.find(c => src.some(e => (e.charIds || []).indexOf(c.id) >= 0)) || characters[0];
     if (!char) { toast("先建一个角色"); return 0; }
     try {
-      const items = await splitMemoryToEntries(bgActive, ctxFor(char), String(e0.text || ""));
-      const now = Date.now();
-      const parts = (items || []).map((it, i) => Object.assign({}, e0, {
-        id: uniqMemId(now, "split" + i), text: String(it.text || "").trim(),
-        tags: Array.isArray(it.tags) && it.tags.length ? it.tags : (e0.tags || []),
-        pinned: false, hits: 0, lastHit: e0.lastHit || 0, splitFrom: e0.id
-      })).filter(x => x.text);
-      if (parts.length < 2) { toast("这条拆不出几件事，点开手动改短吧"); return 0; }
-      saveMemLib([...parts, ...memLibRef.current.map(x => x.id === id ? Object.assign({}, x, { archived: true, archivedAt: now, archivedWhy: "拆成了 " + parts.length + " 条" }) : x)]);
-      toast("拆成了 " + parts.length + " 条，原来那条收进了归档");
+      const items = await splitMemoriesBatch(bgActive, ctxFor(char), src.map(e => ({ id: e.id, text: e.text })));
+      const now = Date.now(), parts = [], done = new Set();
+      src.forEach(e0 => {
+        const mine = items.filter(it => it.from === e0.id && String(it.text || "").trim());
+        if (mine.length < 2) return;   // 拆不开的那条原样留着
+        done.add(e0.id);
+        mine.forEach((it, i) => parts.push(Object.assign({}, e0, { id: uniqMemId(now, "split" + parts.length + "_" + i), text: String(it.text).trim(),
+          tags: it.tags.length ? it.tags : (e0.tags || []), pinned: false, hits: 0, lastHit: e0.lastHit || 0, splitFrom: e0.id })));
+      });
+      if (!done.size) { toast("这几条拆不出几件事，点开手动改短吧"); return 0; }
+      saveMemLib([...parts, ...memLibRef.current.map(x => done.has(x.id) ? Object.assign({}, x, { archived: true, archivedAt: now, archivedWhy: "拆成了短的几条" }) : x)]);
+      toast("拆了 " + done.size + " 条，变成 " + parts.length + " 条；原来的收进了归档" + (done.size < src.length ? "（" + (src.length - done.size) + " 条拆不开，没动）" : ""));
       return parts.length;
     } catch (err) { toast("没拆成：" + ((err && err.message) || "再试一次")); return 0; }
   };
@@ -22949,7 +22951,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const _sumIn = _acts.length ? toSum.concat(_acts).sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0)) : toSum;
     try {
       const summary = await summarizeGroup(sumRoute(active), { profile }, _sumIn);
-      if (summary && summary.trim()) addMemEntry({ text: summary.trim(), tags: gTags(g), charIds: memOwners(g.memberIds), knownBy: (g.memberIds || []).slice(), source: "auto", groupId: g.id });
+      // 不再整篇存成一条（她 2026-12-26「这些长的记忆都是频道带出来的」）：先拆成一条条短事实，跟库里重复的跳过；拆不开才整篇存
+      if (summary && summary.trim()) {
+        const owners = memOwners(g.memberIds), base = { tags: gTags(g), charIds: owners, knownBy: (g.memberIds || []).slice(), source: "auto", groupId: g.id };
+        let parts = [];
+        try {
+          const ch = characters.find(c => (g.memberIds || []).indexOf(c.id) >= 0);
+          if (ch && bgActiveRef.current) parts = await splitMemoryToEntries(bgActiveRef.current, ctxFor(ch), summary.trim());
+        } catch (eSplit) { parts = []; }
+        const seen = [];
+        const fresh = (parts || []).map(it => ({ text: String(it.text || "").trim(), tags: Array.from(new Set(gTags(g).concat(Array.isArray(it.tags) ? it.tags : []))) })).filter(x => x.text)
+          .filter(x => { if (isDupMem(x.text, owners, null, x) || isDupMem(x.text, owners, seen, x)) return false; seen.push(x); return true; });
+        if (fresh.length) fresh.forEach(x => addMemEntry(Object.assign({}, base, x)));
+        else if (!(parts || []).length) addMemEntry(Object.assign({}, base, { text: summary.trim() }));
+      }
       saveGroupSettings(groupId, { lastSummarizedCount: msgs.length - buffer });
       toast("群聊已存入记忆库");
     } catch (e) {/* silent */}
@@ -44120,7 +44135,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onBack: () => setScreen(activeChar ? "thread" : "home"),
     onAdd: addMemEntry,
     onUpdate: updateMemEntry,
-    onSplitLong: splitLongMemEntry,
+    onSplitLong: splitLongMemEntries,
     onDelete: deleteMemEntry,
     onExtract: activeChar ? () => extractMemForChar(activeChar.id) : null,
     onSaveCfg: saveMemCfg,

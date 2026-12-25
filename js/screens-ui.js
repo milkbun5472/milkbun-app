@@ -11741,7 +11741,7 @@ function MemCfgSheet({ cfg, onSave, onClose, onPurgeWithered, witheredCount, onD
 //   看看他会想起什么（只读试一次召回，讲清每条为什么被挑中、没挑中差在哪，想要的那条没出来就把这句话加成它的关键词）
 //   快淡掉的重要事（情绪重、很久没被想起：钉住或提醒他一下）／几乎一样的几条（现成的查重）／太长的（点开拆短）
 function MemWallTools({ t, entries, characters, charId, open, setOpen, onUpdate, onSplitLong, onEdit, onFindDuplicates }) {
-  const [q, setQ] = useState(""), [res, setRes] = useState(null), [want, setWant] = useState(""), [splitting, setSplitting] = useState("");
+  const [q, setQ] = useState(""), [res, setRes] = useState(null), [want, setWant] = useState(""), [splitting, setSplitting] = useState(false), [sel, setSel] = useState([]);
   const [, bump] = useState(0);
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const live = (entries || []).filter(e => e && e.text && !e.archived && (e.surfaceState || "active") === "active");
@@ -11806,11 +11806,23 @@ function MemWallTools({ t, entries, characters, charId, open, setOpen, onUpdate,
     open === "dup" ? h("div", { style: box },
       hint("几乎一样的几条会互相抢召回的名额，合成一条更容易被想起。"),
       h("div", { style: { padding: "0 10px 10px" } }, onFindDuplicates ? btn("找出几乎一样的", onFindDuplicates, true) : hint("这里暂时用不了查重。"))) : null,
-    open === "long" ? h("div", { style: box },
-      hint(long.length ? "太长的一条里塞了好几件事，聊到其中一件时不容易对上。「拆成几条」让模型按事拆开（花一次后台调用），原来那条收进归档，想要还能恢复；也可以点开自己改。" : "没有太长的。"),
-      long.map(e => row(e, h("div", null,
-        onSplitLong ? btn(splitting === e.id ? "拆着呢…" : "拆成几条", async () => { if (splitting) return; setSplitting(e.id); try { await onSplitLong(e.id); } finally { setSplitting(""); } }, true) : null,
-        btn("点开自己改", () => onEdit && onEdit(e)))))) : null);
+    open === "long" ? (() => {
+      const ids = sel.filter(id => long.some(e => e.id === id));
+      const go = async () => { if (splitting || !ids.length || !onSplitLong) return; setSplitting(true); try { await onSplitLong(ids); setSel([]); } finally { setSplitting(false); } };
+      return h("div", { style: box },
+        hint(long.length ? "一条里塞了好几件事，聊到其中一件时不容易对上。勾上几条，一次调用一起拆（一次最多 12 条）；原来那几条收进归档，想要还能恢复。也可以点开自己改。" : "没有太长的。"),
+        long.length && onSplitLong ? h("div", { className: "flex items-center", style: { gap: 6, padding: "2px 10px 6px" } },
+          btn(ids.length === Math.min(12, long.length) ? "全不选" : "全选", () => setSel(ids.length === Math.min(12, long.length) ? [] : long.slice(0, 12).map(e => e.id))),
+          btn(splitting ? "拆着呢…" : ids.length ? "拆选中的 " + ids.length + " 条" : "先勾几条", go, !!ids.length)) : null,
+        long.map(e => { const on = ids.indexOf(e.id) >= 0;
+          return h("div", { key: e.id, "data-wk": "memtoolrow", "data-on": on ? "1" : "0", className: "flex", style: { gap: 9, padding: "9px 10px", borderBottom: "1px dashed " + t.line } },
+            onSplitLong ? h("button", { "aria-label": on ? "取消勾选" : "勾上", onClick: () => setSel(on ? sel.filter(x => x !== e.id) : sel.length >= 12 ? sel : sel.concat([e.id])), className: "shrink-0 active:opacity-60",
+              style: { width: 22, height: 22, marginTop: 2, borderRadius: 6, border: "1.5px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: t.bg2, fontSize: fz(12), lineHeight: "19px", textAlign: "center" } }, on ? "✓" : "") : null,
+            h("div", { className: "flex-1 min-w-0" },
+              h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), color: t.ink, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical", overflow: "hidden" } },
+                (() => { const tx = typeof memStripAboutLead === "function" ? memStripAboutLead(e.text) : String(e.text); return typeof transShow === "function" ? transShow(tx) : tx; })()),
+              btn("点开自己改", () => onEdit && onEdit(e)))); }));
+    })() : null);
 }
 function MemEntrySheet({
   entry,
