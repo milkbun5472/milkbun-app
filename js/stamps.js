@@ -1208,6 +1208,25 @@
             [0, .2, .4].map(d => h("span", { key: d, style: { width: 6, height: 6, borderRadius: 9, background: "#ffd0db", animation: "stTyping 1.2s ease-in-out " + d + "s infinite" } })));
           return [h("style", { key: "s520" }, "@keyframes stPulse{0%{stroke-dashoffset:600}100%{stroke-dashoffset:-600}}@keyframes stTyping{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-4px);opacity:1}}"), pulse, bubble, typing];
         })() : null,
+        cur.lim && cur.lim.deco === "duanwu" ? (() => {
+          // 端午：底边一条水墨的江水波纹；一条龙舟从左往右慢慢划过江面；顶上垂下一个五彩丝线编的香囊，穗子轻轻晃
+          const J = "#c6e0a3";
+          const river = h("svg", { key: "river", viewBox: "0 0 300 60", preserveAspectRatio: "none", style: { position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: 70, pointerEvents: "none" } },
+            h("path", { d: "M0 22 C 30 14, 60 30, 90 22 S 150 14, 180 22 S 240 30, 270 22 S 300 18, 300 18 L300 60 L0 60 Z", fill: "#2f5a46", opacity: .35 }),
+            h("path", { d: "M0 34 C 40 26, 70 42, 110 34 S 180 26, 220 34 S 280 40, 300 32", fill: "none", stroke: J, strokeWidth: 1, opacity: .4 }),
+            h("path", { d: "M0 46 C 50 40, 90 52, 140 46 S 230 40, 300 46", fill: "none", stroke: J, strokeWidth: .8, opacity: .3 }));
+          const boat = h("svg", { key: "boat", viewBox: "0 0 120 40", style: { position: "absolute", left: -130, bottom: 30, width: 120, height: 40, pointerEvents: "none", animation: "stRow 22s linear infinite" } },
+            h("path", { d: "M8 26 L 104 26 C 112 26, 116 20, 118 14 L 114 14 C 112 18, 108 20, 104 20 L 14 20 C 10 20, 6 22, 4 18 L 2 22 C 3 25, 5 26, 8 26 Z", fill: "#b5452f" }),
+            h("path", { d: "M104 20 C 108 10, 116 6, 118 10 C 120 14, 114 16, 112 14", fill: "none", stroke: "#e2b04a", strokeWidth: 1.6 }), h("circle", { cx: 115, cy: 9, r: 1.2, fill: "#1a1a1a" }),
+            [22, 36, 50, 64, 78, 92].map(x => h("g", { key: x }, h("circle", { cx: x, cy: 15, r: 2.4, fill: "#2b2b2b" }), h("path", { d: "M" + x + " 17 L " + (x - 6) + " 30", stroke: "#c8a06a", strokeWidth: 1.2 }))),
+            h("path", { d: "M10 26 L 104 26", stroke: "#e2b04a", strokeWidth: 1 }));
+          const sachet = h("svg", { key: "sachet", viewBox: "0 0 40 110", style: { position: "absolute", right: 22, top: 0, width: 36, height: 99, pointerEvents: "none", transformOrigin: "50% 0", animation: "stSway 3.8s ease-in-out infinite", filter: "drop-shadow(0 3px 5px rgba(0,0,0,.3))" } },
+            h("path", { d: "M20 0 L20 30", stroke: "#e2b04a", strokeWidth: 1.2 }),
+            h("path", { d: "M20 30 L 34 46 L 20 64 L 6 46 Z", fill: "#c7463a" }), h("path", { d: "M20 34 L 30 46 L 20 58 L 10 46 Z", fill: "none", stroke: "#e2b04a", strokeWidth: 1 }),
+            h("path", { d: "M13 46 L27 46 M20 39 L20 53", stroke: "#e2b04a", strokeWidth: .8 }),
+            [["#e2b04a", 14], ["#3f8f5a", 18], ["#2f5fa0", 22], ["#c7463a", 26]].map(([c, x], i) => h("path", { key: i, d: "M" + x + " 64 C " + (x - 1) + " 80, " + (x + 1) + " 92, " + x + " 108", stroke: c, strokeWidth: 1.4, fill: "none" })));
+          return [h("style", { key: "dws" }, "@keyframes stRow{0%{transform:translateX(0)}100%{transform:translateX(560px)}}@keyframes stSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}"), river, boat, sachet];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
