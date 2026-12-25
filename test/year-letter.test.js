@@ -356,7 +356,7 @@ test("年度小报里配他亲手用 SVG 画的小画（至少一张），画风
 
 test("小报里每张画底下一行小字写画的是什么", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.ok(app.includes("每张画底下一行小字，直接写画上的东西"));
+  assert.ok(app.includes("像你随手写在画旁边的一句话，直接写画上的东西，不加编号"));
 });
 
 test("年度小报的回忆不复述事情，篇幅花在他自己这边，长短不限", () => {
@@ -367,4 +367,9 @@ test("年度小报的回忆不复述事情，篇幅花在他自己这边，长�
 test("那个字盖在随信小卡片的角上，没有小卡片才单独盖", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes("it.word && !it.keepsake ?") && cp.includes('it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute"'));
+});
+
+test("年度小报多挑几件、这一年不同时候都要有", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("多挑几件，这一年不同时候的都要有"));
 });
