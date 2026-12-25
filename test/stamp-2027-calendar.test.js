@@ -126,3 +126,9 @@ test("赛博朋克海报：扫描线、霓虹竖招牌、信号故障、城市�
   const seg = src.slice(src.indexOf('cur.lim.deco === "cyber" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('key: "scan"') && seg.includes('key: "sign"') && seg.includes('key: "glitch"') && seg.includes('key: "sky"'));
 });
+test("万圣夜 2027 跟今年不一样：同一个 series，海报换成古堡的夜（紫月、古堡、幽灵、蜡烛）", () => {
+  const x = L.find(e => e.id === "halloween27"); assert.equal(x.series, "halloween"); assert.equal(x.deco, "halloween27");
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "halloween27" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "castle"') && seg.includes('ghost("g1"') && seg.includes('candle("c1"'));
+});
