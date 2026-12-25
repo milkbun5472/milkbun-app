@@ -5717,6 +5717,28 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     } catch (e) { toast("导入失败：" + (e.message || "重试")); }
     finally { endLane("c:" + charId); }
   };
+  // 记忆墙「太长的」→ 让模型拆成几条（她 2026-12-26「只是编辑并不会帮我拆短或者变成好几条」）：
+  //   跟「导入旧长期记忆」同一个拆条（splitMemoryToEntries）；拆出来的每条照原条的谁记得、情绪、未了、日子，原条收进归档（能恢复）
+  const splitLongMemEntry = async id => {
+    const e0 = (memLibRef.current || []).find(x => x && x.id === id);
+    if (!e0) return 0;
+    if (!bgActive) { toast("请先到设置配置 API"); return 0; }
+    const char = characters.find(c => (e0.charIds || []).indexOf(c.id) >= 0) || characters[0];
+    if (!char) { toast("先建一个角色"); return 0; }
+    try {
+      const items = await splitMemoryToEntries(bgActive, ctxFor(char), String(e0.text || ""));
+      const now = Date.now();
+      const parts = (items || []).map((it, i) => Object.assign({}, e0, {
+        id: uniqMemId(now, "split" + i), text: String(it.text || "").trim(),
+        tags: Array.isArray(it.tags) && it.tags.length ? it.tags : (e0.tags || []),
+        pinned: false, hits: 0, lastHit: e0.lastHit || 0, splitFrom: e0.id
+      })).filter(x => x.text);
+      if (parts.length < 2) { toast("这条拆不出几件事，点开手动改短吧"); return 0; }
+      saveMemLib([...parts, ...memLibRef.current.map(x => x.id === id ? Object.assign({}, x, { archived: true, archivedAt: now, archivedWhy: "拆成了 " + parts.length + " 条" }) : x)]);
+      toast("拆成了 " + parts.length + " 条，原来那条收进了归档");
+      return parts.length;
+    } catch (err) { toast("没拆成：" + ((err && err.message) || "再试一次")); return 0; }
+  };
   // 点开某一条聊天：主屏那张「捎来的字条」和顶上那条消息提醒走的是同一处
   // （施工规则/one-public-mechanism.md：第二处要用时，把已有的那份也搬过来）。
   // roomId：侧房那一条（她 2026-10-17「不进房间也没有提醒吧」）——走 enterRoom，换人那个 effect 才不会把房打回主聊天
@@ -44098,6 +44120,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onBack: () => setScreen(activeChar ? "thread" : "home"),
     onAdd: addMemEntry,
     onUpdate: updateMemEntry,
+    onSplitLong: splitLongMemEntry,
     onDelete: deleteMemEntry,
     onExtract: activeChar ? () => extractMemForChar(activeChar.id) : null,
     onSaveCfg: saveMemCfg,
