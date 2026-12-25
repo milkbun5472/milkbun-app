@@ -139,3 +139,9 @@ test("唱出来：MiniMax 写歌接口、复用已有密钥、年末的信和试
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes("function SungAudio") && cp.includes('"data-wk": "singgo"') && cp.includes('"data-part": "sing"'));
 });
+
+test("编曲播放走媒体通道：iPhone 静音键下也有声", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = cp.indexOf("function MusicScorePlayer"); const seg = cp.slice(i, i + 3000);
+  assert.ok(seg.includes('prepareCallAudio(null, "playback")') && seg.includes("SCORE_SILENT") && seg.includes("routeCallAudio(r.ac, null)"));
+});
