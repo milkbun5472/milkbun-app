@@ -7469,7 +7469,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const [ylTick, setYlTick] = useState(0);
   const ylLoad = () => { const v = loadJSON("x_yearLetters", {}); return v && typeof v === "object" ? v : {}; };
   const ylSave = n => { saveJSON("x_yearLetters", n); setYlTick(x => x + 1); try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} };
-  const ylPut = (year, cid, patch) => { const all = ylLoad(), y = all[year]; if (!y) return; ylSave({ ...all, [year]: { ...y, items: { ...y.items, [cid]: { ...(y.items[cid] || {}), ...patch } } } }); };
+  // 试写（她 2026-12-26「把试写信再放出来，我这次要看全貌」）：存在另一格 x_yearLetterTry，年份记成 "try"——
+  //   不占真信那一年、不进信箱／时刻／情侣空间，点「好呀」也不记成真约定
+  const ylTryLoad = () => { const v = loadJSON("x_yearLetterTry", null); return v && typeof v === "object" && v.items ? v : { items: {} }; };
+  const ylItem = (year, cid) => year === "try" ? (ylTryLoad().items[cid] || {}) : (((ylLoad()[year] || {}).items || {})[cid] || {});
+  const ylPut = (year, cid, patch) => { if (year === "try") { const v = ylTryLoad(); saveJSON("x_yearLetterTry", { items: { ...v.items, [cid]: { ...(v.items[cid] || {}), ...patch } } }); setYlTick(x => x + 1); try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} return; }
+    const all = ylLoad(), y = all[year]; if (!y) return; ylSave({ ...all, [year]: { ...y, items: { ...y.items, [cid]: { ...(y.items[cid] || {}), ...patch } } } }); };
   const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === "user"));
   // 跟着各人的钟走（她 2026-12-24「虚拟时间的咋算」→「跟着各人的钟走」）：TA 认的那张面具开了虚拟钟就看那只钟，没开就是现实
   const ylDate = (ts, cid) => new Date(typeof vclockMap === "function" ? vclockMap(ts, cid) : ts);
@@ -7525,7 +7530,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   const ylOpen = async (cid, year) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
-    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    const it = ylItem(year, cid);
     if (it.status === "done" || it.status === "writing") return it;
     ylPut(year, cid, { status: "writing" });
     try {
@@ -7537,16 +7542,16 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   // 信里那几件「明年想一起做的事」点了「好呀」：存成一条未了的约定（跟记忆库「我们说好的」同一条 addPact）
   const ylPlan = (year, cid, i) => {
-    const it = ((ylLoad()[year] || {}).items || {})[cid] || {}; const t = (it.plans || [])[i];
+    const it = ylItem(year, cid); const t = (it.plans || [])[i];
     if (!t || (it.plansOk || []).indexOf(i) >= 0) return;
-    addPact(cid, "明年想一起做的：" + t);
+    if (year !== "try") addPact(cid, "明年想一起做的：" + t);
     ylPut(year, cid, { plansOk: (it.plansOk || []).concat([i]) });
   };
   // 夹着的四样漏了（她 2026-12-26「万一模型生成失败或者偷懒没写几项咋办」）：只补缺的那几样，已经有的不动，一次调用
   const ylMissing = it => { const m = []; if (!it.keepsake) m.push("keepsake"); if ((it.plans || []).length < 3) m.push("plans"); if (!it.word) m.push("word"); if (!it.fortune) m.push("fortune"); return m; };
   const ylFill = async (year, cid) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
-    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    const it = ylItem(year, cid);
     if (it.status !== "done") throw new Error("先拆开这封信");
     const miss = ylMissing(it); if (!miss.length) return true;
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
@@ -7648,7 +7653,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
   const ylExtra = async (year, cid, kind) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
-    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    const it = ylItem(year, cid);
     if (it.status !== "done") throw new Error("先拆开这封信");
     const gist = "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600);
     if (kind === "photo") {
@@ -7701,7 +7706,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
-    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing,
+    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem,
+    tryWrite: async cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("先挑一个人");
+      ylPut("try", cid, { status: "writing" });
+      try { const y = ylDate(Date.now(), cid).getFullYear(), r = await ylWrite(c, y);
+        saveJSON("x_yearLetterTry", { items: { ...ylTryLoad().items, [cid]: { status: "done", label: ylLabel(y, cid), yr: y, ...r, ts: Date.now() } } }); setYlTick(x => x + 1);
+        try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} }
+      catch (e) { ylPut("try", cid, { status: "failed" }); throw e; } },
+    tryClear: cid => { const v = ylTryLoad(); const items = { ...v.items }; delete items[cid]; saveJSON("x_yearLetterTry", { items }); setYlTick(x => x + 1); try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} },
     quiet: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true, quiet: true } }); },
     reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); } }; } catch (e) {}
   // 生日零点那封信：TA本人亲笔，走跟TA说话同一条（专线 → 线上）；落成聊天里一张信封，点开读全文

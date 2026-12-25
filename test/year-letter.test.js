@@ -227,3 +227,12 @@ test("编曲乐器十七种：中文名齐全，持续音的风琴手风琴弹�
   insts.forEach(k => assert.ok(new RegExp("\\b" + k + ":").test(zh), k));
   assert.ok(cp.includes('["strings", "pad", "organ", "accordion"].indexOf(cInst) >= 0'));
 });
+
+test("试写一封年末的信：存在另一格、不占真信、好呀不记真约定，设置·动 里挂着", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('"x_yearLetterTry"') && app.includes('if (year !== "try") addPact(') && app.includes("tryWrite: async cid =>"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function YearLetterTrySetting()") && cp.includes('yid: { year: "try", cid: c.id }'));
+  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
+  assert.ok(ui.includes("h(YearLetterTrySetting)"));
+});

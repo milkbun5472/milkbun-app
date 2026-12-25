@@ -18137,7 +18137,7 @@ function YearLetterExtras({ yid, pp, fc, who }) {
   const YL = useYearLetters();
   const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState("");
   if (!YL || !yid) return null;
-  const it = ((YL.load()[yid.year] || {}).items || {})[yid.cid] || {};
+  const it = typeof YL.item === "function" ? YL.item(yid.year, yid.cid) : (((YL.load()[yid.year] || {}).items || {})[yid.cid] || {});
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const T = v => (typeof transShow === "function" ? transShow(v) : v);
   const ink = pp.ink, line = pp.line;
@@ -18503,6 +18503,37 @@ function ComposeTrySetting() {
       singErr ? h("div", { "data-wk": "singerr", style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6, lineHeight: 1.5, wordBreak: "break-all" } }, singErr) : null,
       sung ? h("div", { style: { marginTop: 10, color: t.ink } }, h(SungAudio, { k: sung, title: title || "试听" })) : null) : null);
 }
+// 设置·动 里「试写一封年末的信」（她 2026-12-26「把试写信再放出来，我这次要看全貌」）：
+//   挑一个人写一封完整的（信纸、夹着的几样、能再要的三样都在），存在试写那一格，不进信箱和时刻，点「好呀」不记成真约定
+function YearLetterTrySetting() {
+  const t = useTheme();
+  const YL = useYearLetters();
+  const list = YL && typeof YL.chatted === "function" ? YL.chatted() : [];
+  const [who, setWho] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [open, setOpen] = useState(false);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const c = list.find(x => x.id === who);
+  const it = c && YL && typeof YL.item === "function" ? YL.item("try", c.id) : {};
+  const done = !!(it && it.status === "done");
+  const go = async () => { if (!c || busy) return; setBusy(true); setErr("");
+    try { await YL.tryWrite(c.id); setOpen(true); } catch (e) { setErr(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(false); } };
+  const btn = on => ({ marginTop: 10, marginRight: 8, padding: "8px 16px", borderRadius: 10, border: on ? "none" : "1px solid " + t.ink, background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: fz(13) });
+  return h("div", { "data-wk": "yearlettertry", style: { margin: "14px 0", padding: 14, borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), color: t.ink } }, "试写一封年末的信（测试）"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginTop: 3, lineHeight: 1.5 } }, "挑一个人，看一封完整的年末的信长什么样：信纸、夹着的几样、底下能再要的合照、小报、歌都在。写一封花一次调用，再要的那几样另算。试写的不进信箱和时刻，点「好呀」也不会记成真的约定。"),
+    h("div", { className: "flex", style: { gap: 8, overflowX: "auto", marginTop: 10, paddingBottom: 2 } },
+      list.length ? list.map(x => h("button", { key: x.id, type: "button", onClick: () => setWho(x.id), className: "active:opacity-70",
+        style: { flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, opacity: who === x.id ? 1 : .55 } },
+        h(Avatar, { character: x, size: 36 }), h("span", { style: { fontFamily: F_BODY, fontSize: fz(10.5), color: t.sub } }, x.remark || x.name)))
+        : h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog } }, "还没有跟谁聊过天")),
+    h("div", null,
+      done ? h("button", { type: "button", "data-wk": "yearlettertryopen", onClick: () => setOpen(true), className: "active:opacity-70", style: btn(true) }, "打开看") : null,
+      h("button", { type: "button", "data-wk": "yearlettertrygo", onClick: go, disabled: !c || busy, className: "active:opacity-70 disabled:opacity-40", style: btn(!done) },
+        busy ? (c ? (c.remark || c.name) + " 在写…" : "在写…") : !c ? "先挑一个人" : done ? "重写一封" : "让 " + (c.remark || c.name) + " 试写一封"),
+      done ? h("button", { type: "button", onClick: () => YL.tryClear(c.id), className: "active:opacity-70", style: Object.assign(btn(false), { border: "none", opacity: .6 }) }, "删掉试写") : null),
+    err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, err) : null,
+    open && done ? appDialogPortal(h(YearLetterSheet, { yid: { year: "try", cid: c.id }, postYear: it.yr ? it.yr + 1 : 0, title: it.title, body: it.body, who: c.remark || c.name, character: c, font: it.font, paper: it.paper, year: it.label || "试写", onClose: () => setOpen(false) }),
+      () => setOpen(false), "yearletter") : null);
+}
 // 情侣空间「我们的情书」里那一排：这个人写过的每年那封，读年末的信那一份（不另存）；开空间之前写的也在
 function YearLetterShelf({ c }) {
   const t = useTheme();
@@ -18522,7 +18553,7 @@ function YearLetterShelf({ c }) {
     rd && rd.status === "done" ? appDialogPortal(h(YearLetterSheet, { yid: { year: reading, cid: c.id }, postYear: reading + 1, title: rd.title, body: rd.body, who: c.remark || c.name, character: c, font: rd.font, paper: rd.paper, year: rd.label || reading, onClose: () => setReading(null) }),
       () => setReading(null), "yearletter") : null);
 }
-if (typeof window !== "undefined") window.YearLetterShelf = YearLetterShelf;
+if (typeof window !== "undefined") { window.YearLetterShelf = YearLetterShelf; window.YearLetterTrySetting = YearLetterTrySetting; }
 // 私聊里那一张：跟主屏信箱同一封
 function YearLetterCard({ m, character }) {
   const YL = useYearLetters();
