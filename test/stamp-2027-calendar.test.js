@@ -143,3 +143,8 @@ test("初雪海报：大的六角雪花、底边薄雪、雾玻璃上画的小�
   assert.ok(seg.includes('flake("f1"') && seg.includes('key: "drift"') && seg.includes('key: "fog"'));
   assert.ok(L.find(e => e.id === "firstsnow27").fit);
 });
+test("少年时海报：课本横格、页边红线、相合伞、纸飞机、小纸条", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "youth" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "lines"') && seg.includes('key: "umb"') && seg.includes('key: "plane"') && seg.includes('key: "note"'));
+});

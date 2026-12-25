@@ -1367,6 +1367,23 @@
           return [h("style", { key: "fss" }, "@keyframes stFlake{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:.85}100%{transform:translate(-30px,480px) rotate(220deg);opacity:0}}"),
             fog, drift, flake("f1", 18, 0, 13, 20), flake("f2", 52, 3.5, 15, 14), flake("f3", 80, 1.6, 14, 24), flake("f4", 34, 7, 16, 12), flake("f5", 66, 9.5, 13.5, 16), flake("f6", 90, 5.4, 15.5, 11)];
         })() : null,
+        cur.lim && cur.lim.deco === "youth" ? (() => {
+          // 少年时：像一页课本——整张淡淡的横格线，左边一道红色页边线；右上用铅笔画的相合伞（伞下一边一颗小心、一边两道写名字的横线，不写具体字母），
+          //   一只纸飞机慢慢从左往右滑过；左下一张折起来的小纸条
+          const lines = h("div", { key: "lines", style: { position: "absolute", inset: 0, backgroundImage: "repeating-linear-gradient(0deg, transparent 0 21px, rgba(191,227,242,.12) 21px 22px)", pointerEvents: "none" } });
+          const margin = h("div", { key: "margin", style: { position: "absolute", left: 30, top: 0, bottom: 0, width: 1, background: "rgba(232,120,120,.3)", pointerEvents: "none" } });
+          const umbrella = h("svg", { key: "umb", viewBox: "0 0 60 60", style: { position: "absolute", right: 14, top: 12, width: 62, height: 62, opacity: .6, pointerEvents: "none", transform: "rotate(6deg)" } },
+            h("path", { d: "M30 6 L30 56 M8 22 L30 6 L52 22", fill: "none", stroke: "#e8eef2", strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" }),
+            h("path", { d: "M30 2 l2 3 -2 1 -2 -1 Z", fill: "#f0a0a8" }),
+            h("path", { d: "M20 36 C 16 32, 16 28, 19 28 C 21 28, 22 30, 22 30 C 22 30, 23 28, 25 28 C 28 28, 28 32, 24 36 L22 38 Z", fill: "none", stroke: "#f0a0a8", strokeWidth: 1.1 }), h("path", { d: "M34 32 L44 32 M34 38 L42 38", stroke: "#e8eef2", strokeWidth: 1.2, strokeLinecap: "round" }));
+          const plane = h("svg", { key: "plane", viewBox: "0 0 40 24", style: { position: "absolute", left: -50, top: "28%", width: 40, height: 24, pointerEvents: "none", animation: "stGlide 13s ease-in-out infinite" } },
+            h("path", { d: "M2 12 L38 2 L18 22 L16 14 Z", fill: "#f6f8fa" }), h("path", { d: "M16 14 L38 2 L20 16 Z", fill: "#d8e2ea" }));
+          const note = h("svg", { key: "note", viewBox: "0 0 40 30", style: { position: "absolute", left: 14, top: "70%", width: 46, height: 34, transform: "rotate(-14deg)", pointerEvents: "none", filter: "drop-shadow(0 3px 4px rgba(0,0,0,.3))" } },
+            h("path", { d: "M2 4 L30 2 L38 10 L36 28 L4 26 Z", fill: "#fdfbf4" }), h("path", { d: "M30 2 L30 10 L38 10", fill: "#e8e2d2" }),
+            [10, 15, 20].map(y => h("path", { key: y, d: "M8 " + y + " L28 " + (y - .5), stroke: "#b8c8d8", strokeWidth: .8 })));
+          return [h("style", { key: "yts" }, "@keyframes stGlide{0%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(240px,-30px) rotate(4deg)}100%{transform:translate(480px,10px) rotate(-4deg)}}"),
+            lines, margin, umbrella, plane, note];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
