@@ -353,3 +353,8 @@ test("年度小报里配他亲手用 SVG 画的小画（至少一张），画风
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("const HAND_DRAW_STYLE =") && app.includes("至少一张，画几张你自己定") && app.includes('白底，" + HAND_DRAW_STYLE + "）。'));
 });
+
+test("小报里每张画底下一行小字写画的是什么", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("每张画底下用一行小字写画上是什么"));
+});
