@@ -20,10 +20,23 @@ function cardFillNames(text, charName, userName) {
 }
 // 常见格式角色卡里的例句脚手架：<START> 之后那一段是「示范怎么对话」，不是这个人是谁。
 // 塞进人设会让角色照着例句的格式说话，跟 app 自己的气泡/手机机制打架。
+// ⚠️例句写在卡中间时，后面整段会跟着一起没（群友 2026-12-25「上传文件，示例对话会没有」）：
+//   原来是 slice(0, 第一个 <START>)，示例对话排在【外貌】【背景】前面的卡，一导进来人设只剩一个空标题。
+//   现在只挖掉例句那一段：从 <START> 到下一个分节标题（或全文末尾）为止，后面的照旧留着。
 function cardStripScaffold(text) {
   let out = String(text || "");
-  const at = out.search(/<\s*START\s*>/i);
-  if (at >= 0) out = out.slice(0, at);
+  const HEAD = /^[ \t]*(?:#{1,6}[ \t]|\*\*[^\n]+\*\*[ \t]*$|[【\[〔][^\n]+[】\]〕])/;
+  for (let guard = 0; guard < 60; guard++) {
+    const at = out.search(/<\s*START\s*>/i);
+    if (at < 0) break;
+    const lines = out.slice(at).split("\n");
+    let cut = out.length - at, pos = lines[0].length + 1;
+    for (let k = 1; k < lines.length; k++) {
+      if (HEAD.test(lines[k])) { cut = pos; break; }
+      pos += lines[k].length + 1;
+    }
+    out = out.slice(0, at) + out.slice(at + cut);
+  }
   return out.replace(/\n{3,}/g, "\n\n").trim();
 }
 // 开场白一行一句（她 2026-12-19「为啥开场白不会分句」）：有的卡把几句写成「Riley: …Riley: …」首尾相连，
@@ -93,9 +106,9 @@ function cardFromJSON(text) {
 // 后三种允许值写在【同一行】上（「【一句话】永安王」），那一段算这一节的正文头。
 // ⚠️每一支只留一段「吃到行尾」，首尾的空格和冒号拿到外面去剥（群里 2026-10-19「角色卡复制粘贴就卡死」）：
 //   原来写成 (.+?)[ \t]*[:：]?[ \t]*$，标题后面跟一长串空格时回溯是平方级以上，3000 个空格就卡一分多钟。
-const CARD_SEC_RE = /^[ \t]*(?:#{1,6}[ \t]*([^\n]+)|\*\*([^\n]+?)\*\*([^\n]*)|[【\[〔]([^\n]+?)[】\]〕]([^\n]*)|[=＝─—━~*]{2,}[ \t]*([^\n=＝─—━~*]{1,30}?)[ \t]*[=＝─—━~*]{2,}|[■◆▼★※◎●□▲][ \t]*([^\n]{1,30})|([一-龥A-Za-z][一-龥A-Za-z0-9_ ]{0,13})[ \t]*[:：]([^\n]*))$/gm;
+const CARD_SEC_RE = /^[ \t]*(?:#{1,6}[ \t]*([^\n]+)|\*\*([^\n]+?)\*\*([^\n]*)|[【\[〔]([^\n]+?)[】\]〕]([^\n]*)|[=＝─—━~*]{2,}[ \t]*([^\n=＝─—━~*]{1,30}?)[ \t]*[=＝─—━~*]{2,}|[■◆▼★※◎●□▲][ \t]*([^\n]{1,30})|([一-龥A-Za-z][一-龥A-Za-z0-9_ -]{0,16})[ \t]*[:：]([^\n]*))$/gm;
 // 带冒号那一种太宽（正文里随便一行「TA说：」也像），所以只认这些词
-const CARD_SEC_KWS = ["人设", "设定", "简介", "描述", "长期记忆", "初始记忆", "记忆库种子", "记忆种子", "种子", "记忆库", "开场白", "问候语", "第一句", "一句话", "标签", "外貌", "persona", "description", "memory", "greeting"];
+const CARD_SEC_KWS = ["人设", "设定", "简介", "描述", "长期记忆", "初始记忆", "记忆库种子", "记忆种子", "种子", "记忆库", "开场白", "问候语", "第一句", "一句话", "标签", "外貌", "persona", "description", "memory", "greeting", "summary"];
 // 把一篇文档按分节标题切开：角色卡导入和跑团剧本导入共用这一把刀（one-public-mechanism）。
 // colonKws：带冒号那一支只认这些词，别把正文里的「TA说：」当成分节
 function splitDocSections(text, colonKws) {
@@ -145,7 +158,7 @@ function parseCharCard(raw, userName) {
     const isLore = x => loreSecs.indexOf(x) >= 0;
     const pSec = secs.find(x => !isLore(x) && ["人设", "设定", "描述", "简介", "persona", "description", "character", "profile"].some(k => x.title.toLowerCase().includes(k)));
     const gSec = find(["开场白", "问候语", "第一句", "greeting", "first_mes", "first_message"]);
-    const tSec = find(["一句话", "标签", "tagline"]);
+    const tSec = find(["一句话", "标签", "tagline", "summary"]);
     if (loreSecs.length) {
       // 关键词从标题里剥出来：「### 1. 老爸：陆大军」要的是「陆大军」，不是整行
       const kwOf = ttl => String(ttl).replace(/^[\d一二三四五六七八九十]+[、.．)）]\s*/, "").replace(/[（(].*$/, "").split("·")[0].split(/[:：]/).pop().trim().slice(0, 24);
@@ -169,7 +182,10 @@ function parseCharCard(raw, userName) {
     // 人设只取「人设」那一节，卡里的【生日】【外貌】【喜好】这些就全丢了（群友 2026-11-01：
     //   一万多字的 word 传上来只剩 600 字）。没被别的栏收走的分节，一律跟着人设一起留下。
     const named = s => /名字|姓名|角色名|人物名|角色卡/.test(s.title) || /^name$/i.test(s.title);
-    const keep = secs.filter(s => s !== sSec && s !== mSec && s !== gSec && s !== tSec && !named(s) && !isLore(s) && s.body.trim());
+    // 【示例对话】整节不并进人设：切掉例句以后只剩一个空标题，看着像「导进来缺了一块」
+    const isEg = s => /示例对话|对话示例|例句|对话范例|example\s*dialog|dialogue\s*example|mes_example/i.test(s.title);
+    if (secs.some(isEg)) out.hadExample = true;
+    const keep = secs.filter(s => s !== sSec && s !== mSec && s !== gSec && s !== tSec && !named(s) && !isLore(s) && !isEg(s) && s.body.trim());
     if (pSec && keep.length <= 1) out.persona = pSec.body.trim();
     else if (keep.length) out.persona = [secs.lead || ""].concat(keep.map(s => "【" + s.title + "】\n" + s.body.trim())).filter(x => x.trim()).join("\n\n");
     // 整篇都是世界书（单独一份世界书文件）：人设留整篇兜底，但挂个记号，
