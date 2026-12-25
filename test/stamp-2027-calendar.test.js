@@ -84,3 +84,8 @@ test("端午海报：江水、划过的龙舟、五彩香囊；补了衣服", ()
   assert.ok(seg.includes('key: "river"') && seg.includes('key: "boat"') && seg.includes('key: "sachet"'));
   assert.ok(L.find(e => e.id === "duanwu27").fit);
 });
+test("毕业季海报：抛起来的学士帽、系丝带的证书、纸屑", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "grad" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('cap("c1"') && seg.includes('key: "diploma"') && seg.includes('"cf" + i'));
+});
