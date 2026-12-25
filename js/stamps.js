@@ -1197,6 +1197,17 @@
             h("span", { style: { fontSize: 8, letterSpacing: ".2em" } }, "DEPART"), h("span", { style: { fontSize: 13, borderTop: "1px solid " + C, borderBottom: "1px solid " + C, padding: "1px 4px", margin: "2px 0" } }, txt), h("span", { style: { fontSize: 7 } }, "2027"));
           return [map, route, seal("s1", { left: 6, top: "70%" }, "05·01", -16), seal("s2", { right: 56, top: 26 }, "ARRIVE", 12)];
         })() : null,
+        cur.lim && cur.lim.deco === "520" ? (() => {
+          // 520：像一条刚发出去的消息——中下偏左浮着一个对话气泡「5 2 0」，旁边一行「正在输入…」三个点一跳一跳；
+          //   一根细细的心电线从左到右横穿海报，跳到右边画成一颗心（中间会被头像挡住）
+          const P = "#ff8fa8";
+          const pulse = h("svg", { key: "pulse", viewBox: "0 0 300 60", preserveAspectRatio: "none", style: { position: "absolute", left: 0, right: 0, top: "40%", width: "100%", height: 54, opacity: .55, pointerEvents: "none" } },
+            h("path", { d: "M0 30 L 222 30 L 230 16 L 238 44 L 244 30 L 250 30 C 250 20, 264 18, 264 28 C 264 18, 278 20, 278 30 C 278 38, 264 46, 264 48 C 264 46, 250 38, 250 30 M278 30 L 300 30", fill: "none", stroke: P, strokeWidth: 1.6, strokeLinejoin: "round", vectorEffect: "non-scaling-stroke", strokeDasharray: "600", style: { animation: "stPulse 4s linear infinite" } }));
+          const bubble = h("div", { key: "bubble", style: { position: "absolute", left: 14, top: "70%", padding: "7px 14px", borderRadius: "16px 16px 16px 4px", background: P, color: "#4a1222", fontFamily: F_DISPLAY, fontSize: 20, letterSpacing: ".3em", boxShadow: "0 4px 12px rgba(0,0,0,.3)", pointerEvents: "none", transform: "rotate(-4deg)" } }, "520");
+          const typing = h("div", { key: "typing", style: { position: "absolute", left: 18, top: "calc(70% + 46px)", display: "flex", gap: 4, padding: "6px 10px", borderRadius: 12, background: "rgba(255,255,255,.12)", pointerEvents: "none" } },
+            [0, .2, .4].map(d => h("span", { key: d, style: { width: 6, height: 6, borderRadius: 9, background: "#ffd0db", animation: "stTyping 1.2s ease-in-out " + d + "s infinite" } })));
+          return [h("style", { key: "s520" }, "@keyframes stPulse{0%{stroke-dashoffset:600}100%{stroke-dashoffset:-600}}@keyframes stTyping{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-4px);opacity:1}}"), pulse, bubble, typing];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
