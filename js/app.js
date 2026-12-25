@@ -7547,7 +7547,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "编曲",
       instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "") + (o && o.lyrics ? "歌词：\n" + String(o.lyrics).slice(0, 2000) + "\n" : "")
         // 空着的他来写（她 2026-12-26「编曲试听为啥不会写曲名和歌词」）：歌名、歌词没给就一起写，写了的照原样用
-        + (!(o && o.title) || !(o && o.lyrics) ? "\n这首歌" + [!(o && o.title) ? "的歌名" : "", !(o && o.lyrics) ? "的歌词" : ""].filter(Boolean).join("和") + "还空着，你先照" + (o && o.style ? "这个曲风" : "你自己想写的") + "写出来，再给它编曲。" : "")
+        + (!(o && o.title) || !(o && o.lyrics) ? "\n这首歌" + [!(o && o.title) ? "的歌名" : "", !(o && o.lyrics) ? "的歌词" : ""].filter(Boolean).join("和") + "还空着，你先照" + (o && o.style ? "这个曲风" : "你自己想写的") + "写出来，再给它编曲。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。" : "")
         + "\n照这首歌的歌词和曲风，你亲手给它写一份编曲谱：你自己定速度、调、拍子、分几段（照这首歌需要的来）、每一小节一个和弦、每一段的主旋律、用哪几样乐器、每一段伴奏怎么弹和鼓怎么打（段和段之间可以不一样，照这一段要的情绪来）。旋律要好唱、有起伏，副歌比主歌更亮更高，落在和弦里的音上；和弦进行照曲风来。整首 24 到 40 小节。",
       schemaHint: "{" + (!(o && o.title) ? "\"title\":\"歌名\"," : "") + (!(o && o.lyrics) ? "\"lyrics\":\"歌词，用换行分开\"," : "") + (!(o && o.style) ? "\"style\":\"曲风一句话\"," : "") + "\"bpm\":\"速度，每分钟几拍\",\"meter\":\"3 或 4\",\"key\":\"调\",\"chordInst\":\"piano|guitar|strings|pad|musicbox\",\"melodyInst\":\"piano|flute|bell|strings|musicbox\",\"bass\":true,\"play\":\"整首默认伴奏：arp 分解和弦|strum 每拍扫弦|block 长和弦|ballad 低音起头往上分解|pulse 八分连拍|sparse 稀疏两下|waltz 三拍子\",\"drums\":\"none|soft|beat|brush 刷子|half 半速|four 四踩\",\"sections\":[{\"name\":\"段名\",\"play\":\"这一段的伴奏（可空＝用整首的）\",\"drums\":\"这一段的鼓（可空）\",\"bars\":\"小节数\",\"chords\":[\"每小节一个和弦记号，如 C、Am、F、G7\"],\"melody\":\"音名八度:拍数，空格隔开，如 E4:1 G4:0.5 R:0.5；R 是休止；这一段的拍数加起来等于小节数×拍子\"}]}" });
     const sc = typeof scoreNormalize === "function" ? scoreNormalize(d) : null;
@@ -7564,7 +7564,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
     const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "写歌",
       instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "")
-        + "\n写一首歌" + (o && o.style ? "，照这个曲风" : "，写什么、什么曲风你自己定") + "：" + (o && o.title ? "" : "歌名、") + (o && o.style ? "" : "曲风一句话、") + "完整的歌词，怎么分段你自己定。照你这个人会写的样子写。",
+        + "\n写一首歌" + (o && o.style ? "，照这个曲风" : "，写什么、什么曲风你自己定") + "：" + (o && o.title ? "" : "歌名、") + (o && o.style ? "" : "曲风一句话、") + "完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
       schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
     const ly = String((d && d.lyrics) || "").trim(); if (!ly) throw new Error("这首没写出来，再试一次");
     return { title: String((o && o.title) || (d && d.title) || "").trim().slice(0, 40), style: String((o && o.style) || (d && d.style) || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) };
@@ -7653,7 +7653,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     }
     if (kind === "song") {
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·一首歌",
-        instruction: gist + "\n\n再给 Ta 写一首歌，写你们这一年和明年：歌名、你想要的曲风一句话、完整的歌词，怎么分段你自己定。照你这个人会写的样子写，只写真发生过的。",
+        instruction: gist + "\n\n再给 Ta 写一首歌，写你们这一年和明年：歌名、你想要的曲风一句话、完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
         schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
       const ly = String((d && d.lyrics) || "").trim(); if (!ly) throw new Error("这首没写出来");
       ylPut(year, cid, { song: { title: String(d.title || "").trim().slice(0, 40), style: String(d.style || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) } }); return true;

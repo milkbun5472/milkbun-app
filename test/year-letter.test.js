@@ -191,3 +191,9 @@ test("唱出来先藏起来：SING_ON 关着，年末的信和试听都不出那
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('window.__singReady() ? h("div", { style: { marginTop: 14'));
 });
+
+test("写歌词照歌的写法：意象、留白，真事当底子不逐件交代（信里、编曲、单独写词三处同一句）", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.strictEqual(app.split("歌词要像一首歌：用意象、比喻和留白来写").length - 1, 3);
+  assert.ok(!app.includes("照你这个人会写的样子写，只写真发生过的。"));
+});
