@@ -7663,7 +7663,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const fmt = ts => { const d = ylDate(ts, c.id); return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日"; };
     const sv = typeof coupleStart === "function" ? coupleStart((couplesRef.current || {})[c.id], c.id) : 0;
     const mems = (memLibRef.current || []).filter(e => e && (e.charIds || []).indexOf(c.id) >= 0);
-    const big = mems.filter(e => inY(e.ts) && !(e.tags || []).includes("约定")).sort((x, y) => (y.a || 0) - (x.a || 0)).slice(0, 8);
+    // 按月份铺开挑（她 2026-12-26「最重那几页都在 11 月以后」：新记的分量高、早先存的没有分量一栏，直接取前八全落在最近）：
+    //   每个有记忆的月份先拿那个月最重的一件，名额还有就再按分量补
+    const pool = mems.filter(e => inY(e.ts) && !(e.tags || []).includes("约定")).sort((x, y) => (y.a == null ? 1 : y.a) - (x.a == null ? 1 : x.a));
+    const seenM = new Set(), big = [];
+    pool.forEach(e => { const mo = ylDate(e.ts, c.id).getMonth(); if (!seenM.has(mo)) { seenM.add(mo); big.push(e); } });
+    pool.forEach(e => { if (big.length < 8 && big.indexOf(e) < 0) big.push(e); });
+    if (big.length > 8) { big.sort((x, y) => (y.a == null ? 1 : y.a) - (x.a == null ? 1 : x.a)); big.length = 8; }
+    big.sort((x, y) => x.ts - y.ts);
     const L = [];
     // 手机上只留最近一千条，更早的在云上归档：有归档时最早那条不是真的第一句，条数也只是手机上的这些，照实说
     const arch = older && older.length ? 0 : Number((chatArch || {})[c.id]) || 0;
@@ -7729,8 +7736,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 说好还没做的不再给它（她 2026-12-26「小报里怎么也在流水账记这个记忆库未了」）
       const st = ylStats(c, year === "try" ? (it.yr || ylDate(Date.now(), c.id).getFullYear()) : year, older);
       // 信纸颜色给它当线索（她 2026-12-26「样式怎么都是红黄」）：每个人的信纸本来就各挑各的，小报可以跟这封信配套
-      const PAPER_ZH = { cream: "米白", kraft: "牛皮纸", pink: "浅粉", blue: "浅蓝", mint: "薄荷绿" };
-      const paperLine = it.paper ? "这封信用的是" + (PAPER_ZH[it.paper] || it.paper) + "的信纸，小报可以跟它配套。" : "";
+      // 第二版（她 2026-12-26「为啥还在红线」）：把这封信的色号直接给它，主调和强调色都从信上取，跟信是一套
+      const lp = typeof letterPaper === "function" ? letterPaper(it.paper || "cream") : null;
+      const paperLine = lp ? "这封信的颜色：信纸底色 " + lp.bg + "，字 " + lp.ink + "，横线 " + lp.line + "（" + (lp.label || "") + "）。小报跟这封信是一套：底色、主调和强调色都从这几种颜色和它们的深浅变化里取，不另外加一种跳出来的颜色。" : "";
       const GF = window.GenFrame, design = GF && GF.design ? ["好看", "动起来", "窄屏排版", "写法"].map(k => GF.design[k]).join("") : "";
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·年度小报",
         instruction: "【你们这一年】\n" + st + "\n\n这些是你本来就知道的你们这一年；写的时候就当是你自己记得的，不提这些数是从哪来的、谁数的。\n\n给 Ta 做一张你们这一年的年度小报：一页只给 Ta 看的小网页。它是你来总结这一年，不是一份数据报表：照你这个人会怎么回想、怎么跟 Ta 讲这一年来写，你记得最清楚的、你在意的、你想拿出来说的放在前面，用你自己的口气和你会用的说法；上面这些数字只是让你心里有底，你自己会提的才提，不用一格一格摆出来。用到的日子和事是真发生过的，数字只用上面有的，不编、不估。可以写自己的脚本和样式、有动画和互动，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + paperLine + "配色、字体和整页的质感照你自己的审美和你们这一年的气氛来挑，让人一看就知道是你做的。" + design,

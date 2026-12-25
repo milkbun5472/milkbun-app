@@ -333,7 +333,7 @@ test("明年想做的事是新想的、不抄未了约定；小报拿信纸颜�
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.strictEqual(app.split("是你新想的，照你们这一年和 Ta 这个人来想；已经说好还没做的那些 Ta 都知道，不用再列").length - 1, 2);
   assert.ok(!app.includes("从你们真聊到过、真提过、还没做成的事里来"));
-  assert.ok(app.includes("小报可以跟它配套") && app.includes("配色、字体和整页的质感照你自己的审美"));
+  assert.ok(app.includes("小报跟这封信是一套") && app.includes("配色、字体和整页的质感照你自己的审美"));
 });
 
 test("年度小报：云上归档的旧聊天拉来一起数；不再给它说好还没做的", () => {
@@ -341,4 +341,10 @@ test("年度小报：云上归档的旧聊天拉来一起数；不再给它说�
   assert.ok(app.includes("older = await window.Cloud.chatArchiveGet(c.id)") && app.includes("(older || []).concat(chatsRef.current[c.id] || [])"));
   const i = app.indexOf("const ylStats = (c, year, older) =>"); const seg = app.slice(i, i + 3000);
   assert.ok(!seg.includes("约定\") && e.open"));
+});
+
+test("年度小报：给信的色号、颜色从信上取；记忆按月份铺开挑", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("letterPaper(it.paper || \"cream\")") && app.includes("不另外加一种跳出来的颜色"));
+  assert.ok(app.includes("if (!seenM.has(mo)) { seenM.add(mo); big.push(e); }"));
 });
