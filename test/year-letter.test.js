@@ -104,3 +104,13 @@ test("年末的信：信纸能存图（同一套 loadShotLib），按钮不画�
   const i = comp.indexOf("function YearLetterSheet"), seg = comp.slice(i, comp.indexOf("\nfunction ", i + 10));
   assert.ok(seg.includes("loadShotLib()") && seg.includes("data-yl-noshot") && seg.includes('"data-wk": "yearlettershot"') && seg.includes('position: "relative", paddingBottom: 78'));
 });
+
+test("年末的信夹着的几样：同一次调用交 keepsake/plans/word/fortune；拆开后合照/小报/歌各一次；明年的事点好呀存成约定", () => {
+  const n = app.indexOf("const ylWrite"), seg = app.slice(n, app.indexOf("const ylOpen", n));
+  assert.ok(seg.includes('\\"keepsake\\"') && seg.includes('\\"plans\\"') && seg.includes('\\"word\\"') && seg.includes('\\"fortune\\"'));
+  assert.ok(app.includes("const ylPlan = (year, cid, i)") && app.includes('addPact(cid, "明年想一起做的：" + t)'));
+  assert.ok(app.includes('kind === "photo"') && app.includes('kind === "zine"') && app.includes('kind === "song"') && app.includes("studioShoot(c, {"));
+  const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = comp.indexOf("function YearLetterExtras"), cseg = comp.slice(i, comp.indexOf("\nfunction ", i + 10));
+  assert.ok(cseg.includes("it.zine") && !cseg.includes("it.paper ?") && cseg.includes("YL.plan(") && cseg.includes("YL.extra("));
+});

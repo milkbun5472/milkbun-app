@@ -17971,7 +17971,7 @@ function useYearLetters() {
 // 一张信纸（她 2026-12-25「ui 能不能弄好看点」）：纸色和字体跟情侣空间写信同一套（letterPaper / letterFontCss，选中才拉完整字体，
 //   不再用那支只拉了几个字的手写体——一句里一半手写一半宋体）；横格只铺正文、跟行高对齐；顶上一枚印着 TA 的封蜡；
 //   信里自己落了款就不再补一行
-function YearLetterSheet({ title, body, who, year, onClose, font, paper, character, postYear }) {
+function YearLetterSheet({ title, body, who, year, onClose, font, paper, character, postYear, yid }) {
   useEffect(() => { ylFestiveCss(); }, []);
   // 存图（她 2026-12-26「这个信能弄个保存吗」）：跟情侣空间情书右上角那颗同一套（loadShotLib + saveImgOriginal），整张信纸一张长图；按钮自己不画进去
   const sheetRef = useRef(null);
@@ -18065,6 +18065,7 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
     h("div", { style: { position: "relative", margin: "0 26px", fontFamily: fc, fontSize: fz(15.5), lineHeight: LH + "px", whiteSpace: "pre-wrap", wordBreak: "break-word",
         backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent " + (LH - 1) + "px, " + pp.line + " " + (LH - 1) + "px, " + pp.line + " " + LH + "px)", backgroundAttachment: "local" } }, transShow(txt, txtZh || undefined)),
     signed ? null : h("div", { style: { position: "relative", margin: "10px 26px 0", fontFamily: fc, fontSize: fz(15.5), textAlign: "right" } }, (who || "TA")),
+    yid ? h(YearLetterExtras, { yid, pp, fc, who: who || "TA" }) : null,
     onClose ? h("div", { "data-yl-noshot": "1", style: { position: "relative", textAlign: "center", marginTop: 20 } }, h("button", { type: "button", "data-wk": "yearletterclose", onClick: onClose, className: "active:opacity-70",
       style: { padding: "8px 26px", borderRadius: 999, border: "1px solid " + pp.line, background: "rgba(255,255,255,.35)", color: pp.ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".2em" } }, "收好")) : null));
 }
@@ -18113,6 +18114,55 @@ function YearLetterEnvelope({ c, it, year, onRead, small }) {
     h("div", { style: { position: "absolute", right: 12, bottom: 9, textAlign: "right", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: "#5b4636", letterSpacing: ".06em" } },
       st === "writing" ? who + " 正在落笔…" : err ? "没写出来：" + err : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who));
 }
+// 信封里夹着的那几样 ＋ 拆开以后另外再要的三样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：
+//   一个字（印章）、夹进去的小东西（点一下翻到背面）、明年想一起做的事（点「好呀」存成约定）、新年签；
+//   底下三颗：拍一张新年合照、做一张年度小报、写一首歌，各花一次调用，做好了存在这封信上
+function YearLetterExtras({ yid, pp, fc, who }) {
+  const YL = useYearLetters();
+  const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState("");
+  if (!YL || !yid) return null;
+  const it = ((YL.load()[yid.year] || {}).items || {})[yid.cid] || {};
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const T = v => (typeof transShow === "function" ? transShow(v) : v);
+  const ink = pp.ink, line = pp.line;
+  const box = { position: "relative", margin: "16px 26px 0", padding: "12px 14px", border: "1px solid " + line, borderRadius: 6, background: "rgba(255,255,255,.28)" };
+  const lab = t => h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .6, marginBottom: 8 } }, t);
+  const go = async kind => { if (busy) return; setBusy(kind); setErr(""); try { await YL.extra(yid.year, yid.cid, kind); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } };
+  const ok = it.plansOk || [];
+  return h("div", { "data-wk": "yearletterextras" },
+    it.word ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } },
+      h("div", { style: { width: 54, height: 54, border: "2px solid #a8323a", borderRadius: 4, color: "#a8323a", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: fz(28), transform: "rotate(-6deg)", opacity: .85 } }, T(it.word))) : null,
+    it.keepsake ? h("button", { type: "button", "data-wk": "yearletterkeepsake", onClick: () => setFlip(v => !v), style: Object.assign({}, box, { display: "block", width: "calc(100% - 52px)", textAlign: "left", color: ink }) },
+      lab(flip ? "背面" : "信封里还夹着"),
+      h("div", { style: { fontFamily: fc, fontSize: fz(flip ? 14.5 : 16), lineHeight: 1.6 } }, T(flip ? (it.keepsake.back || "（背面什么也没写）") : it.keepsake.name)),
+      flip ? null : h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), opacity: .5, marginTop: 4 } }, "点一下翻到背面")) : null,
+    (it.plans || []).length ? h("div", { "data-wk": "yearletterplans", style: box },
+      lab("明年想和你做的事"),
+      it.plans.map((t, i) => { const on = ok.indexOf(i) >= 0;
+        return h("div", { key: i, className: "flex items-center", style: { gap: 10, padding: "6px 0", borderTop: i ? "1px dashed " + line : "none" } },
+          h("div", { className: "flex-1", style: { fontFamily: fc, fontSize: fz(14.5), lineHeight: 1.55, color: ink } }, T(t)),
+          h("button", { type: "button", disabled: on, onClick: () => YL.plan(yid.year, yid.cid, i), className: "shrink-0 active:opacity-60",
+            style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? "transparent" : ink), background: on ? "rgba(0,0,0,.06)" : "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, on ? "说好了" : "好呀")); }),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), opacity: .5, marginTop: 6 } }, "点了「好呀」就记成你们说好的事，" + who + " 会记得")) : null,
+    it.fortune ? h("div", { "data-wk": "yearletterfortune", style: Object.assign({}, box, { textAlign: "center" }) },
+      lab("新年签"),
+      it.fortune.level ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(18), color: "#a8323a", marginBottom: 6 } }, T(it.fortune.level)) : null,
+      h("div", { style: { fontFamily: fc, fontSize: fz(15), lineHeight: 1.9, whiteSpace: "pre-line", color: ink } }, T(it.fortune.poem)),
+      it.fortune.read ? h("div", { style: { fontFamily: fc, fontSize: fz(13.5), lineHeight: 1.7, marginTop: 8, opacity: .85, textAlign: "left", color: ink } }, T(it.fortune.read)) : null) : null,
+    it.photo && (it.photo.imgKey || it.photo.imgUrl) ? h("div", { "data-wk": "yearletterphoto", style: Object.assign({}, box, { padding: 8 }) },
+      it.photo.imgKey ? h(GoodsPic, { imgKey: it.photo.imgKey, style: { width: "100%", borderRadius: 4 } }) : h("img", { src: it.photo.imgUrl, alt: "", style: { display: "block", width: "100%", borderRadius: 4 } })) : null,
+    it.zine ? h("div", { "data-wk": "yearletterzine", style: Object.assign({}, box, { padding: 6 }) }, lab("年度小报"), h(HtmlCardBox, { html: it.zine })) : null,
+    it.song ? h("div", { "data-wk": "yearlettersong", style: box },
+      lab("写给你的歌"),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(16), color: ink } }, T(it.song.title || "无题")),
+      it.song.style ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .6, margin: "2px 0 8px" } }, T(it.song.style)) : null,
+      h("div", { style: { fontFamily: fc, fontSize: fz(14), lineHeight: 1.85, whiteSpace: "pre-line", color: ink } }, T(it.song.lyrics))) : null,
+    h("div", { "data-yl-noshot": "1", className: "flex flex-wrap justify-center", style: { gap: 8, margin: "18px 22px 0" } },
+      [["photo", "拍一张新年合照", it.photo], ["zine", "做一张年度小报", it.zine], ["song", "给我写一首歌", it.song]].map(([k, zh, has]) => has ? null :
+        h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",
+          style: { minHeight: 36, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === k ? "在做…" : zh))),
+    err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", textAlign: "center", marginTop: 6 } }, err) : null);
+}
 // 情侣空间「我们的情书」里那一排：这个人写过的每年那封，读年末的信那一份（不另存）；开空间之前写的也在
 function YearLetterShelf({ c }) {
   const t = useTheme();
@@ -18129,7 +18179,7 @@ function YearLetterShelf({ c }) {
       ys.map(y => h("div", { key: y, style: { flexShrink: 0 } },
         h(YearLetterEnvelope, { c, it: all[y].items[c.id], year: y, small: true, onRead: () => setReading(y) }),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, textAlign: "center", marginTop: 5 } }, (all[y].items[c.id].label || (typeof YL.label === "function" ? YL.label(y, c.id) : y + "年")))))),
-    rd && rd.status === "done" ? appDialogPortal(h(YearLetterSheet, { postYear: reading + 1, title: rd.title, body: rd.body, who: c.remark || c.name, character: c, font: rd.font, paper: rd.paper, year: rd.label || reading, onClose: () => setReading(null) }),
+    rd && rd.status === "done" ? appDialogPortal(h(YearLetterSheet, { yid: { year: reading, cid: c.id }, postYear: reading + 1, title: rd.title, body: rd.body, who: c.remark || c.name, character: c, font: rd.font, paper: rd.paper, year: rd.label || reading, onClose: () => setReading(null) }),
       () => setReading(null), "yearletter") : null);
 }
 if (typeof window !== "undefined") window.YearLetterShelf = YearLetterShelf;
@@ -18141,7 +18191,7 @@ function YearLetterCard({ m, character }) {
   const done = it && it.status === "done";
   return h("div", { className: "py-2 flex justify-center" },
     h(YearLetterEnvelope, { c: character, it: it || (m.opened ? { status: "done" } : null), year: m.year, small: true, onRead: () => setRead(true) }),
-    read && (done || m.opened) ? appDialogPortal(h(YearLetterSheet, { postYear: (m.year || 0) + 1, title: (it && it.title) || m.title, body: (it && it.body) || m.content, who: character.remark || character.name, character: character, font: (it && it.font) || m.font, paper: (it && it.paper) || m.paper, year: (it && it.label) || m.year, onClose: () => setRead(false) }), () => setRead(false)) : null);
+    read && (done || m.opened) ? appDialogPortal(h(YearLetterSheet, { yid: m.year ? { year: m.year, cid: character.id } : null, postYear: (m.year || 0) + 1, title: (it && it.title) || m.title, body: (it && it.body) || m.content, who: character.remark || character.name, character: character, font: (it && it.font) || m.font, paper: (it && it.paper) || m.paper, year: (it && it.label) || m.year, onClose: () => setRead(false) }), () => setRead(false)) : null);
 }
 // 主屏信箱：跨年后头一次打开就盖上来；「稍后再看」收起，右上留一颗小信箱，没拆完就一直在
 function YearLetterBox({ characters }) {
@@ -18171,7 +18221,7 @@ function YearLetterBox({ characters }) {
   const labelOf = g => { const one = g.v.items[g.ids[0]] || {}; const same = g.ids.every(id => (g.v.items[id] || {}).label === one.label); return same && one.label ? one.label : g.v.year + "年"; };
   return appDialogPortal(h("div", { "data-wk": "yearletterbox", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 380, maxHeight: "86vh", display: "flex", flexDirection: "column", alignItems: "stretch" } },
       h(YlNightSky),
-      rd && rd.status === "done" ? h(YearLetterSheet, { postYear: reading.year + 1, title: rd.title, body: rd.body, who: (byId(reading.id) || {}).remark || (byId(reading.id) || {}).name, character: byId(reading.id), font: rd.font, paper: rd.paper, year: rd.label || reading.year, onClose: () => setReading(null) })
+      rd && rd.status === "done" ? h(YearLetterSheet, { yid: { year: reading.year, cid: reading.id }, postYear: reading.year + 1, title: rd.title, body: rd.body, who: (byId(reading.id) || {}).remark || (byId(reading.id) || {}).name, character: byId(reading.id), font: rd.font, paper: rd.paper, year: rd.label || reading.year, onClose: () => setReading(null) })
       : h(React.Fragment, null,
         h("div", { style: { position: "relative", zIndex: 1, textAlign: "center", color: "#fff", marginBottom: 16 } },
           h("div", { "data-yl-anim": "1", style: { fontFamily: F_DISPLAY, fontSize: fz(30), letterSpacing: ".08em", fontWeight: 600,
