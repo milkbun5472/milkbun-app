@@ -123,22 +123,23 @@
       "· 紧挨着的上一段《" + S(last.title) + "》（" + nameOf(last.writerId) + "写）全文：\n" + cut +
       (relay ? "\n\n【你是接着" + nameOf(last.writerId) + "往下写的】故事和人物照前面的，叙述腔调换成你自己的——这一段读起来就该是另一个人的手笔；故事里不提执笔换了人。" : "");
   }
-  // 这篇带哪些近况（群友 2026-12-25「每次都会提及一样的购物车、随身物、论坛取关、朋友圈、许愿……想面面俱到提及他读到的所有东西」）：
-  //   原来执笔的人拿到的是聊天那一整包。人设、关系、世界书一直带；下面四块她自己勾，默认只带记忆。
-  //   k 对着 ctxFor 交出来的那几格；没勾的就清空，不进提示词。ctxFor 以后加了新的近况，要在这儿归进一块
-  const CARRY = [
-    { k: "mem", zh: "记忆", sub: "长期记忆、记忆库", keys: ["memory", "extMem", "memLib", "diaryRecall"] },
-    { k: "now", zh: "这几天的状态", sub: "心情、行程、所在地、群里和线下最近的事、日子、备忘、记账", keys: ["groupEcho", "groupOfflineEcho", "roomEcho", "pastOffline", "schedNow", "offlineNow", "blockLine", "moodLabel", "moodNote", "aMood", "sleepTone", "dreamEcho", "shikeNote", "zyNote", "watchedNote", "geo", "periodNote", "healthNote", "dateNote", "memoNote", "makerNote", "financeNote", "moneyWithHer", "ownWalletNote", "nowPlaying", "listenLog"] },
-    { k: "things", zh: "礼物、随身物、愿望", sub: "送过收过的、包里衣柜里的、购物车、愿望板、胶囊", keys: ["dreamKeep", "capsuleWait", "onMe", "usedLog", "giftLog", "wishLog", "carryLog", "spaceDoor"] },
-    { k: "social", zh: "朋友圈和论坛", sub: "发过的、评论、关没关注", keys: ["storyLine", "momentLog", "forumPmLog", "forumEcho", "forumFollowNote", "shuaTaste"] }
+  // 番外不带近况（群友 2026-12-25「每次都会提及一样的购物车、随身物、论坛取关、朋友圈、许愿……想面面俱到提及他读到的所有东西」；
+  //   她同一天：「其实别册根本用不到这些东西吧毕竟是番外」）：原来执笔的人拿到的是聊天那一整包。
+  //   人设、关系、世界书一直带；NEVER 这几格一律清空；记忆（MEM）她自己开关，默认带。想写到最近的事，在梗里提。
+  //   ctxFor 以后加了新的近况，要归进 NEVER
+  const MEM = ["memory", "extMem", "memLib", "diaryRecall"];
+  const NEVER = [
+    "groupEcho", "groupOfflineEcho", "roomEcho", "pastOffline", "schedNow", "offlineNow", "blockLine", "moodLabel", "moodNote", "aMood", "sleepTone", "dreamEcho", "shikeNote", "zyNote", "watchedNote", "geo", "periodNote", "healthNote", "dateNote", "memoNote", "makerNote", "financeNote", "moneyWithHer", "ownWalletNote", "nowPlaying", "listenLog",
+    "dreamKeep", "capsuleWait", "onMe", "usedLog", "giftLog", "wishLog", "carryLog", "spaceDoor",
+    "storyLine", "momentLog", "forumPmLog", "forumEcho", "forumFollowNote", "shuaTaste"
   ];
-  const carryOf = st => Array.isArray(st && st.carry) ? CARRY.map(x => x.k).filter(k => st.carry.indexOf(k) >= 0) : ["mem"];
+  const memOn = st => !(st && st.useMem === false);
   function pickCtx(ctx, st) {
-    const on = carryOf(st), out = Object.assign({}, ctx);
-    CARRY.forEach(g => { if (on.indexOf(g.k) < 0) g.keys.forEach(k => { out[k] = k === "memLib" ? [] : k === "geo" ? null : ""; }); });
-    if (on.indexOf("now") < 0) out.timeAware = false;   // 此刻几点几号也算近况：不带就不会每篇都落在写的这一天
+    const out = Object.assign({}, ctx);
+    NEVER.concat(memOn(st) ? [] : MEM).forEach(k => { out[k] = k === "memLib" ? [] : k === "geo" ? null : ""; });
+    out.timeAware = false;   // 此刻几点几号也不带：不然每篇都落在写的这一天
     // 愿望板接在「你俩的档案」后面同一格里：称呼、梗、约定留着，只摘掉愿望那一段
-    if (on.indexOf("things") < 0 && out.coupleArchive) out.coupleArchive = String(out.coupleArchive).split(/\n*【你俩的愿望板/)[0];
+    if (out.coupleArchive) out.coupleArchive = String(out.coupleArchive).split(/\n*【你俩的愿望板/)[0];
     return out;
   }
   // 这个人最近写过的几篇（不算同一个故事接着写的）：给 TA 看一眼，这篇别又写回去
@@ -177,7 +178,7 @@
         // 她 2026-12-06 换了模型以后那篇：叫「宝宝」、哼哼哼、好耶、泰餐冬阴功、明天坐公交上班，几百字里全上了——像在对着人设打勾。
         //   人设里写的是她平时的样子，不是这一篇的清单；一篇里用上一两样就够
         "她的口味、习惯、口头禅、你们的旧梗，人设里写了很多，那是她平时的样子，不是这一篇要逐条兑现的清单：一篇里挑一两样跟这个故事真有关系的，放进动作里让读的人自己看出来；其余的这篇就不出现，别借谁的嘴一条条报出来，也别让她把自己的口头禅轮着说一遍；" +
-        "上面给你看的记忆、近况也是一样：只用这个故事真需要的，用不上的一个字都不提，不用每样都照顾到；篇幅留给这个故事自己的事。" +
+        "上面给你看的记忆也是一样：只用这个故事真需要的，用不上的一个字都不提，不用每样都照顾到；篇幅留给这个故事自己的事。" +
         "旁白不替读者解释前情和用意，前情要用的话，让它从场面里露出来。" +
         "东西写一个最准的特征就够，别给每件衣服、每样物件挂一串颜色款式材质。",
       // 整篇才看得出来的那几样（她 2026-12-06 贴了两篇，又说「只是基于这一个来改不行吧」）：
@@ -363,7 +364,7 @@
     { k: "focus", zh: "看什么", opts: [{ k: "", zh: "自然" }, { k: "dialogue", zh: "对话" }, { k: "action", zh: "行动" }, { k: "atmosphere", zh: "氛围" }] },
     { k: "density", zh: "疏密", opts: [{ k: "", zh: "自然" }, { k: "airy", zh: "留白" }, { k: "rich", zh: "丰富" }] }
   ];
-  const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", taP: 1, meP: 2, len: 4000, remember: false, styleIds: [], loreMode: "auto", loreIds: [], carry: ["mem"] };
+  const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", taP: 1, meP: 2, len: 4000, remember: false, styleIds: [], loreMode: "auto", loreIds: [], useMem: true };
   // cont：接着哪一段写（续写／接力）。这时候不读也不存草稿：人、背景、人称、长短、文风先照上一段摆好，梗空着，执笔人可以换
   function Compose({ t, chars, props, onDone, cont }) {
     const d0 = cont ? {} : (lj(DRAFT, null) || {});
@@ -372,7 +373,7 @@
     //   换人接力时这串人都留着（原来前一棒的执笔人会从故事里消失）；接手的人本来就在故事里才出场，不在就只执笔——开关可以改
     const storyPeople = cont ? (() => { const ids = []; seriesOf(cont).forEach(x => [x.writerIn !== false ? x.writerId : ""].concat(x.castIds || []).forEach(id => { if (id && ids.indexOf(id) < 0) ids.push(id); })); return ids; })() : [];
     const [f, setF] = useState(() => cont
-      ? Object.assign({}, BLANK, { writerId: cont.writerId, writerIn: cont.writerIn !== false, castIds: storyPeople.filter(id => id !== cont.writerId), withMe: cont.withMe !== false, prompt: "", setting: cont.setting || "", taP: cont.taP || 1, meP: cont.meP || 2, len: cont.len || 4000, remember: false, styleIds: (cont.styleIds || []).slice(), taste: cont.taste, loreMode: cont.loreMode || "auto", loreIds: (cont.loreIds || []).slice(), carry: carryOf(cont) })
+      ? Object.assign({}, BLANK, { writerId: cont.writerId, writerIn: cont.writerIn !== false, castIds: storyPeople.filter(id => id !== cont.writerId), withMe: cont.withMe !== false, prompt: "", setting: cont.setting || "", taP: cont.taP || 1, meP: cont.meP || 2, len: cont.len || 4000, remember: false, styleIds: (cont.styleIds || []).slice(), taste: cont.taste, loreMode: cont.loreMode || "auto", loreIds: (cont.loreIds || []).slice(), useMem: memOn(cont) })
       : Object.assign({}, BLANK, { writerId: (chars[0] || {}).id || "" }, d0));
     const [busy, setBusy] = useState(false);
     const [presetName, setPresetName] = useState(null);   // null＝没在存；字符串＝正在起名
@@ -398,7 +399,7 @@
     const styles = styleChoices();
     const go = async () => {
       if (!writer || busy) return; setBusy(true); keep();
-      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice(), taste: Object.assign({}, f.taste || {}), writerName: writer.name, writerIn: cont ? f.writerIn !== false : true, loreMode: ["pick", "none"].indexOf(f.loreMode) >= 0 ? f.loreMode : "auto", loreIds: f.loreMode === "pick" ? (f.loreIds || []).slice() : [], carry: carryOf(f) };
+      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice(), taste: Object.assign({}, f.taste || {}), writerName: writer.name, writerIn: cont ? f.writerIn !== false : true, loreMode: ["pick", "none"].indexOf(f.loreMode) >= 0 ? f.loreMode : "auto", loreIds: f.loreMode === "pick" ? (f.loreIds || []).slice() : [], useMem: memOn(f) };
       if (cont) { // 接上那个系列：第一段补上自己的 seriesId／seq，新这段排在最后
         const sid = seriesKey(cont); if (!cont.seriesId) patchOne(cont.id, () => ({ seriesId: sid, seq: 1 }));
         Object.assign(st, { seriesId: sid, seq: contSeq, prevId: cont.id }); }
@@ -451,12 +452,11 @@
             h("span", { className: "flex-1 min-w-0", style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.title),
             e.category ? h("span", { style: { flexShrink: 0, fontSize: fs(10.5), color: t.fog } }, e.category) : null); })
           : h("div", { style: { padding: "10px 0", fontFamily: F_BODY, fontSize: fs(12), color: t.fog } }, "世界书里还没有条目")) : null,
-      // 这篇带哪些近况：可以多选，默认只带记忆
-      label("这篇带上哪些事", "人设和你们的关系一直带。勾得越少，故事越放得开；想让他写到最近的事再勾"),
-      h("div", { "data-wk": "biececarry", className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } }, CARRY.map(g => { const cur = carryOf(f), on = cur.indexOf(g.k) >= 0;
-        return h("button", { key: g.k, "data-wk": "biececarrybtn", "data-part": g.k, "data-on": on ? "1" : "0", "aria-pressed": on, onClick: () => set({ carry: on ? cur.filter(x => x !== g.k) : cur.concat([g.k]) }), className: "active:opacity-70",
-          style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: fs(12) } }, g.zh); })),
-      h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, lineHeight: 1.6 } }, (() => { const on = CARRY.filter(g => carryOf(f).indexOf(g.k) >= 0); return on.length ? "带上：" + on.map(g => g.sub).join("；") : "一样都不带：只照人设、关系和你写的梗来"; })()),
+      // 记忆带不带：默认带；近况、礼物、朋友圈那些一律不带（见 NEVER）
+      h("div", { "data-wk": "biecemem", "data-on": memOn(f) ? "1" : "0", className: "flex items-center justify-between", style: { marginTop: 26, gap: 12 } },
+        h("div", { style: { minWidth: 0 } }, h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), color: t.ink } }, "带上你们的记忆"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginTop: 2, lineHeight: 1.6 } }, memOn(f) ? "TA 记得你们经历过什么，写出来更像你们俩" : "只照人设、关系和你写的梗来，适合完全架空的故事")),
+        h(Toggle, { on: memOn(f), onChange: v => set({ useMem: !!v }) })),
       label("人称", f.withMe ? "TA 和你在文里各自怎么称呼；只能有一个人是「我」" : "TA 在文里怎么称呼"),
       (() => { const pr = personsOf(f), tn = writer ? writer.name : "TA";
         // 她不在故事里时，TA 也没有「你」可对着说：只剩我、他／她
@@ -616,6 +616,6 @@
             link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
   }
 
-  window.BieceKit = { CARRY, carryOf, pickCtx, recentOf, unesc, drawCover, personsOf, clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
+  window.BieceKit = { MEM, NEVER, memOn, pickCtx, recentOf, unesc, drawCover, personsOf, clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
   window.BieceApp = Biece;
 })();
