@@ -348,3 +348,8 @@ test("小报／小东西里记下的东西存在信上：关了再开还在，�
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes('keepLs: (year, cid, key, v) =>'));
 });
+
+test("年度小报里配他亲手用 SVG 画的小画（至少一张），画风跟情侣空间抽屉同一句", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("const HAND_DRAW_STYLE =") && app.includes("至少一张，画几张你自己定") && app.includes('白底，" + HAND_DRAW_STYLE + "）。'));
+});
