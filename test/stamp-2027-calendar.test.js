@@ -44,5 +44,11 @@ test("马戏团：重点是马戏团风的画面，不写幕后干活、不写�
 test("白色情人节海报：实心渐变的白缎带、糖、柔光（不跟情人节同一种细线）", () => {
   const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
   const seg = src.slice(src.indexOf('cur.lim.deco === "whiteday" ?'), src.indexOf("fall ? [leaf("));
-  assert.ok(seg.includes('key: "ribbon"') && seg.includes('candy("c1"') && !seg.includes('key: "sprig"'));
+  assert.ok(seg.includes('key: "gift"') && !seg.includes('key: "ribbon"') && seg.includes('candy("c1"') && !seg.includes('key: "sprig"'));
+});
+test("平安海报：右边一列和歌短册、底边青海波、飘的樱瓣；文字里不写帘子", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "heian" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('strip("t1"') && seg.includes('key: "wave"') && seg.includes('petal("s1"'));
+  const x = L.find(e => e.id === "heian27"); assert.ok(!/帘/.test(x.line + x.look + x.rolls.join("")));
 });
