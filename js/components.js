@@ -14439,6 +14439,13 @@ function CallScreen({
   // 她开口的那一刻，中间那一句就该没了——不是等TA下一句来了才换
   useEffect(() => { if (stream && sending) setSubLine(null); }, [stream, !!sending]);
   const msgsRef = useRef(msgs); msgsRef.current = msgs || [];
+  // 主动消息到点要在电话里开口：问一声这会儿有没有空当（TA 没在念、她没在说、输入框里没有写了一半的话）
+  const inputRef = useRef(""); inputRef.current = input;
+  useEffect(() => {
+    const quiet = () => { const st = lv.current; return !byeRef.current && !sendingRef.current && !st.speaking && !st.talking && !String(inputRef.current || "").trim() && (!audioRef.current.enabled || (!st.busy && st.played >= msgsRef.current.length)); };
+    window.__callQuiet = quiet;
+    return () => { if (window.__callQuiet === quiet) window.__callQuiet = null; };
+  }, []);
   const lvCommitFinal = (raw, session) => {
     const st = lv.current, text = String(raw || "").trim();
     if (!text || !liveRef.current || st.session !== session) return false;

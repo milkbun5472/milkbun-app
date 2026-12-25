@@ -61,7 +61,7 @@ test("不新开定时器、不多花一次调用——只是把思念的出口�
   // 只对正式在一起的那位；三成，天天留就成了另一种刷屏
   // _cpNow 算在这一段【上面】（愿望和留东西两档共用它），所以对着整份 app 判
   assert.match(app, /const _cpNow = \(\(couplesRef\.current \|\| \{\}\)\[cid\] \|\| \{\}\)\.status === "together";/, "没在一起的也往情侣空间里塞");
-  assert.match(app, /const _altOut = _cpNow && /, "_altOut 没从「在一起」算出来");
+  assert.match(app, /const _altOut = !_onCall && _cpNow && /, "_altOut 没从「在一起」算出来");
   assert.match(fire, /_altOut && Math\.random\(\) < COUPLE_LEAVE_P/, "留东西那一档没卡「在一起」");
   assert.match(fire, /Math\.random\(\) < COUPLE_LEAVE_P/, "概率没有卡住");
   assert.match(app, /^const COUPLE_LEAVE_P = 0\.\d+;$/m, "概率没有一个能改的常量");

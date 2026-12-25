@@ -1821,6 +1821,8 @@ function App() {
   // 她正在打着一通电话（群里 2026-11-11 截图：跟TA语音通着 38 分钟，聊天里又冒出一条TA打来的未接来电）：
   //   谁都不该这时候再拨过来——TA在电话里就在跟她说话。来电的三处出口（单聊回复、约好的电话、群里有人拨）都先问这一句
   const onCallNow = () => !!(callRef.current && !callRef.current.endTs);
+  // 她正开着 TA 的聊天，到点的提醒、约好的事先不来（前台有人陪着）。正跟 TA 通着电话不算：底下开着的就是这个聊天，那样永远轮不到（2026-12-25 改成从电话里说）
+  const chatOpenNow = id => viewRef.current.charId === id && !callTalkable(id);
   const onCallWith = id => onCallNow() && (callRef.current.participants || []).some(x => x && x.id === id);
   // 占线（她 2026-11-11：「角色想打但是我跟别人占线的时候，他知道我没打通是占线了」）：不响铃，聊天里落一张「占线」的回执；
   //   正文写明是占线，下一轮他看历史就知道是打了、她在跟别人通话，不是不接
@@ -8836,7 +8838,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         const tr = (coupleTripsRef.current || []).find(t => t && t.status !== "done" && t.date === tomorrowOf(t.charId) && !t.eveSent);
         const tomorrow = tr ? tomorrowOf(tr.charId) : "";
         const tc = tr && characters.find(c => c.id === tr.charId);
-        if (tc && vDay(tc.id).getHours() >= 19 && vDay(tc.id).getHours() <= 23 && !laneBusy("c:" + tc.id) && viewRef.current.charId !== tc.id && !pSkip("tripeve:" + tr.id)) {
+        if (tc && vDay(tc.id).getHours() >= 19 && vDay(tc.id).getHours() <= 23 && !laneBusy("c:" + tc.id) && !chatOpenNow(tc.id) && !pSkip("tripeve:" + tr.id)) {
           const b = tr.booking, fl = b && b.paid ? b.flights[b.pick.flight] : null;
           const info = "明天你们要一起去「" + tr.dest + "」" + (fl ? "，" + (fl.no ? fl.no + " " : "") + (fl.dep ? fl.dep + " 出发" : "") : "") + (b && b.paid ? "，住「" + b.hotels[b.pick.hotel].name + "」" : "");
           pOnce("tripeve:" + tr.id, "tripeve:" + tr.id, () => replyNow(tc.id, "", null, { proactive: true, tripEve: info }),
@@ -8871,7 +8873,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           if (!isMyBdayFor(cid)) continue;                          // TA认的那张面具上写了生日、今天就是
 
           if (laneBusy("c:" + cid)) continue;
-          if (viewRef.current.charId === cid) continue;              // 正在看这个聊天就不用主动
+          if (chatOpenNow(cid)) continue;              // 正在看这个聊天就不用主动
           if (hist(c).length < 2) continue;                          // 真在聊的
           if ((greetLogRef.current[cid] || {}).b === year) continue; // 今年已祝过
           const hr = Math.floor(charLocalMin(c) / 60);
@@ -8922,7 +8924,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const c = characters.find(x => x.id === cid);
           if (!c) continue;
           if (laneBusy("c:" + cid)) continue;
-          if (viewRef.current.charId === cid) continue;              // 正在看这个聊天就不用主动
+          if (chatOpenNow(cid)) continue;              // 正在看这个聊天就不用主动
           if (hist(c).length < 2) continue;                          // 真在聊的
           if (currentlyTogetherWithChar(cid)) continue;              // 人就在旁边，不用发消息
           // 同一年同一个纪念日只发一次；一年里有好几个纪念日时，key 不同所以各发各的
@@ -8947,7 +8949,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const fa = [...hist(c)].reverse().find(m => m && m.kind === "ask" && m.role === "user" && (m.status === "approved" || m.status === "paid") && !m.followed
             && Date.now() - (m.ts || 0) > 20 * 3600000 && Date.now() - (m.ts || 0) < 4 * 86400000);
           if (!fa) continue;
-          if (laneBusy("c:" + c.id) || viewRef.current.charId === c.id) continue;
+          if (laneBusy("c:" + c.id) || chatOpenNow(c.id)) continue;
           if (currentlyTogetherWithChar(c.id)) continue;
           const hr3 = Math.floor(charLocalMin(c) / 60);
           if (hr3 < 9 || hr3 > 22) continue;
@@ -8965,7 +8967,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           if (!cp2 || cp2.status !== "together") continue;
           const g2 = (coupleGardenRef.current || {})[c.id];
           if (!g2 || !g2.bloomTs || g2.told) continue;
-          if (laneBusy("c:" + c.id) || viewRef.current.charId === c.id) continue;
+          if (laneBusy("c:" + c.id) || chatOpenNow(c.id)) continue;
           if (hist(c).length < 2) continue;
           if (currentlyTogetherWithChar(c.id)) continue;
           const hr2 = Math.floor(charLocalMin(c) / 60);
@@ -9004,7 +9006,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             if (nd === 0) { if (rlog[r.id] === dayKey) continue; }                            // 到期当天提醒（每天一次）
             else if (nd != null && nd <= -3) { if (rlog[r.id + ":od"]) continue; overdue = -nd; } // 拖了3天还没勾 → 催一次（一条一生只催一回）
             else continue;
-            const cand = characters.find(c => r.visibleTo.includes(c.id) && hist(c).length >= 2 && viewRef.current.charId !== c.id && !laneBusy("c:" + c.id));
+            const cand = characters.find(c => r.visibleTo.includes(c.id) && hist(c).length >= 2 && !chatOpenNow(c.id) && !laneBusy("c:" + c.id));
             if (!cand) continue;
             const hr = Math.floor(charLocalMin(cand) / 60); if (hr < 8 || hr > 23) continue;
             const remindLogKey = overdue ? r.id + ":od" : r.id;
@@ -9032,7 +9034,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             const n = S.dueReviewItems(cu).length; if (!n) continue;
             const tid = cu.teacher_id || (cu.character_ids || [])[0];
             const cand = characters.find(c => c.id === tid);
-            if (!cand || hist(cand).length < 2 || viewRef.current.charId === cand.id || laneBusy("c:" + cand.id)) continue;
+            if (!cand || hist(cand).length < 2 || chatOpenNow(cand.id) || laneBusy("c:" + cand.id)) continue;
             const hr = Math.floor(charLocalMin(cand) / 60); if (hr < 8 || hr > 23) continue;
             if (pSkip("study:" + cu.id)) continue;
             pOnce("study:" + cu.id, "studyReview:" + dayKey,
@@ -9052,7 +9054,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             if (plog["plan:" + cu.id] === dayKey) continue;
             const tid = cu.teacher_id || (cu.character_ids || [])[0];
             const cand = characters.find(c => c.id === tid);
-            if (!cand || hist(cand).length < 2 || viewRef.current.charId === cand.id || laneBusy("c:" + cand.id)) continue;
+            if (!cand || hist(cand).length < 2 || chatOpenNow(cand.id) || laneBusy("c:" + cand.id)) continue;
             const hr = Math.floor(charLocalMin(cand) / 60); if (hr < 18 || hr > 23) continue;
             if (pSkip("studyplan:" + cu.id)) continue;
             pOnce("studyplan:" + cu.id, "studyPlan:" + dayKey,
@@ -9150,7 +9152,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         if (hn) {
           // 轮着来（群友 2026-10-14「来来回回都是第一个人来问」）：原来 find 永远挑名单里排第一个能来的。
           //   按「哪天哪一顿」定一个起点轮转——同一顿重试还是同一个人，换一顿、换一天就换人。
-          const _ok = liveChars.filter(c => hn.ids.includes(c.id) && hist(c).length >= 2 && viewRef.current.charId !== c.id
+          const _ok = liveChars.filter(c => hn.ids.includes(c.id) && hist(c).length >= 2 && !chatOpenNow(c.id)
             && !laneBusy("c:" + c.id) && !currentlyTogetherWithChar(c.id));
           const _seed = String(hn.day) + ":" + String(hn.meal);
           let _h = 0; for (let _i = 0; _i < _seed.length; _i++) _h = (_h * 31 + _seed.charCodeAt(_i)) >>> 0;
@@ -9174,7 +9176,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         for (const c of characters) {
           const cid = c.id;
           if (!settingsFor(cid).engineerEyes) continue;
-          if (laneBusy("c:" + cid) || viewRef.current.charId === cid) continue;
+          if (laneBusy("c:" + cid) || chatOpenNow(cid)) continue;
           if (hist(c).length < 2) continue;
           const st = eLog[cid] || {};
           if (st.day === dayKey) continue;
@@ -9214,7 +9216,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const _rl = (window.MapKit && window.MapKit.userRealm) ? window.MapKit.userRealm(_prefs, loadJSON("x_geo", null), loadJSON("x_worlds", [])) : null;
           const _geo = _rl && _rl.kind === "real" ? _rl.geo : null;
           for (const c of wpool.slice(wrot).concat(wpool.slice(0, wrot))) {
-            if (laneBusy("c:" + c.id) || viewRef.current.charId === c.id) continue;
+            if (laneBusy("c:" + c.id) || chatOpenNow(c.id)) continue;
             const hr = Math.floor(charLocalMin(c) / 60); if (hr < 8 || hr > 23) continue;
             const hm = c.home && typeof c.home.lat === "number" ? c.home : (_geo && typeof _geo.lat === "number" ? _geo : null);
             const w = hm ? weatherCached(hm.lat, hm.lng) : null;
@@ -9239,7 +9241,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const spOf = x => x ? (wxSpecial(x) || (x.pp != null && x.pp >= 60 ? "可能下雨" : null)) : null;
           const nowHr = new Date().getHours();
           if (nowHr >= 7 && nowHr <= 21) {
-            const npool = liveChars.filter(c => hist(c).length >= 2 && wxShareOn(c.id, _wc) && !wxWhoToday().includes(c.id) && !laneBusy("c:" + c.id) && viewRef.current.charId !== c.id && spOf((userWxFor(c.id) || {}).w));
+            const npool = liveChars.filter(c => hist(c).length >= 2 && wxShareOn(c.id, _wc) && !wxWhoToday().includes(c.id) && !laneBusy("c:" + c.id) && !chatOpenNow(c.id) && spOf((userWxFor(c.id) || {}).w));
             const _sa = wxSentAt(), c = npool.length ? npool.slice().sort((a2, b2) => ((_sa[a2.id] || 0) - (_sa[b2.id] || 0)) || ((affinities[b2.id] || 50) - (affinities[a2.id] || 50)))[0] : null;
             const uw = c ? userWxFor(c.id).w : null, usp = c ? spOf(uw) : null;
             if (c && !pSkip("wxu:" + c.id)) {
@@ -9329,7 +9331,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             ringFromChar(c, pm.via, promiseBackTs(pm) || Date.now(), Math.round((Date.now() - pm.dueTs) / 60000));
             return;
           }
-          if (viewRef.current.charId === pm.charId) continue; // 她正看着这个聊天，前台那套负责
+          if (chatOpenNow(pm.charId)) continue; // 她正看着这个聊天，前台那套负责
           drop();
           dongnianFiredRef.current[pm.charId] = Date.now();      // 刚发过，别让动念紧跟着再来一条
           const late = Math.round((Date.now() - pm.dueTs) / 60000);
@@ -9352,9 +9354,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           // 在一起（同处一室、线下没结束）不再挡（她 2026-11-21：「主动消息当成在一起说话来发不是不发」
           //   「我从来没有触发过线下写新的一拍」）：照样在线上这一路来，提示里改成当面开口
           // 正跟你通着电话：人就在线上说着话，不该再另发一条主动消息（她 2026-10-06）
-          const _onCall = callRef.current && (callRef.current.participants || []).some(p => p && p.id === cid);
-          if (_onCall) pWhy(cid, "你们正在通电话，电话里说着呢，不另发消息");
-          if (_onCall) continue;
+          // 2026-12-25 她要的：电话挂着没人说话、到点想你了，就在电话里开口（replyNow 那一路自己会转过去）；群通话还是不插
+          const _onCall = onCallWith(cid);
+          if (_onCall && !callTalkable(cid)) { pWhy(cid, "你们正在通电话，电话里说着呢，不另发消息"); continue; }
           // 有没有一场进行中的线下（同居/常在一起）。有【正在演的场景】→ 把「思念攒够→主动」落成【线下一拍】而不是线上消息（她 2026-07-23）。
           const _offL = offlinesRef.current[cid] || [];
           // 常驻线下(同居=一直在一起)：只要有进行中的场景就把主动落成线下一拍，不看远近；非常驻：只有此刻真面对面(近)才线下，挂着已散→线上
@@ -9365,7 +9367,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           // ⚠️原来是「开着这个聊天就不发」，注释说「前台那套负责」——可前台根本没有思念这一路（群友 2026-10-01：
           //   「我有点冷战的心态想等他主动……开着和他的聊天框也不会发」）。坐在聊天里等TA，正是最该来的时候。
           //   让路只为防撞车：输入框里有字或光标在里面＝她在打字，这一轮先不插话。
-          if (!activeOffScene && viewRef.current.charId === cid) {
+          if (!activeOffScene && !_onCall && viewRef.current.charId === cid) {
             let composing = false;
             try {
               const box = document.querySelector('[data-wk="chatinput"]');
@@ -9448,7 +9450,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           const _cpNow = ((couplesRef.current || {})[cid] || {}).status === "together";
           // 想你时只发消息（聊天设置里的子开关）：开了就不走愿望板、情侣空间那两个出口
           // 删了好友（不管谁删的谁）：愿望板、情侣空间这两个出口也关着——想她就只能去发好友申请（她 2026-12-07「删了不会往情侣空间贴东西了吧」）
-          const _altOut = _cpNow && settingsFor(cid).dongnianMsgOnly !== true && !friendCut(cid);
+          const _altOut = !_onCall && _cpNow && settingsFor(cid).dongnianMsgOnly !== true && !friendCut(cid);
           if (activeOffScene) { offlineReply(cid); _drain(); pWhy(cid, "刚把想你花在了线下：那一场里他自己动了一拍"); dongnianSpent(cid, "线下那一场里自己动了一拍"); }                    // 思念攒够 → 线下自己动一拍
           // ⭐愿望板那一档【排在出口这一层，不是塞进「留东西」的三选一里】（v62.34）。
           //   她 2026-09-04 问的正是这个：给模型的选项越多，它越会塌到默认那一档上
@@ -9469,7 +9471,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           else (() => { const bk = _back > 0 && _back < Date.now() - 5 * 60000 ? _back : 0; if (bk && typeof aiNowPin === "function") aiNowPin(cid, bk);
             return replyNow(cid, "", null, { proactive: true, dongnian: jwStyle, backdateTs: _back > 0 && _back < Date.now() ? _back : 0 })
               .finally(() => { if (bk && typeof aiNowPin === "function") aiNowPin(null); }); })()
-            .then(r => { _settle(r === true); if (r === true) dongnianSpent(cid, friendCut(cid) ? "发了一条好友申请（你们现在不是好友，私聊里的消息发不过去）" : "在私聊里给你发了消息"); }, () => _settle(false))
+            .then(r => { _settle(r === true); if (r === true) dongnianSpent(cid, friendCut(cid) ? "发了一条好友申请（你们现在不是好友，私聊里的消息发不过去）" : _onCall && onCallWith(cid) ? "你们通着电话，在电话里先开口跟你说了话" : "在私聊里给你发了消息"); }, () => _settle(false))
             .then(() => pWhy(cid, _sent ? (friendCut(cid) ? "刚发了一条好友申请" : "刚发出去了") : "刚试着发了一次但没发成（模型回空或接口出错），25 分钟后再试"));
           return; // 一次一个，错峰（本轮不再顺带问候，下一轮 tick 再说）
         }
@@ -12734,6 +12736,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (opts && opts.proactive) return typeof bgJob === "function" ? bgJob("proactive", characters.find(c => c.id === charId), () => sendFriendReq(charId)) : sendFriendReq(charId);
       toast("你已经删了 TA，先加回好友才能聊"); return false;
     }
+    // 正通着电话：等一个空当再动笔（她 2026-12-25，到点了从电话里说）。等不到、电话挂了也照常往下走，那就是发消息
+    if (opts && opts.proactive && !opts._bg && callTalkable(charId, opts.chatKey || charId)) await callQuietWait(charId, opts.chatKey || charId, 5 * 60000);
     if (opts && opts.proactive && !opts._bg && typeof bgJob === "function") return bgJob("proactive", characters.find(c => c.id === charId), () => replyNow(charId, extraText, mode, { ...opts, _bg: true }));
     const ok = await _replyTurn(charId, extraText, mode, opts);
     if (ok !== false) return ok;
@@ -14034,7 +14038,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   卡在这儿的话，她刚跟TA聊过天再去用TA手机，这一条就永远发不出来。
     if (opts.proactive && !opts.promise && !opts.phoneAs && history.length) {
       const _lastTs = history[history.length - 1].ts || 0;
-      if (Date.now() - _lastTs < 12 * 60000) return null;
+      if (Date.now() - _lastTs < 12 * 60000 && !callTalkable(charId, chatKey)) return null;   // 从电话里说的不算连发；没说成、改回发消息时底下再问一遍
     }
     if (_peekTurn) opts = { ...opts, proactive: true };
     // 「续说」模式：用户没发新消息、对话最后一条是角色自己的话——让 TA 主动接着往下说（否则模型收到自说自话的历史容易返回空）
@@ -14275,6 +14279,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         : "") + (opts.proactive
         ? "\n【本次收件人】你正在给「" + uName + "」发私聊。关系网中的其他角色是独立的人；他们的身份、物品、经历和与你的共同生活，不属于收件人。提及第三人时保留其姓名或明确称谓；只有上下文明确属于收件人的事实才用‘你’指代。不了解收件人的近况就保持未知，不为主动开口补造共同经历。\n"
         : "");
+      // 正跟她通着电话：这一轮从电话里说出口，不另发消息（她 2026-12-25）。由头还是上面拼好的那一份，只换个出口
+      //   带东西的两种（生日信封、小 app 的邀请卡）得落在聊天里，照旧发消息
+      if (opts.proactive && !_peekTurn && !opts.bdayPrep && !(opts.remind && opts.remind.invite) && callTalkable(charId, chatKey)) {
+        const special = opts.phoneAs || opts.promise || opts.eyesAlert || opts.remind || opts.health || opts.tripEve || opts.bday || opts.anniv || opts.bloom || opts.askFollow || opts.wx;
+        const said = await callSpeakUp(charId, chatKey, { why: special ? proactiveHint.trim() : "", style: typeof opts.dongnian === "string" ? opts.dongnian : "" });
+        if (said !== "gone") { delivered = said === true; return said === true ? true : null; }
+        if (!opts.promise && !opts.phoneAs && history.length && Date.now() - (history[history.length - 1].ts || 0) < 12 * 60000) return null;
+      }
       // dongnian 阶段二（v48.80）：这条主动消息由内心「思念漂到阈值」驱动的话，把当前五轴的语气/分寸喂进来——别扭/赌气/柔软/脆弱由此刻状态定，别直说出来
       // 递手机那段挂在这一格最前面：这一轮是「看完她手机才开口」，口气由TA自己定（她 2026-10-01）
       const caughtHint = opts.peekCaught ? "\n\n【此刻】你刚才趁 " + uName + " 不注意偷偷翻了她的手机，被她发现了，她当面问你。"
@@ -27698,6 +27710,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 电话接通后的头一句：user 那一栏只放一句触发，料全在 system
   //（施工规则/prompt-send-shape.md）。
   const callOpenTrigger = () => ({ role: "user", content: "（电话接通了）" });
+  const callQuietTrigger = () => ({ role: "user", content: "（电话还通着，对面没出声）" });
   // 通话过程与挂断后的主线写回共用同一道权限；封闭群只读主线。
   const callCanWriteMain = (session, field) => {
     if (session.groupId && !gsFor(session.groupId).memoryInterop) return false;
@@ -27731,17 +27744,41 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     callRef.current = { ...cur, msgs };
     setCall(c => c && c.sessionId === cur.sessionId ? { ...c, msgs } : c);
   };
+  // 能不能在电话里替主动消息开口：单人通话、还没挂、是同一间聊天。群通话里旁边有人，私下的由头不拿出来说
+  const callTalkable = (charId, chatKey) => { const c = callRef.current; return !!(c && !c.endTs && !c.bye && !c.groupId && (c.participants || []).length === 1 && c.participants[0].id === charId && (!chatKey || (c.chatKey || charId) === chatKey)); };
+  // 等一个空当：TA 没在念、她没在说也没在打字，安静了几秒。挂了、或者等太久都没插进话，回 false。
+  //   长的那一段（五分钟）在 replyNow 里等，那时还没占着聊天；动笔以后只再等一小会儿——占着的时候她在聊天里发话没人回
+  const callQuietWait = async (charId, chatKey, maxMs) => {
+    const sid = callRef.current && callRef.current.sessionId, t0 = Date.now();
+    for (;;) {
+      if (!callTalkable(charId, chatKey) || callRef.current.sessionId !== sid || Date.now() - t0 > maxMs) return false;
+      const ms = callRef.current.msgs || [], last = ms.length ? Number(ms[ms.length - 1].ts) || 0 : 0;
+      let quiet = true; try { quiet = typeof window.__callQuiet !== "function" || window.__callQuiet(); } catch (e) {}
+      if (quiet && !laneBusy("call") && Date.now() - last > 6000) return true;
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  };
+  // 回 true＝真在电话里说出口了；"gone"＝电话没了或插不进话，那头照旧发消息
+  const callSpeakUp = async (charId, chatKey, nudge) => {
+    const sid = callRef.current && callRef.current.sessionId;
+    if (!await callQuietWait(charId, chatKey, 12000)) return "gone";
+    const n = (callRef.current.msgs || []).length;
+    await callSend("", { nudge });
+    return !!(callRef.current && callRef.current.sessionId === sid && (callRef.current.msgs || []).length > n);
+  };
   const callSend = async (text, opts) => {
     const cur = callRef.current;
     // opening=TA打来的那一通刚接通，这一轮没有她的话，由TA先说
     const opening = !!(opts && opts.opening);
     // flush：她写完动作、没再说话，空着按一下发送＝就这样，请TA接（群友 2026-10-06）
     const flush = !!(opts && opts.flush);
+    // nudge：主动消息到点了，TA 在电话里自己开口（{ why 由头, style 此刻的口气 }）
+    const nudge = !!(opts && opts.nudge) && opts.nudge;
     if (!cur) return;
-    if (!opening && !flush && (!text || !text.trim())) return;
+    if (!opening && !flush && !nudge && (!text || !text.trim())) return;
     if (laneBusy("call")) return;
     let withUser = cur.msgs;
-    if (!opening && !flush) {
+    if (!opening && !flush && !nudge) {
       // 她写的是动作（视频里点了「动作」）：跟TA那行动作一样存 act，进模型时带括号
       const um = { role: "user", content: text.trim().replace(/^[（(]\s*|\s*[）)]$/g, ""), ts: Date.now(), ...(opts && opts.act ? { act: true } : {}) };
       if (!cur.room && callCanWriteMain(cur, "state")) noteTidalUser(um.content, um.ts);
@@ -27904,6 +27941,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const callTfPending = callTfOk && !!callTfCard();
         const hist = withUser.map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.act ? "（" + m.content + "）" : m.content }));
         if (!hist.length) hist.push(callOpenTrigger());
+        else if (nudge && hist[hist.length - 1].role !== "user") hist.push(callQuietTrigger());
         const whoCalled = callerIsChar ? "【谁打的这通电话】是【你】主动拨给 " + uName + " 的、Ta 接起来了——是你想找 Ta，别搞反成 Ta 打给你、更别问 Ta『不是你打给我的吗』。" : "【谁打的这通电话】是 " + uName + " 打给你的、你接了" + (cur.via === "cell" ? "；她拨的是你的手机号，不是微信电话" : "") + "。";
         // 电话有自己的短期对话；拿电话里刚说的话做召回查询，不能误用普通聊天窗口的最近文本。
         const callQuery = withUser.slice(-12).map(m => String(m.content || "")).filter(Boolean).join("\n");
@@ -27912,7 +27950,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 世界书按关键词翻的那种，也拿通话里刚说的话去比（她 2026-12-13「同一份世界书聊天会读但是打电话不读」：原来只比私聊最近几句）
         const sys = buildBundle(roomContextFor(char, cur.chatKey || char.id, cur.room, { chat: true, queryText: callQuery, loreText: callQuery }))
           + liveStateContext(liveStateForScope(char.id, cur.chatKey), ["wearing", "action", "place", "condition"]) + callBans(isBody(char.id)) + "\n\n【当前场景：" + modeZh + "中】你正和" + uName + "打电话。" + whoCalled + "用口语化短句自然对话，像真的在通话。**你可以一次说好几句（多个气泡），把想说的一次说完，别说一半。**"
-          + (opening ? "\n【这是接通后的第一句】电话刚接通，是你拨过去的，对方刚把它接起来——**你先开口**。别等对方先说话、别问「喂？怎么不说话」、别当成是 Ta 打给你的。直接说你打这通电话本来要说的那件事。" : "") + (isVideo ? " 因为是视频通话对方能看到你，**每次都必须额外给一句此刻的动作/神态描写 action**（如 靠在沙发上笑、把镜头凑近、揉眼睛），不能省略。" : "") + "\n【hangup 挂断】这通电话【你也可以自己挂】。绝大多数回合填 null；只有当你真的要结束这通电话——有事必须走、气到不想再说下去、话已经说完了没什么可聊的、或者被冒犯到不想继续——才填一句你心里为什么挂。填了就是【真的挂断】，这通电话到此为止，别拿它当省事的出口。挂之前 say 里通常还有一句交代或者一句气话；只有在你这个人此刻就是会一声不吭摁掉的时候，say 才可以是空的。"
+          + (opening ? "\n【这是接通后的第一句】电话刚接通，是你拨过去的，对方刚把它接起来——**你先开口**。别等对方先说话、别问「喂？怎么不说话」、别当成是 Ta 打给你的。直接说你打这通电话本来要说的那件事。" : "")
+          + (nudge ? "\n【这一轮是你先开口】电话一直通着，" + uName + " 这会儿没出声，你自己先说话。" + (nudge.why ? "你要说的是下面这件事，里面写的「发消息」就是现在在电话里说出口，说得跟你们刚才在电话里聊的接得上：\n" + nudge.why + "\n" : "安静了一阵，说什么照你此刻的心思来：接着刚才没说完的、你手上正在做的、忽然想到的都行，也可以只是出个声。") + (nudge.style ? "\n" + nudge.style + "\n" : "") : "") + (isVideo ? " 因为是视频通话对方能看到你，**每次都必须额外给一句此刻的动作/神态描写 action**（如 靠在沙发上笑、把镜头凑近、揉眼睛），不能省略。" : "") + "\n【hangup 挂断】这通电话【你也可以自己挂】。绝大多数回合填 null；只有当你真的要结束这通电话——有事必须走、气到不想再说下去、话已经说完了没什么可聊的、或者被冒犯到不想继续——才填一句你心里为什么挂。填了就是【真的挂断】，这通电话到此为止，别拿它当省事的出口。挂之前 say 里通常还有一句交代或者一句气话；只有在你这个人此刻就是会一声不吭摁掉的时候，say 才可以是空的。"
           // 状态卡跟线上一样【每轮都写】（她 2026-09-06：「既然通话和线上没有区别
           // 那为什么不能每轮都写状态卡呢」）。字段名跟线上那份协议一模一样，
           // 写入也走同一个出口（setStateFor / pushStateHist / setMoodFor）——
