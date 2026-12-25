@@ -26,17 +26,14 @@ test("外壳是一只卡片盒，铺在最外层、顶栏透上来", () => {
   assert.doesNotMatch(CODE, /backgroundAttachment/, "底跟着滚了");
 });
 
-test("每一条是盒里的一张索引卡，跟上面那三张 tab 是同一样东西", () => {
-  // 原来是 15 圆角卡 + 左边一道内阴影当强调条——那是通用卡片，跟「索引卡」没关系
-  assert.doesNotMatch(CODE, /borderRadius: 15, padding: "11px 13px 10px", boxShadow: "inset 3px 0 0 "/, "旧那张通用卡还在");
-  assert.match(CODE, /borderRadius: 3, padding: "13px 13px 10px", overflow: "hidden"/, "卡没改成方角");
-  // 色标在顶边（索引卡的色标签），不是左边的强调条
-  assert.match(CODE, /position: "absolute", left: 0, right: 0, top: 0, height: 3, background: accent/, "顶边那条色标带没了");
-  // 卡面印一条横线——tab 上那三张也印着，两处得是同一样东西
-  assert.match(CODE, /position: "absolute", left: 12, right: 12, top: 30, height: 1, background: t\.line/, "卡面那条横线没了");
-  assert.match(CODE, /bottom: 7, height: 1, background: t\.line/, "tab 上那三张的横线被动了——两处得一致");
-  // 色标的含义没变：未了＝赭、常驻＝主色、其余＝细线
-  assert.match(CODE, /const accent = e\.open \? "#b06a4f" : e\.pinned \? t\.tint : t\.line;/);
+test("每一条是墙上的一张便签（2026-12-25 便签墙）：样子对着召回真用的数", () => {
+  assert.match(CODE, /"data-wk": "memwall"/, "便签墙没了");
+  // 褪色＝保持率，跟召回打分是同一个 memRetentionOf
+  assert.match(CODE, /memRetentionOf\(e, now\)\.retention/, "褪色不是按召回那套算的");
+  // 常驻贴胶带、未了钉图钉；tab 上那三张的横线没被动
+  assert.match(CODE, /e\.pinned \? h\("span", \{ "aria-hidden": "true", style: \{ position: "absolute", left: "50%", top: -7/);
+  assert.match(CODE, /e\.open \? h\("span", \{ "aria-hidden": "true", style: \{ position: "absolute", left: "50%", top: -5/);
+  assert.match(CODE, /bottom: 7, height: 1, background: t\.line/, "tab 上那三张的横线被动了");
 });
 
 test("英文眉标清掉，而且没有硬翻", () => {
@@ -48,4 +45,25 @@ test("英文眉标清掉，而且没有硬翻", () => {
   assert.doesNotMatch(CODE, /"索引"[^卡]/, "把 INDEX 硬翻成「索引」了");
   assert.match(CODE, /sub: activeTotal \? "在册 " \+ activeTotal \+ " 张" : null/);
   assert.match(CODE, /"这一摞 " \+ list\.length \+ " 张"/);
+});
+
+test("便签墙四样工具：只读试召回（touch:false + onReceipt）、快淡了、查重、太长", () => {
+  const ALL = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "screens-ui.js"), "utf8");
+  assert.match(ALL, /retrieveMemories\(entries, charId, q\.trim\(\), \{ touch: false, source: "probe", onReceipt:/);
+  assert.match(ALL, /chip\("probe", "他会想起什么"\), chip\("fading", "快淡掉的", fading\.length\), chip\("dup", "重复的"\), chip\("long", "太长的", long\.length\)/);
+  const eng = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "engine.js"), "utf8");
+  assert.match(eng, /function memRetentionOf\(entry, now\)/);
+  assert.match(eng, /const \{ retention, idleDays \} = memRetentionOf\(entry, now\);/, "召回打分和墙上的褪色得是同一个保持率");
+  assert.match(eng, /if \(typeof opts\.onReceipt === "function"\)/);
+});
+
+test("记忆开头不再是「关于角色「X」自己的，」：提示词不给这几个字，新抽的剥掉，墙上显示也剥", () => {
+  const eng = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "engine.js"), "utf8");
+  assert.ok(!eng.includes("关于角色「\" + charName + \"」自己的"));
+  const i = eng.indexOf("function memStripAboutLead"), f = new Function(eng.slice(i, eng.indexOf("\n}", i) + 2) + "; return memStripAboutLead;")();
+  assert.equal(f("关于角色「江识」自己的，江识在深夜整理词典"), "江识在深夜整理词典");
+  assert.equal(f("关于「他俩之间」的，Lisa 向江识发送"), "Lisa 向江识发送");
+  assert.equal(f("她关于工作的想法，很多"), "她关于工作的想法，很多");
+  const ALL = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "screens-ui.js"), "utf8");
+  assert.ok((ALL.match(/memStripAboutLead\(e\.text\)/g) || []).length >= 2);
 });
