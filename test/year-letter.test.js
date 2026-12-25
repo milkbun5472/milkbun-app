@@ -298,3 +298,8 @@ test("年度小报：试写那封按它写的那一年数；不提秋秋机；�
   assert.ok(seg.includes('year === "try" ? (it.yr') && !/instruction:[^\n]*秋秋机/.test(seg) && seg.includes("不提这些数是从哪来的"));
   assert.ok(app.includes("更早的 \" + arch + \" 条存在云上没算进来"));
 });
+
+test("信上那个 app 的「打开」：看造物集单子认在不在，没载就先载，不把没载当删了", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('(loadJSON("x_makerApps", []) || []).some(x => x && x.id === it.gift.appId)') && cp.includes('if (window.LazyMods && !window.Maker) await window.LazyMods.load("maker")'));
+});

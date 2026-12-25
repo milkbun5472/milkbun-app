@@ -18207,8 +18207,12 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       it.gift.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(12), opacity: .7, marginTop: 4, lineHeight: 1.6 } }, T(it.gift.desc)) : null,
       h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .5, marginTop: 6 } }, "放在造物集里了，主屏最后一页也有它的图标"),
       h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearlettergiftopen", className: "active:opacity-60",
-        onClick: async () => { try { if (window.LazyMods && !window.MakerApp) await window.LazyMods.load("maker"); } catch (e) {}
-          if (!(window.Maker && window.Maker.appOf && window.Maker.appOf(it.gift.appId))) { setErr("这个 app 在造物集里已经删掉了"); return; }
+        onClick: async () => {
+          // 认 app 还在不在直接看造物集那张单子（她 2026-12-26「退出重开显示已经删掉了」：重开后造物集还没载进来，原来拿没载的当成删了；
+          //   window.MakerApp 是懒加载先挂的占位，不能拿它当「已经载好」）
+          const has = (loadJSON("x_makerApps", []) || []).some(x => x && x.id === it.gift.appId);
+          if (!has) { setErr("这个 app 在造物集里已经删掉了"); return; }
+          try { if (window.LazyMods && !window.Maker) await window.LazyMods.load("maker"); } catch (e) {}
           window.__openSub = { screen: "maker", sub: it.gift.appId }; if (typeof window.__goScreen === "function") window.__goScreen("maker"); },
         style: { marginTop: 10, minHeight: 36, padding: "0 16px", borderRadius: 999, border: "none", background: ink, color: pp.paper || "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, "打开")) : null,
     it.song ? h("div", { "data-wk": "yearlettersong", style: { margin: "26px 30px 0", color: ink } },
