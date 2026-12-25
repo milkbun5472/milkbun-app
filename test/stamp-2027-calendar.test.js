@@ -110,3 +110,9 @@ test("赛车海报：速度线、方格旗、起跑灯、终点格子线", () =>
   const seg = src.slice(src.indexOf('cur.lim.deco === "racing" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('key: "checker"') && seg.includes('key: "flag"') && seg.includes('key: "lights"') && seg.includes('"sp" + i'));
 });
+test("中秋海报：大满月、飘过的薄云、升起的孔明灯；场合不定死、补了衣服", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "midautumn" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "moon"') && seg.includes('key: "cloud"') && seg.includes('lantern("l1"'));
+  const x = L.find(e => e.id === "midautumn27"); assert.ok(x.fit && !x.rolls.includes("节前在准备"));
+});

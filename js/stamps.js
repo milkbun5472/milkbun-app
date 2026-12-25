@@ -1295,6 +1295,20 @@
           return [h("style", { key: "rcs" }, "@keyframes stSpeed{0%{transform:translateX(0);opacity:0}20%{opacity:1}100%{transform:translateX(-520px);opacity:0}}@keyframes stFlutter{0%,100%{transform:skewY(-4deg)}50%{transform:skewY(4deg)}}@keyframes stStart{0%{background:#3a1212;box-shadow:none}10%{background:" + R + ";box-shadow:0 0 8px " + R + "}70%{background:" + R + ";box-shadow:0 0 8px " + R + "}80%{background:#3a1212;box-shadow:none}}"),
             checker, flag, lights].concat(speed);
         })() : null,
+        cur.lim && cur.lim.deco === "midautumn" ? (() => {
+          // 中秋：右上一轮很大的满月（暖金、带淡淡的月面纹、外面一圈晕光），一缕薄云从月前慢慢飘过；左边几盏孔明灯从下往上慢慢升
+          const moon = h("div", { key: "moon", style: { position: "absolute", right: -36, top: -34, width: 124, height: 124, borderRadius: 999, pointerEvents: "none", opacity: .9,
+            background: "radial-gradient(circle at 40% 38%, #fff6d8, #f3d98a 55%, #e0b85a)", boxShadow: "0 0 50px 16px rgba(243,217,138,.35)" } },
+            h("div", { style: { position: "absolute", left: 40, top: 54, width: 28, height: 18, borderRadius: "50%", background: "rgba(200,160,80,.25)" } }),
+            h("div", { style: { position: "absolute", left: 80, top: 82, width: 20, height: 14, borderRadius: "50%", background: "rgba(200,160,80,.2)" } }),
+            h("div", { style: { position: "absolute", left: 62, top: 30, width: 14, height: 10, borderRadius: "50%", background: "rgba(200,160,80,.18)" } }));
+          const cloud = h("svg", { key: "cloud", viewBox: "0 0 160 40", style: { position: "absolute", right: -40, top: 46, width: 150, height: 38, opacity: .7, pointerEvents: "none", filter: "blur(2px)", animation: "stCloud 18s ease-in-out infinite alternate" } },
+            h("ellipse", { cx: 50, cy: 24, rx: 46, ry: 11, fill: "#3a3460" }), h("ellipse", { cx: 96, cy: 20, rx: 40, ry: 13, fill: "#3a3460" }), h("ellipse", { cx: 130, cy: 26, rx: 26, ry: 9, fill: "#3a3460" }));
+          const lantern = (k, left, delay, dur, sz) => h("div", { key: k, style: { position: "absolute", left: left + "%", bottom: -40, width: sz, height: sz * 1.25, borderRadius: "40% 40% 30% 30%", pointerEvents: "none", opacity: 0,
+            background: "linear-gradient(180deg, #ffd88a, #ff9c4a)", boxShadow: "0 0 14px 4px rgba(255,170,80,.45)", animation: "stLift " + dur + "s ease-in " + delay + "s infinite" } });
+          return [h("style", { key: "mas" }, "@keyframes stCloud{0%{transform:translateX(0)}100%{transform:translateX(-90px)}}@keyframes stLift{0%{transform:translate(0,0);opacity:0}10%{opacity:.9}100%{transform:translate(24px,-480px);opacity:0}}"),
+            moon, cloud, lantern("l1", 10, 0, 14, 14), lantern("l2", 24, 4, 16, 11), lantern("l3", 6, 8.5, 15, 9), lantern("l4", 34, 11, 17, 10)];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
