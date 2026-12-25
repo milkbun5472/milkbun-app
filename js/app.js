@@ -7540,6 +7540,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (!Object.keys(patch).length) throw new Error("这次还是没补上，再点一次");
     ylPut(year, cid, patch); return true;
   };
+  // 编曲（她 2026-12-26 选 A：他写谱、app 自己弹）：照歌词和曲风写一份谱；年末的信那首歌和设置里的「编曲试听」都走这一个
+  const composeScore = async (cid, o) => {
+    const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("先挑一个人");
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "编曲",
+      instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "") + (o && o.lyrics ? "歌词：\n" + String(o.lyrics).slice(0, 2000) + "\n" : "")
+        + "\n照这首歌的歌词和曲风，你亲手给它写一份编曲谱：你自己定速度、调、拍子、分几段（照这首歌需要的来）、每一小节一个和弦、每一段的主旋律、用哪几样乐器。旋律要好唱、有起伏，副歌比主歌更亮更高，落在和弦里的音上；和弦进行照曲风来。整首 24 到 40 小节。",
+      schemaHint: "{\"bpm\":84,\"meter\":4,\"key\":\"调\",\"chordInst\":\"piano|guitar|strings|pad|musicbox\",\"melodyInst\":\"piano|flute|bell|strings|musicbox\",\"bass\":true,\"drums\":\"none|soft|beat\",\"sections\":[{\"name\":\"段名\",\"bars\":8,\"chords\":[\"每小节一个和弦记号，如 C、Am、F、G7\"],\"melody\":\"音名八度:拍数，空格隔开，如 E4:1 G4:0.5 R:0.5；R 是休止；这一段的拍数加起来等于小节数×拍子\"}]}" });
+    const sc = typeof scoreNormalize === "function" ? scoreNormalize(d) : null;
+    if (!sc) throw new Error("这份谱没写成，再试一次");
+    return sc;
+  };
+  try { window.__composeScore = composeScore; } catch (e) {}
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
   const ylExtra = async (year, cid, kind) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
@@ -7558,6 +7571,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这页没做出来");
       ylPut(year, cid, { zine: html.slice(0, 60000) }); return true;   // 不叫 paper：paper 是信纸颜色
+    }
+    if (kind === "score") {
+      if (!it.song) throw new Error("先让他写一首歌");
+      const sc = await composeScore(cid, { title: it.song.title, style: it.song.style, lyrics: it.song.lyrics });
+      ylPut(year, cid, { score: sc }); return true;
     }
     if (kind === "song") {
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·一首歌",

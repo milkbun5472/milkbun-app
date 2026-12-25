@@ -18156,7 +18156,10 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       lab("写给你的歌"),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(16), color: ink } }, T(it.song.title || "无题")),
       it.song.style ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .6, margin: "2px 0 8px" } }, T(it.song.style)) : null,
-      h("div", { style: { fontFamily: fc, fontSize: fz(14), lineHeight: 1.85, whiteSpace: "pre-line", color: ink } }, T(it.song.lyrics))) : null,
+      h("div", { style: { fontFamily: fc, fontSize: fz(14), lineHeight: 1.85, whiteSpace: "pre-line", color: ink } }, T(it.song.lyrics)),
+      it.score ? h("div", { "data-wk": "yearletterscore", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + line, color: ink } }, h(MusicScorePlayer, { score: it.score, title: "他编的曲" }))
+        : h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "score", disabled: !!busy, onClick: () => go("score"), className: "active:opacity-60 disabled:opacity-40",
+          style: { marginTop: 10, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "score" ? "在写谱…" : "让他编个曲")) : null,
     typeof YL.missing === "function" && YL.missing(it).length ? h("div", { "data-yl-noshot": "1", style: { textAlign: "center", margin: "14px 22px 0" } },
       h("button", { type: "button", "data-wk": "yearletterfill", disabled: !!busy, onClick: async () => { if (busy) return; setBusy("fill"); setErr(""); try { await YL.fill(yid.year, yid.cid); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } }, className: "active:opacity-60 disabled:opacity-40",
         style: { minHeight: 36, padding: "0 16px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "fill" ? "在补…" : "信封里好像还漏了几样，补上")) : null,
@@ -18165,6 +18168,167 @@ function YearLetterExtras({ yid, pp, fc, who }) {
         h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",
           style: { minHeight: 36, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === k ? "在做…" : zh))),
     err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", textAlign: "center", marginTop: 6 } }, err) : null);
+}
+// ── 编曲（她 2026-12-26「不做唱出来，就是根据歌词曲风做编曲」→ A：他写谱，app 自己演奏）──────────────
+//   谱的格式：{ bpm, meter, key, chordInst, melodyInst, bass, drums, sections:[{ name, bars, chords:[每小节一个], melody:"E4:1 G4:0.5 R:0.5 …" }] }
+//   合成全在手机里（Web Audio），不接外部接口、不花钱；听起来像八音盒或电子琴，不是真乐队
+const SCORE_INST = ["piano", "guitar", "strings", "pad", "musicbox", "flute", "bell"];
+const SCORE_INST_ZH = { piano: "钢琴", guitar: "吉他", strings: "弦乐", pad: "铺底", musicbox: "八音盒", flute: "长笛", bell: "钟琴" };
+const SCORE_NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function scoreMidi(name) { const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(String(name || "").trim()); if (!m) return null; return 12 * (Number(m[3]) + 1) + SCORE_NOTE[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0); }
+function scoreChord(sym, oct) {
+  const m = /^([A-G])([#b]?)([^/]*)/.exec(String(sym || "").trim()); if (!m) return null;
+  const root = 12 * ((oct || 4) + 1) + SCORE_NOTE[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0), q = m[3] || "";
+  let iv = /^(m|min)(?!aj)/.test(q) ? [0, 3, 7] : /dim/.test(q) ? [0, 3, 6] : /aug|\+/.test(q) ? [0, 4, 8] : /sus2/.test(q) ? [0, 2, 7] : /sus/.test(q) ? [0, 5, 7] : [0, 4, 7];
+  if (/maj7|M7/.test(q)) iv = iv.concat([11]); else if (/7/.test(q)) iv = iv.concat([10]);
+  if (/9/.test(q)) iv = iv.concat([14]);
+  return { root, notes: iv.map(x => root + x) };
+}
+function scoreNormalize(raw) {
+  const d = raw && typeof raw === "object" ? raw : {};
+  const pickInst = (v, dft) => SCORE_INST.indexOf(String(v || "")) >= 0 ? String(v) : dft;
+  const out = { bpm: Math.max(50, Math.min(160, Math.round(Number(d.bpm) || 84))), meter: Number(d.meter) === 3 ? 3 : 4, key: String(d.key || "").slice(0, 8),
+    chordInst: pickInst(d.chordInst, "piano"), melodyInst: pickInst(d.melodyInst, "musicbox"), bass: d.bass !== false, drums: ["none", "soft", "beat"].indexOf(d.drums) >= 0 ? d.drums : "soft", sections: [] };
+  let total = 0;
+  (Array.isArray(d.sections) ? d.sections : []).forEach(sec => {
+    if (!sec || total >= 48) return;
+    const chords = (Array.isArray(sec.chords) ? sec.chords : String(sec.chords || "").split(/\s+/)).map(x => String(x || "").trim()).filter(x => scoreChord(x));
+    if (!chords.length) return;
+    let bars = Math.max(1, Math.min(16, Math.round(Number(sec.bars) || chords.length)));
+    bars = Math.min(bars, 48 - total); total += bars;
+    const full = Array.from({ length: bars }, (_, i) => chords[i % chords.length]);
+    const melody = String(sec.melody || "").split(/\s+/).map(tk => { const m = /^([A-Ga-gR][#b]?-?\d?):([\d.]+)$/.exec(tk); if (!m) return null; const beats = Math.max(.25, Math.min(8, Number(m[2]) || 1));
+      return /^R/i.test(m[1]) ? { r: true, beats } : (scoreMidi(m[1]) != null ? { midi: scoreMidi(m[1]), beats } : null); }).filter(Boolean);
+    out.sections.push({ name: String(sec.name || "").slice(0, 12) || "一段", bars, chords: full, melody });
+  });
+  return out.sections.length ? out : null;
+}
+// 一个音：几种乐器都是振荡器＋包络＋滤波凑出来的
+function scoreVoice(ac, dest, inst, midi, t, dur, vel) {
+  const f = 440 * Math.pow(2, (midi - 69) / 12), g = ac.createGain(); g.connect(dest);
+  const osc = (type, freq, det) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = freq; if (det) o.detune.value = det; return o; };
+  const lp = cut => { const b = ac.createBiquadFilter(); b.type = "lowpass"; b.frequency.value = cut; b.connect(g); return b; };
+  let os = [], end;
+  if (inst === "strings" || inst === "pad") {
+    const fl = lp(inst === "pad" ? 1200 : 2000); os = [osc(inst === "pad" ? "triangle" : "sawtooth", f, -7), osc(inst === "pad" ? "triangle" : "sawtooth", f, 7)]; os.forEach(o => o.connect(fl));
+    const a = inst === "pad" ? .45 : .2; end = t + dur + .4;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .5, t + a); g.gain.setValueAtTime(vel * .5, t + Math.max(a, dur)); g.gain.linearRampToValueAtTime(0, end);
+  } else if (inst === "flute") {
+    os = [osc("sine", f)]; const lfo = osc("sine", 5.2), lg = ac.createGain(); lg.gain.value = f * .006; lfo.connect(lg); lg.connect(os[0].frequency); lfo.start(t); lfo.stop(t + dur + .3);
+    os[0].connect(g); end = t + dur + .15;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .55, t + .07); g.gain.setValueAtTime(vel * .55, t + dur); g.gain.linearRampToValueAtTime(0, end);
+  } else if (inst === "bell" || inst === "musicbox") {
+    const g2 = ac.createGain(); g2.gain.value = .25; g2.connect(g); os = [osc("sine", f), osc("sine", f * (inst === "bell" ? 2.76 : 4))]; os[0].connect(g); os[1].connect(g2);
+    const dec = inst === "bell" ? 2.4 : 1.1; end = t + dec;
+    g.gain.setValueAtTime(vel * .6, t); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "guitar") {
+    const fl = lp(2600); os = [osc("sawtooth", f)]; os[0].connect(fl); end = t + Math.min(1.6, dur + .9);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .35, t + .004); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "bass") {
+    const fl = lp(500); os = [osc("triangle", f)]; os[0].connect(fl); end = t + dur;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .8, t + .01); g.gain.setValueAtTime(vel * .7, t + dur * .7); g.gain.linearRampToValueAtTime(0, end);
+  } else {   // piano
+    const g2 = ac.createGain(); g2.gain.value = .18; g2.connect(g); os = [osc("triangle", f), osc("sine", f * 2)]; os[0].connect(g); os[1].connect(g2); end = t + Math.min(2, dur + .6);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .55, t + .006); g.gain.exponentialRampToValueAtTime(.0008, end);
+  }
+  os.forEach(o => { o.start(t); o.stop(end + .05); });
+}
+function scoreDrum(ac, dest, kind, t) {
+  const g = ac.createGain(); g.connect(dest);
+  if (kind === "kick") { const o = ac.createOscillator(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + .15); o.connect(g); g.gain.setValueAtTime(.7, t); g.gain.exponentialRampToValueAtTime(.001, t + .22); o.start(t); o.stop(t + .25); return; }
+  const len = kind === "snare" ? .16 : .05, buf = ac.createBuffer(1, Math.floor(ac.sampleRate * len), ac.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  const n = ac.createBufferSource(), bp = ac.createBiquadFilter(); n.buffer = buf; bp.type = kind === "snare" ? "bandpass" : "highpass"; bp.frequency.value = kind === "snare" ? 1800 : 7000;
+  n.connect(bp); bp.connect(g); g.gain.setValueAtTime(kind === "snare" ? .35 : .12, t); g.gain.exponentialRampToValueAtTime(.001, t + len); n.start(t); n.stop(t + len);
+}
+// 把整首排进时间线；回来的是每一小节从第几秒开始（给播放器标「现在弹到哪儿」）
+function scorePlay(ac, sc, opts) {
+  const master = ac.createGain(), comp = ac.createDynamicsCompressor(); master.gain.value = .6; master.connect(comp); comp.connect(ac.destination);
+  const beat = 60 / sc.bpm, bar = beat * sc.meter, t0 = ac.currentTime + .15, marks = [];
+  const cInst = (opts && opts.chordInst) || sc.chordInst, mInst = (opts && opts.melodyInst) || sc.melodyInst;
+  let t = t0;
+  sc.sections.forEach((sec, si) => {
+    const secStart = t;
+    sec.chords.forEach((sym, bi) => {
+      const bt = secStart + bi * bar, ch = scoreChord(sym, 3) || scoreChord("C", 3); marks.push({ t: bt - t0, si, bi });
+      if (cInst === "strings" || cInst === "pad") ch.notes.forEach(n => scoreVoice(ac, master, cInst, n + 12, bt, bar * .96, .18));
+      else for (let k = 0; k < sc.meter * 2; k++) { const n = ch.notes[k % ch.notes.length] + 12 + (k >= ch.notes.length ? 12 * (k % 2) : 0); scoreVoice(ac, master, cInst, n, bt + k * beat / 2, beat / 2, k === 0 ? .26 : .17); }
+      if (sc.bass) for (let k = 0; k < sc.meter; k += 2) scoreVoice(ac, master, "bass", ch.root - 12, bt + k * beat, beat * 1.8, .5);
+      if (sc.drums !== "none") for (let k = 0; k < sc.meter; k++) {
+        const bk = bt + k * beat;
+        if (k === 0 || (sc.drums === "beat" && k === 2)) scoreDrum(ac, master, "kick", bk);
+        if (sc.drums === "beat" && (k === 1 || k === 3)) scoreDrum(ac, master, "snare", bk);
+        scoreDrum(ac, master, "hat", bk); if (sc.drums === "beat") scoreDrum(ac, master, "hat", bk + beat / 2);
+      }
+    });
+    let mt = secStart; const secEnd = secStart + sec.bars * bar;
+    sec.melody.forEach(nt => { const d = nt.beats * beat; if (mt >= secEnd) return; if (!nt.r) scoreVoice(ac, master, mInst, nt.midi, mt, Math.min(d, secEnd - mt) * .95, .42); mt += d; });
+    t = secEnd;
+  });
+  return { marks, total: t - t0, t0 };
+}
+function MusicScorePlayer({ score, title }) {
+  const [on, setOn] = useState(false), [pos, setPos] = useState(null), [cInst, setCInst] = useState(""), [mInst, setMInst] = useState("");
+  const ref = useRef(null);
+  const stop = () => { const r = ref.current; ref.current = null; if (r) { cancelAnimationFrame(r.raf); try { r.ac.close(); } catch (e) {} } setOn(false); setPos(null); };
+  useEffect(() => () => stop(), []);
+  const sc = score && score.sections ? score : null;
+  if (!sc) return null;
+  const play = () => {
+    stop();
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const ac = new AC(); try { ac.resume(); } catch (e) {}
+    const r = scorePlay(ac, sc, { chordInst: cInst, melodyInst: mInst }); const st = { ac, raf: 0 }; ref.current = st; setOn(true);
+    const tick = () => { if (ref.current !== st) return; const el = ac.currentTime - r.t0; if (el > r.total + 1.5) { stop(); return; }
+      let cur = null; for (const m of r.marks) { if (m.t <= el) cur = m; else break; } setPos(cur ? { si: cur.si, bi: cur.bi, p: Math.max(0, Math.min(1, el / r.total)) } : null); st.raf = requestAnimationFrame(tick); };
+    st.raf = requestAnimationFrame(tick);
+  };
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const sel = (v, set, dft, wk) => h("select", { "data-wk": wk, value: v || dft, onChange: e => { set(e.target.value); if (on) setTimeout(play, 0); }, style: { minHeight: 30, padding: "0 6px", borderRadius: 8, border: "1px solid currentColor", background: "transparent", color: "inherit", fontFamily: F_BODY, fontSize: fz(11.5), opacity: .85 } },
+    SCORE_INST.map(k => h("option", { key: k, value: k }, SCORE_INST_ZH[k])));
+  return h("div", { "data-wk": "scoreplayer", style: { fontFamily: F_BODY } },
+    h("div", { className: "flex items-center", style: { gap: 10 } },
+      h("button", { type: "button", "data-wk": "scoreplay", onClick: on ? stop : play, className: "active:opacity-60", "aria-label": on ? "停" : "听",
+        style: { width: 40, height: 40, borderRadius: 999, border: "1.5px solid currentColor", background: "transparent", color: "inherit", fontSize: fz(14), flexShrink: 0 } }, on ? "■" : "▶"),
+      h("div", { className: "flex-1 min-w-0" },
+        title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(14.5) } }, typeof transShow === "function" ? transShow(title) : title) : null,
+        h("div", { style: { fontSize: fz(11), opacity: .65, marginTop: 2 } }, "♩=" + sc.bpm + (sc.key ? " · " + sc.key + " 调" : "") + " · " + sc.meter + "/4"),
+        h("div", { style: { height: 3, borderRadius: 2, background: "rgba(0,0,0,.08)", marginTop: 6, overflow: "hidden" } }, h("div", { style: { width: ((pos && pos.p) || 0) * 100 + "%", height: "100%", background: "currentColor", opacity: .6 } })))),
+    h("div", { className: "flex flex-wrap items-center", style: { gap: 6, marginTop: 10, fontSize: fz(11.5) } },
+      h("span", { style: { opacity: .6 } }, "和弦"), sel(cInst, setCInst, sc.chordInst, "scorechordinst"), h("span", { style: { opacity: .6, marginLeft: 6 } }, "旋律"), sel(mInst, setMInst, sc.melodyInst, "scoremelodyinst")),
+    h("div", { style: { marginTop: 10 } }, sc.sections.map((sec, si) => h("div", { key: si, style: { marginBottom: 8 } },
+      h("div", { style: { fontSize: fz(11), opacity: .6, marginBottom: 4 } }, typeof transShow === "function" ? transShow(sec.name) : sec.name),
+      h("div", { className: "flex flex-wrap", style: { gap: 4 } }, sec.chords.map((c, bi) => { const cur = pos && pos.si === si && pos.bi === bi;
+        return h("span", { key: bi, style: { minWidth: 34, textAlign: "center", padding: "3px 6px", borderRadius: 6, border: "1px solid " + (cur ? "currentColor" : "rgba(0,0,0,.12)"), fontSize: fz(12), fontWeight: cur ? 600 : 400, background: cur ? "rgba(0,0,0,.06)" : "transparent" } }, c); }))))),
+    h("div", { style: { fontSize: fz(10.5), opacity: .5, marginTop: 4 } }, "手机自己弹的，听起来像八音盒或电子琴"));
+}
+if (typeof window !== "undefined") { window.MusicScorePlayer = MusicScorePlayer; window.scoreNormalize = scoreNormalize; window.__scorePlayForTest = scorePlay; }
+// 设置·动 里的「编曲试听」（她 2026-12-26「再给我个单独开口试一下效果」）：挑一个人、写歌词和曲风，让他写谱、马上听
+function ComposeTrySetting() {
+  const t = useTheme();
+  const YL = useYearLetters();
+  const list = YL && typeof YL.chatted === "function" ? YL.chatted() : [];
+  const [who, setWho] = useState(""), [title, setTitle] = useState(""), [style, setStyle] = useState(""), [lyrics, setLyrics] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [sc, setSc] = useState(null);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const c = list.find(x => x.id === who);
+  const go = async () => { if (!c || busy || typeof window.__composeScore !== "function") return; setBusy(true); setErr(""); setSc(null);
+    try { setSc(await window.__composeScore(c.id, { title, style, lyrics })); } catch (e) { setErr(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(false); } };
+  const inp = { width: "100%", marginTop: 6, padding: "8px 10px", borderRadius: 8, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: fz(13), outline: "none" };
+  return h("div", { "data-wk": "composetry", style: { margin: "14px 0", padding: 14, borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), color: t.ink } }, "编曲试听（测试）"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginTop: 3, lineHeight: 1.5 } }, "挑一个人，写歌词和曲风，他写一份谱，手机自己弹给你听。花一次调用。"),
+    h("div", { className: "flex", style: { gap: 8, overflowX: "auto", marginTop: 10, paddingBottom: 2 } },
+      list.length ? list.map(x => h("button", { key: x.id, type: "button", onClick: () => setWho(x.id), className: "active:opacity-70",
+        style: { flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, opacity: who === x.id ? 1 : .55 } },
+        h(Avatar, { character: x, size: 36 }), h("span", { style: { fontFamily: F_BODY, fontSize: fz(10.5), color: t.sub } }, x.remark || x.name)))
+        : h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog } }, "还没有跟谁聊过天")),
+    h("input", { "data-wk": "input", value: title, onChange: e => setTitle(e.target.value), placeholder: "歌名（可空）", style: inp }),
+    h("input", { "data-wk": "input", value: style, onChange: e => setStyle(e.target.value), placeholder: "曲风一句话", style: inp }),
+    h("textarea", { "data-wk": "input", value: lyrics, onChange: e => setLyrics(e.target.value), placeholder: "歌词", rows: 5, style: Object.assign({}, inp, { resize: "vertical" }) }),
+    h("button", { type: "button", "data-wk": "composego", onClick: go, disabled: !c || busy || !(style.trim() || lyrics.trim()), className: "active:opacity-70 disabled:opacity-40",
+      style: { marginTop: 10, padding: "8px 16px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(13) } }, busy ? (c ? (c.remark || c.name) + " 在写谱…" : "在写…") : c ? "让 " + (c.remark || c.name) + " 编曲" : "先挑一个人"),
+    err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, err) : null,
+    sc ? h("div", { style: { marginTop: 12, color: t.ink } }, h(MusicScorePlayer, { score: sc, title: title || "无题" })) : null);
 }
 // 情侣空间「我们的情书」里那一排：这个人写过的每年那封，读年末的信那一份（不另存）；开空间之前写的也在
 function YearLetterShelf({ c }) {

@@ -122,3 +122,12 @@ test("夹着的漏了能补（只补缺的）；年末的信也出现在时刻�
   const sk = fs.readFileSync(path.join(__dirname, "..", "js", "shike.js"), "utf8");
   assert.ok(sk.includes('"data-wk": "shikeyl"') && sk.includes("h(YearLetterSheet, { yid: ylRead"));
 });
+
+test("编曲：composeScore 出谱、本机合成、年末的信和设置里的试听都接上", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("window.__composeScore") && app.includes("scoreNormalize"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function scorePlay") && cp.includes("function MusicScorePlayer") && cp.includes('"data-wk": "yearletterscore"'));
+  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
+  assert.ok(ui.includes("h(ComposeTrySetting") || ui.includes("ComposeTrySetting"));
+});
