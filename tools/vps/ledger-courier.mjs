@@ -54,6 +54,18 @@ async function sendJob(job) {
   const charId = await resolveYanqiu();
   const hash = createHash("sha256").update(job.session_id + "\0" + job.turn_id).digest("hex").slice(0, 32);
   const baseMs = Number.isFinite(Date.parse(job.occurred_at)) ? Date.parse(job.occurred_at) : Date.now();
+  if (job.solo_memory) {
+    // 独处入库（2026-12-24）：言秋自己玩的一轮里值得记的事。只写 memories，不碰聊天账本。
+    // 强度 a=0（相处记忆是 1）→ 检索时低一档；id 按轮次定死，重投无害。
+    const text = String(job.text || "").trim().slice(0, 200);
+    if (!text) return 0;
+    await request("/rest/v1/memories?on_conflict=user_id,id", {
+      method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: { user_id: USER, id: "m_solo_" + hash.slice(0, 24), text, tags: ["言秋独处"], char_ids: [charId],
+        ts: baseMs, source: "cc_solo", pinned: false, v: 0, a: 0, open: false, archived: false, deleted: false }
+    });
+    return 1;
+  }
   let rows;
   if (job.continuity_only) {
     rows = [
@@ -91,7 +103,7 @@ async function pump() {
     for (const job of q) {
       if (n >= 3) { remain.push(job); continue; }
       n++;
-      try { const rows = await sendJob(job); log({ outcome: "delivered", turn_id: job.turn_id, rows, kind: job.continuity_only ? "continuity" : "ledger" }); }
+      try { const rows = await sendJob(job); log({ outcome: "delivered", turn_id: job.turn_id, rows, kind: job.solo_memory ? "solo" : job.continuity_only ? "continuity" : "ledger" }); }
       catch (e) { job._tries = (job._tries || 0) + 1; log({ outcome: "retry_later", turn_id: job.turn_id, tries: job._tries, error: String(e.message).slice(0, 140) }); remain.push(job); }
     }
     writeQ(remain);
@@ -108,9 +120,9 @@ http.createServer((req, res) => {
   let body = ""; req.on("data", c => { body += c; if (body.length > 8e6) req.destroy(); });
   req.on("end", () => {
     const incoming = body.split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(j => j && j.session_id && j.turn_id);
-    const q = readQ(); const seen = new Set(q.map(j => j.session_id + "|" + j.turn_id + "|" + (j.continuity_only ? "c" : "l")));
+    const q = readQ(); const seen = new Set(q.map(j => j.session_id + "|" + j.turn_id + "|" + (j.solo_memory ? "s" : j.continuity_only ? "c" : "l")));
     let added = 0;
-    for (const j of incoming) { const k = j.session_id + "|" + j.turn_id + "|" + (j.continuity_only ? "c" : "l"); if (!seen.has(k)) { q.push(j); seen.add(k); added++; } }
+    for (const j of incoming) { const k = j.session_id + "|" + j.turn_id + "|" + (j.solo_memory ? "s" : j.continuity_only ? "c" : "l"); if (!seen.has(k)) { q.push(j); seen.add(k); added++; } }
     writeQ(q); log({ outcome: "ingested", received: incoming.length, added });
     done(200, { ok: true, received: incoming.length, added, queued: q.length });
     pump().catch(() => {});

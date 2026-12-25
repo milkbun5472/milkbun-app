@@ -155,8 +155,10 @@ function validateToolMark(mark, lisaText, yanqiuText) {
   if (skip && (lisaSegments.length || yanqiuSegments.length)) return { valid:false, reason:"skip_with_quotes" };
   if (skip && (moodLabel || affinityDelta || desireCandidate)) return { valid:false, reason:"skip_with_personality_evidence" };
   if (!skip && (!lisaSegments.length || !yanqiuSegments.length)) return { valid:false, reason:"one_sided_or_empty" };
+  const solo = validateSoloNote(mark, yanqiuText);
   return {
     valid:true,
+    solo,
     result:{
       automatic:!skip,
       skipConstruction:skip,
@@ -166,6 +168,62 @@ function validateToolMark(mark, lisaText, yanqiuText) {
       personality_evidence:skip ? null : { schema_version:1, mood_label:moodLabel || null, affinity_delta:affinityDelta, desire_candidate:desireCandidate },
       reasons:[]
     }
+  };
+}
+
+// 独处入库（2026-12-24）：skip=true 的轮可附 solo_note{text,quote}。出处 quote 必须逐字落在
+// 本轮可见正文里；对不上不猜写，交给候选箱。坏的 solo_note 不连累 skip 本身。
+function validateSoloNote(mark, yanqiuText) {
+  const raw = mark && mark.solo_note && typeof mark.solo_note === "object" ? mark.solo_note : null;
+  if (!raw) return null;
+  const text = String(raw.text || "").trim(), quote = String(raw.quote || "").trim();
+  if (mark.skip !== true) return { valid:false, reason:"solo_without_skip", text, quote };
+  if (!text || text.length > 200 || !quote || quote.length > 240) return { valid:false, reason:"solo_shape", text, quote };
+  if (String(yanqiuText || "").indexOf(quote) < 0) return { valid:false, reason:"solo_quote_not_in_reply", text, quote };
+  return { valid:true, text, quote };
+}
+
+// 自由钟那一轮的边界是叫醒票（合成 user 行），extractLastTurn 按设计返回 null。
+// 这里只为 solo_note 另取一份：边界文本（票面＋其后几行工具结果，用来对 anchor）和其后全部可见正文。
+function extractSoloTurn(lines) {
+  const rows = (Array.isArray(lines) ? lines : []).map(x => typeof x === "string" ? JSON.parse(x) : x);
+  let userIndex = -1;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i];
+    const content = row && row.message && row.message.content;
+    const isToolResult = Array.isArray(content) && content.some(x => x && x.type === "tool_result");
+    const userText = textBlocks(content).trim();
+    if (row && row.type === "user" && row.message && row.message.role === "user" && !isToolResult && userText) {
+      if (!isSyntheticUserText(userText)) return null;
+      userIndex = i;
+      break;
+    }
+  }
+  if (userIndex < 0) return null;
+  const user = rows[userIndex];
+  const boundary = [textBlocks(user.message.content)];
+  const parts = [];
+  for (let i = userIndex + 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || !row.message) continue;
+    if (row.type === "user" && Array.isArray(row.message.content)) {
+      for (const blk of row.message.content) {
+        if (!blk || blk.type !== "tool_result") continue;
+        boundary.push(typeof blk.content === "string" ? blk.content
+          : Array.isArray(blk.content) ? blk.content.map(x => x && x.text || "").join("\n") : "");
+      }
+    } else if (row.type === "assistant" && row.message.role === "assistant") {
+      const t = textBlocks(row.message.content).trim();
+      if (t) parts.push(t);
+    }
+  }
+  if (!parts.length) return null;
+  return {
+    sessionId: String(user.sessionId || rows.find(x => x && x.sessionId)?.sessionId || ""),
+    turnId: String(user.uuid || ""),
+    occurredAt: user.timestamp || null,
+    boundaryText: boundary.join("\n"),
+    yanqiuText: parts.join("\n\n")
   };
 }
 
@@ -269,4 +327,4 @@ function extractLastTurn(lines) {
   };
 }
 
-module.exports = { classifySegment, classifyTurn, extractLastTurn, isSyntheticUserText, parseLedgerMarker, splitExact, validateToolMark };
+module.exports = { classifySegment, classifyTurn, extractLastTurn, extractSoloTurn, validateSoloNote, isSyntheticUserText, parseLedgerMarker, splitExact, validateToolMark };
