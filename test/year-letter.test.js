@@ -200,7 +200,7 @@ test("写歌词照歌的写法：意象、留白，真事当底子不逐件交�
 
 test("信封里那几样各长各的样子：小卡片能翻、清单打勾、竖签、剪报不挂工具条、编曲默认收起", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes('rotateY(180deg)') && cp.includes('writingMode: "vertical-rl"') && cp.includes("h(HtmlCardBox, { html: it.zine, bare: true })") && cp.includes('compact: true'));
+  assert.ok(cp.includes('ylFlipIn') && cp.includes('writingMode: "vertical-rl"') && cp.includes("h(HtmlCardBox, { html: it.zine, bare: true })") && cp.includes("\"data-wk\": \"yearletterreport\", \"data-yl-noshot\": \"1\"") && cp.includes('compact: true'));
   assert.ok(cp.includes('"《", T(it.song.title || "无题"), "》"'));
 });
 
@@ -247,7 +247,7 @@ test("新年合照：认真拍、不自拍、两身都郑重，拍法跟卡池�
 
 test("老信上已经做好的小东西还照样显示（贴成剪报、走造物集小窗）", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes("h(HtmlCardBox, { html: it.zine, bare: true })"));
+  assert.ok(cp.includes("h(HtmlCardBox, { html: it.zine, bare: true })") && cp.includes("\"data-wk\": \"yearletterreport\", \"data-yl-noshot\": \"1\""));
 });
 
 test("合照底下他的想法默认收着，点「他是怎么想这张的」才展开", () => {
