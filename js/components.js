@@ -18252,15 +18252,23 @@ function scoreNormalize(raw) {
     chordInst: pickInst(d.chordInst, "piano"), melodyInst: pickInst(d.melodyInst, "musicbox"), bass: d.bass !== false, drums: SCORE_DRUMS.indexOf(d.drums) >= 0 ? d.drums : "soft", play: SCORE_PLAY.indexOf(d.play) >= 0 ? d.play : "arp", sections: [] };
   let total = 0;
   (Array.isArray(d.sections) ? d.sections : []).forEach(sec => {
-    if (!sec || total >= 48) return;
+    if (!sec || total >= 64) return;
     const chords = (Array.isArray(sec.chords) ? sec.chords : String(sec.chords || "").split(/\s+/)).map(x => String(x || "").trim()).filter(x => scoreChord(x));
     if (!chords.length) return;
-    let bars = Math.max(1, Math.min(16, Math.round(Number(sec.bars) || chords.length)));
-    bars = Math.min(bars, 48 - total); total += bars;
-    const full = Array.from({ length: bars }, (_, i) => chords[i % chords.length]);
-    const melody = String(sec.melody || "").split(/\s+/).map(tk => { const m = /^([A-Ga-gR][#b]?-?\d?):([\d.]+)$/.exec(tk); if (!m) return null; const beats = Math.max(.25, Math.min(8, Number(m[2]) || 1));
+    const parse = str => String(str || "").split(/\s+/).map(tk => { const m = /^([A-Ga-gR][#b]?-?\d?):([\d.]+)$/.exec(tk); if (!m) return null; const beats = Math.max(.25, Math.min(8, Number(m[2]) || 1));
       return /^R/i.test(m[1]) ? { r: true, beats } : (scoreMidi(m[1]) != null ? { midi: scoreMidi(m[1]), beats } : null); }).filter(Boolean);
-    out.sections.push({ name: String(sec.name || "").slice(0, 12) || "一段", bars, chords: full, melody,
+    // 按句写的谱（她 2026-12-26「歌词和编曲怎么感觉各写各的」）：每一句词带自己那段旋律，拼成整段，记下每句从第几拍开始，播放时好亮那一句
+    let melody = [], lines = [];
+    if (Array.isArray(sec.lines) && sec.lines.length) {
+      let at = 0;
+      sec.lines.forEach(ln => { if (!ln) return; const text = String(ln.lyric || ln.text || "").trim().slice(0, 60), mel = parse(ln.melody);
+        if (!text && !mel.length) return; lines.push({ text, at }); mel.forEach(x => { melody.push(x); at += x.beats; }); });
+    } else melody = parse(sec.melody);
+    const beatsNeed = melody.reduce((a, x) => a + x.beats, 0);
+    let bars = Math.max(1, Math.min(24, Math.max(Math.round(Number(sec.bars) || chords.length), Math.ceil(beatsNeed / out.meter))));
+    bars = Math.min(bars, 64 - total); if (bars < 1) return; total += bars;
+    const full = Array.from({ length: bars }, (_, i) => chords[i % chords.length]);
+    out.sections.push({ name: String(sec.name || "").slice(0, 12) || "一段", bars, chords: full, melody, lines,
       play: SCORE_PLAY.indexOf(sec.play) >= 0 ? sec.play : "", drums: SCORE_DRUMS.indexOf(sec.drums) >= 0 ? sec.drums : "" });
   });
   return out.sections.length ? out : null;
@@ -18338,7 +18346,9 @@ function scorePlay(ac, sc, opts) {
     sec.melody.forEach(nt => { const d = nt.beats * beat; if (mt >= secEnd) return; if (!nt.r) scoreVoice(ac, master, mInst, nt.midi, mt, Math.min(d, secEnd - mt) * .95, .42); mt += d; });
     t = secEnd;
   });
-  return { marks, total: t - t0, t0 };
+  const lineMarks = [];
+  { let st = t0; sc.sections.forEach((sec, si) => { (sec.lines || []).forEach((ln, li) => lineMarks.push({ t: st - t0 + ln.at * beat, si, li })); st += sec.bars * bar; }); }
+  return { marks, lineMarks, total: t - t0, t0 };
 }
 const SCORE_SILENT = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
 // 整首离线渲染成 wav（22.05kHz 单声道 16 位），返回 { url, r }；r 是 scorePlay 给的小节时间表
@@ -18388,7 +18398,8 @@ function MusicScorePlayer({ score, title, compact }) {
       el.onended = () => { if (ref.current === st) stop(); };
       const r = got.r;
       const tick = () => { if (ref.current !== st) return; const t = el.currentTime - r.t0;
-        let cur = null; for (const m of r.marks) { if (m.t <= t) cur = m; else break; } setPos({ si: cur ? cur.si : -1, bi: cur ? cur.bi : -1, p: Math.max(0, Math.min(1, t / r.total)) }); st.raf = requestAnimationFrame(tick); };
+        let cur = null; for (const m of r.marks) { if (m.t <= t) cur = m; else break; } let ln = null; for (const m of (r.lineMarks || [])) { if (m.t <= t) ln = m; else break; }
+        setPos({ si: cur ? cur.si : -1, bi: cur ? cur.bi : -1, lsi: ln ? ln.si : -1, li: ln ? ln.li : -1, p: Math.max(0, Math.min(1, t / r.total)) }); st.raf = requestAnimationFrame(tick); };
       st.raf = requestAnimationFrame(tick);
     })();
   };
@@ -18403,6 +18414,15 @@ function MusicScorePlayer({ score, title, compact }) {
         title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(14.5) } }, typeof transShow === "function" ? transShow(title) : title) : null,
         h("div", { style: { fontSize: fz(11), opacity: .65, marginTop: 2 } }, prep ? "在准备，等一两秒…" : "♩=" + sc.bpm + (sc.key ? " · " + sc.key + " 调" : "") + " · " + sc.meter + "/4"),
         h("div", { style: { height: 3, borderRadius: 2, background: "rgba(0,0,0,.08)", marginTop: 6, overflow: "hidden" } }, h("div", { style: { width: ((pos && pos.p) || 0) * 100 + "%", height: "100%", background: "currentColor", opacity: .6 } })))),
+    // 歌词跟着唱到哪句亮哪句：信里（compact）上面已经抄着整首词，这里只亮正在唱的那一句；试听里整首列出来
+    (() => { const has = sc.sections.some(x => (x.lines || []).length); if (!has) return null;
+      const T = v => (typeof transShow === "function" ? transShow(v) : v);
+      if (compact) { const sec = pos && pos.lsi >= 0 ? sc.sections[pos.lsi] : null, ln = sec ? sec.lines[pos.li] : null;
+        return on && ln && ln.text ? h("div", { "data-wk": "scorelyric", style: { marginTop: 8, fontSize: fz(14), textAlign: "center", fontWeight: 600 } }, T(ln.text)) : null; }
+      return h("div", { "data-wk": "scorelyrics", style: { marginTop: 10, maxHeight: 220, overflowY: "auto" } }, sc.sections.map((sec, si) => (sec.lines || []).length ? h("div", { key: si, style: { marginBottom: 8 } },
+        h("div", { style: { fontSize: fz(10.5), opacity: .5, marginBottom: 2 } }, T(sec.name)),
+        sec.lines.map((ln, li) => { const cur = pos && pos.lsi === si && pos.li === li;
+          return h("div", { key: li, style: { fontSize: fz(13.5), lineHeight: 1.7, opacity: cur ? 1 : .55, fontWeight: cur ? 600 : 400, transition: "opacity .2s" } }, T(ln.text)); })) : null)); })(),
     // compact（年末的信里）：只露播放键，换乐器和和弦格点「展开」才出来
     compact ? h("button", { type: "button", "data-wk": "scoremore", onClick: () => setMore(v => !v), className: "active:opacity-60",
       style: { marginTop: 6, padding: 0, border: "none", background: "none", color: "inherit", opacity: .55, fontSize: fz(11), textDecoration: "underline" } }, more ? "收起" : "展开：换乐器、看和弦") : null,

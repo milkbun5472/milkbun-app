@@ -209,3 +209,12 @@ test("新年合照：他先写画面和两个人的新年衣服，存在信上�
   assert.ok(app.includes('logFrom: "年末的信·新年合照"') && app.includes("ylPut(year, cid, { photoPlan: shot })") && app.includes("theirs: shot.his, mine: shot.mine"));
   assert.ok(!app.includes("照这封信里写到的来：\" + clipAtSentence"));
 });
+
+test("编曲按句写谱：每句词带自己的旋律，播放时亮到哪句", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const sn = new Function("SCORE_INST", "SCORE_DRUMS", "SCORE_PLAY", "scoreChord", "scoreMidi", cp.slice(cp.indexOf("function scoreNormalize"), cp.indexOf("// 一个音：")) + "; return scoreNormalize;");
+  assert.ok(cp.includes('lineMarks.push({ t: st - t0 + ln.at * beat, si, li })') && cp.includes('"data-wk": "scorelyrics"'));
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("每一句的旋律照字来写，原则上一个字一个音") && app.includes('\\"lines\\":[{\\"lyric\\"'));
+  assert.strictEqual(typeof sn, "function");
+});
