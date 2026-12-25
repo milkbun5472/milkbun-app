@@ -14,3 +14,10 @@ test("线下、群聊、群视频三处多人照都补衣服；秋秋聊到照�
   const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.match(R("js/assistant-extras.js"), /out\.照片和衣服 = /); assert.match(R("js/assistant.js"), /EXTRA_WHEN = \{\s+照片和衣服: /);
 });
+test("生图频道里【照片和衣服】每轮都带，别的频道聊到才带", () => {
+  const as = fs.readFileSync(path.join(__dirname, "..", "js/assistant.js"), "utf8");
+  const i = as.indexOf("  const EXTRA_WHEN = {"), j = as.indexOf("\n  }\n", as.indexOf("function pruneExtra", i)) + 4;
+  const pruneExtra = new Function(as.slice(i, j) + "return pruneExtra;")();
+  assert.ok("照片和衣服" in pruneExtra({ 照片和衣服: [] }, "这张怎么怪怪的", "img"));
+  assert.ok(!("照片和衣服" in pruneExtra({ 照片和衣服: [] }, "这张怎么怪怪的", "all")));
+});

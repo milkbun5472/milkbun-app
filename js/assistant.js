@@ -1052,7 +1052,7 @@
     return new Set(hit.slice(0, max || SNAP_FULL_MAX).map(x => x.id));
   }
 
-  function snapshot(ctx, focus) {
+  function snapshot(ctx, focus, dir) {
     const list = ctx.characters || [];
     const bulk = list.reduce((n, c) => n + String(c.persona || "").length + String(c.appearance || "").length, 0);
     const allFit = bulk <= SNAP_TOTAL;
@@ -1162,7 +1162,7 @@
       虚拟时间: (() => { try { return TARGETS.vclock.read(ctx).map(r => ({ id: r.id, 哪只钟: r.name, 现在: JSON.parse(r.text) })); } catch (e) { return "（读不出来）"; } })(),
       ...(/mcp|MCP|转接|工具.{0,4}(连|调|用)不/.test(String(focus || "")) && typeof window !== "undefined" && window.MCP && window.MCP.status ? { MCP现状: window.MCP.status(),
         MCP怎么看: "对着「这次开机」那栏说哪台卡在哪：提到跨域/CORS 或连不上＝服务端没放行网页，填转接地址绕过去；是旧的sse 又没填转接＝网页直连不了，得先搭转接；HTTP 401/403＝令牌没填或填错；404＝地址路径不对；转接连不上＝Worker 没部署好或地址抄错。还没试过＝让她去设置里那台点「测一下」再来。别编没看到的原因。" } : {}),
-      ...(typeof window !== "undefined" && window.AssistExtras ? pruneExtra(window.AssistExtras.snapshotExtra(ctx, hot), focus) : {}) };
+      ...(typeof window !== "undefined" && window.AssistExtras ? pruneExtra(window.AssistExtras.snapshotExtra(ctx, hot), focus, dir) : {}) };
   }
 
   // 快照里那几大块按需带（她 2026-10-17「是不是喂太多东西了回复好慢」）：
@@ -1175,9 +1175,9 @@
     线路怎么选: /线路|模型|api|接口|调用|走哪|哪条|贵|花钱|费用|扣费|额度|token|慢|失败|报错|不回|没反应|没动静|中转|站子/i,
     最近调用: /线路|模型|api|接口|调用|走哪|哪条|贵|花钱|费用|扣费|额度|token|慢|失败|报错|不回|没反应|没动静|中转|站子/i
   };
-  function pruneExtra(o, focus) {
+  function pruneExtra(o, focus, dir) {   // 生图频道里【照片和衣服】每轮都带：在那儿说「这张怎么怪怪的」也是在问照片（她 2026-12-25）
     const f = String(focus || ""), skipped = [];
-    Object.keys(EXTRA_WHEN).forEach(k => { if (o && k in o && !EXTRA_WHEN[k].test(f)) { delete o[k]; skipped.push(k); } });
+    Object.keys(EXTRA_WHEN).forEach(k => { if (o && k in o && !(dir === "img" && k === "照片和衣服") && !EXTRA_WHEN[k].test(f)) { delete o[k]; skipped.push(k); } });
     if (skipped.length) o.这轮没带的 = skipped.join("、") + "（她这会儿没聊到；她一提起，下一轮就带上。别凭空猜里面有什么）";
     return o;
   }
@@ -1384,7 +1384,7 @@
     const focus = chatWindow(history).map(m => String(m && m.text || "")).concat(
       [String(question || ""), (here && here.who) || ""]).join("\n");
     const _ch = curChannel();
-    const snap = channelSnap(snapshot(ctx, focus), _ch);
+    const snap = channelSnap(snapshot(ctx, focus, _ch && _ch.dir), _ch);
     const cfg = loadCfg();
     const uName = (ctx.profile && ctx.profile.name) || "她";
     const ts = TS();
