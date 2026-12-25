@@ -2,7 +2,7 @@
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("fs");
 const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8"), cmp = fs.readFileSync(__dirname + "/../js/components.js", "utf8");
 test("群里照片多一档「生成我的自拍」，自拍／别人拍的两格跟单聊共用一份", () => {
-  assert.match(cmp, /\["describe", "只发文字描述"\], \.\.\.\(onShootMe \? \[\["selfme", "生成我的自拍"\]\] : \[\]\)\]/);
+  assert.match(cmp, /\["describe", "只发文字描述"\], \.\.\.\(onShootMe \? \[\["selfme", "生成我的自拍"\]\] : \[\]\), \.\.\.\(onShootOther \? \[\["other", "生成别的"\]\] : \[\]\)\]/);
   assert.equal((cmp.match(/h\(SelfMeAngle, \{/g) || []).length, 2);
   assert.equal((cmp.match(/wk: "selfmeangle"/g) || []).length, 1, "那两格只写一份（走公共的 PairPick）");
   assert.match(cmp, /onShootMe && onShootMe\(v, gSelfThird\)/);
