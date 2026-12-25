@@ -15362,7 +15362,7 @@ ${SCHED_LATER_SPEC}
 ${window.Gaze && !char.npc ? window.Gaze.spec("对方", charId, { tail: true }) : ""}
 【能力使用总则】这些功能都可以日常使用，gift、photo、call、voice、moment、recall 等按当前对话与你自己的真实意愿选择，不必等待特殊时刻。没有使用频率或轮数要求，不用为了证明记得能力而找机会触发。recall 可用于日常纠错或调整已发消息，不限于后悔、说漏嘴；需要补发时写入 word。能力字段是否使用不限制表达的热情、篇幅或性格。
 【能力字段字典】
-silent:true=明确不发消息；quote:string=引用某条消息；${actDescFor(charId) && (settingsFor(charId) || {}).actMid !== false ? "动描开着时 word 里也可以写 {\"act\":…}（见「说着说着换了动作」）；" : ""}语音＝直接写进 word 数组里、你想让它出现的那个位置，那一项写成 {"voice":"内容","emo":"happy|sad|angry|fearful|disgusted|surprised|neutral"}（${VOICE_PAUSE_MARK}${voiceSoundHint()}）——先说一句、再发条语音、再补一句，就按这个顺序排在 word 里；transfer:{"amount":数字,"note":"附言"}=转账；redPacket:{"amount":数字,"note":"写在红包上的一句"}=发红包（她拆开前看不到多少）；location:{"name":"地点"}=位置；stick:{"quote":"她某句话里的原话，照抄几个字","emoji":"一个 emoji"}=往她那句话上贴一个表情（像 QQ 的贴表情，贴在她气泡角上，不是一句话）；想贴的是你自己的表情包，就把 emoji 换成 "emote":"表情包关键词"；pat:true=用微信「拍一拍」戳她一下（聊天里只出现一行灰字，不是一句话；想拍就拍，不用再在 word 里写「拍了拍你」）${char.myPatSig ? "，那一行显示「你拍了拍她 " + char.myPatSig + "」" : ""}；patSig:"新后缀"=把你自己的拍一拍后缀换掉（她拍你时显示「她拍了拍你 ＋这半句」${char.patSig ? "，现在是「" + char.patSig + "」" : "，现在没有"}；真想换才换）；gift:{"name":"物品","price":数字,"note":"寄语，一两句，不填就没有"}=寄一份会留下来的礼物；takeout:{"shop":"店名","items":["点的每一样"],"price":数字,"note":"写在单子上给对方的一句话，不填就没有","at":"想让它几点送到（HH:MM，你那边的钟点），不填就是尽快"}=给对方点外卖；kinshipcard:{"limit":数字,"note":"附言"}=亲属卡；askPhone:"开口那句话"=想看她的手机；pinPlace:{"name":"地名","note":"一句话"}=在你们的城市地图上钉一个想带她去的地方；dateReply:{"go":"yes"|"no","say":"写在回执上的一句"}=回她的约会邀请；loveLetter:"信的全文"=写给她的情侣申请信；block:true 与 blockreason:string=拉黑；recall:{"text":"要撤掉的那句原话","reason":"你为什么撤"}=撤回，想一次撤好几条就写成一组 [{…},{…}]（最多 5 条）。text 照原话抄：抄的是你前面几轮已经发出去的某一条（说错了、发错了、漏了不该露的字），就撤那一条；是这一轮新写的，会先正常显示一秒再变成「已撤回」；momentComment:string=评论最新朋友圈；toGroup:string=把这句公开发到共同群里（只写要发的话）；moment:string=发朋友圈；momentSong:string=想给这条朋友圈配一首歌就写「歌名 歌手」（要是真有的歌，搜到才挂上）；momentPlace:string=想给这条朋友圈带个定位就写那个地方（你此刻真在的地方）；momentImage:string=想给这条朋友圈配一张照片，就写这张照片拍的是什么（画面描述）；momentImageWho:"none"|"part"|"self"=照片里有没有你（none 没有人、part 只有手或背影这类局部、self 有你的脸）；momentChat:string[]=想给这条朋友圈配一张你俩聊天记录的截图，就把最近聊天里要截进去的那几句原话照抄进来（她说的、你说的都行，一字不改，两到十二句，截多截少照你想晒的那一段）；storyVote:string=投她限时动态上那个投票：写你选的那一项原文；storyRepost:string=把她最新那条限时动态转进你自己的动态，写你配的那句话；storyReact:{"emoji":"一个 emoji","say":"回在她动态底下的一句（可空）"}=在她最新那条限时动态上留个反应，她点开自己的动态就看得到；story:string=顺手发一条限时动态（挂 24 小时）：写你此刻想发的那一下是什么，一句话，App 另外把它排成一张竖版卡；whisper:string=情侣便签；carve:{"song":"歌名，可带歌手","note":"刻在B面的一句话"}=把一首歌刻进你俩的唱片（会进情侣空间，两个人都看得到）；keepMoment:{"title":"给这一刻起的名字","why":"你为什么想记住它，一两句"}=把刚才这一刻存进你们的相册「时刻」（她看得到；只在你真觉得这一刻值得记住时填，不是每轮都有）；emote:string=表情包关键词（想让表情夹在两句话中间，就别用这一栏，直接在 word 数组里那个位置写一项 {"emote":"关键词"}）；file:{"name":"文件名（带扩展名）","text":"文件里的全文"}=发给她一份文件（她让你改她发来的文件、或者你要交给她一整份东西时用：改好的整份写进 text，聊天里只说一两句；不是长消息的替代品）；文件要写几千字以上时不写 text，改交 file:{"name":"文件名","write":"这份要写什么、怎么写，说清楚","chars":字数}，全文由另一次专门的调用照着写好发给她（单次回复没有字数硬上限，别说做不到）。⚠️文件只有填了 file 这一栏才真的发出去：话里、动作里说「存好了」「拖进去了」「传过去了」，JSON 里没填，她那边什么都收不到——说发就一定要填，填了话里就别再演传文件的过程；call:"voice"|"video"=发起通话；songSwitch:string=切歌；listenInvite:{"song":"歌名","say":"邀请语"}=邀请一起听；photo:{"kind":"self|other|duo","scene":"画面"}=发照片；toy:{"pattern":"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge","intensity":1到20,"duration":1到90,"reason":"原因"}=配件。
+silent:true=明确不发消息；quote:"她那条的原话"=引用某条消息，挂在你第一句上；她连着发了好几条、你想一条条分开接，就把那几句直接在 word 里写成 {"text":"你的话","quote":"这句接的是她哪条，照抄原话"}，一轮可以引好几条，不用每句都引；${actDescFor(charId) && (settingsFor(charId) || {}).actMid !== false ? "动描开着时 word 里也可以写 {\"act\":…}（见「说着说着换了动作」）；" : ""}语音＝直接写进 word 数组里、你想让它出现的那个位置，那一项写成 {"voice":"内容","emo":"happy|sad|angry|fearful|disgusted|surprised|neutral"}（${VOICE_PAUSE_MARK}${voiceSoundHint()}）——先说一句、再发条语音、再补一句，就按这个顺序排在 word 里；transfer:{"amount":数字,"note":"附言"}=转账；redPacket:{"amount":数字,"note":"写在红包上的一句"}=发红包（她拆开前看不到多少）；location:{"name":"地点"}=位置；stick:{"quote":"她某句话里的原话，照抄几个字","emoji":"一个 emoji"}=往她那句话上贴一个表情（像 QQ 的贴表情，贴在她气泡角上，不是一句话）；想贴的是你自己的表情包，就把 emoji 换成 "emote":"表情包关键词"；pat:true=用微信「拍一拍」戳她一下（聊天里只出现一行灰字，不是一句话；想拍就拍，不用再在 word 里写「拍了拍你」）${char.myPatSig ? "，那一行显示「你拍了拍她 " + char.myPatSig + "」" : ""}；patSig:"新后缀"=把你自己的拍一拍后缀换掉（她拍你时显示「她拍了拍你 ＋这半句」${char.patSig ? "，现在是「" + char.patSig + "」" : "，现在没有"}；真想换才换）；gift:{"name":"物品","price":数字,"note":"寄语，一两句，不填就没有"}=寄一份会留下来的礼物；takeout:{"shop":"店名","items":["点的每一样"],"price":数字,"note":"写在单子上给对方的一句话，不填就没有","at":"想让它几点送到（HH:MM，你那边的钟点），不填就是尽快"}=给对方点外卖；kinshipcard:{"limit":数字,"note":"附言"}=亲属卡；askPhone:"开口那句话"=想看她的手机；pinPlace:{"name":"地名","note":"一句话"}=在你们的城市地图上钉一个想带她去的地方；dateReply:{"go":"yes"|"no","say":"写在回执上的一句"}=回她的约会邀请；loveLetter:"信的全文"=写给她的情侣申请信；block:true 与 blockreason:string=拉黑；recall:{"text":"要撤掉的那句原话","reason":"你为什么撤"}=撤回，想一次撤好几条就写成一组 [{…},{…}]（最多 5 条）。text 照原话抄：抄的是你前面几轮已经发出去的某一条（说错了、发错了、漏了不该露的字），就撤那一条；是这一轮新写的，会先正常显示一秒再变成「已撤回」；momentComment:string=评论最新朋友圈；toGroup:string=把这句公开发到共同群里（只写要发的话）；moment:string=发朋友圈；momentSong:string=想给这条朋友圈配一首歌就写「歌名 歌手」（要是真有的歌，搜到才挂上）；momentPlace:string=想给这条朋友圈带个定位就写那个地方（你此刻真在的地方）；momentImage:string=想给这条朋友圈配一张照片，就写这张照片拍的是什么（画面描述）；momentImageWho:"none"|"part"|"self"=照片里有没有你（none 没有人、part 只有手或背影这类局部、self 有你的脸）；momentChat:string[]=想给这条朋友圈配一张你俩聊天记录的截图，就把最近聊天里要截进去的那几句原话照抄进来（她说的、你说的都行，一字不改，两到十二句，截多截少照你想晒的那一段）；storyVote:string=投她限时动态上那个投票：写你选的那一项原文；storyRepost:string=把她最新那条限时动态转进你自己的动态，写你配的那句话；storyReact:{"emoji":"一个 emoji","say":"回在她动态底下的一句（可空）"}=在她最新那条限时动态上留个反应，她点开自己的动态就看得到；story:string=顺手发一条限时动态（挂 24 小时）：写你此刻想发的那一下是什么，一句话，App 另外把它排成一张竖版卡；whisper:string=情侣便签；carve:{"song":"歌名，可带歌手","note":"刻在B面的一句话"}=把一首歌刻进你俩的唱片（会进情侣空间，两个人都看得到）；keepMoment:{"title":"给这一刻起的名字","why":"你为什么想记住它，一两句"}=把刚才这一刻存进你们的相册「时刻」（她看得到；只在你真觉得这一刻值得记住时填，不是每轮都有）；emote:string=表情包关键词（想让表情夹在两句话中间，就别用这一栏，直接在 word 数组里那个位置写一项 {"emote":"关键词"}）；file:{"name":"文件名（带扩展名）","text":"文件里的全文"}=发给她一份文件（她让你改她发来的文件、或者你要交给她一整份东西时用：改好的整份写进 text，聊天里只说一两句；不是长消息的替代品）；文件要写几千字以上时不写 text，改交 file:{"name":"文件名","write":"这份要写什么、怎么写，说清楚","chars":字数}，全文由另一次专门的调用照着写好发给她（单次回复没有字数硬上限，别说做不到）。⚠️文件只有填了 file 这一栏才真的发出去：话里、动作里说「存好了」「拖进去了」「传过去了」，JSON 里没填，她那边什么都收不到——说发就一定要填，填了话里就别再演传文件的过程；call:"voice"|"video"=发起通话；songSwitch:string=切歌；listenInvite:{"song":"歌名","say":"邀请语"}=邀请一起听；photo:{"kind":"self|other|duo","scene":"画面"}=发照片；toy:{"pattern":"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge","intensity":1到20,"duration":1到90,"reason":"原因"}=配件。
 能力字段只在本轮开放且角色实际决定触发时填写，未触发直接省略。历史中的〔今天14:32〕等标记只表示时间，不得写进 word。
 ${_askedRecord ? "memo:{\"title\":\"这件事\",\"date\":\"YYYY-MM-DD\",\"time\":\"HH:MM或省略\",\"repeat\":\"none等\",\"note\":\"补充或省略\"}=替她记进备忘录；ledger:{\"type\":\"expense或income\",\"amount\":数字,\"currency\":\"上面列出的币种\",\"category\":\"上面列出的分类\",\"date\":\"YYYY-MM-DD或省略\",\"note\":\"缘由\"}=替她记一笔账；health:[{\"kind\":\"meal\",\"meal\":\"breakfast|lunch|dinner|snack\",\"name\":\"吃了什么\",\"kcal\":估的整数} 或 {\"kind\":\"water\",\"cups\":杯数} 或 {\"kind\":\"sport\",\"sport\":\"跑步等\",\"min\":分钟} 或 {\"kind\":\"weight\",\"kg\":数字} 或 {\"kind\":\"sleep\",\"bed\":\"HH:MM\",\"wake\":\"HH:MM\"} 或 {\"kind\":\"steps\",\"steps\":数字} 或 {\"kind\":\"mood\",\"v\":0到4}，每条都可带 \"date\":\"YYYY-MM-DD\"]=替她记进健康。这几个都只在她这一轮真的开口让你记时才填，记完在话里自然说一声记好了，一句话就够。\n" : ""}transferAccept:true|false=对【她转过来还挂着的那一笔】表态：true 收下、false 退回；这一轮不处理就省略。只在本轮开放能力里列出它时才有得填。
 laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不填 minutes）","about":"回来要说/要做的事","how":"chat|voice|video","after":"takeout|gift（等一件事时才填）"}=【约回】——只有你这一轮【真的说了】「等我开完会再找你」「忙完这阵找你」「到家给你打电话」这类话时才填；**说了「我现在过去，二十分钟到」这种正往她那儿赶的话也算**；**约好了几点（「五点半门口逮你」「七点来接你」）也算，那就填 at，不填 minutes**（about 写「到了跟她说一声」，minutes 就是你说的路上要多久），minutes 是从现在起大约多久（开个会 60、忙一下午 240、下班后 480…）。**她说几分钟就是几分钟**：她说「两分钟后打给我」而你答应了，就填 2——最短 1 分钟、最长一天，短的那几档照样会真的到点，about 一句话写清回来是为了什么。**how 照你自己刚说出口的那句来**：说的是回来发消息就 chat，说的是打给她/给她来个电话就 voice，说的是视频就 video——你说了打电话，到点她那边【真的会响】，所以别把随口一句「回头聊」写成打电话，也别把明明说好的电话缩水成一条消息。看不出是哪种就填 chat。**你说的回来是等一件事发生、不是等一段时间**（「外卖到了跟你说」「礼物拿到了告诉你」）时，加 after："takeout"＝她给你点的外卖送到、"gift"＝她送你的礼物送到——到的那一刻你会被叫回来，这时 minutes 可以省略。两头一样要紧：**嘴上答应了就填**（答应了不填，到点什么都不会发生，她会一直等）；没答应就省略，不为了制造互动硬填。${_biRuleLine}${_luckyLine}`;
@@ -15831,8 +15831,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // `"word":`，线上某些线路一旦改了大小写，整份协议就可能被当聊天正文。
         const mm = s.match(/["'“”‘’]?word["'“”‘’]?\s*[:：=]\s*\[([\s\S]*?)\]/i);
         if (mm) {
-          try { const a = JSON.parse("[" + mm[1] + "]"); if (Array.isArray(a)) return a.filter(x => typeof x === "string" && x.trim()); } catch (e) {}
-          const strs = mm[1].match(/"((?:[^"\\]|\\.)*)"/g);
+          try { const a = JSON.parse("[" + mm[1] + "]"); if (Array.isArray(a)) return (window.GroupQuote ? window.GroupQuote.pullItems(a).words : a).filter(x => typeof x === "string" && x.trim()); } catch (e) {}
+          // 带引用的那几项（{"text":…,"quote":…}）只要话：引的原话、字段名都不许漏成气泡
+          const strs = mm[1].replace(/["'“”]quote["'“”]\s*[:：]\s*"((?:[^"\\]|\\.)*)"/g, "").replace(/["'“”]text["'“”]\s*[:：]/g, "").match(/"((?:[^"\\]|\\.)*)"/g);
           if (strs) return strs.map(x => { try { return JSON.parse(x); } catch (e) { return x.replace(/^"|"$/g, ""); } }).filter(x => x && String(x).trim());
         }
         return [];
@@ -15904,6 +15905,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         return false;
       });
       if (_bareCard) parsed.word = (Array.isArray(parsed.word) ? parsed.word : (parsed.word ? [parsed.word] : [])).concat([_bareCard.card]);
+      // 一轮引好几条：word 里带 quote 的那几项先拆成字，哪句挂哪条记在 _quoteMarks（底下拆完气泡再落位）
+      let _quoteMarks = [];
+      if (parsed && Array.isArray(parsed.word) && window.GroupQuote) { const q = window.GroupQuote.pullItems(parsed.word); parsed.word = q.words; _quoteMarks = q.marks; }
       const roomTurnState = sideRoom ? { ...parsed, mood: typeof parsed.mood === "string" ? parsed.mood : parsed.mood && parsed.mood.label } : null;
       // 不跟主线共用状态的房间：action 要封（别写进主线那张状态卡），可【动描那一行】还得摆出来——
       //   原来两件事共用 parsed.action 一个格子，一封就连那行动作一起没了（群友 2026-10-12：「在房间里开线上动作描写好像没生效」）。
@@ -16306,10 +16310,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }
       // 引用要对得上聊天里真有的一句（群友 2026-11-06 截图：引了一句「只是抱」，前面根本没人说过）：
       //   跟群聊同一个 GroupQuote.resolve——一字不差、或互相包含（≥4 字）才挂，取最近那条的原话；对不上就不挂
-      const _quoteRaw = parsed.quote && String(parsed.quote).toLowerCase() !== "null" ? String(parsed.quote) : null;
-      const quote = !_quoteRaw ? null : window.GroupQuote
-        ? window.GroupQuote.resolve({ quote: _quoteRaw }, window.GroupQuote.buildCatalog(chatsRef.current[chatKey] || [], userName(profile), 60)).replyTo
-        : _quoteRaw;
+      const _quoteOne = raw => { const q = raw && String(raw).toLowerCase() !== "null" ? String(raw) : null; return !q ? null : window.GroupQuote
+        ? window.GroupQuote.resolve({ quote: q }, window.GroupQuote.buildCatalog(chatsRef.current[chatKey] || [], userName(profile), 60)).replyTo
+        : q; };
+      // 那一栏写成了一串（["…","…"]）：依次挂在前几句上
+      const _quoteList = Array.isArray(parsed.quote) ? parsed.quote.map(_quoteOne) : [_quoteOne(parsed.quote)];
+      // 每一泡挂哪条：句子自己带的优先；整轮那一栏只在一句都没带的时候挂头一句
+      const _quoteAt = {};
+      if (window.GroupQuote && _quoteMarks.length) window.GroupQuote.place(_quoteMarks, words.map(w => typeof w === "string" && voiceSlotOf(w) == null && actSlotOf(w) == null && emoteSlotOf(w) == null ? w : "")).forEach(x => { const q = _quoteOne(x.quote); if (q) _quoteAt[x.i] = q; });
+      if (!Object.keys(_quoteAt).length) _quoteList.forEach((q, k) => { if (q) _quoteAt[k] = q; });
       const turnId = "t_" + Date.now();
       if (Number(opts && opts.backdateTs) > 0 && Number(opts.backdateTs) < Date.now()) bdTurnsRef.current = Object.assign({}, bdTurnsRef.current, { [turnId]: { ts: Number(opts.backdateTs), at: Date.now() } });
       if (roomStudyOn && parsed.studyInvite && typeof parsed.studyInvite === "object") {
@@ -16581,7 +16590,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           // 补译没成也要留「译」（她 2026-11-07：「系系系 你日日都咁可爱」没有译键）：只有一个粤语字，
           //   「译」那颗按的判据要两个才认，所以把这里认出来的语种记在消息上，气泡照它出键
           ...(_yueFill[i] && !_biZh.get(bilingualKey(words[i])) && hanLangOf(char) && hanLineLang(words[i]) ? { lang: hanLineLang(words[i]) } : {}),
-          replyTo: i === 0 && !recalls.length ? quote : null,
+          replyTo: !recalls.length && _quoteAt[i] || null,
           ts: _tsOf(i),
           turnId,
           ..._takeReason()
@@ -27913,6 +27922,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     callRef.current = { ...cur, msgs };
     setCall(c => c && c.sessionId === cur.sessionId ? { ...c, msgs } : c);
   };
+  // 她最后一次出声以后，TA 自己又说了几轮（回她那一轮不算）
+  const callAloneTurns = ms => { const lastU = ms.reduce((k, m, i) => m && m.role === "user" ? i : k, -1), t = new Set(); ms.slice(lastU + 1).forEach(m => { if (m && m.turnId) t.add(m.turnId); }); return Math.max(0, t.size - (lastU >= 0 ? 1 : 0)); };
   // 能不能在电话里替主动消息开口：单人通话、还没挂、是同一间聊天。群通话里旁边有人，私下的由头不拿出来说
   const callTalkable = (charId, chatKey) => { const c = callRef.current; return !!(c && !c.endTs && !c.bye && !c.groupId && (c.participants || []).length === 1 && c.participants[0].id === charId && (!chatKey || (c.chatKey || charId) === chatKey)); };
   // 等一个空当：TA 没在念、她没在说也没在打字，安静了几秒。挂了、或者等太久都没插进话，回 false。
@@ -28120,7 +28131,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const sys = buildBundle(roomContextFor(char, cur.chatKey || char.id, cur.room, { chat: true, queryText: callQuery, loreText: callQuery }))
           + liveStateContext(liveStateForScope(char.id, cur.chatKey), ["wearing", "action", "place", "condition"]) + callBans(isBody(char.id)) + "\n\n【当前场景：" + modeZh + "中】你正和" + uName + "打电话。" + whoCalled + "用口语化短句自然对话，像真的在通话。**你可以一次说好几句（多个气泡），把想说的一次说完，别说一半。**"
           + (opening ? "\n【这是接通后的第一句】电话刚接通，是你拨过去的，对方刚把它接起来——**你先开口**。别等对方先说话、别问「喂？怎么不说话」、别当成是 Ta 打给你的。直接说你打这通电话本来要说的那件事。" : "")
-          + (nudge ? "\n【这一轮是你先开口】电话一直通着，" + uName + " 这会儿没出声，你自己先说话。" + (nudge.why ? "你要说的是下面这件事，里面写的「发消息」就是现在在电话里说出口，说得跟你们刚才在电话里聊的接得上：\n" + nudge.why + "\n" : "安静了一阵，说什么照你此刻的心思来：接着刚才没说完的、你手上正在做的、忽然想到的都行，也可以只是出个声。") + (nudge.style ? "\n" + nudge.style + "\n" : "") : "") + (isVideo ? " 因为是视频通话对方能看到你，**每次都必须额外给一句此刻的动作/神态描写 action**（如 靠在沙发上笑、把镜头凑近、揉眼睛），不能省略。" : "") + "\n【hangup 挂断】这通电话【你也可以自己挂】。绝大多数回合填 null；只有当你真的要结束这通电话——有事必须走、气到不想再说下去、话已经说完了没什么可聊的、或者被冒犯到不想继续——才填一句你心里为什么挂。填了就是【真的挂断】，这通电话到此为止，别拿它当省事的出口。挂之前 say 里通常还有一句交代或者一句气话；只有在你这个人此刻就是会一声不吭摁掉的时候，say 才可以是空的。"
+          + (nudge ? "\n【这一轮是你先开口】电话一直通着，" + uName + " 这会儿没出声，你自己先说话。" + (nudge.why ? "你要说的是下面这件事，里面写的「发消息」就是现在在电话里说出口，说得跟你们刚才在电话里聊的接得上：\n" + nudge.why + "\n" : "安静了一阵，说什么照你此刻的心思来：接着刚才没说完的、你手上正在做的、忽然想到的都行，也可以只是出个声。" + (nudge.alone ? uName + " 上次出声以后，你已经自己说过 " + nudge.alone + " 回，Ta 都没应。" : "")) + (nudge.style ? "\n" + nudge.style + "\n" : "") : "") + (isVideo ? " 因为是视频通话对方能看到你，**每次都必须额外给一句此刻的动作/神态描写 action**（如 靠在沙发上笑、把镜头凑近、揉眼睛），不能省略。" : "") + "\n【hangup 挂断】这通电话【你也可以自己挂】。绝大多数回合填 null；只有当你真的要结束这通电话——有事必须走、气到不想再说下去、话已经说完了没什么可聊的、或者被冒犯到不想继续——才填一句你心里为什么挂。填了就是【真的挂断】，这通电话到此为止，别拿它当省事的出口。挂之前 say 里通常还有一句交代或者一句气话；只有在你这个人此刻就是会一声不吭摁掉的时候，say 才可以是空的。"
           // 状态卡跟线上一样【每轮都写】（她 2026-09-06：「既然通话和线上没有区别
           // 那为什么不能每轮都写状态卡呢」）。字段名跟线上那份协议一模一样，
           // 写入也走同一个出口（setStateFor / pushStateHist / setMoodFor）——
@@ -28295,6 +28306,26 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       endLane("call");
     }
   };
+  // 通话里安静多久 TA 就自己先说（她 2026-12-25，每个人单独设，默认关）。单位分钟，从最后一句话（没说过话就从接通）算起。
+  //   连着自己说了三回都没人应，多半是睡着了或者不在手机边：往后改成半小时一回，免得挂一夜打几百次
+  const callIdleRef = useRef({ sid: "", t0: 0, busy: false }), callIdleTick = useRef(null);
+  // 每次渲染换成新的一份：通话中途改了设置、换了线路，下一次巡检就照新的来
+  callIdleTick.current = () => {
+    const c = callRef.current, who = c && (c.participants || [])[0]; if (!who || !callTalkable(who.id, c.chatKey)) return;
+    const min = Number((settingsFor(who.id) || {}).callIdle) || 0, st = callIdleRef.current;
+    if (st.sid !== c.sessionId) { st.sid = c.sessionId; st.t0 = Date.now(); st.busy = false; }
+    if (!(min > 0) || st.busy || laneBusy("call")) return;
+    const ms = c.msgs || [], alone = callAloneTurns(ms), last = ms.length ? Number(ms[ms.length - 1].ts) || 0 : st.t0;
+    if (Date.now() - last < (alone >= 3 ? Math.max(min, 30) : min) * 60000) return;
+    let quiet = true; try { quiet = typeof window.__callQuiet !== "function" || window.__callQuiet(); } catch (e) {}
+    if (!quiet) return;
+    st.busy = true; const n = ms.length, sid = c.sessionId, free = () => { if (callIdleRef.current.sid === sid) callIdleRef.current.busy = false; };
+    callSend("", { nudge: { why: "", style: "", alone } }).catch(() => {}).then(() => {
+      // 没说成（线路出错）：等满一轮再试，不连着打
+      const now = callRef.current; if (now && now.sessionId === sid && (now.msgs || []).length <= n) setTimeout(free, min * 60000); else free();
+    });
+  };
+  useEffect(() => { const iv = setInterval(() => { if (callIdleTick.current) callIdleTick.current(); }, 3000); return () => clearInterval(iv); }, []);
   const endCall = (sec, by) => {
     const cur = callRef.current;
     if (cur) {
@@ -45313,6 +45344,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             //   她现在全局开着的那份会静默失效。
             callAuto: s.callAuto == null ? null : !!s.callAuto,
             callStream: !!s.callStream,
+            callIdle: Math.max(0, Math.min(120, Number(s.callIdle) || 0)),
             // 动描那一行用第几人称（她 2026-09-12）。只有 "ta" 算数，其余一律回默认的「我」
             actPerson: s.actPerson === "ta" ? "ta" : "me",
             // TA那一行里【你】叫什么（她 2026-09-12）。默认「你」——TA卡里写成「她」

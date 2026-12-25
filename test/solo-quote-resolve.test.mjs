@@ -11,5 +11,5 @@ test("单聊引用对不上就不挂", () => {
   assert.equal(GQ.resolve({ quote: "算犯规" }, GQ.buildCatalog(chat, "我", 60)).replyTo, "算犯规");
 });
 test("单聊接上了群聊那一个 resolve", () => {
-  assert.match(app, /window\.GroupQuote\.resolve\(\{ quote: _quoteRaw \}, window\.GroupQuote\.buildCatalog\(chatsRef\.current\[chatKey\]/);
+  assert.match(app, /window\.GroupQuote\.resolve\(\{ quote: q \}, window\.GroupQuote\.buildCatalog\(chatsRef\.current\[chatKey\]/);
 });
