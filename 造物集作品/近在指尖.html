@@ -134,6 +134,7 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 #game p{flex:1;min-width:0;margin:0;font-size:15px;line-height:1.4}#game b{font:600 22px/1.2 var(--hei);color:var(--rose);font-variant-numeric:tabular-nums;white-space:nowrap}#game button{padding:0 12px;font-size:14px;color:var(--soft);white-space:nowrap}
 .want span{position:absolute;left:50%;top:100%;transform:translateX(-50%);color:#fff;font-size:14px;text-shadow:0 1px 4px rgba(40,15,30,.95);white-space:nowrap}
 .chase{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:3px solid #fff;background:rgba(255,220,208,.28);box-shadow:0 0 22px rgba(255,205,185,.9)}
+.it{position:absolute;left:0;top:0;will-change:transform}.it img{display:block;width:100%;height:100%}.it.t{display:grid;place-items:center;font-weight:600;line-height:1;white-space:nowrap;text-shadow:0 1px 4px rgba(40,15,30,.55)}
 .eye{position:absolute;transform:translate(-50%,-50%);min-width:60px;padding:5px 14px;background:var(--paper);border-radius:14px 14px 14px 3px;font:600 17px/1.5 var(--song);text-align:center;box-shadow:0 3px 10px rgba(50,20,35,.35);white-space:nowrap}.eye.hot{background:var(--rose);color:#fff}
 .rps{display:flex;align-items:center;justify-content:space-around;margin:14px 0 6px;text-align:center}.rps svg{display:block;width:104px;height:104px}.rps .go svg{animation:shake .3s infinite}.rps b{font:600 26px/1 var(--hei);color:var(--rose);font-variant-numeric:tabular-nums}
 @keyframes shake{50%{transform:translateY(-14px) rotate(-7deg)}}
@@ -301,6 +302,7 @@ $("#gl").addEventListener("pointerdown",e=>{if(!look()||pinning)return;ptrs.set(
  cur={down:true,zone:z,s:spi,uv:[u,v],xy:[e.clientX,e.clientY],x0:e.clientX,y0:e.clientY,t0:performance.now(),path:0,held:false};fx("rip",e.clientX,e.clientY,700);if(z==="heart")try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(x){}});
 $("#gl").addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const q=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
  if(ptrs.size===2&&pinch){const r=gap()/pinch;if(r>1.22&&!zoomOn){pinch=0;closer(true)}else if(r<.82&&zoomOn){pinch=0;closer(false)}return}
+ if(game&&game.move&&cur.down)game.move(e.clientX,e.clientY);
  if(!cur.down)return;cur.path+=Math.hypot(e.clientX-q[0],e.clientY-q[1]);cur.xy=[e.clientX,e.clientY];cur.uv=GL.toImg(e.clientX,e.clientY);const s=sp[cur.s];
  if(cur.path>14){const dx=(e.clientX-q[0])/GL.iw,dy=(e.clientY-q[1])/GL.ih;s.x+=(cur.uv[0]-s.x)*.35;s.y+=(cur.uv[1]-s.y)*.35;s.to=[clamp(s.to[0]*.8+dx*1.7,-.03,.03),clamp(s.to[1]*.8+dy*1.7,-.022,.022)];if(ring&&!cur.held){ring.remove();ring=null}if(ring)moveRing();if(Math.random()<.22&&cur.zone)motes(e.clientX,e.clientY,1);
   if(!cur.did&&cur.path>150){const z=cur.zone||zoneAt(...cur.uv);if(z){cur.did=true;react(z,"stroke")}}}});
@@ -346,13 +348,14 @@ async function setFace(f){const l=look(),k=l.faces&&l.faces[f];if(!k){GL.mixTo=0
 
 // ───── 花调用的几件事：一次一件，走开了也接得回来 ─────
 async function run(job){if(busy)return qiu.toast("上一件还没好，等一下");job.key="w:"+uid();job.id=P.id;busy=job;errs[job.k]="";await qiu.save("job",job);draw();
- try{const v=job.k==="pack"||job.k==="loc"||job.k==="mk"?await qiu.write(Object.assign({},job.req,{images:job.eye?[await gridPic(job.eye)]:undefined,saveAs:job.key})):await qiu.draw(Object.assign({},job.req,{images:job.from?[await getImg(job.from)]:undefined,saveAs:job.key}));await land(job,v)}catch(e){fail(job,e)}finally{await clear(job)}if(job.next)locate(job.next)}
-function fail(job,e){errs[job.k]=cut(e&&e.message||"没弄成",200);if(job.k==="pack")job.eye&&P&&(P.blind=true);if(job.k==="loc"&&job.fig&&P&&P.id===job.id)setTimeout(()=>openSheet(figSheet),60);qiu.toast(/^mk/.test(job.k)?"没做成，可以再试一次":job.k==="loc"?"位置没认出来，先按大概的位置用":job.k==="pack"?"没写成，可以再点一次":"没画成，可以再试一次")}
+ try{const v=job.k==="pack"||job.k==="loc"||job.k==="mk"||job.k==="game"?await qiu.write(Object.assign({},job.req,{images:job.eye?[await gridPic(job.eye)]:undefined,saveAs:job.key})):await qiu.draw(Object.assign({},job.req,{images:job.from?[await getImg(job.from)]:undefined,saveAs:job.key}));await land(job,v)}catch(e){fail(job,e)}finally{await clear(job)}if(job.next)locate(job.next)}
+function fail(job,e){errs[job.k]=cut(e&&e.message||"没弄成",200);if(job.k==="pack")job.eye&&P&&(P.blind=true);if(job.k==="loc"&&job.fig&&P&&P.id===job.id)setTimeout(()=>openSheet(figSheet),60);qiu.toast(job.k==="game"?"游戏没做成，可以再试一次":/^mk/.test(job.k)?"没做成，可以再试一次":job.k==="loc"?"位置没认出来，先按大概的位置用":job.k==="pack"?"没写成，可以再点一次":"没画成，可以再试一次")}
 async function clear(job){busy=null;await qiu.remove("job");await qiu.remove(job.key);draw()}
 async function resume(){const job=await qiu.load("job",null);if(!job||!job.key)return;busy=job;draw();try{let v=await qiu.wait(job.key);if(!v)v=await qiu.load(job.key,null);if(v)await land(job,v);else errs[job.k]="上次弄到一半停了，再点一次就好"}catch(e){fail(job,e)}finally{await clear(job)}if(job.next)locate(job.next)}
 async function land(job,v){const mine=P&&P.id===job.id,Q=mine?P:Object.assign(blank({id:job.id,name:""}),await qiu.load("p:"+job.id,null)||{}),put=async u=>{if(!isPic(u))throw new Error("没拿到图");const k=uid();imgs[k]=u;await qiu.save("img:"+k,u);return k};
  if(job.k==="pack"){const K=clean(v);Q.pack=K;Q.seen={};Q.found={};Q.blind=false;const l=Q.looks.find(x=>x.id===job.lk);if(l&&K.pos)setLoc(l,K.pos);await qiu.save("p:"+Q.id,Q);if(mine){closeSheet();draw();hello();setTimeout(hints,900);deskOn()}}
  if(job.k==="look"){const o=job.lk&&Q.looks.find(x=>x.id===job.lk),l={id:uid(),name:job.name,img:await put(v),pts:JSON.parse(JSON.stringify(o?o.pts:PTS)),set:!!(o&&(o.set||Q.pack&&Q.pack.pos)),faces:{},props:o?(o.props||[]).slice():[],style:job.style};if(o&&o.box)l.box=o.box;if(!o&&Q.pack&&mine)job.next="look";Q.looks.push(l);Q.look=l.id;await qiu.save("p:"+Q.id,Q);if(mine)await dressTo(l,!!o)}
+ if(job.k==="game"){await landGame(job,v);return}
  if(job.k==="mk"||job.k==="mkpic"){await landProps(job,v);return}
  if(job.k==="fig"){const k=await put(await cutOut(v)),old=Q.fig;Q.fig=k;if(old){delete imgs[old];qiu.remove("img:"+old)}await qiu.save("p:"+Q.id,Q);Q.figBox=null;await qiu.save("p:"+Q.id,Q);if(mine)job.next="fig"}
  if(job.k==="loc"){const B=readBox(v&&v.pos);if(!B)throw new Error("没认出来，可以再试一次，或者自己挪");if(job.fig)Q.figBox=B;else{const l=Q.looks.find(x=>x.id===job.lk);if(l)setLoc(l,B)}await qiu.save("p:"+Q.id,Q);if(mine){deskOn();if(job.fig)setTimeout(()=>openSheet(figSheet),60);else setTimeout(()=>{if(!sheet&&!game)hints()},300)}}
@@ -394,7 +397,7 @@ const PALM=`<svg viewBox="0 0 220 260" fill="none"><circle class="warm" cx="112"
 const XI='<path d="M5 5l14 14M19 5L5 19"/>';
 function draw(){const l=look(),b=busy&&P&&busy.id===P.id?busy:null;$("#stage").hidden=!l;$("#door").hidden=!!l;if(!l){door();return}
  $("#name").textContent=P.name;const c=cast.find(x=>x.id===P.id);$("#who").replaceChildren(c&&isPic(c.avatar)?h("img",{src:c.avatar,alt:""}):P.name.slice(0,1));mood();bar();
- $("#busy").hidden=!b;if(b)$("#busy").replaceChildren(svg(PALM),b.k==="pack"?"在写"+P.name+"的反应，可以先出去":/^mk/.test(b.k)?"在做「"+b.theme.slice(0,10)+"」的小东西":b.k==="loc"?"在照着立绘认位置":b.k==="fig"?"在画Q版小人，要一两分钟":b.lk&&b.k==="look"?P.name+"去换衣服了，要一两分钟":b.k==="face"?"在画"+P.name+(b.f==="闭眼"?"闭眼":b.f==="羞"?"脸红":"笑")+"的样子":"在画新的一身，要一两分钟");
+ $("#busy").hidden=!b;if(b)$("#busy").replaceChildren(svg(PALM),b.k==="pack"?"在写"+P.name+"的反应，可以先出去":b.k==="game"?(b.fix?"在改游戏":"在做新游戏")+"，可以先出去":/^mk/.test(b.k)?"在做「"+b.theme.slice(0,10)+"」的小东西":b.k==="loc"?"在照着立绘认位置":b.k==="fig"?"在画Q版小人，要一两分钟":b.lk&&b.k==="look"?P.name+"去换衣服了，要一两分钟":b.k==="face"?"在画"+P.name+(b.f==="闭眼"?"闭眼":b.f==="羞"?"脸红":"笑")+"的样子":"在画新的一身，要一两分钟");
  if(!P.pack)plate("","");if(sheet&&!typingIn())paint()}
 const typingIn=()=>{const a=document.activeElement;return a&&/^(TEXTAREA|INPUT)$/.test(a.tagName)&&$("#sheet").contains(a)};
 function bar(){const B=(d,t,f,on)=>h("button",{tap:f,"aria-pressed":on==null?null:String(on)},ic(d),t);
@@ -470,7 +473,7 @@ function air(){const k=(LIGHT[P&&P.light]||LIGHT.day)[2],A=$("#air");A.replaceCh
 // ───── 玩一玩：三个不花调用，写字那个让TA猜一次花一次 ─────
 let game=null,restUntil=0;
 const best=(k,u)=>P.best&&P.best[k]?h("em",null,"最好 "+P.best[k]+u):null;
-const playSheet=()=>[h("h2",null,"跟"+P.name+"玩"),h("p.sub",null,P.pack?"除了真心话和手心写字，别的都不花调用":"先让"+P.name+"有反应，玩的时候TA才有话说"),
+const playSheet=()=>[h("h2",null,"跟"+P.name+"玩"),h("p.sub",null,P.pack?"除了真心话和手心写字，别的都不花调用。拉到最底下，能让模型做新的":"先让"+P.name+"有反应，玩的时候TA才有话说"),
  h("button.play",{tap:()=>gBeat()},best("beat"," 下"),h("b",null,"心跳加速"),h("span",null,"30 秒，让TA的心跳过 120。老碰同一个地方没用")),
  h("button.play",{tap:()=>gSeq()},best("seq"," 步"),h("b",null,"照我说的做"),h("span",null,"记住TA指的顺序，再一处处碰回去，越来越长")),
  h("button.play",{tap:()=>gHand()},best("hand"," 秒"),h("b",null,"手别松"),h("span",null,"手指按住那个圈，它会跑，跟住 30 秒")),
@@ -479,7 +482,9 @@ const playSheet=()=>[h("h2",null,"跟"+P.name+"玩"),h("p.sub",null,P.pack?"除�
  h("button.play",{tap:()=>gSneak()},best("sneak"," 分"),h("b",null,"偷偷摸"),h("span",null,"TA没看你的时候才能把手放上去，看过来之前赶紧松开")),
  h("button.play",{tap:()=>gRps()},best("rps"," 连胜"),h("b",null,"猜拳"),h("span",null,"三局两胜，看能连赢几回")),
  h("button.play",{tap:()=>{qn=pick(TRUTH);qa="";openSheet(truthSheet)}},h("b",null,"真心话"),h("span",null,"抽一个问题，或者自己问，TA得照实答，问一次花一次调用")),
- h("button.play",{tap:()=>openSheet(writeSheet)},h("b",null,"手心写字"),h("span",null,"在TA手心里写一个字或画个东西，让TA猜，猜一次花一次调用"))];
+ h("button.play",{tap:()=>openSheet(writeSheet)},h("b",null,"手心写字"),h("span",null,"在TA手心里写一个字或画个东西，让TA猜，猜一次花一次调用")),
+ h("div.lab",{style:"margin-top:18px"},"自己做的"),myG.map(m=>h("button.play",{tap:()=>{mg=m.id;openSheet(gameSheet)}},best("my_"+m.id," "+m.unit),h("b",null,m.name),h("span",null,m.err?"写坏了，点开让它修一下":m.how))),
+ errs.game?h("div.err",null,errs.game):null,h("div.fld",null,h("textarea",{rows:2,maxlength:300,placeholder:"想玩什么样的，比如：接住TA扔过来的橘子，别接到柠檬。不写就让它出三个",value:gw,type:v=>{gw=v}})),h("button.btn",{style:"margin-top:10px",disabled:!!busy,tap:()=>makeGame()},busy&&busy.k==="game"?"在做…":"做新游戏（一次调用）")];
 function hud(t,n){const G=$("#game");G.hidden=false;$("#foot").hidden=true;if(!G.t){G.t=h("p");G.n=h("b");G.replaceChildren(G.t,G.n,h("button",{tap:()=>stopGame()},"不玩了"))}if(G.t.textContent!==t)G.t.textContent=t;n=String(n);if(G.n.textContent!==n)G.n.textContent=n}
 function begin(o){closeSheet();stopGame();endWant();zoomOn=false;bar();game=o}
 function stopGame(){if(!game)return;const g=game;game=null;if(g.end)g.end();endWant();$("#game").hidden=true;$("#foot").hidden=pinning}
@@ -514,6 +519,52 @@ let qn="",qa="",asking=false;
 const truthSheet=()=>[h("h2",null,"真心话"),h("p.sub",null,"抽到哪个问哪个，也能改成自己想问的"),h("div.fld",null,h("textarea",{rows:2,maxlength:200,value:qn,type:v=>{qn=v}})),qa?h("p.wrap",{style:"font:500 19px/1.65 var(--song);margin:16px 2px"},qa):null,h("div.two",null,h("button.btn",{disabled:asking,tap:askTruth},asking?"在想…":qa?"再问（一次调用）":"问TA（一次调用）"),h("button.btn.q",{disabled:asking,tap:()=>{let q;do q=pick(TRUTH);while(q===qn);qn=q;qa="";paint()}},"换一个问题")),
  qa?h("button.lk",{tap:()=>qiu.send({title:"真心话",text:"问："+qn+"\n"+P.name+"："+qa,to:P.id}).catch(oops)},"发到聊天"):null];
 async function askTruth(){const q=cut(qn,200);if(!q)return qiu.toast("先写个问题");if(asking)return;asking=true;qa="";paint();const id=P.id;try{const v=cut(await qiu.say({who:id,ask:`你和${me.name}面对面玩真心话，轮到你答，说好了不许编。${me.name}问：「${q}」。照实答，答的是你自己真有过的事、真的想法；实在不想说可以耍赖，但要让人看得出你在躲什么。几句话就行。`}),900);if(P.id===id){qa=v;P.near=clamp(P.near+2,0,100);keep();qiu.log(`玩真心话，问了TA「${q.slice(0,20)}」`).catch(()=>{})}}catch(e){oops(e)}asking=false;if(sheet===truthSheet)paint()}
+// ───── 自己做的小游戏：模型只写玩法，画面、计时、记分、输赢都由这边管 ─────
+//   代码只在开玩那一下才装进来，看不到 qiu、存档和页面；哪一步报错就停下，留着原话好让它修
+let myG=[],mg="",gw="",fixw="";const CODE={};
+const GAPI=`【怎么写】只写一段 JavaScript，调用一次 GAME({ ... })，不写别的外层代码。画面底下是TA的立绘，铺满整屏，你的东西画在立绘上面。
+GAME({
+  time: 30,            // 玩几秒，10 到 90
+  goal: 12,            // 到几分算赢
+  start(g) {},         // 开始时跑一次
+  tick(g, dt) {},      // 每一帧，dt 是过了几秒
+  down(g, x, y, zone, item) {},  // 手指按下：zone 是按到TA的哪一处（英文键，没按到是空字符串），item 是按到的那样东西（没有是 null）
+  move(g, x, y) {},    // 按着拖动
+  up(g, x, y) {}       // 松开
+})
+g 里有这些：
+- g.W、g.H：能玩的那块有多宽多高（像素），左上角是 0,0。g.t：已经玩了几秒。g.score：分数，直接加减，画面底下自动显示。
+- g.zones：TA露出来的那几处 [{ id, name, x, y, r }]，id 是 hair 头发、cheek 脸、ear 耳朵、shoulder 肩膀、hand 手、heart 心口，不是每一处都有。g.zone(id) 取一处，没有就是 null。
+- g.add({ x, y, size, svg, text, color, spin, alpha, tag })：放一样东西，返回它；x、y 是正中，size 是多宽。svg＝100×100 画布里的图形，只写 <path>、<circle>、<ellipse>、<rect> 这些标签，颜色写在 fill、stroke 上；不画图就给 text 几个字。之后改它的 x、y、size、spin（转多少度）、alpha 会自动跟着动，it.set({ svg, text, color }) 换样子，it.remove() 拿掉。同时最多 60 样。g.items：现在有的。
+- g.hit(a, b)：两样东西（或带 x、y 的点）碰上没有。g.rand(小, 大)、g.pick(数组)。
+- g.tip(字)：底下那条换一句提示。g.burst(x, y)：冒一小把光点。g.sound("ding"、"thud"、"buzz")。
+- g.nod(id, 1 或 -1)：TA的头往那一处靠过去、躲开。g.heart(数)：TA的心跳加快这么多。g.face("平"、"笑"、"羞"、"闭眼")。g.react(id)：TA对碰那一处说一句。
+- g.end(true 或 false)：提前结束，赢或输。不调就等时间到，照 goal 判。
+不能用 document、window、setTimeout、setInterval、网络和存储；要等一会儿就在 tick 里数时间。`;
+const GRULE="【要求】一只手拿着手机、一根手指就能玩，竖屏大约宽 390。东西的 size 不小于 46，好点得中。底下 90 像素是提示条，东西别放在那儿。玩法要用上TA这个人：碰TA的哪一处、把东西递给TA、躲TA的视线、抢在TA前面，都行，不做跟TA无关的普通小游戏。越往后越难一点，三十秒左右一局，第一次玩的人大概一半机会能赢。亲近停在碰头发、脸、耳朵、肩膀、手、隔着衣服的心口这几处。图形画得圆润干净，有两三个颜色。";
+const GFMT="每个游戏照这个样子交，几个就写几段，前后不解释：\n名字：六个字以内\n玩法：一句话说清怎么玩、怎么赢，四十字以内\n单位：分数的单位，一个字，比如 个、下、分\n```js\nGAME({ ... })\n```";
+const cleanG=t=>{const L=[],re=/名字[：:]\s*(.+)\s*\n+\s*玩法[：:]\s*(.+)\s*\n+(?:\s*单位[：:]\s*(.+)\s*\n+)?\s*```(?:js|javascript)?\s*\n([\s\S]*?)```/g;let m;while((m=re.exec(String(t||"")))&&L.length<4)if(/GAME\s*\(/.test(m[4])&&m[4].length<30000)L.push({id:"g"+uid(),name:cut(m[1].replace(/[*「」]/g,""),10),how:cut(m[2],80),unit:cut(m[3],2)||"分",code:m[4].trim(),at:Date.now()});return L};
+function makeGame(){const w=cut(gw,300);closeSheet();gw="";run({k:"game",req:{who:[],ask:`给一个跟${P.name}的立绘互动的小 app 写${w?"一个小游戏":"三个小游戏，三个的玩法完全不一样"}。玩的人是${me.name}，立绘上的是${P.name}。${w?"想玩的是："+w+"。":"已经有的玩法别重复：让心跳加快、记顺序、按住会跑的圈、哪儿亮碰哪儿、跟节拍点、趁TA没看偷偷摸、猜拳"+(myG.length?"、"+myG.map(m=>m.name).join("、"):"")+"。"}\n${GAPI}\n${GRULE}\n${GFMT}`}})}
+function fixGame(m,w){closeSheet();fixw="";run({k:"game",fix:m.id,req:{who:[],ask:`下面是一个跟立绘互动的小游戏，${m.err?"跑起来报错了："+m.err:"玩的人想改一改"}。${w?"要改的是："+w+"。":""}只改该改的，别的不动，交出改好的完整一份。\n${GAPI}\n${GRULE}\n【现在这份】\n名字：${m.name}\n玩法：${m.how}\n单位：${m.unit}\n\`\`\`js\n${m.code}\n\`\`\`\n${GFMT}`}})}
+async function landGame(job,v){const L=cleanG(v);if(!L.length)throw new Error("没写出能玩的来，再试一次");if(job.fix){const o=myG.find(m=>m.id===job.fix);if(o){delete CODE[o.id];Object.assign(o,{name:L[0].name,how:L[0].how,unit:L[0].unit,code:L[0].code,err:""});mg=o.id}}else{myG=L.concat(myG).slice(0,40);mg=L[0].id}await qiu.save("games",myG);const one=job.fix||L.length===1;setTimeout(()=>{openSheet(one?gameSheet:playSheet);if(!one){$("#sheet").scrollTop=9999;qiu.toast("做好了 "+L.length+" 个")}},60)}
+const theG=()=>myG.find(m=>m.id===mg);
+const gameSheet=()=>{const m=theG();if(!m)return playSheet();return[h("h2",null,m.name),h("p.sub",null,m.how),m.err?h("div.err",null,"上次玩到一半坏了："+m.err):null,P.best&&P.best["my_"+m.id]?h("div.lab",null,"最好 "+P.best["my_"+m.id]+" "+m.unit):null,m.err?h("button.btn",{disabled:!!busy,tap:()=>fixGame(m,"")},"让它修好（一次调用）"):h("button.btn",{tap:()=>playMine(m)},"开始"),
+ h("div.lab",{style:"margin-top:20px"},"想改哪儿"),h("div.fld",null,h("textarea",{rows:2,maxlength:300,placeholder:"比如：太难了，慢一点；东西画大点",value:fixw,type:v=>{fixw=v}})),h("button.btn.q",{style:"margin-top:10px",disabled:!!busy,tap:()=>cut(fixw,1)?fixGame(m,cut(fixw,300)):qiu.toast("先写想改哪儿")},"改一改（一次调用）"),
+ h("button.lk",{tap:()=>openSheet(playSheet)},"回去看别的游戏"),h("button.lk",{tap:()=>openSheet(()=>[h("h2",null,"删掉「"+m.name+"」？"),h("p.sub",null,"删了找不回来"),h("button.btn",{tap:()=>{myG=myG.filter(x=>x!==m);delete CODE[m.id];qiu.save("games",myG);openSheet(playSheet)}},"删掉"),h("button.btn.q",{tap:()=>openSheet(gameSheet)},"留着")])},"删掉这个游戏")]};
+function ding(f,d){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();const o=ac.createOscillator(),k=ac.createGain(),t=ac.currentTime;o.type=f<200?"sawtooth":"sine";o.frequency.value=f;k.gain.setValueAtTime(f<200?.07:.16,t);k.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(k).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function loadCode(m){if(CODE[m.id])return CODE[m.id];window.__gm=null;const e=document.createElement("script");e.textContent="window.__gm=function(GAME,qiu,window,document,parent,self,globalThis,P,me,localStorage,fetch,setTimeout,setInterval,requestAnimationFrame,alert){\n"+m.code.replace(/<\/script/gi,"<\\/script")+"\n}";document.head.append(e);e.remove();const f=window.__gm;window.__gm=null;if(typeof f!=="function")throw new Error("代码写得不完整");let d=null;f(o=>{d=o});if(!d||typeof d!=="object")throw new Error("没有写 GAME");return CODE[m.id]=d}
+function playMine(m){const bad=e=>{m.err=cut(e&&e.message||e,200);delete CODE[m.id];qiu.save("games",myG);stopGame();mg=m.id;openSheet(gameSheet)};let d;try{d=loadCode(m)}catch(e){return bad(e)}
+ const fx=$("#fx"),T=clamp(Number(d.time)||30,10,90),goal=Math.max(1,Number(d.goal)||10),items=[];let tip=m.how.length>16?"准备":m.how,over=null,lead=1.1,dead=false;
+ const zs=()=>seenZ(look()).map(z=>{const p=look().pts[z],[x,y]=GL.toScr(p[0]/100,p[1]/100);return{id:z,name:Z[z],x,y,r:RAD[z==="cheek2"?"cheek":z]*GL.ih}}),num=(v,a)=>isFinite(Number(v))?Number(v):a;
+ const skin=(it,o)=>{const e=it._e;if(o.svg!=null){const k=safeSvg(o.svg);it._t=false;e.className="it";e.replaceChildren(h("img",{alt:"",draggable:"false",src:"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 100 100">'+k+"</svg>")}))}else if(o.text!=null){it._t=true;e.className="it t";e.textContent=cut(o.text,24)}if(o.color)e.style.color=String(o.color)};
+ const g={W:GL.W,H:GL.H,t:0,score:0,items,zones:zs(),zone:k=>g.zones.find(z=>z.id===k)||null,rand:(a,b)=>a+Math.random()*(b-a),pick:a=>a&&a.length?pick(a):null,
+  add(o){o=o||{};while(items.length>=60)items[0].remove();const it={x:num(o.x,g.W/2),y:num(o.y,g.H/2),size:num(o.size,56),spin:num(o.spin,0),alpha:num(o.alpha,1),tag:o.tag,_e:h("div.it"),set(q){skin(it,q||{});return it},remove(){const i=items.indexOf(it);if(i>=0)items.splice(i,1);it.gone=true;it._e.remove()}};for(const k in o)if(!(k in it)&&!/^(svg|text|color)$/.test(k))it[k]=o[k];skin(it,o.svg==null&&o.text==null?{svg:'<circle cx="50" cy="50" r="44" fill="#cf4a62"/>'}:o);it._e.style.color=o.color||"#fff";fx.append(it._e);items.push(it);sync(it);return it},
+  hit:(a,b)=>!!a&&!!b&&!a.gone&&!b.gone&&Math.hypot(a.x-b.x,a.y-b.y)<(num(a.size,(a.r||0)*2)+num(b.size,(b.r||0)*2))*.42,tip:t=>{tip=cut(t,30)},burst:(x,y)=>motes(num(x,g.W/2),num(y,g.H/2),5),sound:k=>k==="thud"?thud():k==="buzz"?ding(110,.22):ding(880,.25),
+  nod:(z,dir)=>{const p=look().pts[z];if(p)nod([p[0]/100,p[1]/100],dir<0?-1:1)},heart:n=>{bpmTo=clamp(bpmTo+num(n,1),50,138)},face:f=>setFace(f),react:z=>{const K=P.pack,L=K&&K.zones[z]&&(K.zones[z].tap[stageOf()]||[]);if(L&&L.length)tip=cut(lineOf(pick(L)),30)},end:w=>{if(over==null)over=!!w}};
+ const sync=it=>{const w=num(it.size,56),e=it._e;e.style.width=e.style.height=w+"px";if(it._t)e.style.fontSize=w*.42+"px";e.style.opacity=clamp(num(it.alpha,1),0,1);e.style.transform=`translate(${num(it.x,0)-w/2}px,${num(it.y,0)-w/2}px) rotate(${num(it.spin,0)}deg)`};
+ const call=(k,...a)=>{if(dead||typeof d[k]!=="function")return;try{d[k](g,...a)}catch(e){dead=true;setTimeout(()=>bad(e),0)}},at=(x,y)=>{for(let i=items.length-1;i>=0;i--){const it=items[i];if(num(it.alpha,1)>.1&&Math.hypot(it.x-x,it.y-y)<Math.max(26,num(it.size,56)*.56))return it}return null};let lx=0,ly=0;
+ begin({k:"my",end(){dead=true;items.slice().forEach(i=>i.remove());setFace("平")},on(){},down(x,y){lx=x;ly=y;if(lead>0)return;const[u,v]=GL.toImg(x,y);call("down",x,y,zoneAt(u,v)||"",at(x,y))},move(x,y){lx=x;ly=y;if(lead<=0)call("move",x,y)},up(){if(lead<=0)call("up",lx,ly)},
+  tick(dt){if(dead)return;if(lead>0){lead-=dt;hud(m.how,Math.max(1,Math.ceil(lead*2))+"");if(lead<=0){g.zones=zs();tip="";call("start")}return}g.t+=dt;g.zones=zs();call("tick",dt);if(dead)return;items.slice().forEach(sync);const sc=Math.round(num(g.score,0)),left=Math.max(0,Math.ceil(T-g.t));hud(tip||"还剩 "+left+" 秒",sc+" "+m.unit);if(over!=null||g.t>=T)finish("my_"+m.id,Math.max(0,sc),over==null?sc>=goal:over," "+m.unit,m.name)}})}
 // 手心写字
 let ink=[],guess="",guessing=false;
 function paintPalm(c){const x=c.getContext("2d"),W=c.width,k=W/600;x.fillStyle="#f6d8c7";x.fillRect(0,0,W,c.height);const g=x.createRadialGradient(W*.5,W*.5,W*.1,W*.5,W*.5,W*.72);g.addColorStop(0,"rgba(255,240,230,.9)");g.addColorStop(1,"rgba(222,160,142,.75)");x.fillStyle=g;x.fillRect(0,0,W,c.height);x.lineCap=x.lineJoin="round";x.strokeStyle="rgba(190,110,96,.42)";x.lineWidth=5*k;[[60,190,250,110,540,190],[60,250,280,240,470,430],[90,210,130,420,260,610]].forEach(p=>{x.beginPath();x.moveTo(p[0]*k,p[1]*k);x.quadraticCurveTo(...p.slice(2).map(v=>v*k));x.stroke()});x.strokeStyle="#b02a45";x.lineWidth=17*k;ink.forEach(l=>{x.beginPath();l.forEach((p,i)=>i?x.lineTo(p[0]*W,p[1]*c.height):x.moveTo(p[0]*W,p[1]*c.height));if(l.length===1)x.lineTo(l[0][0]*W+.1,l[0][1]*c.height);x.stroke()})}
@@ -563,7 +614,7 @@ async function cutOut(u,big=460){const i=await loadIm(u),r=Math.min(1,900/i.natu
  const w=x1-x0+1,hh=y1-y0+1,k=Math.min(1,big/hh,big*1.4/w),o=document.createElement("canvas");o.width=Math.round(w*k);o.height=Math.round(hh*k);const y=o.getContext("2d");y.imageSmoothingQuality="high";y.drawImage(c,x0,y0,w,hh,0,0,o.width,o.height);return o.toDataURL("image/png")}
 
 (async()=>{now=new Date(await qiu.now());[me,cast,people]=await Promise.all([qiu.me().catch(()=>me),qiu.cast().catch(()=>[]),qiu.load("people",[])]);me=Object.assign({name:"我"},me);me.name=me.name||"我";cast=cast||[];
- mine=await qiu.load("mine",[])||[];mine.forEach(reg);sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);poked();await resume()})().catch(oops);
+ myG=await qiu.load("games",[])||[];mine=await qiu.load("mine",[])||[];mine.forEach(reg);sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);poked();await resume()})().catch(oops);
 </script>
 </body>
 </html>
