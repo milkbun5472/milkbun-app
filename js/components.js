@@ -6256,7 +6256,11 @@ function HomePokeFace({ poke, appId, editMode }) {
     if (appId && e.target.closest && e.target.closest("[data-wk=decorpokeopen]")) return;   // 点的是箭头：放过去，外面那颗按钮打开 app
     e.stopPropagation(); e.preventDefault();
     var r = rect(), px = e.clientX - r.b.left, py = e.clientY - r.b.top, u = (px - r.x) / r.dw, v = (py - r.y) / r.dh, best = -1, bd = 9;
-    poke.spots.forEach(function (s, i) { var d = Math.hypot((s.x - u) * r.dw, (s.y - v) * r.dh) / r.dh; if (d < bd) { bd = d; best = i; } });
+    // 给了框的按框算：落在好几个框里认最小的，离得远的不算戳到人；只给了点的还是认最近的
+    var boxed = poke.spots.some(function (s) { return s.w; }), area = 9;
+    poke.spots.forEach(function (s, i) { var d = Math.hypot(Math.max(0, Math.abs(s.x - u) - (s.w || 0) / 2) * r.dw, Math.max(0, Math.abs(s.y - v) - (s.h || 0) / 2) * r.dh) / r.dh, a = (s.w || 0) * (s.h || 0);
+      if (boxed && d > .06) return; if (d < bd - .004 || (Math.abs(d - bd) <= .004 && a < area)) { bd = d; best = i; area = a; } });
+    if (boxed && best < 0 && !poke.stand) return;
     var L = last.current, now = Date.now(); L.n = now - L.t < 1300 ? L.n + 1 : 1; L.t = now;
     var pool = L.n >= 6 && poke.lines.length ? poke.lines : best >= 0 && poke.spots[best].lines.length ? poke.spots[best].lines : poke.lines, rest = pool.filter(function (x) { return x !== L.say; }), one = (rest.length ? rest : pool)[Math.floor(Math.random() * (rest.length || pool.length || 1))] || "";
     if (L.n >= 6) L.n = 0; L.say = one; setSay(one); clearTimeout(hide.current); hide.current = setTimeout(function () { setSay(""); }, 2600 + one.length * 90);

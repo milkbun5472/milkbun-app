@@ -13,3 +13,7 @@ test("主屏那头：没有脚本小窗；箭头放过去打开 app，编辑主�
   assert.match(R("js/gen-frame.js"), /pokes:function\(\)/); assert.match(maker, /pokes: async/); assert.match(maker, /WK\(id\), "x_mkPoke_" \+ id\]\.forEach\(drop\)/); assert.ok(maker.includes("qiu.pokes()"));
   for (const k of ["decorpoke", "decorpokesay", "decorpokeopen"]) assert.ok(R("js/theme-studio.js").includes('["' + k + '"'), k);
 });
+test("戳的位置能给一整块（框），压在 0 到 1，没给宽高的照旧是一个点", () => {
+  const p = clean({ image: "data:image/png;base64,aa", spots: [{ x: .5, y: .5, w: 3, h: .2 }, { x: .1, y: .1 }] });
+  assert.deepEqual([p.spots[0].w, p.spots[0].h, "w" in p.spots[1]], [1, .2, false]); assert.match(comp, /if \(boxed && d > \.06\) return;/);
+});
