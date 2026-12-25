@@ -9012,6 +9012,9 @@ function ThemeConfig({
   const saveLift = () => { try { saveJSON("x_composerLift", lift); } catch (e) {} };
   const [liftAuto, setLiftAuto] = useState(() => { try { return loadJSON("x_composerAuto", true) !== false; } catch (e) { return true; } });
   const flipLiftAuto = () => { const v = setComposerAuto(!liftAuto); setLiftAuto(v); try { saveJSON("x_composerAuto", v); } catch (e) {} };
+  // 「跟着地址栏走」（她 2026-12-24）：默认关，开了只在浏览器里生效，装成桌面应用的人翻到这儿打开也不会变。
+  const [vpFollow, setVpFollow] = useState(() => { try { return loadJSON("x_viewportFollow", false) === true; } catch (e) { return false; } });
+  const flipVpFollow = () => { const v = setViewportFollow(!vpFollow); setVpFollow(v); try { saveJSON("x_viewportFollow", v); } catch (e) {} };
   const commitFx = next => { const n = next || fx; onSaveWallFx && onSaveWallFx(n); };
   const pickWallpaper = async e => {
     const file = e.target.files && e.target.files[0];
@@ -9121,7 +9124,13 @@ function ThemeConfig({
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, "自动适配底边"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 2 } },
           "有些安卓手机在浏览器里打开时，底部被挡了一截却不告诉网页。开着的话遇到这种手机会自动多抬 12px，跟上面拉的数加在一起；不挡的手机不受影响。")),
-      h(Toggle, { on: liftAuto, onChange: flipLiftAuto }))),
+      h(Toggle, { on: liftAuto, onChange: flipLiftAuto })),
+    h("div", { className: "flex items-center justify-between", style: { marginTop: 12, gap: 12 } },
+      h("div", null,
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink } }, "跟着地址栏走"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 2 } },
+          "在浏览器里打开时，地址栏一收一弹会把整页顶得上下跳。打开这一格，页面改成始终贴着看得见的那块，就不跳了。只在浏览器里管用；从桌面图标打开的不受影响，开着也一样。")),
+      h(Toggle, { on: vpFollow, onChange: flipVpFollow }))),
   /*#__PURE__*/React.createElement("input", {
     ref: fileRef,
     type: "file",

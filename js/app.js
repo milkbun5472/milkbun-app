@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.797";
+const APP_VERSION = "v91.798";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -2553,6 +2553,7 @@ function App() {
     masksRef.current = ms; setMasks(ms);
     { const mp = String(loadJSON("x_maskPrimary", "") || ""); maskPrimaryRef.current = mp; setMaskPrimary(mp); }
     try { setComposerAuto(loadJSON("x_composerAuto", true) !== false); setComposerLift(loadJSON("x_composerLift", 0)); } catch (e) {}   // 输入栏往上抬＋自动适配底边（设置 → 外观与壁纸）
+    try { setViewportFollow(loadJSON("x_viewportFollow", false) === true); } catch (e) {}   // 跟着地址栏走（设置 → 外观与壁纸），默认关
     // 名片的出厂预设（她 2026-09-06：「名片预设改一下就用我那张名片的签名和 tag，
     // 名字从 lisa 改成秋秋，默认图像塞秋秋那张胖鸟 png」）。
     // 原来是三个空值——新装的人第一眼看到的是「点此设置昵称／点铅笔写一句签名」，
