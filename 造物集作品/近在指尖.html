@@ -252,11 +252,12 @@ function hello(){const gap=(now.getTime()-(P.last||0))/864e5;const L=P.last&&gap
 // ───── 画面：一张图铺成网，手指按下去那一块跟着动 ─────
 const GL=(()=>{const cv=$("#gl"),g=cv.getContext("webgl",{preserveDrawingBuffer:true,alpha:false,antialias:true}),NX=48,NY=72;let pr,U={},tex=[null,null],w=2,hh=3,n=0;
  const o={mix:0,mixTo:0,face:"",ok:!!g,W:0,H:0,s:1,ox:0,oy:0,ar:.667};
- const VS=`attribute vec2 a;varying vec2 v;uniform vec4 uT[3];uniform vec2 uP[3];uniform vec2 uHead,uC,uBody;uniform float uBr,uChin,uAr;uniform vec4 uV;
+ const VS=`attribute vec2 a;varying vec2 v;uniform vec4 uT[3];uniform vec2 uP[3];uniform vec2 uHead,uBody;uniform float uBr,uChin,uAr;uniform vec4 uV;
  void main(){v=a;vec2 p=a;vec2 k=vec2(uAr,1.);float e=smoothstep(0.,.07,a.x)*(1.-smoothstep(.93,1.,a.x))*smoothstep(0.,.04,a.y)*(1.-smoothstep(.95,1.,a.y));
  for(int i=0;i<3;i++){vec2 d=(a-uT[i].xy)*k;float q=exp(-dot(d,d)/(uP[i].y*uP[i].y));p+=(uT[i].zw*q-(a-uT[i].xy)*uP[i].x*q)*e;}
- float hx=(a.x-uC.x)*uAr/.24;float hw=(1.-smoothstep(uChin-.05,uChin+.09,a.y))*exp(-hx*hx);p+=uHead*hw*e;
- vec2 b=(a-uBody)*k;float bw=exp(-dot(b*vec2(1.,1.500),b*vec2(1.,1.500))/.06);p.y-=uBr*.0045*bw*e;p.x+=(a.x-uBody.x)*uBr*.009*bw*e;p.y-=uBr*.0026*hw*e;
+ // 下巴以上一点都不拉：脸和头发只跟着整张图走，会动的只有脖子以下
+ float bm=smoothstep(uChin+.012,uChin+.15,a.y);vec2 b=(a-uBody)*k;float bw=exp(-dot(b*vec2(1.,1.500),b*vec2(1.,1.500))/.07)*bm;
+ p.y-=uBr*.0055*bw*e;p.x+=(a.x-uBody.x)*uBr*.012*bw*e;p+=uHead*bw*e;
  vec2 s=p*uV.xy+uV.zw;gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0.,1.);}`;
  const FS=`precision mediump float;varying vec2 v;uniform sampler2D t0,t1;uniform float uMix,uBl,uA,uDim,uGl;uniform vec3 uTi;uniform vec2 uK0,uK1,uF;uniform float uCr;
  void main(){vec3 c=mix(texture2D(t0,v).rgb,texture2D(t1,v).rgb,uMix);vec2 k=vec2(uA,1.);vec2 a=(v-uK0)*k,b=(v-uK1)*k;a.y*=1.45;b.y*=1.45;
@@ -268,7 +269,7 @@ const GL=(()=>{const cv=$("#gl"),g=cv.getContext("webgl",{preserveDrawingBuffer:
   const vs=[],ix=[];for(let y=0;y<=NY;y++)for(let x=0;x<=NX;x++)vs.push(x/NX,y/NY);for(let y=0;y<NY;y++)for(let x=0;x<NX;x++){const i=y*(NX+1)+x;ix.push(i,i+1,i+NX+1,i+1,i+NX+2,i+NX+1)}n=ix.length;
   g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(vs),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),g.STATIC_DRAW);
   const a=g.getAttribLocation(pr,"a");g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
-  ["uT","uP","uHead","uC","uBody","uBr","uChin","uAr","uA","uV","t0","t1","uMix","uBl","uDim","uGl","uK0","uK1","uF","uCr","uTi"].forEach(k=>U[k]=g.getUniformLocation(pr,k));g.uniform1i(U.t0,0);g.uniform1i(U.t1,1);
+  ["uT","uP","uHead","uBody","uBr","uChin","uAr","uA","uV","t0","t1","uMix","uBl","uDim","uGl","uK0","uK1","uF","uCr","uTi"].forEach(k=>U[k]=g.getUniformLocation(pr,k));g.uniform1i(U.t0,0);g.uniform1i(U.t1,1);
   for(let i=0;i<2;i++){tex[i]=g.createTexture();g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,tex[i]);g.texImage2D(g.TEXTURE_2D,0,g.RGB,1,1,0,g.RGB,g.UNSIGNED_BYTE,new Uint8Array([74,58,70]));[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T].forEach(k=>g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE));g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR)}}
  const im=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("这张图打不开"));i.src=u});
  o.load=async(k,u,props)=>{const i=await im(u),ps=[];for(const p of props||[])if(PROP[p.k])ps.push([p,await im(propUrl(p.k))]);if(k===0){w=i.naturalWidth;hh=i.naturalHeight;o.ar=w/hh}if(!g){if(k===0)$("#stage").style.background=`center/cover url("${u}")`;return}
@@ -280,8 +281,8 @@ const GL=(()=>{const cv=$("#gl"),g=cv.getContext("webgl",{preserveDrawingBuffer:
   const s=Math.max(W/w,H/hh)*z,iw=w*s,ih=hh*s,fx=(pt.cheek[0]+pt.cheek2[0])/200,fy=(pt.cheek[1]+pt.cheek2[1])/200;o.iw=iw;o.ih=ih;o.ox=clamp(W/2-fx*iw+(side||0)*W,W-iw,0);const y1=0,y2=clamp(H*.4-fy*ih,H-ih,0);o.oy=clamp(y1+(y2-y1)*clamp((z-1)/.35,0,1),H-ih,0)};
  o.toImg=(x,y)=>[(x-o.ox)/o.iw,(y-o.oy)/o.ih];o.toScr=(x,y)=>[o.ox+x*o.iw,o.oy+y*o.ih];
  o.draw=s=>{if(!g)return;g.viewport(0,0,cv.width,cv.height);const p=s.pts,q=k=>[p[k][0]/100,p[k][1]/100],a=q("cheek"),b=q("cheek2"),f=Math.hypot((a[0]-b[0])*o.ar,a[1]-b[1])||.08;
-  g.uniform4fv(U.uT,s.T);g.uniform2fv(U.uP,s.P);g.uniform2fv(U.uHead,s.head);g.uniform2f(U.uC,(a[0]+b[0])/2,(a[1]+b[1])/2);const ht=q("heart"),sd=q("shoulder");g.uniform2f(U.uBody,(ht[0]+a[0]+b[0])/3,(ht[1]+sd[1])/2);
-  g.uniform1f(U.uBr,s.br);g.uniform1f(U.uChin,Math.max(a[1],b[1])+f*.75);g.uniform1f(U.uAr,o.ar);g.uniform1f(U.uA,o.ar);g.uniform4f(U.uV,o.iw/o.W,o.ih/o.H,o.ox/o.W,o.oy/o.H);g.uniform1f(U.uMix,o.mix);g.uniform1f(U.uBl,s.bl);g.uniform1f(U.uDim,s.dim);g.uniform1f(U.uGl,s.gl);g.uniform2fv(U.uK0,a);g.uniform2fv(U.uK1,b);g.uniform2fv(U.uF,s.f);g.uniform1f(U.uCr,f*.42);g.uniform3fv(U.uTi,s.ti);
+  g.uniform4fv(U.uT,s.T);g.uniform2fv(U.uP,s.P);g.uniform2fv(U.uHead,s.head);const ht=q("heart"),sd=q("shoulder");const ch=s.chin||Math.max(a[1],b[1])+f*.95;g.uniform2f(U.uBody,(ht[0]+a[0]+b[0])/3,Math.max(ch+.16,(ht[1]+sd[1])/2));
+  g.uniform1f(U.uBr,s.br);g.uniform1f(U.uChin,s.chin||Math.max(a[1],b[1])+f*.95);g.uniform1f(U.uAr,o.ar);g.uniform1f(U.uA,o.ar);g.uniform4f(U.uV,o.iw/o.W,o.ih/o.H,o.ox/o.W,o.oy/o.H);g.uniform1f(U.uMix,o.mix);g.uniform1f(U.uBl,s.bl);g.uniform1f(U.uDim,s.dim);g.uniform1f(U.uGl,s.gl);g.uniform2fv(U.uK0,a);g.uniform2fv(U.uK1,b);g.uniform2fv(U.uF,s.f);g.uniform1f(U.uCr,f*.42);g.uniform3fv(U.uTi,s.ti);
   g.drawElements(g.TRIANGLES,n,g.UNSIGNED_SHORT,0)};o.cv=cv;return o})();
 function setTop(){document.querySelector("meta[name=theme-color]").content=GL.head||"#4a3a46"}
 
@@ -290,13 +291,13 @@ const tint=[1,1,1];let cur={},zoomOn=false,zoom=1,blush=0,bpm=70,bpmTo=70,phase=
 const sp=[0,1,2].map(()=>({x:.5,y:.4,d:[0,0],v:[0,0],to:[0,0],p:0,pv:0,pt:0,r:.09}));let spi=0;
 const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
 function frame(t){requestAnimationFrame(frame);const l=look();if($("#stage").hidden||!l||document.hidden){lastT=t;return}
- const dt=Math.min(.05,(t-lastT)/1000||.016);lastT=t;zoom+=((zoomOn?1.42:1)-zoom)*Math.min(1,dt*5);pv+=((pTo-push)*60-pv*10)*dt;push+=pv*dt;sv+=((sTo-side)*60-sv*10)*dt;side+=sv*dt;GL.fit(zoom*(1.03+(calm?0:push)),l.pts,calm?0:side);
+ const dt=Math.min(.05,(t-lastT)/1000||.016);lastT=t;zoom+=((zoomOn?1.42:1)-zoom)*Math.min(1,dt*5);pv+=((pTo-push)*60-pv*10)*dt;push+=pv*dt;sv+=((sTo-side)*60-sv*10)*dt;side+=sv*dt;GL.fit(zoom*(1.03+(calm?0:push+(l.set?0:Math.sin(t/1000*1.45)*.0035))),l.pts,calm?0:side);
  for(const s of sp){for(let i=0;i<2;i++){s.v[i]+=((s.to[i]-s.d[i])*190-s.v[i]*13)*dt;s.d[i]+=s.v[i]*dt}s.pv+=((s.pt-s.p)*170-s.pv*15)*dt;s.p+=s.pv*dt}
  if(t>hUntil){hTo=[0,0];pTo=sTo=0}for(let i=0;i<2;i++){hv[i]+=((hTo[i]-head[i])*46-hv[i]*9.500)*dt;head[i]+=hv[i]*dt}
  const base=(P.pack&&P.pack.bpm)||70;bpmTo+=(base+P.near*.06-bpmTo)*dt*(game&&game.k==="beat"?.055:.12);bpm+=(bpmTo-bpm)*dt*(game?3:1.500);const was=phase;phase=(phase+dt*bpm/60)%1;if(phase<was)thump();
  blush=Math.max(0,blush-dt*.05);dim+=((cur.zone==="heart"&&cur.held?1:0)-dim)*dt*4;glow+=((cur.down?1:0)-glow)*dt*8;if(cur.uv)foc=cur.uv;GL.mix+=(GL.mixTo-GL.mix)*Math.min(1,dt*6);
  {const c=(LIGHT[P.light]||LIGHT.day)[1];for(let i=0;i<3;i++)tint[i]+=(c[i]-tint[i])*Math.min(1,dt*2.2)}if(game&&game.tick)game.tick(dt);const T=[],Q=[];sp.forEach(s=>{T.push(s.x,s.y,s.d[0],s.d[1]);Q.push(s.p,s.r)});const sway=calm?0:Math.sin(t/2900)*.0016;
- GL.draw({pts:l.pts,T:new Float32Array(T),P:new Float32Array(Q),head:new Float32Array([head[0]+sway,head[1]]),br:calm?0:Math.sin(t/1000*(1.45+(bpm-70)*.012)),bl:clamp(blush,0,1),dim,gl:glow,ti:new Float32Array(tint),f:new Float32Array(foc)});
+ GL.draw({pts:l.pts,T:new Float32Array(T),P:new Float32Array(Q),head:new Float32Array(l.set?[head[0]*1.3+sway,head[1]*1.3]:[0,0]),chin:l.box&&l.box.face&&l.box.face.length?Math.max(...l.box.face.map(b=>b[3])):0,br:calm||!l.set?0:Math.sin(t/1000*(1.45+(bpm-70)*.012)),bl:clamp(blush,0,1),dim,gl:glow,ti:new Float32Array(tint),f:new Float32Array(foc)});
  $("#bpm").textContent=Math.round(bpm);ecg();if(want)place(want.el,want.zone);
  if(cur.down)held(t);else if(!sheet&&!pinning&&!busy&&!game&&P.pack&&!typing){quiet+=dt;if(quiet>13){quiet=0;idle()}}}
 function ecg(){let d="";for(let i=0;i<=46;i++){const u=((phase-i/46*1.15)%1+2)%1,x=92-i*2;let y=16;if(u<.05)y=16-u/.05*4;else if(u<.09)y=20;else if(u<.13)y=2;else if(u<.17)y=29;else if(u<.21)y=16;else if(u>.34&&u<.48)y=16-Math.sin((u-.34)/.14*Math.PI)*5;d+=(i?"L":"M")+x+" "+y.toFixed(1)}$("#ecg").setAttribute("d",d)}
@@ -321,7 +322,7 @@ $("#gl").addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;con
  if(ptrs.size===2&&pinch){const r=gap()/pinch;if(r>1.22&&!zoomOn){pinch=0;closer(true)}else if(r<.82&&zoomOn){pinch=0;closer(false)}return}
  if(game&&game.move&&cur.down)game.move(e.clientX,e.clientY);
  if(!cur.down)return;cur.path+=Math.hypot(e.clientX-q[0],e.clientY-q[1]);cur.xy=[e.clientX,e.clientY];cur.uv=GL.toImg(e.clientX,e.clientY);const s=sp[cur.s];
- if(cur.path>14){const dx=(e.clientX-q[0])/GL.iw,dy=(e.clientY-q[1])/GL.ih;s.x+=(cur.uv[0]-s.x)*.35;s.y+=(cur.uv[1]-s.y)*.35;s.to=cur.zone==="hair"?[clamp(s.to[0]*.8+dx*.4,-.0045,.0045),clamp(s.to[1]*.8+dy*.4,-.003,.003)]:[0,0];if(ring&&!cur.held){ring.remove();ring=null}if(ring)moveRing();if(Math.random()<.22&&cur.zone)motes(e.clientX,e.clientY,1);
+ if(cur.path>14){const dx=(e.clientX-q[0])/GL.iw,dy=(e.clientY-q[1])/GL.ih;s.x+=(cur.uv[0]-s.x)*.35;s.y+=(cur.uv[1]-s.y)*.35;s.to=[0,0];if(ring&&!cur.held){ring.remove();ring=null}if(ring)moveRing();if(Math.random()<.22&&cur.zone)motes(e.clientX,e.clientY,1);
   if(!cur.did&&cur.path>150){const z=cur.zone||zoneAt(...cur.uv);if(z){cur.did=true;react(z,"stroke")}}}});
 const gap=()=>{const [a,b]=[...ptrs.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
 function up(e){if(!ptrs.delete(e.pointerId))return;if(!ptrs.size)pinch=0;letGo(e.type==="pointercancel")}
