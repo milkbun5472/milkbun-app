@@ -4379,6 +4379,17 @@ function App() {
   // ⚠️状态也要带上：收了/退了那条是 kind:"system"，而 system 那一类压根不进模型历史
   //   （见 replyNow 里 history 那道过滤，亲属卡 kinbill 的注释里写着同一个坑）。
   //   所以状态写进卡本身这一句——卡是原地改 status 的，它在历史里，system 那条不在。
+  // TA 寄给她的礼物走到哪一步了（她 2026-12-25「看看我们的礼物签收有没有问题」）：原来 TA 只记得「寄了一份」，
+  //   在路上、送到了、她拆没拆、收没收、随盒子写了什么，一样都不知道
+  const giftStateForModel = (m, uName) => {
+    if (!m || m.dir !== "toMe") return "";
+    const note = String((m.item && m.item.note) || "").trim(), left = Number(m.arriveTs || 0) - Date.now();
+    const st = { signed: "已经送到，" + uName + " 签收了", canceled: uName + " 把这一单取消了", returned: uName + " 把它退货了", regift: uName + " 收到以后转送给别人了" }[m.fate]
+      || (m.arriveTs ? (left > 0 ? "还在路上，大约还有 " + gapPhrase(left) + "到" : "已经送到，" + uName + " 还没签收") : "");
+    const op = m.fate || !Object.prototype.hasOwnProperty.call(m, "opened") ? "" : m.opened ? uName + " 拆开看过是什么了" : uName + " 还没拆，不知道里面是什么";
+    const all = [note ? "你随盒子写的那张卡片：「" + note + "」" : "", st, op].filter(Boolean).join("；");
+    return all ? "（" + all + "）" : "";
+  };
   const transferLineForModel = (m, fromName, toName, charId) => {
     // 红包（她 2026-10-23）：钱跟转账走同一套，只是她发过来、还没拆的那一个，他不知道里面多少
     if (m.packet) {
@@ -7780,7 +7791,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     })(),
     giftLog: (() => {
       const given = (carryGiftsRef.current[char.id] || []).map(g => g.name).filter(Boolean);
-      const got = (inventory || []).filter(x => x.fromCharId === char.id).map(x => x.name).filter(Boolean);
+      const got = (inventory || []).filter(x => x.fromCharId === char.id && !paidOnly(x)).map(x => x.name).filter(Boolean);
       const parts = [];
       // ⚠️这两行原来是反的：given 取自 carryGifts（＝【TA收到的】，见 state 那行注释），
       //   却写着「你送给用户过」——TA会以为那件东西是自己送出去的，当着她的面谢错人。
@@ -8364,6 +8375,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         //   解梦馆一次全有（施工规则/four-surfaces-same-context.md）。
         const body = m.kind === "transfer"
           ? transferLineForModel(m, m.dir === "toMe" ? (m.senderName || char.name) : uName, m.dir === "toMe" ? uName : (m.senderName || char.name), char.id)
+          : m.kind === "gift" ? m.content + giftStateForModel(m, uName)
           : (isOff && offNeedsDigest && m.role !== "user" && offSeen > OFF_VERBATIM) ? offlineBeatDigest(m.content) : m.content;
         // 通话（她 2026-09-06：「语音视频聊天好像不挂进上下文」）：这条回执的 content
         // 只有「视频通话 已结束 · 时长 02:01」，通话里说了什么全在 sum 那一栏，
@@ -15511,7 +15523,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             : m.kind === "takeout" ? "[你给 " + uName + " 点了外卖：" + ((m.takeout && m.takeout.shop) ? "「" + m.takeout.shop + "」的" : "") + ((m.takeout && m.takeout.items) || []).join("、")
               + ((m.takeout && m.takeout.note) ? "（你在单子上写给 Ta 的那句：「" + m.takeout.note + "」）" : "")
               + (m.arriveTs && m.arriveTs > Date.now() ? "（骑手还在路上，大约还有 " + gapPhrase(m.arriveTs - Date.now()) + "到）" : "（已经送到了）") + "]"
-            : m.kind === "gift" ? "[你给对方寄了一份礼物：" + (m.name || (m.item && m.item.name) || "礼物") + "]"
+            : m.kind === "gift" ? "[你给对方寄了一份礼物：" + (m.name || (m.item && m.item.name) || "礼物") + giftStateForModel(m, uName) + "]"
             // 自己做过的事也点名：这一条原来是「沈清和 向你转了 ¥200」，他自述里叫自己名字，像在转述别人
             : m.kind === "transfer" ? transferLineForModel(m, "你（" + char.name + "）", uName, charId)
             : m.kind === "mykinbill" ? (m.ok ? "【你刷了 " + uName + " 给你的亲属卡：「" + (m.item || "") + "」" + moneyText(m.amount || 0, charId) + "，钱从她那儿扣了" + (m.remain != null ? "，还剩 " + moneyText(m.remain, charId) : "") + "】"
@@ -38113,6 +38125,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     saveJSON("x_shopOrders", n);
     return n;
   });
+  // 她自己挑的、TA 只出钱（代付／替你付的）：不是 TA 送的
+  const paidOnly = o => /代付|替你付/.test(String((o && o.payLabel) || ""));
+  // 聊天里那个礼物盒跟着这一单走：签收、退货、转送都记回盒子上。旧盒子没记单号，拿同一刻同一件去认
+  const markGiftCard = (o, fate) => { if (!o || !o.fromCharId || o.kind === "takeout") return;
+    const oid = o.orderId || o.id, hit = m => m && m.kind === "gift" && m.dir === "toMe" && (m.orderId ? m.orderId === oid : !!(m.item && m.item.name === o.name) && Math.abs((Number(m.ts) || 0) - (Number(o.orderTs || o.ts) || 0)) < 5000);
+    pChat(o.fromCharId, p => p.some(hit) ? p.map(m => hit(m) ? { ...m, opened: true, fate: fate, fateTs: Date.now() } : m) : p); };
   const addOrder = o => {
     // 东西真到手了，想要清单里那一条就该消掉——不管是自己买的还是TA送的
     if (o && o.name) dropWish(o.name);
@@ -38133,24 +38151,18 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   const promoteOrders = () => {
     const now = Date.now();
-    let changed = false;
-    const n = ordersRef.current.map(o => {
-      if (o.status === "shipping" && o.arriveTs <= now) {
-        changed = true;
-        return { ...o, status: "receiving" };
-      }
-      return o;
-    });
-    if (changed) saveOrders(n);
+    const due = o => o.status === "shipping" && o.arriveTs <= now;
+    // 照最新那份改：拿旧的一份整个盖回去，会把刚下的那单盖没
+    if (ordersRef.current.some(due)) saveOrders(p => p.map(o => due(o) ? { ...o, status: "receiving" } : o));
   };
   // 我送给角色的礼物到点：入 TA 的随身物品(永久) + TA 才 cue 到收到、做出反应
   const promoteGifts = () => {
     const now = Date.now();
     const due = giftOutRef.current.filter(g => g.arriveTs <= now);
     if (!due.length) return;
-    const rest = giftOutRef.current.filter(g => g.arriveTs > now);
-    giftOutRef.current = rest;
-    setGiftOut(rest); saveJSON("x_giftOut", rest);
+    const gone = new Set(due.map(g => g.id));
+    giftOutRef.current = giftOutRef.current.filter(g => !gone.has(g.id));
+    setGiftOut(p => { const n = p.filter(g => !gone.has(g.id)); giftOutRef.current = n; saveJSON("x_giftOut", n); return n; });
     due.forEach(g => {
       // 标记聊天里的礼物卡已送达
       pChat(g.charId, p => p.map(m => m.kind === "gift" && m.giftId === g.id ? { ...m, delivered: true } : m));
@@ -38409,7 +38421,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const giftSame = (a, b) => { a = giftKey(a); b = giftKey(b); if (!a || !b) return false; if (a === b || a.includes(b) || b.includes(a)) return true;
       const short = a.length <= b.length ? a : b, long = short === a ? b : a, need = Math.max(6, Math.ceil(short.length * 0.7));
       for (let i = 0; i + need <= short.length; i++) if (long.includes(short.slice(i, i + need))) return true; return false; };
-    const _gDup = (ordersRef.current || []).find(o => o && o.fromCharId === charId && !(o.kind === "takeout" || o.takeout) && Date.now() - (Number(o.ts) || 0) < 3 * 86400000 && giftSame(o.name, name));
+    //   签收以后单子就不在订单里了，所以我的物品、聊天里那几个盒子也一起查；她拿 TA 手机自己买的不拦
+    const _gDup = extra && extra.byUser ? null : (ordersRef.current || []).concat((inventoryRef.current || []).map(x => ({ ...x, ts: x.orderTs || x.addedTs })),
+      (chatsRef.current[charId] || []).filter(m => m && m.kind === "gift" && m.dir === "toMe" && !m.recalled).map(m => ({ name: (m.item && m.item.name) || m.name, fromCharId: charId, ts: m.ts })))
+      .find(o => o && o.fromCharId === charId && !(o.kind === "takeout" || o.takeout) && Date.now() - (Number(o.ts) || 0) < 3 * 86400000 && giftSame(o.name, name));
     if (_gDup) return;
     { const _w = wishRef.current || []; const _left = _w.filter(x => !(x && giftSame(x.name, name))); if (_left.length !== _w.length) { wishRef.current = _left; saveJSON("x_shopWish", _left); setWish(_left); } }
     const price = giftPrice(charId, name, rawPrice);
@@ -38418,9 +38433,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     walletSpend(charId, price, "给 " + meName + " 买的 " + name, "gift");
     // opened:false＝盒子还封着（她 2026-09-19）。⚠️名字【也】进不了吊牌，拆开才露——
     //   原来盒子是合着的、名字却印在吊牌上，等于既没拆的动作也没藏住东西，两头不靠。
-    pChat(charId, p => [...p, { role: "assistant", kind: "gift", dir: "toMe", item: { name, price, note }, opened: false,
-      content: "[礼物] " + char.name + " 给你寄了：" + name, ts: Date.now(), read: false, turnId: "gf_" + Date.now(), ...(extra || {}) }]);
-    addOrder({ name, price, fromCharId: charId, cat: null, payLabel: (char.remark || char.name) + " 送的" });
+    // 盒子和「我的」里那一单是同一单：单号、几点到两边一致
+    const _gid = Date.now() + "_" + Math.floor(Math.random() * 1e6), orderId = "od_" + _gid, arriveTs = Date.now() + deliverMsForCat(null, name);
+    pChat(charId, p => [...p, { role: "assistant", kind: "gift", dir: "toMe", item: { name, price, note }, opened: false, orderId, arriveTs,
+      content: "[礼物] " + char.name + " 给你寄了：" + name, ts: Date.now(), read: false, turnId: "gf_" + _gid, ...(extra || {}) }]);
+    addOrder({ id: orderId, arriveTs, name, price, fromCharId: charId, cat: null, payLabel: (char.remark || char.name) + " 送的" });
   };
   // 角色给她点外卖（她 2026-09-27：「角色给我点外卖怎么区分是出购物的礼物卡还是外卖卡」）。
   // 原来只有一个 gift 字段，外卖和礼物全从那儿走，再拿名字去猜品类——那不叫区分，叫猜。
@@ -38579,12 +38596,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (!o) return;
     saveOrders(p => p.filter(x => x.id !== orderId));
     setInventory(inv => {
-      const n = [{ id: "iv_" + Date.now() + "_" + Math.floor(Math.random() * 10000), name: o.name, fromCharId: o.fromCharId || null, addedTs: Date.now(),
+      const n = [{ id: "iv_" + Date.now() + "_" + Math.floor(Math.random() * 10000), name: o.name, fromCharId: o.fromCharId || null, addedTs: Date.now(), orderId: o.id, orderTs: o.ts || 0,
         // 退货要知道这件是谁付的、付了多少（她 2026-10-31 群友许愿「买重的东西可以退货」）：订单那几样原样带进来
         ...(o.price != null ? { price: o.price, payLabel: o.payLabel || "", mask: orderMaskOf(o), ...(o.kinCharId ? { kinCharId: o.kinCharId } : {}) } : {}), ...(o.cat ? { cat: o.cat } : {}) }, ...inv];
       saveJSON("x_inventory", n);
       return n;
     });
+    markGiftCard(o, "signed");
     toast("已入库「" + o.name + "」");
   };
   // ============================================================
@@ -38707,6 +38725,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const o = ordersRef.current.find(x => x.id === orderId);
     if (!o) return;
     saveOrders(p => p.filter(x => x.id !== orderId));
+    markGiftCard(o, "regift");
     sendGiftToChar(charId, o.name, o.cat, true);
   };
   // 退货 / 取消订单（群友许愿 2026-10-31「买重的东西可以退货」）：钱原路退回【真正付钱的那个人】。
@@ -38717,7 +38736,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const kinM = /^刷了 (.+) 的亲属卡$/.exec(String(o.payLabel || ""));
     const kinId = o.kinCharId || (kinM ? ((kinshipCardsRef.current || []).find(cd => { const c = characters.find(x => x.id === cd.charId); return c && c.name === kinM[1]; }) || {}).charId : null);
     if (kinId) return { type: "kin", charId: kinId };
-    if (o.fromCharId) return { type: "char", charId: o.fromCharId, how: /代付/.test(String(o.payLabel || "")) ? "代付" : "送的" };
+    if (o.fromCharId) return { type: "char", charId: o.fromCharId, how: /代付|替你付/.test(String(o.payLabel || "")) ? "代付" : "送的" };
     return { type: "me", mask: orderMaskOf(o) };
   };
   // what: "order"（待发货/待收货）| "item"（我的物品）
@@ -38740,6 +38759,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       : payer.type === "kin" ? money + " 退回 " + cName + " 的账上，亲属卡的额度也还回去。"
       : money + " 退回 " + cName + " 的钱包——是TA" + (payer.how === "代付" ? "付" : "买") + "的。";
     requestAppConfirm(verb + "「" + x.name + "」？", toWho + (payer.charId ? "TA的私聊里会留一条，TA下次说话就知道了。" : "") + "东西会从这儿拿走，不能撤回。", () => {
+      markGiftCard(x, cancel ? "canceled" : "returned");
       if (isItem) dropInv(id); else saveOrders(p => p.filter(v => v.id !== id));
       const why = (cancel ? "取消订单退款：" : "退货退款：") + x.name;
       if (amt && payer.type === "me") changeWallet(amt, why, "shop", { where: "购物", mask: payer.mask });
@@ -41040,6 +41060,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (!key) return;
       pChat(activeChar.id, p => p.map(x => (x.kind === "gift" && x.turnId === key) ? { ...x, opened: true } : x));
     },
+    // 送到了，直接在盒子上签收：跟购物「我的」点收下是同一件事
+    onSignGift: msg => { const o = msg && (ordersRef.current || []).find(x => x.id === msg.orderId);
+      if (o) receiveUse(o.id); else { markGiftCard({ id: msg.orderId, fromCharId: activeChar.id, name: "" }, "signed"); toast("这一单已经处理过了"); } },
     onOpenMoments: () => openMomProfile(activeChar.id, false),
     // ＋ 面板里的造物集（她 2026-12-23）：进去以后选人先替她选好这个TA，返回回到这个聊天
     onOpenMaker: () => { window.__makerFrom = activeChar.id; setScreen("maker"); },

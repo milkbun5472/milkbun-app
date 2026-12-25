@@ -26,6 +26,7 @@ function rig(state) {
     changeWallet: (d, label, kind, ref) => calls.wallet.push({ d, label, kind, ref }),
     adjustCharBalance: (id, d, label, kind) => calls.char.push({ id, d, label, kind }),
     updateKinshipCard: (id, fn) => calls.kin.push(fn({ used: 100 })),
+    markGiftCard: (o, fate) => (calls.gift = calls.gift || []).push(fate),
     pChat: (id, fn) => calls.chat.push({ id, msgs: fn([]) })
   };
   const names = Object.keys(env);

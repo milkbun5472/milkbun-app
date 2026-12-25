@@ -12585,6 +12585,7 @@ function ChatThread({
   ficWriting,
   onSendTransfer,
   onRespondTransfer,
+  onSignGift,          // 送到了，在盒子上签收
   onOpenGift,          // 拆开TA寄来的那个盒子（她 2026-09-19）
   onOpenMoments,
   onOpenMaker,
@@ -13522,7 +13523,7 @@ function ChatThread({
       avatar: charAvEl(),
       myAvatar: meAvEl()
     });
-    if (m.kind === "gift") return h(GiftCard, { key: i, m: m, isU: m.role === "user", now: now, onOpenGift: onOpenGift,
+    if (m.kind === "gift") return h(GiftCard, { key: i, m: m, isU: m.role === "user", now: now, onOpenGift: onOpenGift, onSignGift: onSignGift,
       avatar: charAvEl(),
       myAvatar: meAvEl() });
     if (m.kind === "takeout") return h(TakeoutCard, { key: i, m: m, isU: m.role === "user", now: now, character: character,
@@ -17598,7 +17599,7 @@ function FicShareCard({ m, isU }) {
 //   他送她的那一路是【盖子一直合着，可名字已经印在吊牌上】——既没有拆的动作，
 //   也没藏住东西，两头不靠。这次就是把那一路接上已有的掀盖，不是新做一个动画。
 // ⚠️拆过就一直是开的（opened 存在消息上）。每次进来重新合上，它就从惊喜变成烦。
-function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
+function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift, onSignGift }) {
   const t = useTheme();
   const name = (m.item && m.item.name) || m.name || "礼物";
   const note = (m.item && m.item.note) || "";
@@ -17611,7 +17612,14 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
   const open = toChar ? !!m.delivered : (!sealed || !!m.opened);
   let footer;
   if (toChar) footer = m.hand ? "当面交到 TA 手上" : (m.delivered ? "已送达 · TA 收到了" : (m.arriveTs ? "在路上 · 还有 " + giftFmtLeft(m.arriveTs - (now || Date.now())) : "已送出"));
-  else footer = canOpen ? "TA 给你寄的 · 点一下拆开" : "TA 给你寄的 · 在「我的」查看物流";
+  else {
+    // 跟着购物「我的」里那一单走：随时能拆，送到了就在盒子上签收
+    const left = Number(m.arriveTs || 0) - (now || Date.now());
+    const FATE = { signed: "已签收 · 在「我的物品」里", canceled: "这一单你取消了", returned: "你退货了", regift: "你转送给别人了" };
+    footer = FATE[m.fate] || (canOpen ? (m.arriveTs ? (left > 0 ? "在路上 · 还有 " + giftFmtLeft(left) + " · " : "送到了 · ") : "TA 给你寄的 · ") + "点一下拆开"
+      : m.arriveTs ? (left > 0 ? "在路上 · 还有 " + giftFmtLeft(left) : "送到了 · 点一下签收") : "TA 给你寄的");
+  }
+  const canSign = !toChar && !canOpen && !m.fate && !!m.orderId && !!m.arriveTs && m.arriveTs <= (now || Date.now()) && typeof onSignGift === "function";
   // ⚠️礼物这一张【故意不挂 data-wk="card"】：它不是一块圆角卡面，是盒身／丝带／盖子
   //   分层画出来的一个包裹。套上统一圆角只会把这张画切坏。
   const KRAFT = "#e6d8bd", KRAFT_D = "#d8c6a3", RIBBON = "#b8443c", RIBBON_D = "#93332d";
@@ -17620,11 +17628,13 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
     background: "linear-gradient(90deg," + RIBBON_D + "," + RIBBON + " 42%," + RIBBON_D + ")" }, extra) });
   return h("div", { className: "py-1 flex items-start gap-2 " + (isU ? "justify-end" : "justify-start") },
     !isU && avatar ? avatar : null,
-    h(canOpen ? "button" : "div", Object.assign({ style: { width: 224, textAlign: "left" } },
+    h(canOpen || canSign ? "button" : "div", Object.assign({ style: { width: 224, textAlign: "left" } },
+      canSign ? { onClick: () => onSignGift(m), className: "active:opacity-80", "aria-label": "签收这份礼物" } : {},
       canOpen ? { onClick: () => onOpenGift(m), className: "active:opacity-80", "aria-label": "拆开这份礼物" } : {}),
       // 她给这件东西画过图：封着的盒子不露，送出去的（她送TA的）和拆开了的挂在盒子上面
       m.imageRef && open ? h(GoodsPic, { imgKey: m.imageRef, style: { width: "100%", height: 132, borderRadius: 9, marginBottom: 6 } }) : null,
-      h("div", { style: { position: "relative", height: 118, filter: "drop-shadow(0 2px 4px rgba(46,38,29,.16))" } },
+      // 寄语长了盒子跟着长高：原来吊牌是浮着的，会撑出盒子、盖住底下那行「点一下签收」（2026-12-25）
+      h("div", { style: { position: "relative", minHeight: 118, boxSizing: "border-box", padding: "50px 12px 12px " + (RIB_X + 20) + "px", filter: "drop-shadow(0 2px 4px rgba(46,38,29,.16))" } },
         // 盒身
         h("div", { style: { position: "absolute", left: 0, right: 0, top: 28, bottom: 0, borderRadius: "3px 3px 9px 9px",
           background: "linear-gradient(180deg," + KRAFT + "," + KRAFT_D + ")" } }),
@@ -17641,7 +17651,7 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
           h("div", { style: { position: "absolute", left: 6, top: -3, width: 17, height: 12, borderRadius: "3px 9px 9px 9px", background: RIBBON, transform: "rotate(12deg)" } }),
           h("div", { style: { position: "absolute", left: -3, top: 0, width: 12, height: 8, borderRadius: 4, background: RIBBON_D } })),
         // 吊牌：一张挂在丝带上的小纸片，名字写在上面
-        h("div", { style: { position: "absolute", left: RIB_X + 20, right: 12, top: 50, padding: "11px 11px 12px 16px",
+        h("div", { style: { position: "relative", padding: "11px 11px 12px 16px",
           background: "#fbf7ee", borderRadius: "2px 8px 8px 2px", border: "1px solid rgba(70,52,28,.16)",
           boxShadow: "0 1px 2px rgba(46,38,29,.10)", transform: "rotate(-1.2deg)" } },
           // 吊牌上只写名字（她 2026-09-03：「礼物盒上这个英文 for u 不要了」）。
@@ -17653,7 +17663,7 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
             paddingTop: 6, borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, transShow(note)) : null,
           // 吊牌上打的那个孔
           h("div", { style: { position: "absolute", left: 6, top: "50%", marginTop: -2.5, width: 5, height: 5, borderRadius: 999, background: "rgba(70,52,28,.22)" } }))),
-      h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.04em", color: t.fog, textAlign: isU ? "right" : "left" } }, footer)),
+      h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.04em", color: canSign ? t.accent : t.fog, textAlign: isU ? "right" : "left" } }, footer)),
     isU && myAvatar ? myAvatar : null);
 }
 // 外卖小票（她 2026-09-27：角色给她点外卖，要跟购物的礼物盒分开）。

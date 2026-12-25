@@ -4467,7 +4467,7 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
             h("div", { className: "flex items-center justify-between mb-2.5" },
               h("div", { className: "min-w-0 flex-1" },
                 h("div", { "data-wk": "shopordername", className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: MSHOP.ink, lineHeight: 1.4 } }, o.name),
-                h("div", { "data-wk": "shopordermeta", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#3f8a54", marginTop: 2 } }, "已送达" + (o.fromCharId ? " · " + (charById(o.fromCharId) ? charById(o.fromCharId).name : "") + " 送的" : ""))),
+                h("div", { "data-wk": "shopordermeta", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#3f8a54", marginTop: 2 } }, "已送达" + (o.fromCharId ? " · " + (/代付|替你付/.test(String(o.payLabel || "")) ? o.payLabel : (charById(o.fromCharId) ? charById(o.fromCharId).name : "") + " 送的") : ""))),
               o.price ? h("div", { "data-wk": "shoporderprice", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", fontWeight: 700, color: MSHOP.price } }, "¥" + o.price) : null),
             h("div", { className: "flex gap-2" },
               h("button", { "data-wk": "shoporderbtn", "data-part": "use", onClick: () => onReceiveUse(o.id), className: "flex-1 py-2 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: 600, background: MSHOP.orange, color: "#fff", borderRadius: 999, boxShadow: "0 2px 7px rgba(255,80,0,.3)" } }, "收下"),
@@ -4501,8 +4501,9 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
             (inventory || []).forEach(it => {
               // 梦里带出来的（v63.05）自成一组，按从谁的梦里来分
               const dreamy = it.source === "dream";
-              const k = dreamy ? "__dream:" + (it.dreamCharId || "") : (it.fromCharId || "__me");
-              if (!byKey[k]) { byKey[k] = { key: k, dreamy, giver: dreamy ? charById(it.dreamCharId) : (it.fromCharId ? charById(it.fromCharId) : null), items: [] }; groups.push(byKey[k]); }
+              const paid = !!it.fromCharId && /代付|替你付/.test(String(it.payLabel || ""));   // 她自己挑的、别人付的钱，另成一组
+              const k = dreamy ? "__dream:" + (it.dreamCharId || "") : (paid ? "__paid:" : "") + (it.fromCharId || "__me");
+              if (!byKey[k]) { byKey[k] = { key: k, dreamy, paid, giver: dreamy ? charById(it.dreamCharId) : (it.fromCharId ? charById(it.fromCharId) : null), items: [] }; groups.push(byKey[k]); }
               byKey[k].items.push(it);
             });
             // 自己买的排最后：别人送的才是要一眼看见的
@@ -4511,7 +4512,7 @@ function Shop({ goodsImgOf, onDrawGoods, onUploadGoods, drawingGoods, onSetCartQ
               h("div", { "data-wk": "shopinvgrouphead", className: "flex items-center", style: { gap: 6, marginBottom: 7, paddingLeft: 2 } },
                 g.giver ? h(Avatar, { character: g.giver, size: 20, radius: 999 }) : null,
                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: g.giver ? MSHOP.ink : MSHOP.sub } },
-                  g.dreamy ? ((g.giver ? (g.giver.remark || g.giver.name) : "谁") + " 的梦里带出来的") : g.giver ? (g.giver.remark || g.giver.name) + " 送的" : "自己买的"),
+                  g.dreamy ? ((g.giver ? (g.giver.remark || g.giver.name) : "谁") + " 的梦里带出来的") : g.giver ? (g.giver.remark || g.giver.name) + (g.paid ? " 付的钱" : " 送的") : "自己买的"),
                 h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: MSHOP.dim } }, "· " + g.items.length)),
               // 这一组一直在起作用，只是她看不见（v63.98）：它每轮都进TA的上下文。
               // ⚠️只说到「眼熟」为止——说破它从哪儿来，这个设定就没了。
