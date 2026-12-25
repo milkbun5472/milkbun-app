@@ -7585,11 +7585,23 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const hex = String((d.data && d.data.audio) || "").replace(/[^0-9a-f]/gi, "");
       if (!hex) throw new Error("这首没唱出来，再试一次");
       const arr = new Uint8Array(hex.length >> 1); for (let i = 0; i < arr.length; i++) arr[i] = parseInt(hex.substr(i * 2, 2), 16);
-      const key = "sing:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      await idbAudPut(key, new Blob([arr], { type: "audio/mpeg" }));
+      // 存进「一起听」本地歌那一格（同一个库、同一套播放），再跟照片一样排队上云；自动收进「TA 写的歌」歌单
+      const key = "sg_sing" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const blob = new Blob([arr], { type: "audio/mpeg" });
+      await idbAudioPut(key, blob);
+      try { mediaQueueAdd("songs", key); mediaDrain(1); } catch (e) {}
+      try { addSungSong(key, o); } catch (e) {}
       return key;
     }
     throw lastErr || new Error("这首没唱出来");
+  };
+  // 「TA 写的歌」：一起听里固定一张歌单（id 固定，不跟着改名换），唱出来的每首自动收进来，删试听那块也不受影响
+  const addSungSong = (key, o) => {
+    const who = (o && o.who) || "";
+    const song = { id: key, source: "local", title: String((o && o.title) || "").trim() || "无题", artist: who, sung: true, ts: Date.now() };
+    saveListen(p => { const pls = p.playlists || []; const has = pls.some(x => x.id === "pl_tasongs");
+      const next = has ? pls.map(x => x.id === "pl_tasongs" ? { ...x, songs: [song, ...(x.songs || [])] } : x) : [{ id: "pl_tasongs", name: "TA 写的歌", songs: [song], ts: Date.now() }, ...pls];
+      return { ...p, playlists: next }; });
   };
   try { window.__singSong = singSong; window.__singReady = () => !!mmMusicCred(); } catch (e) {}
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
@@ -7618,7 +7630,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     }
     if (kind === "sing") {
       if (!it.song) throw new Error("先让他写一首歌");
-      ylPut(year, cid, { sung: await singSong(Object.assign({}, it.song, { gender: c.gender })) }); return true;
+      ylPut(year, cid, { sung: await singSong(Object.assign({}, it.song, { gender: c.gender, who: c.remark || c.name })) }); return true;
     }
     if (kind === "song") {
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·一首歌",
@@ -37270,7 +37282,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const resolvePlayUrl = async song => {
     if (!song) return null;
     if (song.source === "keepalive") return KEEPALIVE_WAV;
-    if (song.source === "local") { const blob = await idbAudioGet(song.id); return blob ? URL.createObjectURL(blob) : null; }
+    if (song.source === "local") {
+      // 歌单里的是复制出来的一份，id 后面多一截 _plxxxx；本机没有就去云上拉（唱出来的歌跟照片一样上云），拉回来留一份
+      const k0 = String(song.id), k1 = k0.replace(/_pl[a-z0-9]{1,4}$/, "");
+      let blob = await idbAudioGet(k0).catch(() => null) || (k1 !== k0 ? await idbAudioGet(k1).catch(() => null) : null);
+      if (!blob && /^sg_sing/.test(k1) && typeof remoteMediaGet === "function") { blob = await remoteMediaGet("songs", k1); if (blob) idbAudioPut(k1, blob).catch(() => {}); }
+      return blob ? URL.createObjectURL(blob) : null;
+    }
     if (song.source === "netease") {
       if (!musicReady) return null;
       if (musicProvider === "gd") {

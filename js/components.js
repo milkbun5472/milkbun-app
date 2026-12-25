@@ -18177,12 +18177,30 @@ function YearLetterExtras({ yid, pp, fc, who }) {
 //   合成全在手机里（Web Audio），不接外部接口、不花钱；听起来像八音盒或电子琴，不是真乐队
 // 唱出来的那一首：音频在 aud 库里，按钥匙取出来放；能存到手机
 function SungAudio({ k, title }) {
-  const [url, setUrl] = useState("");
-  useEffect(() => { let u = "", live = true; idbAudGet(k).then(b => { if (live && b) { u = URL.createObjectURL(b); setUrl(u); } }).catch(() => {}); return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [k]);
-  if (!url) return h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", opacity: .6 } }, "这首的音频不在这台手机上了");
+  const [url, setUrl] = useState(""), [blob, setBlob] = useState(null), [gone, setGone] = useState(false);
+  useEffect(() => { let u = "", live = true;
+    (async () => {
+      let b = null;
+      try { b = await idbAudioGet(k); } catch (e) {}
+      if (!b) { try { b = await idbAudGet(k); } catch (e) {} }   // 最早几天试的那几首存在语音库里
+      if (!b && typeof remoteMediaGet === "function") { b = await remoteMediaGet("songs", k); if (b) idbAudioPut(k, b).catch(() => {}); }
+      if (!live) return; if (!b) { setGone(true); return; }
+      u = URL.createObjectURL(b); setUrl(u); setBlob(b);
+    })();
+    return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [k]);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  if (!url) return h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .6 } }, gone ? "这首的音频没找到：本机没有，云上也没有" : "在取这首…");
+  // 存到手机：手机上弹分享面板（iPhone 选「存储到文件」），不支持的再走下载
+  const save = async () => {
+    const name = (title || "这首歌").replace(/[\\/:*?"<>|]/g, "") + ".mp3";
+    try { const f = new File([blob], name, { type: "audio/mpeg" }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: title || "" }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  };
   return h("div", { "data-wk": "sungaudio" },
     h("audio", { controls: true, src: url, style: { width: "100%" } }),
-    h("a", { href: url, download: (title || "这首歌") + ".mp3", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", opacity: .7, color: "inherit" } }, "存到手机"));
+    h("div", { className: "flex items-center", style: { gap: 12, marginTop: 4 } },
+      h("button", { type: "button", "data-wk": "sungsave", onClick: save, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fz(11.5), opacity: .75, color: "inherit", background: "none", border: "none", padding: 0, textDecoration: "underline" } }, "存到手机"),
+      h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .55 } }, "一起听「TA 写的歌」里也有这首")));
 }
 const SCORE_INST = ["piano", "guitar", "strings", "pad", "musicbox", "flute", "bell"];
 const SCORE_INST_ZH = { piano: "钢琴", guitar: "吉他", strings: "弦乐", pad: "铺底", musicbox: "八音盒", flute: "长笛", bell: "钟琴" };
@@ -18348,9 +18366,9 @@ function ComposeTrySetting() {
     err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, err) : null,
     sc ? h("div", { style: { marginTop: 12, color: t.ink } }, h(MusicScorePlayer, { score: sc, title: title || "无题" })) : null,
     h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
-      h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, lineHeight: 1.5 } }, "唱出来：把上面的歌词和曲风交给 MiniMax，出一首有人唱的。要先在设置里填过 MiniMax 密钥（语音、视频、图像任一处），按 MiniMax 那边计费，一首要等一两分钟。"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, lineHeight: 1.5 } }, "唱出来：把上面的歌词和曲风交给 MiniMax，出一首有人唱的，自动收进一起听的「TA 写的歌」。要先在设置里填过 MiniMax 密钥（语音、视频、图像任一处），按 MiniMax 那边计费，一首要等一两分钟。"),
       h("button", { type: "button", "data-wk": "singgo", disabled: singBusy || !lyrics.trim(), onClick: async () => { setSingBusy(true); setErr(""); setSung("");
-          try { setSung(await window.__singSong({ style, lyrics, gender: c ? c.gender : "" })); } catch (e) { setErr(String((e && e.message) || e).slice(0, 100)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
+          try { setSung(await window.__singSong({ title, style, lyrics, gender: c ? c.gender : "", who: c ? (c.remark || c.name) : "" })); } catch (e) { setErr(String((e && e.message) || e).slice(0, 100)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
         style: { marginTop: 8, padding: "8px 16px", borderRadius: 10, border: "1px solid " + t.ink, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }, singBusy ? "在唱，要等一两分钟…" : "唱出来"),
       sung ? h("div", { style: { marginTop: 10, color: t.ink } }, h(SungAudio, { k: sung, title: title || "试听" })) : null));
 }

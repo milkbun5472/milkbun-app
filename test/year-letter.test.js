@@ -150,3 +150,12 @@ test("唱出来按写歌那个人的性别选男女声，曲风写明了就听�
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes('"女声" : /男|male|man|boy/i.test(gd) ? "男声"') && app.includes("gender: c.gender"));
 });
+
+test("唱出来的歌进一起听「TA 写的歌」、跟照片同一条上云、存到手机走分享", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('"pl_tasongs"') && app.includes('mediaQueueAdd("songs", key)') && app.includes('remoteMediaGet("songs", k1)'));
+  const en = fs.readFileSync(path.join(__dirname, "..", "js", "engine.js"), "utf8");
+  assert.ok(en.includes('bucket === "songs"'));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("navigator.share({ files: [f]") && cp.includes('"data-wk": "sungsave"'));
+});
