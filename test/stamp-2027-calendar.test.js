@@ -137,3 +137,9 @@ test("万圣夜 2027：他本来就是怪物，这一晚不用藏（不是扮装
   const x = L.find(e => e.id === "halloween27");
   assert.ok(x.line.includes("你本来就是一个怪物") && x.fit.includes("不是变装服") && x.hook.includes("光明正大"));
 });
+test("初雪海报：大的六角雪花、底边薄雪、雾玻璃上画的小心；补了衣服", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "firstsnow" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('flake("f1"') && seg.includes('key: "drift"') && seg.includes('key: "fog"'));
+  assert.ok(L.find(e => e.id === "firstsnow27").fit);
+});

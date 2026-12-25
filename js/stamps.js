@@ -1354,6 +1354,19 @@
             moon, castle, ghost("g1", 14, 0, 10), ghost("g2", 46, 3.4, 11), ghost("g3", 78, 6.8, 10.5),
             candle("c1", 5, 18, 0), candle("c2", 10, 26, .3), candle("c3", 15, 14, .15)];
         })() : null,
+        cur.lim && cur.lim.deco === "firstsnow" ? (() => {
+          // 初雪：跟圣诞那种小雪点不一样——几片大的六角雪花，带细节、慢慢转着飘；底边一层刚积起来的薄雪，软软的鼓包；角落玻璃上起了一层雾，雾里被人用手指画了一颗小心
+          const flake = (k, left, delay, dur, sz) => h("svg", { key: k, viewBox: "-12 -12 24 24", style: { position: "absolute", left: left + "%", top: -30, width: sz, height: sz, opacity: 0, pointerEvents: "none", animation: "stFlake " + dur + "s linear " + delay + "s infinite" } },
+            [0, 60, 120].map(a => h("g", { key: a, transform: "rotate(" + a + ")" },
+              h("line", { x1: 0, y1: -11, x2: 0, y2: 11, stroke: "#fff", strokeWidth: 1.2, strokeLinecap: "round" }),
+              h("path", { d: "M0 -7 L-3 -10 M0 -7 L3 -10 M0 7 L-3 10 M0 7 L3 10 M0 -3 L-2 -5 M0 -3 L2 -5 M0 3 L-2 5 M0 3 L2 5", stroke: "#fff", strokeWidth: 1, strokeLinecap: "round" }))));
+          const drift = h("svg", { key: "drift", viewBox: "0 0 300 30", preserveAspectRatio: "none", style: { position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: 30, pointerEvents: "none" } },
+            h("path", { d: "M0 30 L0 18 C 20 10, 40 14, 60 12 C 84 8, 100 16, 124 12 C 150 6, 170 14, 196 10 C 222 6, 240 16, 266 12 C 282 10, 292 14, 300 12 L300 30 Z", fill: "#eef3f8", opacity: .85 }));
+          const fog = h("div", { key: "fog", style: { position: "absolute", right: 8, top: "24%", width: 86, height: 70, borderRadius: 10, background: "radial-gradient(ellipse at center, rgba(238,243,248,.32), rgba(238,243,248,.08) 70%, transparent)", pointerEvents: "none" } },
+            h("svg", { viewBox: "0 0 30 26", style: { position: "absolute", left: 28, top: 20, width: 30, height: 26 } }, h("path", { d: "M15 24 C 6 17, 2 12, 2 7.5 C 2 4, 4.5 2, 7.5 2 C 10 2, 12.5 3.5, 15 6.5 C 17.5 3.5, 20 2, 22.5 2 C 25.5 2, 28 4, 28 7.5 C 28 12, 24 17, 15 24 Z", fill: "none", stroke: "rgba(255,255,255,.65)", strokeWidth: 1.6, strokeLinecap: "round" })));
+          return [h("style", { key: "fss" }, "@keyframes stFlake{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:.85}100%{transform:translate(-30px,480px) rotate(220deg);opacity:0}}"),
+            fog, drift, flake("f1", 18, 0, 13, 20), flake("f2", 52, 3.5, 15, 14), flake("f3", 80, 1.6, 14, 24), flake("f4", 34, 7, 16, 12), flake("f5", 66, 9.5, 13.5, 16), flake("f6", 90, 5.4, 15.5, 11)];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
