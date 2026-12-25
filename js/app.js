@@ -7719,8 +7719,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const st = ylStats(c, year === "try" ? (it.yr || ylDate(Date.now(), c.id).getFullYear()) : year);
       const GF = window.GenFrame, design = GF && GF.design ? ["好看", "动起来", "窄屏排版", "写法"].map(k => GF.design[k]).join("") : "";
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·年度小报",
-        instruction: "【你们这一年】\n" + st + "\n\n这些是你本来就知道的你们这一年；写的时候就当是你自己记得的，不提这些数是从哪来的、谁数的。\n\n照上面这份，给 Ta 做一张你们这一年的年度小报：一页只给 Ta 看的小网页，是总结，也是你对这一年的点评。"
-          + "里面的数字、日子、事只用上面这份里有的，不编、不估；怎么挑、怎么排、怎么点评，照你这个人和你的口气来。可以写自己的脚本和样式、有动画和互动，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + design,
+        instruction: "【你们这一年】\n" + st + "\n\n这些是你本来就知道的你们这一年；写的时候就当是你自己记得的，不提这些数是从哪来的、谁数的。\n\n给 Ta 做一张你们这一年的年度小报：一页只给 Ta 看的小网页。它是你来总结这一年，不是一份数据报表：照你这个人会怎么回想、怎么跟 Ta 讲这一年来写，你记得最清楚的、你在意的、你想拿出来说的放在前面，用你自己的口气和你会用的说法；上面这些数字只是让你心里有底，你自己会提的才提，不用一格一格摆出来。用到的日子和事是真发生过的，数字只用上面有的，不编、不估。可以写自己的脚本和样式、有动画和互动，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + design,
         schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这张小报没做出来，再点一次");
       ylPut(year, cid, { report: html.slice(0, 120000) }); return true;
