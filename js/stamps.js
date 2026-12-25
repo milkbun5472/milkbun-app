@@ -1126,6 +1126,22 @@
             h("path", { d: "M10 1 L12 8 L19 10 L12 12 L10 19 L8 12 L1 10 L8 8 Z", fill: G })));
           return [h("style", { key: "ccs" }, "@keyframes stFlag{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes stTwinkle{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:.8;transform:scale(1)}}"), flags, tent].concat(stars);
         })() : null,
+        cur.lim && cur.lim.deco === "whiteday" ? (() => {
+          // 白色情人节：雾蓝底上只用象牙白的细线——左下一只系着缎带的回礼盒，右上一小枝白花，几片花瓣慢慢飘下
+          const W = "#f4f1ea";
+          const box = h("svg", { key: "box", viewBox: "0 0 60 56", style: { position: "absolute", left: 12, top: "65%", width: 58, height: 54, opacity: .62, transform: "rotate(-8deg)", pointerEvents: "none" } },
+            h("rect", { x: 6, y: 22, width: 48, height: 32, rx: 1.5, fill: "none", stroke: W, strokeWidth: 1.1 }), h("rect", { x: 3, y: 15, width: 54, height: 8, rx: 1.5, fill: "none", stroke: W, strokeWidth: 1.1 }),
+            h("path", { d: "M30 15 L30 54", stroke: W, strokeWidth: 1.1 }),
+            h("path", { d: "M30 15 C 22 4, 12 6, 15 12 C 17 16, 25 16, 30 15 Z M30 15 C 38 4, 48 6, 45 12 C 43 16, 35 16, 30 15 Z", fill: "none", stroke: W, strokeWidth: 1.1 }));
+          const bloom = (cx, cy, r, k) => h("g", { key: k }, [0, 72, 144, 216, 288].map(a2 => h("ellipse", { key: a2, cx: cx, cy: cy - r, rx: r * .55, ry: r, fill: "none", stroke: W, strokeWidth: .9, transform: "rotate(" + a2 + " " + cx + " " + cy + ")" })), h("circle", { cx: cx, cy: cy, r: r * .3, fill: W }));
+          const sprig = h("svg", { key: "sprig", viewBox: "0 0 60 70", style: { position: "absolute", right: 10, top: 8, width: 58, height: 68, opacity: .7, pointerEvents: "none" } },
+            h("path", { d: "M44 68 C 40 50, 34 36, 22 22 M36 44 C 42 36, 46 30, 48 22 M30 34 C 22 34, 16 30, 12 26", fill: "none", stroke: W, strokeWidth: 1 }),
+            bloom(22, 18, 6, "b1"), bloom(48, 18, 5, "b2"), bloom(11, 23, 4, "b3"));
+          const petal = (k, left, delay, dur) => h("svg", { key: k, viewBox: "0 0 10 14", style: { position: "absolute", left: left + "%", top: -16, width: 8, height: 11, opacity: 0, pointerEvents: "none", animation: "stPetal " + dur + "s linear " + delay + "s infinite" } },
+            h("ellipse", { cx: 5, cy: 7, rx: 4, ry: 6, fill: W }));
+          return [h("style", { key: "wds" }, "@keyframes stPetal{0%{transform:translate(0,0) rotate(0);opacity:0}12%{opacity:.6}100%{transform:translate(-40px,460px) rotate(260deg);opacity:0}}"),
+            box, sprig, petal("p1", 30, 0, 12), petal("p2", 58, 4, 14), petal("p3", 80, 7.5, 13), petal("p4", 44, 10, 15)];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
