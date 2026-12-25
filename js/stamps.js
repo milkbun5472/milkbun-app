@@ -1065,9 +1065,22 @@
             h("path", { d: "M20 16 C 12 4, 4 8, 2 4 C 6 12, 4 16, 8 18 C 6 22, 12 24, 20 16 Z", fill: "#2f6a48" }),
             h("path", { d: "M20 16 C 28 4, 36 8, 38 4 C 34 12, 36 16, 32 18 C 34 22, 28 24, 20 16 Z", fill: "#3c7a56" }),
             h("circle", { cx: 17, cy: 19, r: 3, fill: "#b8323a" }), h("circle", { cx: 23, cy: 19.5, r: 3, fill: "#c9404a" }), h("circle", { cx: 20, cy: 23.5, r: 3, fill: "#a82a33" }))]) : null,
-        // 新年：几颗很淡的金色烟火点，一闪一闪
-        nyr ? [h("style", { key: "nys" }, "@keyframes stSpark{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:.75;transform:scale(1.1)}}")].concat([[70, 14, 0], [86, 30, 1.2], [62, 40, 2.1], [80, 62, .6], [12, 74, 1.7], [24, 86, .9]].map((q, i) => h("svg", { key: "fw" + i, viewBox: "0 0 20 20", style: { position: "absolute", left: q[0] + "%", top: q[1] + "%", width: i % 2 ? 14 : 20, height: i % 2 ? 14 : 20, animation: "stSpark 3.2s ease-in-out " + q[2] + "s infinite", pointerEvents: "none" } },
-          [0, 45, 90, 135].map(a => h("line", { key: a, x1: 10, y1: 2, x2: 10, y2: 18, stroke: "#e8d49a", strokeWidth: 1.2, strokeLinecap: "round", transform: "rotate(" + a + " 10 10)" }))))) : null,
+        // 新年（她 2026-12-26 一期期过到这里）：原来只有几颗淡金的小火花点；现在是零点那一刻——
+        //   右上一个翻页的日历，「31」翻过去变成「1」；画面上一串数字 2026 慢慢淡出、2027 亮起来；几朵细线的金色烟火在夜空里绽开（跟夏夜祭典那种实心彩色的分开）
+        nyr ? (() => {
+          const G = "#e8d49a";
+          const cal = h("div", { key: "cal", style: { position: "absolute", right: 16, top: 14, width: 50, height: 58, borderRadius: 5, background: "#f6f1e6", boxShadow: "0 4px 10px rgba(0,0,0,.4)", overflow: "hidden", pointerEvents: "none", perspective: 200 } },
+            h("div", { style: { height: 14, background: "#b8403a", color: "#fff", fontSize: 8, textAlign: "center", lineHeight: "14px", letterSpacing: ".1em" } }, "JAN"),
+            h("div", { style: { position: "absolute", left: 0, right: 0, top: 14, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 26, color: "#2a2a3a" } }, "1"),
+            h("div", { style: { position: "absolute", left: 0, right: 0, top: 14, bottom: 0, background: "#f6f1e6", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 26, color: "#8a8a98", transformOrigin: "50% 0", animation: "stFlip 6s ease-in-out infinite", backfaceVisibility: "hidden" } }, "31"));
+          const years = h("div", { key: "years", style: { position: "absolute", left: 16, top: "76%", fontFamily: F_DISPLAY, fontSize: 24, letterSpacing: ".08em", pointerEvents: "none", lineHeight: 1 } },
+            h("span", { style: { position: "absolute", left: 0, top: 0, color: G, opacity: .25, animation: "stOut 6s ease-in-out infinite" } }, "2026"),
+            h("span", { style: { position: "absolute", left: 0, top: 0, color: G, textShadow: "0 0 12px " + G, animation: "stIn 6s ease-in-out infinite" } }, "2027"));
+          const fw = (k, l, t, d, r) => h("svg", { key: k, viewBox: "-30 -30 60 60", style: { position: "absolute", left: l + "%", top: t + "%", width: r * 2, height: r * 2, marginLeft: -r, marginTop: -r, opacity: 0, pointerEvents: "none", animation: "stFw 3.6s ease-out " + d + "s infinite" } },
+            Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return h("line", { key: i, x1: Math.cos(a) * 6, y1: Math.sin(a) * 6, x2: Math.cos(a) * 26, y2: Math.sin(a) * 26, stroke: G, strokeWidth: 1, strokeLinecap: "round" }); }));
+          return [h("style", { key: "nys" }, "@keyframes stFlip{0%,35%{transform:rotateX(0)}55%,100%{transform:rotateX(-100deg);opacity:0}}@keyframes stOut{0%,40%{opacity:.5}60%,100%{opacity:0}}@keyframes stIn{0%,45%{opacity:0}65%,100%{opacity:1}}@keyframes stFw{0%{transform:scale(.2);opacity:0}15%{opacity:.9}70%{transform:scale(1);opacity:.6}100%{transform:scale(1.1);opacity:0}}"),
+            cal, years, fw("f1", 84, 36, .4, 30), fw("f2", 12, 62, 1.8, 24), fw("f3", 62, 7, 2.9, 20)];
+        })() : null,
         // 年前（她 2026-12-26「为啥不画装饰，一期一期画」）：右上一大一小两盏灯笼轻轻晃，左边半露一朵红窗花，左下一个很淡的斗方「福」
         cny ? (() => {
           const lantern = (k, right, top, w, delay) => h("svg", { key: k, viewBox: "0 0 30 50", style: { position: "absolute", right: right, top: top, width: w, height: w * 50 / 30, pointerEvents: "none", transformOrigin: "50% 0", animation: "stSway 3.6s ease-in-out " + delay + "s infinite" } },
