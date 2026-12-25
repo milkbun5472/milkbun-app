@@ -67,3 +67,10 @@ test("记忆开头不再是「关于角色「X」自己的，」：提示词不�
   const ALL = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "screens-ui.js"), "utf8");
   assert.ok((ALL.match(/memStripAboutLead\(e\.text\)/g) || []).length >= 2);
 });
+
+test("太长的能让模型拆成几条：跟导入旧长期记忆同一个拆条，原条进归档", () => {
+  const app = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "app.js"), "utf8");
+  const i = app.indexOf("const splitLongMemEntry"), seg = app.slice(i, i + 2200);
+  assert.ok(i > 0 && seg.includes("splitMemoryToEntries(bgActive, ctxFor(char)") && seg.includes("archived: true"));
+  assert.ok(app.includes("onSplitLong: splitLongMemEntry,"));
+});

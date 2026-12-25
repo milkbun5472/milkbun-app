@@ -11072,6 +11072,7 @@ function MemoryLib({
   onBack,
   onAdd,
   onUpdate,
+  onSplitLong,
   onDelete,
   onExtract,
   onExtractFor,
@@ -11555,7 +11556,7 @@ function MemoryLib({
     !inRoom && focusChar && (onExtractFor || importable) ? h("div", { "data-wk": "memcharTools", className: "flex", style: { gap: 7, margin: "0 0 10px" } },
       onExtractFor ? h("button", { "data-wk": "memextract", onClick: () => onExtractFor(focusChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, busy ? "抽取中…" : "从最近的聊天抽一次") : null,
       importable && onImportOld ? h("button", { "data-wk": "memimportold", onClick: () => onImportOld(focusChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "导入旧长期记忆") : null) : null,
-    !inRoom ? h(MemWallTools, { t, entries, characters, charId: personKey || (focusChar && focusChar.id) || "", open: toolOpen, setOpen: setToolOpen, onUpdate, onEdit: setEditing,
+    !inRoom ? h(MemWallTools, { t, entries, characters, charId: personKey || (focusChar && focusChar.id) || "", open: toolOpen, setOpen: setToolOpen, onUpdate, onSplitLong, onEdit: setEditing,
       onFindDuplicates: onScanDuplicates ? () => setDuplicatePreview(onScanDuplicates()) : null }) : null,
     !inRoom && list.length ? h("div", { "data-wk": "memwallby", className: "flex items-center", style: { gap: 6, margin: "2px 2px 6px" } },
       [["time", "按时间"], ["tag", "按标签分区"]].map(([k, zh]) => h("button", { key: k, "data-on": wallBy === k ? "1" : "0", onClick: () => setWallBy(k), className: "active:opacity-70",
@@ -11728,8 +11729,8 @@ function MemCfgSheet({ cfg, onSave, onClose, onPurgeWithered, witheredCount, onD
 // 便签墙上面那四样（她 2026-12-25「工具都做」）：
 //   看看他会想起什么（只读试一次召回，讲清每条为什么被挑中、没挑中差在哪，想要的那条没出来就把这句话加成它的关键词）
 //   快淡掉的重要事（情绪重、很久没被想起：钉住或提醒他一下）／几乎一样的几条（现成的查重）／太长的（点开拆短）
-function MemWallTools({ t, entries, characters, charId, open, setOpen, onUpdate, onEdit, onFindDuplicates }) {
-  const [q, setQ] = useState(""), [res, setRes] = useState(null), [want, setWant] = useState("");
+function MemWallTools({ t, entries, characters, charId, open, setOpen, onUpdate, onSplitLong, onEdit, onFindDuplicates }) {
+  const [q, setQ] = useState(""), [res, setRes] = useState(null), [want, setWant] = useState(""), [splitting, setSplitting] = useState("");
   const [, bump] = useState(0);
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const live = (entries || []).filter(e => e && e.text && !e.archived && (e.surfaceState || "active") === "active");
@@ -11795,8 +11796,10 @@ function MemWallTools({ t, entries, characters, charId, open, setOpen, onUpdate,
       hint("几乎一样的几条会互相抢召回的名额，合成一条更容易被想起。"),
       h("div", { style: { padding: "0 10px 10px" } }, onFindDuplicates ? btn("找出几乎一样的", onFindDuplicates, true) : hint("这里暂时用不了查重。"))) : null,
     open === "long" ? h("div", { style: box },
-      hint(long.length ? "太长的一条里塞了好几件事，聊到其中一件时不容易对上。点开拆成几条短的。" : "没有太长的。"),
-      long.map(e => row(e, btn("点开拆短", () => onEdit && onEdit(e))))) : null);
+      hint(long.length ? "太长的一条里塞了好几件事，聊到其中一件时不容易对上。「拆成几条」让模型按事拆开（花一次后台调用），原来那条收进归档，想要还能恢复；也可以点开自己改。" : "没有太长的。"),
+      long.map(e => row(e, h("div", null,
+        onSplitLong ? btn(splitting === e.id ? "拆着呢…" : "拆成几条", async () => { if (splitting) return; setSplitting(e.id); try { await onSplitLong(e.id); } finally { setSplitting(""); } }, true) : null,
+        btn("点开自己改", () => onEdit && onEdit(e)))))) : null);
 }
 function MemEntrySheet({
   entry,
