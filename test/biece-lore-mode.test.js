@@ -8,7 +8,7 @@ test("别册这篇读哪些世界书：照平常（执笔＋出场的）／只�
   assert.ok(app.includes("worldbook: _bLore, loreWith: () => _bLore"));
 });
 test("存进这一篇、续写照上一段、默认照平常", () => {
-  assert.ok(bc.includes('loreMode: "auto", loreIds: [] };'));
+  assert.ok(bc.includes('loreMode: "auto", loreIds: [], useMem: true };'));
   assert.ok(bc.includes('loreMode: cont.loreMode || "auto", loreIds: (cont.loreIds || []).slice()'));
   assert.ok(bc.includes('loreMode: ["pick", "none"].indexOf(f.loreMode) >= 0 ? f.loreMode : "auto"'));
   assert.ok(bc.includes('[["auto", "照平常"], ["pick", "只用我挑的"], ["none", "都不读"]]'));
