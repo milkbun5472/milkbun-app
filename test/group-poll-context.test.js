@@ -6,7 +6,7 @@ const cut = (a,b) => app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
 const cutE = (a,b) => engine.slice(engine.indexOf(a),engine.indexOf(b,engine.indexOf(a)));
 function setup() {
   const requests=[],timers=[],notices=[];
-  const b={Date,Math,Number,Set,console:{warn(){}},groupProfileFor:()=>({name:'我'}),useRef:current=>({current}),fmtStampAI:()=>'',
+  const b={Date,Math,Number,Set,console:{warn(...x){process.env.POLLDBG&&console.log('W',...x)}},groupProfileFor:()=>({name:'我'}),useRef:current=>({current}),fmtStampAI:()=>'',
     profile:{name:'用户'},characters:[{id:'a',name:'甲',persona:'甲设定'},{id:'b',name:'乙',persona:'乙设定'}],
     groups:[{id:'g',memberIds:['a','b']}],groupChatsRef:{current:{g:[]}},gsFor:()=>({ctxN:40,memoryInterop:false}),
     active:{},groupApiFor:()=>({}),groupMembers:g=>b.characters.filter(c=>g.memberIds.includes(c.id)),
@@ -18,7 +18,7 @@ function setup() {
     splitGroupMemories:()=>({shared:[],perChar:{}}),groupMemSplit:()=>({shared:[],perChar:{}}),groupParallel:()=>false,formatMemLib:x=>x.map(v=>v.text).join('\n'),
     groupPersonaText:p=>p,charLangLine:()=>'',groupPersonaBudget:()=>1000,NPC_PERSONA_CAP:1000,
     groupNowSegs:()=>({mdSeg:'心情层'}),memberPrivLines:()=>{throw Error('封闭群不能读实时私聊')},
-    groupBans:()=>'',GROUP_VOICES:'',loreForContext:()=>'',parseJSONLoose:JSON.parse,
+    htmlCardsBrief:x=>x,groupBans:()=>'',GROUP_VOICES:'',loreForContext:()=>'',parseJSONLoose:JSON.parse,
     callAI:async(api,sys,hist,opts)=>{requests.push({sys,hist,opts});return JSON.stringify([{name:'甲',choice:'1',say:'选择第二项'}])}
   };
   vm.createContext(b);
