@@ -144,7 +144,7 @@ test("小窝：造物集能传、能导，再导一次是换成新版；小窝�
 test("伸手的那几样：说明书、小窗、宿主三头对得上，都要她点头", () => {
   const s = R("js/maker.js"), boot = R("js/gen-frame.js"), a = R("js/app.js"), spec = world().w.Maker.SPEC;
   for (const k of ["photo", "remind", "event", "speak", "hush", "life", "widget"]) { assert.ok(spec.includes("qiu." + k + "("), k); assert.match(boot, new RegExp(k + ":function"), k); assert.match(s, new RegExp("\\n      " + k + ": async|, " + k + ": async"), k); }
-  assert.match(s, /handAsk\(MH\.PlanPage/); assert.match(s, /让「" \+ app\.name \+ "」看一眼/); assert.match(s, /if \(!\(await ttsCached|voice\.speak\(p, text, S\(o\.emo\), gate\)/);
+  assert.match(s, /handAsk\(MH\.PlanPage/); assert.match(s, /让「" \+ app\.name \+ "」看一眼/); assert.match(s, /if \(!\(await ttsCached|voice\.speak\(p, text, S\(o\.emo\), gate, !!o\.quiet\)/);
   assert.match(a, /onRemind: makerRemind,\n\s*onEvent: makerEvent,\n\s*onLife: makerLife/); assert.match(a, /imageDataUrls: o\.images/);
   const life = a.slice(a.indexOf("const makerLife"), a.indexOf("工作间里TA说的话")); assert.doesNotMatch(life, /period|location:|note:/);
 });

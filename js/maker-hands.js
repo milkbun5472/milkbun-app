@@ -146,14 +146,16 @@
     const [st, setSt] = useState(null), cur = useRef({ n: 0, aud: null, end: null });
     const stop = v => { const x = cur.current; x.n++; if (x.aud) try { x.aud.pause(); } catch (e) {} const end = x.end; x.aud = x.end = null; setSt(null); if (end) end(!!v); };
     useEffect(() => () => stop(false), []);
-    const speak = async (char, text, emo, gate) => {
+    // quiet＝app 里开着「自动念」：一句接一句地念，不把「在念」那条顶出来（每次都顶，小窗就一缩一缩的）；苹果要点一下才肯出声时照样摆出来，
+    //   点过的那个播放器留着接着用，后面几句就不用再点
+    const speak = async (char, text, emo, gate, quiet) => {
       stop(false); const x = cur.current, me = x.n, live = () => cur.current.n === me, name = char.remark || char.name, vid = S(char.voiceId).trim(), opt = emo ? { emo } : {};
-      const wake = () => { const a = new Audio(); a.play().catch(() => {}); x.aud = a; return a; }; let aud = wake();
+      const wake = () => { const a = new Audio(); a.play().catch(() => {}); x.aud = a; return a; }, bar = v => { if (!quiet) setSt(v); }; let aud = quiet && x.keep ? (x.aud = x.keep) : wake();
       if (!(await ttsCached(text, vid, opt))) await gate(); if (!live()) return false;
-      setSt({ name, s: "gen" });
+      bar({ name, s: "gen" });
       return new Promise((ok, no) => { x.end = ok;
-        const run = () => ttsPlayStream(aud, text, vid, opt, { live, onStart: () => { if (live()) setSt({ name, s: "on" }); } }).then(() => { if (live()) stop(true); }, e => { if (!live()) return;
-          if (e && e.name === "NotAllowedError") { setSt({ name, s: "tap", go: () => { aud = wake(); setSt({ name, s: "gen" }); run(); } }); return; }
+        const run = () => ttsPlayStream(aud, text, vid, opt, { live, onStart: () => { if (live()) { if (quiet) setSt(null); else setSt({ name, s: "on" }); } } }).then(() => { if (live()) stop(true); }, e => { if (!live()) return;
+          if (e && e.name === "NotAllowedError") { setSt({ name, s: "tap", go: () => { aud = x.keep = wake(); setSt({ name, s: "gen" }); run(); } }); return; }
           x.end = null; stop(false); no(e); });
         run(); });
     };
