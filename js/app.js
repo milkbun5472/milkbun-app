@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.847";
+const APP_VERSION = "v91.848";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -1821,6 +1821,26 @@ function App() {
   // 她正在打着一通电话（群里 2026-11-11 截图：跟TA语音通着 38 分钟，聊天里又冒出一条TA打来的未接来电）：
   //   谁都不该这时候再拨过来——TA在电话里就在跟她说话。来电的三处出口（单聊回复、约好的电话、群里有人拨）都先问这一句
   const onCallNow = () => !!(callRef.current && !callRef.current.endTs);
+  // 通话里安静多久 TA 就自己先说（她 2026-12-25，每个人单独设，默认关）。单位分钟，从最后一句话（没说过话就从接通）算起。
+  //   连着自己说了三回都没人应，多半是睡着了或者不在手机边：往后改成半小时一回，免得挂一夜打几百次
+  const callIdleRef = useRef({ sid: "", t0: 0, busy: false }), callIdleTick = useRef(null);
+  // 每次渲染换成新的一份：通话中途改了设置、换了线路，下一次巡检就照新的来
+  callIdleTick.current = () => {
+    const c = callRef.current, who = c && (c.participants || [])[0]; if (!who || !callTalkable(who.id, c.chatKey)) return;
+    const min = Number((settingsFor(who.id) || {}).callIdle) || 0, st = callIdleRef.current;
+    if (st.sid !== c.sessionId) { st.sid = c.sessionId; st.t0 = Date.now(); st.busy = false; }
+    if (!(min > 0) || st.busy || laneBusy("call")) return;
+    const ms = c.msgs || [], alone = callAloneTurns(ms), last = ms.length ? Number(ms[ms.length - 1].ts) || 0 : st.t0;
+    if (Date.now() - last < (alone >= 3 ? Math.max(min, 30) : min) * 60000) return;
+    let quiet = true; try { quiet = typeof window.__callQuiet !== "function" || window.__callQuiet(); } catch (e) {}
+    if (!quiet) return;
+    st.busy = true; const n = ms.length, sid = c.sessionId, free = () => { if (callIdleRef.current.sid === sid) callIdleRef.current.busy = false; };
+    callSend("", { nudge: { why: "", style: "", alone } }).catch(() => {}).then(() => {
+      // 没说成（线路出错）：等满一轮再试，不连着打
+      const now = callRef.current; if (now && now.sessionId === sid && (now.msgs || []).length <= n) setTimeout(free, min * 60000); else free();
+    });
+  };
+  useEffect(() => { const iv = setInterval(() => { if (callIdleTick.current) callIdleTick.current(); }, 3000); return () => clearInterval(iv); }, []);
   // 她正开着 TA 的聊天，到点的提醒、约好的事先不来（前台有人陪着）。正跟 TA 通着电话不算：底下开着的就是这个聊天，那样永远轮不到（2026-12-25 改成从电话里说）
   const chatOpenNow = id => viewRef.current.charId === id && !callTalkable(id);
   const onCallWith = id => onCallNow() && (callRef.current.participants || []).some(x => x && x.id === id);
@@ -28306,26 +28326,6 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       endLane("call");
     }
   };
-  // 通话里安静多久 TA 就自己先说（她 2026-12-25，每个人单独设，默认关）。单位分钟，从最后一句话（没说过话就从接通）算起。
-  //   连着自己说了三回都没人应，多半是睡着了或者不在手机边：往后改成半小时一回，免得挂一夜打几百次
-  const callIdleRef = useRef({ sid: "", t0: 0, busy: false }), callIdleTick = useRef(null);
-  // 每次渲染换成新的一份：通话中途改了设置、换了线路，下一次巡检就照新的来
-  callIdleTick.current = () => {
-    const c = callRef.current, who = c && (c.participants || [])[0]; if (!who || !callTalkable(who.id, c.chatKey)) return;
-    const min = Number((settingsFor(who.id) || {}).callIdle) || 0, st = callIdleRef.current;
-    if (st.sid !== c.sessionId) { st.sid = c.sessionId; st.t0 = Date.now(); st.busy = false; }
-    if (!(min > 0) || st.busy || laneBusy("call")) return;
-    const ms = c.msgs || [], alone = callAloneTurns(ms), last = ms.length ? Number(ms[ms.length - 1].ts) || 0 : st.t0;
-    if (Date.now() - last < (alone >= 3 ? Math.max(min, 30) : min) * 60000) return;
-    let quiet = true; try { quiet = typeof window.__callQuiet !== "function" || window.__callQuiet(); } catch (e) {}
-    if (!quiet) return;
-    st.busy = true; const n = ms.length, sid = c.sessionId, free = () => { if (callIdleRef.current.sid === sid) callIdleRef.current.busy = false; };
-    callSend("", { nudge: { why: "", style: "", alone } }).catch(() => {}).then(() => {
-      // 没说成（线路出错）：等满一轮再试，不连着打
-      const now = callRef.current; if (now && now.sessionId === sid && (now.msgs || []).length <= n) setTimeout(free, min * 60000); else free();
-    });
-  };
-  useEffect(() => { const iv = setInterval(() => { if (callIdleTick.current) callIdleTick.current(); }, 3000); return () => clearInterval(iv); }, []);
   const endCall = (sec, by) => {
     const cur = callRef.current;
     if (cur) {
