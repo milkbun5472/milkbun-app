@@ -57,3 +57,9 @@ test("愚人节海报：抛起来落下的扑克牌、一个大问号", () => {
   const seg = src.slice(src.indexOf('cur.lim.deco === "aprilfool" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('card("c1"') && seg.includes('key: "q"'));
 });
+test("雨季海报：满幅斜雨、积水涟漪、淌下的水珠；补了衣服", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "rain" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('"r" + i') && seg.includes('ripple("p1"') && seg.includes('bead("b1"'));
+  assert.ok(L.find(e => e.id === "rain27").fit);
+});

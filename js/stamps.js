@@ -1172,6 +1172,16 @@
           return [h("style", { key: "afs" }, "@keyframes stToss{0%{transform:translateY(0) rotate(-30deg);opacity:0}10%{opacity:.85}100%{transform:translateY(520px) rotate(250deg);opacity:0}}@keyframes stWobble{0%,100%{transform:rotate(10deg)}50%{transform:rotate(18deg)}}"),
             q, card("c1", 10, 0, 9, "♠", false), card("c2", 38, 2.8, 10.5, "♥", true), card("c3", 70, 1.4, 9.5, "J", false), card("c4", 84, 5.2, 11, "♦", true), card("c5", 54, 7, 10, "?", false), card("c6", 24, 4.4, 10.8, "A", true)];
         })() : null,
+        cur.lim && cur.lim.deco === "rain" ? (() => {
+          // 雨季：整张斜斜的细雨丝一直往下落；底边一片积水，雨点落下去漾开一圈圈涟漪；窗玻璃那样，几颗水珠顺着往下淌
+          const drops = Array.from({ length: 26 }, (_, i) => { const l = (i * 37) % 100, d = ((i * 53) % 100) / 100 * 1.6, dur = .9 + ((i * 29) % 7) / 10;
+            return h("span", { key: "r" + i, style: { position: "absolute", left: l + "%", top: -40, width: 1.2, height: 22 + (i % 4) * 6, background: "linear-gradient(180deg, rgba(200,225,240,0), rgba(200,225,240,.55))", transform: "rotate(12deg)", pointerEvents: "none", animation: "stRain " + dur + "s linear " + d + "s infinite" } }); });
+          const ripple = (k, l, b, d) => h("span", { key: k, style: { position: "absolute", left: l + "%", bottom: b, width: 40, height: 10, marginLeft: -20, borderRadius: "50%", border: "1px solid rgba(200,225,240,.6)", opacity: 0, pointerEvents: "none", animation: "stRipple 2.4s ease-out " + d + "s infinite" } });
+          const puddle = h("div", { key: "puddle", style: { position: "absolute", left: 0, right: 0, bottom: 0, height: 60, background: "linear-gradient(180deg, rgba(169,195,209,0), rgba(169,195,209,.16))", pointerEvents: "none" } });
+          const bead = (k, l, d, dur) => h("span", { key: k, style: { position: "absolute", left: l + "%", top: "12%", width: 7, height: 9, borderRadius: "50% 50% 50% 50% / 60% 60% 40% 40%", background: "radial-gradient(circle at 35% 30%, rgba(255,255,255,.9), rgba(200,225,240,.35) 60%, rgba(200,225,240,.1))", pointerEvents: "none", animation: "stBead " + dur + "s ease-in " + d + "s infinite" } });
+          return [h("style", { key: "rns" }, "@keyframes stRain{0%{transform:translate(0,0) rotate(12deg)}100%{transform:translate(-90px,500px) rotate(12deg)}}@keyframes stRipple{0%{transform:scale(.2);opacity:.8}100%{transform:scale(1.6);opacity:0}}@keyframes stBead{0%{transform:translateY(0);opacity:0}10%{opacity:.9}70%{transform:translateY(120px)}100%{transform:translateY(300px);opacity:0}}"),
+            puddle].concat(drops, [ripple("p1", 22, 18, 0), ripple("p2", 64, 30, .9), ripple("p3", 44, 10, 1.7), bead("b1", 86, 0, 6), bead("b2", 12, 2.5, 7.5), bead("b3", 72, 4.4, 6.8)]);
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
