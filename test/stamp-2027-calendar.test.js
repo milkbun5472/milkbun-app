@@ -132,3 +132,8 @@ test("万圣夜 2027 跟今年不一样：同一个 series，海报换成古堡�
   const seg = src.slice(src.indexOf('cur.lim.deco === "halloween27" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('key: "castle"') && seg.includes('ghost("g1"') && seg.includes('candle("c1"'));
 });
+
+test("万圣夜 2027：他本来就是怪物，这一晚不用藏（不是扮装）", () => {
+  const x = L.find(e => e.id === "halloween27");
+  assert.ok(x.line.includes("你本来就是一个怪物") && x.fit.includes("不是变装服") && x.hook.includes("光明正大"));
+});
