@@ -52,3 +52,8 @@ test("平安海报：右边一列和歌短册、底边青海波、飘的樱瓣�
   assert.ok(seg.includes('strip("t1"') && seg.includes('key: "wave"') && seg.includes('petal("s1"'));
   const x = L.find(e => e.id === "heian27"); assert.ok(!/帘/.test(x.line + x.look + x.rolls.join("")));
 });
+test("愚人节海报：抛起来落下的扑克牌、一个大问号", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "aprilfool" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('card("c1"') && seg.includes('key: "q"'));
+});

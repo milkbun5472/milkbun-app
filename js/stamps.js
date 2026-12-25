@@ -1163,6 +1163,15 @@
             wave, strip("t1", 46, 132, "#f6efe2", 0), strip("t2", 16, 96, "#f3c9d4", .7), strip("t3", 76, 72, "#ddd3ec", 1.4),
             petal("s1", 12, 0, 11, 11), petal("s2", 36, 2.5, 12.5, 9), petal("s3", 58, 5, 10.5, 12), petal("s4", 24, 7.2, 13, 8), petal("s5", 74, 9.5, 11.5, 10), petal("s6", 48, 4, 12, 9)];
         })() : null,
+        cur.lim && cur.lim.deco === "aprilfool" ? (() => {
+          // 愚人节：不摆角落——几张扑克牌像被人随手抛起来，散在画面上缓缓转着往下落；中间偏上一个大大的手写问号淡淡地晃
+          const card = (k, left, delay, dur, face, red) => h("div", { key: k, style: { position: "absolute", left: left + "%", top: -60, width: 34, height: 48, borderRadius: 4, background: "#fbf7ee", boxShadow: "0 4px 10px rgba(0,0,0,.35)", pointerEvents: "none",
+            display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 18, color: red ? "#c8453c" : "#2b3a52", opacity: 0, animation: "stToss " + dur + "s ease-in-out " + delay + "s infinite" } },
+            h("span", { style: { position: "absolute", left: 4, top: 2, fontSize: 9 } }, face), face);
+          const q = h("div", { key: "q", style: { position: "absolute", right: "14%", top: "8%", fontFamily: F_DISPLAY, fontSize: 92, lineHeight: 1, color: "#f6d365", opacity: .16, transform: "rotate(14deg)", pointerEvents: "none", animation: "stWobble 3s ease-in-out infinite" } }, "?");
+          return [h("style", { key: "afs" }, "@keyframes stToss{0%{transform:translateY(0) rotate(-30deg);opacity:0}10%{opacity:.85}100%{transform:translateY(520px) rotate(250deg);opacity:0}}@keyframes stWobble{0%,100%{transform:rotate(10deg)}50%{transform:rotate(18deg)}}"),
+            q, card("c1", 10, 0, 9, "♠", false), card("c2", 38, 2.8, 10.5, "♥", true), card("c3", 70, 1.4, 9.5, "J", false), card("c4", 84, 5.2, 11, "♦", true), card("c5", 54, 7, 10, "?", false), card("c6", 24, 4.4, 10.8, "A", true)];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
