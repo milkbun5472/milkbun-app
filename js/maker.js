@@ -1027,5 +1027,5 @@
   }
   g.MakerBits = { Top, css, Face };
   window.MakerApp = MakerApp;
-  g.Maker = { dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
+  g.Maker = { patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
 })(window);

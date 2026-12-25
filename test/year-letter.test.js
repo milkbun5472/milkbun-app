@@ -237,11 +237,6 @@ test("试写一封年末的信：存在另一格、不占真信、好呀不记�
   assert.ok(ui.includes("h(YearLetterTrySetting)"));
 });
 
-test("年度小报不再拿到信的正文，说明是拿来看的、不是第二封信", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  const i = app.indexOf('logFrom: "年末的信·小东西"'); const seg = app.slice(i, i + 600);
-  assert.ok(!/instruction: gist/.test(seg) && seg.includes("不是第二封信"));
-});
 
 test("新年合照：认真拍、不自拍、两身都郑重，拍法跟卡池同一句；照片下看得到想法，能换个想法重拍；歌词里的 \\n 还原成换行", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
@@ -250,11 +245,9 @@ test("新年合照：认真拍、不自拍、两身都郑重，拍法跟卡池�
   assert.ok(cp.includes('"data-wk": "yearletterphotoplan"') && cp.includes('["photoNew", "换个想法重拍"]') && cp.includes('String(it.song.lyrics || "").replace(/\\\\n/g'));
 });
 
-test("小东西：放开脚本、围绕一个点子、不是汇总也不是第二封信；按钮改名", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.ok(app.includes("整页围绕你想到的一个点子来做") && app.includes("可以写自己的脚本和样式") && !app.includes("不用外部资源和脚本"));
+test("老信上已经做好的小东西还照样显示（贴成剪报、走造物集小窗）", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes('["zine", "给我做个小东西", it.zine]'));
+  assert.ok(cp.includes("h(HtmlCardBox, { html: it.zine, bare: true })"));
 });
 
 test("合照底下他的想法默认收着，点「他是怎么想这张的」才展开", () => {
@@ -274,11 +267,18 @@ test("小东西走造物集同一个小窗、同一套好看的写法：点得�
   assert.ok(gf.includes("const design = {") && gf.includes('"好看": "\\n【好看】'));
   const mk = fs.readFileSync(path.join(__dirname, "..", "js", "maker.js"), "utf8");
   assert.ok(mk.includes('g.GenFrame.design["好看"]') && !mk.includes('+ "\\n【好看】'));
-  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.ok(app.includes('["好看", "动起来", "窄屏排版", "写法"].map(k => window.GenFrame.design[k])'));
 });
 
 test("新年合照拍法跟着想法存、重拍沿用；写明不是对镜自拍；距离以拍法为准不跟衣服走", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("if (!shot.frame) { shot = { ...shot, frame: stampFrameLine(null) }") && app.includes("也不是对着镜子的自拍") && app.includes("拍多远以这一句为准"));
+});
+
+test("给我造个 app：他先想造什么，走造物集写法写出来挂进造物集，信上留卡片能打开", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('if (kind === "zine" || kind === "app")') && app.includes("M.buildInstruction(") && app.includes("M.newApp(") && app.includes("ylPut(year, cid, { gift: {"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('["app", "给我造个 app", it.gift]') && cp.includes('window.__openSub = { screen: "maker", sub: it.gift.appId }'));
+  const mk = fs.readFileSync(path.join(__dirname, "..", "js", "maker.js"), "utf8");
+  assert.ok(mk.includes("g.Maker = { patchApp,"));
 });
