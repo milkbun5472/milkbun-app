@@ -18334,26 +18334,56 @@ function scorePlay(ac, sc, opts) {
   return { marks, total: t - t0, t0 };
 }
 const SCORE_SILENT = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+// 整首离线渲染成 wav（22.05kHz 单声道 16 位），返回 { url, r }；r 是 scorePlay 给的小节时间表
+async function scoreRender(sc, opts) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return null;
+  const sr = 22050, secs = sc.sections.reduce((a, x) => a + x.bars, 0) * sc.meter * 60 / sc.bpm + 2.5;
+  const ac = new OAC(1, Math.ceil(sr * secs), sr);
+  const r = scorePlay(ac, sc, opts);
+  const buf = await new Promise((res, rej) => { const p = ac.startRendering(); if (p && p.then) p.then(res, rej); else ac.oncomplete = e => res(e.renderedBuffer); });
+  const d = buf.getChannelData(0), n = d.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return { url: URL.createObjectURL(new Blob([ab], { type: "audio/wav" })), r };
+}
 function MusicScorePlayer({ score, title, compact }) {
   const [more, setMore] = useState(!compact);
   const [on, setOn] = useState(false), [pos, setPos] = useState(null), [cInst, setCInst] = useState(""), [mInst, setMInst] = useState("");
-  const ref = useRef(null);
-  // 停的时候把媒体通道还回去、那条垫底的静音 <audio> 也停掉
-  const stop = () => { const r = ref.current; ref.current = null; if (r) { cancelAnimationFrame(r.raf); try { routeCallAudio(r.ac, null); } catch (e) {} try { r.pad && r.pad.pause(); } catch (e) {} try { r.ac.close(); } catch (e) {} } setOn(false); setPos(null); };
-  useEffect(() => () => stop(), []);
+  const ref = useRef(null), cache = useRef({});
+  const [prep, setPrep] = useState(false);
+  // 先把整首离线渲染成一段 wav，再用 <audio> 放（她 2026-12-26「编曲怎么又没声音了，进度也没有」）：
+  //   手机上现场合成的 AudioContext 时常起不来（停在 suspended，时间不走、也没声），
+  //   <audio> 跟语音消息走同一条路，静音键、媒体通道都已经处理过。渲染好的按乐器组合留着，再放不用重渲
+  const stop = () => { const r = ref.current; ref.current = null; if (r) { cancelAnimationFrame(r.raf); try { r.el.pause(); } catch (e) {} } setOn(false); setPrep(false); setPos(null); };
+  useEffect(() => () => { stop(); Object.values(cache.current).forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) {} }); }, []);
   const sc = score && score.sections ? score : null;
   if (!sc) return null;
   const play = () => {
     stop();
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    // iPhone 上网页合成的声音默认跟着静音键走（2026-12-26 她「手机的听不见声音」）：
-    //   跟通话同一处切到媒体通道（prepareCallAudio）；老系统没有 audioSession，就同时放一段循环的静音 <audio> 把通道撑成媒体
-    const ac = prepareCallAudio(null, "playback").ctx; if (!ac) return;
-    let pad = null; try { pad = new Audio(SCORE_SILENT); pad.loop = true; pad.setAttribute("playsinline", ""); const pp = pad.play(); pp && pp.catch && pp.catch(() => {}); } catch (e) {}
-    const r = scorePlay(ac, sc, { chordInst: cInst, melodyInst: mInst }); const st = { ac, raf: 0, pad }; ref.current = st; setOn(true);
-    const tick = () => { if (ref.current !== st) return; const el = ac.currentTime - r.t0; if (el > r.total + 1.5) { stop(); return; }
-      let cur = null; for (const m of r.marks) { if (m.t <= el) cur = m; else break; } setPos(cur ? { si: cur.si, bi: cur.bi, p: Math.max(0, Math.min(1, el / r.total)) } : null); st.raf = requestAnimationFrame(tick); };
-    st.raf = requestAnimationFrame(tick);
+    // 在点按的那一下就把 <audio> 放起来（先放一小段静音），iPhone 才认这是她点的，后面换成渲染好的那段照样能放
+    const el = new Audio(); el.setAttribute("playsinline", ""); el.src = SCORE_SILENT; try { const pp = el.play(); pp && pp.catch && pp.catch(() => {}); } catch (e) {}
+    const st = { el, raf: 0 }; ref.current = st; setOn(true);
+    (async () => {
+      const ck = (cInst || sc.chordInst) + "|" + (mInst || sc.melodyInst);
+      let got = cache.current[ck];
+      if (!got) {
+        setPrep(true);
+        try { got = await scoreRender(sc, { chordInst: cInst, melodyInst: mInst }); } catch (e) { got = null; }
+        if (got) cache.current[ck] = got;
+      }
+      if (ref.current !== st) return;
+      setPrep(false);
+      if (!got) { stop(); return; }
+      el.src = got.url; el.currentTime = 0;
+      try { await el.play(); } catch (e) { if (ref.current === st) stop(); return; }
+      el.onended = () => { if (ref.current === st) stop(); };
+      const r = got.r;
+      const tick = () => { if (ref.current !== st) return; const t = el.currentTime - r.t0;
+        let cur = null; for (const m of r.marks) { if (m.t <= t) cur = m; else break; } setPos({ si: cur ? cur.si : -1, bi: cur ? cur.bi : -1, p: Math.max(0, Math.min(1, t / r.total)) }); st.raf = requestAnimationFrame(tick); };
+      st.raf = requestAnimationFrame(tick);
+    })();
   };
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const sel = (v, set, dft, wk) => h("select", { "data-wk": wk, value: v || dft, onChange: e => { set(e.target.value); if (on) setTimeout(play, 0); }, style: { minHeight: 30, padding: "0 6px", borderRadius: 8, border: "1px solid currentColor", background: "transparent", color: "inherit", fontFamily: F_BODY, fontSize: fz(11.5), opacity: .85 } },
@@ -18361,10 +18391,10 @@ function MusicScorePlayer({ score, title, compact }) {
   return h("div", { "data-wk": "scoreplayer", style: { fontFamily: F_BODY } },
     h("div", { className: "flex items-center", style: { gap: 10 } },
       h("button", { type: "button", "data-wk": "scoreplay", onClick: on ? stop : play, className: "active:opacity-60", "aria-label": on ? "停" : "听",
-        style: { width: 40, height: 40, borderRadius: 999, border: "1.5px solid currentColor", background: "transparent", color: "inherit", fontSize: fz(14), flexShrink: 0 } }, on ? "■" : "▶"),
+        style: { width: 40, height: 40, borderRadius: 999, border: "1.5px solid currentColor", background: "transparent", color: "inherit", fontSize: fz(14), flexShrink: 0 } }, on ? (prep ? "…" : "■") : "▶"),
       h("div", { className: "flex-1 min-w-0" },
         title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(14.5) } }, typeof transShow === "function" ? transShow(title) : title) : null,
-        h("div", { style: { fontSize: fz(11), opacity: .65, marginTop: 2 } }, "♩=" + sc.bpm + (sc.key ? " · " + sc.key + " 调" : "") + " · " + sc.meter + "/4"),
+        h("div", { style: { fontSize: fz(11), opacity: .65, marginTop: 2 } }, prep ? "在准备，等一两秒…" : "♩=" + sc.bpm + (sc.key ? " · " + sc.key + " 调" : "") + " · " + sc.meter + "/4"),
         h("div", { style: { height: 3, borderRadius: 2, background: "rgba(0,0,0,.08)", marginTop: 6, overflow: "hidden" } }, h("div", { style: { width: ((pos && pos.p) || 0) * 100 + "%", height: "100%", background: "currentColor", opacity: .6 } })))),
     // compact（年末的信里）：只露播放键，换乐器和和弦格点「展开」才出来
     compact ? h("button", { type: "button", "data-wk": "scoremore", onClick: () => setMore(v => !v), className: "active:opacity-60",
