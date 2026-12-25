@@ -246,7 +246,7 @@
   const worldRecord=(p,key,world,d)=>{
     const raw=p.record||(p.recordFor?p.recordFor(key):null);if(!raw)return null;
     return {history:raw.historyFor?raw.historyFor(world,d.id):selectDialogs(raw.history,world,d.id),
-      legacy:raw.legacyHistory||[],hasMainline:!!raw.mainlineFor,mainline:()=>raw.mainlineFor?.(world,d.id)||'',onTurn:turn=>raw.onTurn({...turn,...dialogStamp(world,d.id)})};
+      legacy:raw.legacyHistory||[],hasMainline:!!raw.mainlineFor,mainline:()=>raw.mainlineFor?.(world,d.id)||'',onTurn:turn=>raw.onTurn({...turn,...root.FairyWorldDialogs.stamp(world,d.id)})};
   };
   const worldMainline=(p,key,d,world,cid)=>{
     const raw=p.record||(p.recordFor?p.recordFor(key):null);

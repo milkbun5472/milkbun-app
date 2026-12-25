@@ -12,11 +12,15 @@ test("六处都换过去了", () => {
   assert.match(a, /callAI\(groupApiFor\(groupId\), system \+ mcpToolHint/);
   assert.equal((a.match(/oocAskGroup\(group(Offline)?ApiFor\(groupId\)/g) || []).length, 2);
   assert.match(a, /callAI\(groupApiFor\(groupId\), system, voteMsgs/);
-  assert.match(a, /callAI\(groupApiFor\(groupId\), sys \+ callBiHint/);
+  assert.match(a, /callAI\(groupApiFor\(cur\.groupId\), sys \+ callBiHint/);
   assert.match(a, /generateOfflineGroup\(groupOfflineApiFor\(group\.id\)/);
 });
 test("群设置能挑、能存", () => {
   assert.match(c, /onSave\(\{ apiId: gApiId, offlineApiId: gOffApiId,/);
   assert.match(c, /"data-wk": "gsroute"/); assert.match(c, /"data-wk": "gsrouteoff"/);
   assert.match(R("theme-studio.js"), /"gsroute"/);
+});
+test("通话那一段里没有 groupId 这个名字，只有 cur.groupId（群友 2026-12-25：群通话回复失败 groupId is not defined）", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../js/app.js"), "utf8"), i = src.indexOf("  const callSend = async (text, opts) => {"), seg = src.slice(i, src.indexOf("  const endCall = ", i));
+  const bad = seg.split("\n").map(l => l.replace(/\/\/.*$/, "")).filter(l => /(^|[^.\w$])groupId(?!\s*:)/.test(l)); assert.deepEqual(bad, []);
 });
