@@ -182,7 +182,7 @@
     + "\n【不编用户的东西】该由用户自己放进来的（用户的物品、照片、记录、次数、日期、花销、去过的地方），第一次打开就是空的，数字从 0 起：不预先摆几样凑数，不写假记录，不拿示例当成用户真有的，交给模型写内容时也只给用户真放进来的，不让它编出用户没有的。空着的地方画得好看，直接摆一个能放第一样进去的按钮。本来就该由 app 备好的（游戏里的关卡和道具、题目、签文、可选的分类和样式）照常写好。"
     + "\n【窄屏排版】先按 360px 宽排一遍。标题自己占一行；标签、价钱、状态、时间放到标题下面一行，不跟标题挤在同一行。标签、价钱、按钮上的字不折行（white-space: nowrap），名字、介绍、用户填的和模型写的字长短说不准，一律让它能折行；一行放不下就把字写短，或者让整个标签换到下一行（flex-wrap: wrap）；并排的按钮放不下就上下排。分列的格子写 minmax(0, 1fr)，不写光秃秃的 1fr；横排里会变长的那一块写 min-width: 0。不把字缩到 12px 以下来硬塞。底下固定的栏给内容留出它的高度，不盖住最后一行。"
     + "\n【动起来】做了一件事，东西要有相应的动作：放下、翻开、滑出来、盖上去，用 CSS 动画，半秒上下；等模型写的时候画面里有东西在动，让人知道它在干活，不是只把按钮变灰。空着的时候也好看，不留一大片白。"
-    + "\n【标题栏】外面那条标题栏会用页面最上边的颜色，看起来跟页面是一整块：在 <meta name=\"theme-color\" content=\"\"> 里写上页面最顶端那一行的颜色（六位色号）；页面顶端从这个颜色起头，不在最上面压一条别的颜色。中途整页换色时把它的 content 一起改掉。"
+    + "\n【标题栏】外面那条标题栏会用页面最上边的颜色，看起来跟页面是一整块：在 <meta name=\"theme-color\" content=\"\"> 里写上页面最顶端那一行的颜色（六位色号）；页面顶端从这个颜色起头，不在最上面压一条别的颜色。中途整页换色时把它的 content 一起改掉。画面本身就是主角、要铺满整个屏幕的（看图、摄影、游戏、立绘），在 <head> 里加 <meta name=\"qiu-full\" content=\"1\">：标题栏撤掉，只在左上右上各浮一颗小圆钮；页面从屏幕最顶端画起，自己的字和按钮放在 var(--qiu-top) 以下。"
     + "\n【配色】秋秋机现在的颜色在 CSS 变量里：--qiu-bg 底、--qiu-card 卡片、--qiu-ink 字、--qiu-sub 次要的字、--qiu-line 线、--qiu-accent 强调色；想跟着机子就用它们，想有自己的样子就自己定，字和底要看得清。"
     + "\n【页面上的字】按钮、标题、提示、说明、预先写好的条目和事件，都照真东西上印的、平常人说的话来写：短、具体，按钮写点了会怎么样，说明写怎么用。不写抒情的副标题、不写口号，不堆形容词和四字词，不用「不是……而是……」「仿佛」「悄悄」「温柔」这类现成的文艺腔。交给 qiu.write、qiu.say、qiu.draw 的 ask 也一样，只把事情说清楚：谁、在哪、发生了什么、要写成什么、多长；不在里面替角色规定性格和口气，不塞现成的句子让模型照抄。角色说的话，上面只标是谁，不给它起一个带性格的标题。"
     + "\n【写法】点击用 addEventListener 绑，不写 onclick=\"\"；用户写的、模型写的字放进页面用 textContent，不拼进 innerHTML；按钮高度不小于 44px，输入框字号不小于 16px；没有内容时说一句能做什么；不用 alert、confirm、prompt；最外层的变量不叫 top、location、window、document，浏览器占着。"
@@ -468,7 +468,9 @@
     // 存取排队：带图的那次存得慢，不排队的话后面存的新内容会被它盖回去
     const inLine = fn => { const p = line.current.then(fn); line.current = p.catch(() => {}); return p; };
     const t = typeof useTheme === "function" ? useTheme() : {};
-    const doc = React.useMemo(() => { hello.current = false; return !ls ? "" : g.GenFrame.appDoc(htmlOf(app.id), { ls, theme: { bg: t.bg, card: t.bg2, ink: t.ink, sub: t.sub, line: t.line, accent: t.tint || t.accent } }, depth); }, [app.id, depth, round, ls]);
+    // 画面要铺满整屏的 app（她 2026-12-25「顶栏也好大一块，能不能让实际画面多一点」）：顶栏撤掉，返回和重开变成两颗浮着的钮
+    const wantFull = React.useMemo(() => /<meta[^>]+name=["']?qiu-full/i.test(S(htmlOf(app.id)).slice(0, 6000)), [app.id, round]), full = wantFull && !inDesk;
+    const doc = React.useMemo(() => { hello.current = false; return !ls ? "" : g.GenFrame.appDoc(htmlOf(app.id), { ls, full, theme: { bg: t.bg, card: t.bg2, ink: t.ink, sub: t.sub, line: t.line, accent: t.tint || t.accent } }, depth); }, [app.id, depth, round, ls]);
     // 花调用的两样都先过这里：别人做的头一次要点头，点过就记着，下次打开不再问（她 2026-12-24「每次退出重进都要问」）；
     //   点过以后不限次数、不再中途问（同一天「调用上限去掉吧」），用了几次顶栏一直写着
     const gate = () => { if (granted.current) { count.current++; setUsed(count.current); return Promise.resolve(); }
@@ -615,7 +617,12 @@
       vv.addEventListener("resize", put); vv.addEventListener("scroll", put);
       return () => { ts.forEach(clearTimeout); vv.removeEventListener("resize", put); vv.removeEventListener("scroll", put); kbLater.current = () => {}; }; }, []);
     return h("div", { ref: runRef, "data-wk": "makerrun", className: "h-full flex flex-col", style: { position: "relative", background: barBg } },
-      inDesk ? null : h(Head, { zh: app.name, sub: busy ? "在忙…" : used ? "这次用了 " + used + " 次" : "", bg: barBg, ink: barInk, noLine: !!bar, onBack,
+      full ? h("div", { "data-wk": "makerfull", style: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 3, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "calc(env(safe-area-inset-top, 0px) + 3px) 10px 0", pointerEvents: "none" } },
+        [["back", "返回", onBack, "M19 12H5M11 5.500L4.500 12l6.500 6.500"], ["use"], ["reload", "重新打开这个 app", () => { setErr(oops(app.id, "")); boot(); }, "M20 11a8 8 0 10-2.300 6.200M20 5v6h-6"]].map(x => !x[1]
+          ? h("span", { key: x[0], style: { color: "#fff", fontFamily: F_BODY, fontSize: fs(12), textShadow: "0 1px 4px rgba(0,0,0,.75)" } }, busy ? "在忙…" : used ? "这次用了 " + used + " 次" : "")
+          : h("button", { key: x[0], "data-wk": "makerbtn", "data-part": x[0], "aria-label": x[1], onClick: x[2], style: { width: 44, height: 44, padding: 0, border: "none", background: "transparent", display: "grid", placeItems: "center", pointerEvents: "auto" } },
+            h("svg", { width: 34, height: 34, viewBox: "-5 -5 34 34", fill: "none", stroke: "#fff", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", style: { borderRadius: "50%", background: "rgba(30,20,26,.38)" } }, h("path", { d: x[3] }))))) : null,
+      inDesk || full ? null : h(Head, { zh: app.name, sub: busy ? "在忙…" : used ? "这次用了 " + used + " 次" : "", bg: barBg, ink: barInk, noLine: !!bar, onBack,
         right: h("button", { "data-wk": "makerbtn", "data-part": "reload", "aria-label": "重新打开这个 app", onClick: () => { setErr(oops(app.id, "")); boot(); }, style: { minWidth: 44, minHeight: 44, background: "transparent", border: "none", color: barInk || t.ink || c.ink, display: "flex", alignItems: "center", justifyContent: "center" } },
           h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M20 11a8 8 0 10-2.3 6.2M20 5v6h-6" }))) }),
       h("div", { className: "flex-1 min-h-0", style: { position: "relative" } },

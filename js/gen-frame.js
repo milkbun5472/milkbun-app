@@ -91,10 +91,12 @@
   // 手机开了「减弱动态效果」：app 里常把动画时长一律压成 0.01 秒，一直循环的灯、雪就成了狂闪（2026-12-24 群友的圣诞树）；这儿统一只放一遍
   function appDoc(html, init, depth) {
     const t = (init && init.theme) || {}, d = depth === 1 ? 1 : 2;
+    const ins = safeInsets(), bottom = ins.bottom || "0px";
+    // 铺满整屏的 app（写了 <meta name="qiu-full">）：顶上浮着的两颗钮占到哪儿，用 --qiu-top 告诉它；别的 app 这个数是 0
+    const topPx = init && init.full ? "calc(" + (ins.top || "0px") + " + 50px)" : "0px";
     const head = "<meta charset=\"utf-8\">" + CSP_TAG + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-      + "<style>:root{" + Object.keys(t).filter(k => /^[a-z]+$/.test(k) && typeof t[k] === "string" && !/[;{}<]/.test(t[k])).map(k => "--qiu-" + k + ":" + t[k]).join(";") + "}*,*::before,*::after{box-sizing:border-box}html,body{margin:0;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}img,svg,canvas,video{max-width:100%}button,input,textarea,select{font:inherit}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}</style>" + qiuBoot(d, init);
+      + "<style>:root{--qiu-top:" + topPx + ";" + Object.keys(t).filter(k => /^[a-z]+$/.test(k) && typeof t[k] === "string" && !/[;{}<]/.test(t[k])).map(k => "--qiu-" + k + ":" + t[k]).join(";") + "}*,*::before,*::after{box-sizing:border-box}html,body{margin:0;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}img,svg,canvas,video{max-width:100%}button,input,textarea,select{font:inherit}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}</style>" + qiuBoot(d, init);
     // 上面有秋秋机的顶栏，刘海那一段不用它让；底下照实数让
-    const bottom = safeInsets().bottom || "0px";
     let body = String(html || "").replace(/<meta[^>]+http-equiv=["']?(content-security-policy|refresh)[^>]*>/gi, "")
       .replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^)]*)?\)/g, (m, k) => k === "bottom" ? bottom : "0px");
     // 我们那段一律排在它的任何一行前面：不去它里面找 <head>（写在注释里的 <head> 会把这段骗进注释里）
