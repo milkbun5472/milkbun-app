@@ -828,7 +828,8 @@
         display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: Math.round(w * 0.42), color: col } }, url ? null : String((card.text && card.text.name) || "·").slice(0, 1)));
   }
   // 每期限时主题一套颜色：[海报底色, 字和边的亮色]。新的一期加一行，海报、左边小邮票、邮戳圈都跟着变（她 2026-10-27：「为啥每次都要截图才去补」）
-  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"] };
+  // 2027 全年那 21 期（2026-12-26）各配一对底色和亮色；这一行别折（测试按一行读）
+  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"],     valentine: ["#3a1420", "#e8c4a8"], circus: ["#3e1a1a", "#e2c27a"], whiteday: ["#3e4658", "#f4f1ea"], heian: ["#3d2a3a", "#e9b9c9"], aprilfool: ["#2b3a52", "#f6d365"], rain: ["#2a3a46", "#a9c3d1"], travel: ["#3a3324", "#e8c98f"], "520": ["#5c1a2b", "#ff8fa8"], duanwu: ["#1f3a2a", "#c6e0a3"], grad: ["#1f2b44", "#e4c77d"], sea: ["#123a4a", "#9fe0e6"], matsuri: ["#2a1a3a", "#ffb36b"], qixi: ["#1e2250", "#e7c8f5"], racing: ["#1a1a1a", "#e8473a"], midautumn: ["#2a2240", "#f3d98a"], magic: ["#24204a", "#c9b6ff"], cyber: ["#140f2a", "#3ff0e0"], firstsnow: ["#2c3644", "#eef3f8"], youth: ["#21405a", "#bfe3f2"] };
   // 时间线卡（群里 2026-10-29「除了 if 卡也可以调节时间线」）：同一个他，换一个时间点
   const TIME_ZH = { before: "认识你之前", early: "刚认识那阵子", later1: "一年后", laterN: "几年后" };
   function StampBookApp(props) {
@@ -1067,13 +1068,81 @@
         // 新年：几颗很淡的金色烟火点，一闪一闪
         nyr ? [h("style", { key: "nys" }, "@keyframes stSpark{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:.75;transform:scale(1.1)}}")].concat([[70, 14, 0], [86, 30, 1.2], [62, 40, 2.1], [80, 62, .6], [12, 74, 1.7], [24, 86, .9]].map((q, i) => h("svg", { key: "fw" + i, viewBox: "0 0 20 20", style: { position: "absolute", left: q[0] + "%", top: q[1] + "%", width: i % 2 ? 14 : 20, height: i % 2 ? 14 : 20, animation: "stSpark 3.2s ease-in-out " + q[2] + "s infinite", pointerEvents: "none" } },
           [0, 45, 90, 135].map(a => h("line", { key: a, x1: 10, y1: 2, x2: 10, y2: 18, stroke: "#e8d49a", strokeWidth: 1.2, strokeLinecap: "round", transform: "rotate(" + a + " 10 10)" }))))) : null,
-        // 年前：右上角一盏小红灯笼，左下一个很淡的斗方「福」
-        cny ? [h("svg", { key: "lan", viewBox: "0 0 30 50", style: { position: "absolute", right: 18, top: 0, width: 34, height: 58, pointerEvents: "none" } },
+        // 年前（她 2026-12-26「为啥不画装饰，一期一期画」）：右上一大一小两盏灯笼轻轻晃，左边半露一朵红窗花，左下一个很淡的斗方「福」
+        cny ? (() => {
+          const lantern = (k, right, top, w, delay) => h("svg", { key: k, viewBox: "0 0 30 50", style: { position: "absolute", right: right, top: top, width: w, height: w * 50 / 30, pointerEvents: "none", transformOrigin: "50% 0", animation: "stSway 3.6s ease-in-out " + delay + "s infinite" } },
             h("line", { x1: 15, y1: 0, x2: 15, y2: 10, stroke: "#f0c060", strokeWidth: 1.2 }), h("rect", { x: 10, y: 9, width: 10, height: 3, rx: 1, fill: "#f0c060" }),
-            h("ellipse", { cx: 15, cy: 24, rx: 11, ry: 12, fill: "#d8352a" }), h("path", { d: "M15 12 V36 M9 14 Q5 24 9 34 M21 14 Q25 24 21 34", stroke: "#a8221a", strokeWidth: 1, fill: "none" }),
-            h("rect", { x: 10, y: 35, width: 10, height: 3, rx: 1, fill: "#f0c060" }), h("path", { d: "M12 38 V48 M15 38 V50 M18 38 V48", stroke: "#f0c060", strokeWidth: 1 }))]
-          .concat([h("div", { key: "fu", style: { position: "absolute", left: "10%", top: "64%", width: 54, height: 54, transform: "rotate(45deg)", border: "1.5px solid #f3c766", borderRadius: 3, opacity: .16, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" } },
-            h("span", { style: { transform: "rotate(-45deg)", fontFamily: F_DISPLAY, fontSize: 30, color: "#f3c766" } }, "福"))]) : null,
+            h("ellipse", { cx: 15, cy: 24, rx: 11, ry: 12, fill: "#d8352a" }), h("ellipse", { cx: 12, cy: 20, rx: 4, ry: 6, fill: "#ff6a50", opacity: .35 }),
+            h("path", { d: "M15 12 V36 M9 14 Q5 24 9 34 M21 14 Q25 24 21 34", stroke: "#a8221a", strokeWidth: 1, fill: "none" }),
+            h("rect", { x: 10, y: 35, width: 10, height: 3, rx: 1, fill: "#f0c060" }), h("path", { d: "M12 38 V48 M15 38 V50 M18 38 V48", stroke: "#f0c060", strokeWidth: 1 }));
+          // 窗花：八瓣对称的剪纸，镂空靠底色透出来
+          const petals = [0, 45, 90, 135, 180, 225, 270, 315].map(a2 => h("path", { key: a2, d: "M30 30 C 26 20, 26 12, 30 6 C 34 12, 34 20, 30 30 Z M30 14 a2 2 0 1 0 .01 0", fill: "#d8352a", fillRule: "evenodd", transform: "rotate(" + a2 + " 30 30)" }));
+          const chuang = h("svg", { key: "chuang", viewBox: "0 0 60 60", style: { position: "absolute", left: -26, top: "34%", width: 84, height: 84, opacity: .5, pointerEvents: "none" } },
+            h("circle", { cx: 30, cy: 30, r: 28, fill: "none", stroke: "#d8352a", strokeWidth: 2 }), h("circle", { cx: 30, cy: 30, r: 24, fill: "none", stroke: "#d8352a", strokeWidth: 1, strokeDasharray: "2 2" }),
+            petals, h("circle", { cx: 30, cy: 30, r: 4, fill: "#d8352a" }));
+          return [h("style", { key: "cnys" }, "@keyframes stSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}"),
+            lantern("lan1", 16, 0, 36, 0), lantern("lan2", 58, -6, 24, .8), chuang,
+            h("div", { key: "fu", style: { position: "absolute", left: "10%", top: "64%", width: 54, height: 54, transform: "rotate(45deg)", border: "1.5px solid #f3c766", borderRadius: 3, opacity: .16, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" } },
+              h("span", { style: { transform: "rotate(-45deg)", fontFamily: F_DISPLAY, fontSize: 30, color: "#f3c766" } }, "福"))];
+        })() : null,
+        // 2027 那几期的海报装饰（她 2026-12-26「一期一期画」）：一期一个，只加在边角，不动整张模板
+        cur.lim && cur.lim.deco === "valentine" ? (() => {
+          // 情人节：酒红底上只用一种香槟金的细线——右上一枝线描玫瑰，左下一封火漆封口的信，几颗线描小心慢慢往上飘
+          //   （她 2026-12-26「好土啊这个颜色」：上一版粉红缎带结、红玫瑰、粉心，太甜）
+          const G = "#e8c4a8";
+          const heart = (k, left, delay, dur, sz) => h("svg", { key: k, viewBox: "0 0 24 22", style: { position: "absolute", left: left + "%", bottom: -20, width: sz, height: sz, opacity: 0, pointerEvents: "none", animation: "stRise " + dur + "s ease-in " + delay + "s infinite" } },
+            h("path", { d: "M12 20 C 5 14, 1 10.5, 1 6.2 C 1 3.2, 3.4 1, 6.2 1 C 8.4 1, 10.4 2.3, 12 4.4 C 13.6 2.3, 15.6 1, 17.8 1 C 20.6 1, 23 3.2, 23 6.2 C 23 10.5, 19 14, 12 20 Z", fill: "none", stroke: G, strokeWidth: 1.3 }));
+          // 玫瑰重画（她 2026-12-26 笑说上一版像别的东西）：花头开着、比杆宽一倍多，里面一圈卷瓣；杆子带弯、带刺、两片叶，整枝斜放
+          const rose = h("svg", { key: "rose", viewBox: "0 0 60 90", style: { position: "absolute", right: 8, top: 6, width: 58, height: 87, opacity: .78, transform: "rotate(14deg)", pointerEvents: "none" } },
+            h("path", { d: "M12 20 C 10 33, 21 41, 30 41 C 39 41, 50 33, 48 20", fill: "none", stroke: G, strokeWidth: 1.2 }),
+            h("path", { d: "M12 20 C 13 11, 22 7, 30 12 C 38 7, 47 11, 48 20", fill: "none", stroke: G, strokeWidth: 1.2 }),
+            h("path", { d: "M17 29 C 23 35, 37 35, 43 29", fill: "none", stroke: G, strokeWidth: 1 }),
+            h("path", { d: "M23 22 C 21 15, 30 11, 35 15 C 39 19, 35 26, 29 25 C 25 24, 25 19, 29 18 C 32 18, 33 21, 31 22", fill: "none", stroke: G, strokeWidth: 1.1, strokeLinecap: "round" }),
+            h("path", { d: "M30 41 C 31 54, 27 68, 31 88", fill: "none", stroke: G, strokeWidth: 1.1 }),
+            h("path", { d: "M30 52 l-4 -3 M29.5 70 l4 -3", stroke: G, strokeWidth: 1, strokeLinecap: "round" }),
+            h("path", { d: "M30 60 C 21 53, 13 56, 10 61 C 18 66, 25 65, 30 60 Z M30 60 L 14 60", fill: "none", stroke: G, strokeWidth: 1 }),
+            h("path", { d: "M30 76 C 38 70, 46 72, 49 76 C 42 81, 35 80, 30 76 Z M30 76 L 45 76", fill: "none", stroke: G, strokeWidth: 1 }));
+          const letter = h("svg", { key: "letter", viewBox: "0 0 60 40", style: { position: "absolute", left: 12, top: "66%", width: 56, height: 37, opacity: .6, transform: "rotate(-10deg)", pointerEvents: "none" } },
+            h("rect", { x: 1, y: 1, width: 58, height: 38, rx: 2, fill: "none", stroke: G, strokeWidth: 1.1 }), h("path", { d: "M1 2 L30 22 L59 2", fill: "none", stroke: G, strokeWidth: 1.1 }),
+            h("circle", { cx: 30, cy: 22, r: 5.5, fill: "#8f2a3c", stroke: G, strokeWidth: .8 }));
+          return [h("style", { key: "vls" }, "@keyframes stRise{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:.6}100%{transform:translateY(-420px) scale(1.05);opacity:0}}"),
+            heart("h1", 14, 0, 11, 12), heart("h2", 32, 3.6, 13, 9), heart("h3", 72, 1.6, 12, 13), heart("h4", 86, 6, 14, 9), rose, letter];
+        })() : null,
+        cur.lim && cur.lim.deco === "circus" ? (() => {
+          // 马戏团：顶上斜拉一串旧旗子（暗红、米白、旧金三色轮换，轻轻晃），右下一顶线描的条纹帐篷，几颗小星一闪一闪
+          const G = "#e2c27a";
+          const cols = ["#9c3b32", "#efe3c8", "#c9a24f"];
+          const flags = h("svg", { key: "flags", viewBox: "0 0 300 30", preserveAspectRatio: "none", style: { position: "absolute", left: 0, top: 0, width: "100%", height: 26, pointerEvents: "none" } },
+            h("path", { d: "M-4 2 Q 150 16 304 3", fill: "none", stroke: G, strokeWidth: .8 }),
+            Array.from({ length: 17 }, (_, i) => { const x = 6 + i * 18, y = 2 + (Math.sin((x + 4) / 304 * Math.PI) * 7);
+              return h("path", { key: i, d: "M" + (x - 5) + " " + y + " L" + (x + 5) + " " + (y + .3) + " L" + x + " " + (y + 10) + " Z", fill: cols[i % 3], opacity: .82, style: { transformOrigin: x + "px " + y + "px", animation: "stFlag 3.2s ease-in-out " + (i * .18) + "s infinite" } }); }));
+          const tent = h("svg", { key: "tent", viewBox: "0 0 80 70", style: { position: "absolute", left: 10, top: "64%", width: 74, height: 65, opacity: .6, pointerEvents: "none" } },
+            h("path", { d: "M40 4 L40 14 M40 4 L50 8 L40 11", fill: "none", stroke: G, strokeWidth: 1.1 }),
+            h("path", { d: "M8 38 Q 24 22 40 14 Q 56 22 72 38", fill: "none", stroke: G, strokeWidth: 1.2 }),
+            h("path", { d: "M40 14 L 28 38 M40 14 L 52 38 M40 14 L 18 38 M40 14 L 62 38", fill: "none", stroke: G, strokeWidth: .8 }),
+            h("path", { d: "M12 38 L12 66 L68 66 L68 38 M8 38 L72 38", fill: "none", stroke: G, strokeWidth: 1.1 }),
+            h("path", { d: "M33 66 L33 50 Q 40 42 47 50 L47 66", fill: "none", stroke: G, strokeWidth: 1 }));
+          const stars = [[78, 22, 0], [88, 40, 1.1], [66, 58, 2], [20, 52, .6]].map((q, i) => h("svg", { key: "cs" + i, viewBox: "0 0 20 20", style: { position: "absolute", left: q[0] + "%", top: q[1] + "%", width: i % 2 ? 10 : 14, height: i % 2 ? 10 : 14, pointerEvents: "none", animation: "stTwinkle 2.6s ease-in-out " + q[2] + "s infinite" } },
+            h("path", { d: "M10 1 L12 8 L19 10 L12 12 L10 19 L8 12 L1 10 L8 8 Z", fill: G })));
+          return [h("style", { key: "ccs" }, "@keyframes stFlag{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes stTwinkle{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:.8;transform:scale(1)}}"), flags, tent].concat(stars);
+        })() : null,
+        cur.lim && cur.lim.deco === "whiteday" ? (() => {
+          // 白色情人节（她 2026-12-26「三头花重新画，整个重新设计，不要一个风格全部卡池都用」）：不用细线，用实心、柔和的渐变——
+          //   右上一条半透明的白缎带斜垂下来、打一个结；左下散着几颗糖纸包着的糖；几点柔光慢慢亮灭
+          const ribbon = h("svg", { key: "ribbon", viewBox: "0 0 120 160", style: { position: "absolute", right: -6, top: -4, width: 128, height: 170, pointerEvents: "none" } },
+            h("defs", null, h("linearGradient", { id: "wdRib", x1: "0", y1: "0", x2: "1", y2: "1" }, h("stop", { offset: "0", stopColor: "#ffffff", stopOpacity: ".95" }), h("stop", { offset: ".55", stopColor: "#e9ecf2", stopOpacity: ".85" }), h("stop", { offset: "1", stopColor: "#b9c3d4", stopOpacity: ".7" }))),
+            h("path", { d: "M120 0 C 96 20, 92 40, 74 52 C 66 58, 62 70, 70 92 C 76 110, 66 132, 56 160 L 46 160 C 56 132, 64 112, 58 94 C 50 72, 54 56, 64 46 C 80 34, 86 16, 104 0 Z", fill: "url(#wdRib)" }),
+            h("path", { d: "M68 50 C 46 30, 26 38, 30 52 C 34 64, 56 60, 68 50 Z", fill: "url(#wdRib)" }), h("path", { d: "M68 50 C 86 30, 108 34, 104 50 C 100 62, 80 60, 68 50 Z", fill: "url(#wdRib)" }),
+            h("path", { d: "M66 52 C 58 66, 52 78, 44 92 L 52 90 L 54 98 C 60 84, 64 70, 70 54 Z", fill: "#dfe4ec", opacity: .9 }),
+            h("ellipse", { cx: 68, cy: 50, rx: 7, ry: 6, fill: "#ffffff" }), h("path", { d: "M36 46 C 44 42, 54 46, 62 50 M100 46 C 92 42, 82 46, 74 50", stroke: "#c9d1de", strokeWidth: 1, fill: "none", opacity: .7 }));
+          const candy = (k, x, y, rot, body, twist) => h("svg", { key: k, viewBox: "0 0 44 20", style: { position: "absolute", left: x, top: y, width: 44, height: 20, transform: "rotate(" + rot + "deg)", pointerEvents: "none", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.25))" } },
+            h("path", { d: "M2 4 L 12 10 L 2 16 Z M42 4 L 32 10 L 42 16 Z", fill: twist }), h("ellipse", { cx: 22, cy: 10, rx: 11, ry: 8, fill: body }),
+            h("ellipse", { cx: 18.5, cy: 7, rx: 4, ry: 2, fill: "#fff", opacity: .55 }));
+          const glow = (k, l, t, d) => h("span", { key: k, style: { position: "absolute", left: l + "%", top: t + "%", width: 7, height: 7, borderRadius: 9, background: "#fff", boxShadow: "0 0 10px 3px rgba(255,255,255,.6)", opacity: .2, pointerEvents: "none", animation: "stGlow 3.4s ease-in-out " + d + "s infinite" } });
+          return [h("style", { key: "wds" }, "@keyframes stGlow{0%,100%{opacity:.15}50%{opacity:.8}}"), ribbon,
+            candy("c1", 14, "70%", -18, "#f4f1ea", "#dfe6f2"), candy("c2", 46, "78%", 12, "#cfe0f3", "#f4f1ea"), candy("c3", 20, "82%", 34, "#e9dff2", "#f4f1ea"),
+            glow("g1", 18, 30, 0), glow("g2", 80, 46, 1.2), glow("g3", 64, 70, 2.1), glow("g4", 30, 56, 1.6)];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
@@ -1094,7 +1163,7 @@
             backgroundImage: regular ? "repeating-linear-gradient(0deg, transparent 0 5px, rgba(227,182,92,.13) 5px 6px)" : "none", border: (deco ? "2px dashed #e08a3a" : fall ? "2px dashed #d9a25a" : cur.lim && LIM_TONE[cur.lim.deco] ? "2px dashed " + LIM_TONE[cur.lim.deco][1] : regular ? "1.5px double " + GOLD : bd ? "2px double " + acc + "" : "2px solid " + GOLD), outline: deco ? "1px solid #e08a3a66" : bd ? "1px dashed " + acc + "88" : "none", outlineOffset: 3, color: deco ? "#f0a24f" : bd ? acc : GOLD, transform: regular ? "rotate(-5deg)" : "rotate(-12deg)",
             display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, textAlign: "center", lineHeight: 1.25 } },
             cur.bd ? h(React.Fragment, null, h("div", { style: { fontSize: "calc(9.5px * var(--app-fs, 1))" } }, cur.bd.anniv ? "纪念邮戳" : "生日邮戳"), h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))" } }, (d => (d.getMonth() + 1) + "." + d.getDate())(new Date(cur.bd.win.day))), h("div", { style: { fontSize: "calc(9px * var(--app-fs, 1))" } }, String(cur.bd.win.year)))
-            : cur.lim ? h(React.Fragment, null, h("div", { style: { fontSize: "calc(9.5px * var(--app-fs, 1))" } }, deco ? "万圣夜限定" : fall ? "深秋限定" : steam ? "温泉限定" : xmas ? "圣诞限定" : cur.lim.deco === "newyear" ? "新年限定" : cur.lim.deco === "spring" ? "年前限定" : "限定"), h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))" } }, new Date(Date.parse(cur.lim.to) - 1).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" }) + " 止"), h("div", { style: { fontSize: "calc(9px * var(--app-fs, 1))" } }, (Date.now() >= Date.parse(cur.lim.to) ? "已结束 · 测试" : Date.now() < Date.parse(cur.lim.from) ? "还没开 · 测试" : "还剩 " + leftText(Date.parse(cur.lim.to) - Date.now()))))
+            : cur.lim ? h(React.Fragment, null, h("div", { style: { fontSize: "calc(9.5px * var(--app-fs, 1))" } }, deco ? "万圣夜限定" : fall ? "深秋限定" : steam ? "温泉限定" : xmas ? "圣诞限定" : cur.lim.deco === "newyear" ? "新年限定" : cur.lim.deco === "spring" ? "年前限定" : (cur.lim.name || "") + "限定"), h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))" } }, new Date(Date.parse(cur.lim.to) - 1).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" }) + " 止"), h("div", { style: { fontSize: "calc(9px * var(--app-fs, 1))" } }, (Date.now() >= Date.parse(cur.lim.to) ? "已结束 · 测试" : Date.now() < Date.parse(cur.lim.from) ? "还没开 · 测试" : "还剩 " + leftText(Date.parse(cur.lim.to) - Date.now()))))
               : h(React.Fragment, null, h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", letterSpacing: ".15em" } }, "常驻发行"), h("div", { style: { fontSize: "calc(9px * var(--app-fs, 1))", opacity: .85 } }, "已收录 " + (st.cards || []).length + " 枚"))),
           h("div", { style: { order: 1, minWidth: 0, paddingBottom: 4, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.6, color: "rgba(244,236,218,.6)" } },
             bd ? h("span", { style: { whiteSpace: "nowrap", color: acc } }, (bd.anniv ? "纪念日限定" : "生日限定") + " · 距结束 " + leftText(bd.win.close - Date.now())) : poolK === "mix" ? "" : poolK === "char" ? "IF 卡 · 衣服照主题来" : "IF 卡 · 每人只有一张限定 SSR"))),

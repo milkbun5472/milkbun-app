@@ -1,0 +1,48 @@
+// 2027 全年限时池（她 2026-10-27 定的表，2026-12-26 一起写）：一期接一期不断档、不重叠；节日放在当年那天落的格子里
+const test = require("node:test"), assert = require("node:assert"), path = require("path");
+global.window = {}; global.loadJSON = () => null; global.saveJSON = () => {};
+require(path.join(__dirname, "..", "js", "stamps-core.js"));
+const L = window.StampsCore.LIMITED;
+test("2027 一期接一期，每期都写全", () => {
+  for (let i = 1; i < L.length; i++) assert.equal(L[i - 1].to, L[i].from, L[i - 1].id + " → " + L[i].id + " 断档或重叠");
+  assert.equal(L[L.length - 1].to, "2028-01-01T00:00:00+08:00");
+  L.forEach(x => ["line", "look", "hook", "stamp", "rolls"].forEach(k => assert.ok(x[k] && (k !== "rolls" || x.rolls.length), x.id + " 缺 " + k)));
+});
+test("她那张表的主题都在对的格子里；节日落在当年的日子", () => {
+  const at = d => L.find(x => Date.parse(x.from) <= Date.parse(d) && Date.parse(d) < Date.parse(x.to));
+  [["2027-02-20", "马戏团"], ["2027-03-20", "平安"], ["2027-04-20", "雨季"], ["2027-05-05", "远行"], ["2027-06-20", "毕业季"], ["2027-07-05", "海边"],
+   ["2027-07-20", "夏夜祭典"], ["2027-08-20", "赛车"], ["2027-09-20", "魔法大陆"], ["2027-10-05", "赛博朋克"], ["2027-11-20", "初雪"], ["2027-12-05", "少年时"],
+   ["2027-02-14", "情人节"], ["2027-03-14", "白色情人节"], ["2027-04-01", "愚人节"], ["2027-05-20", "520"], ["2027-06-09", "端午"], ["2027-08-08", "七夕"], ["2027-09-15", "中秋"],
+   ["2027-10-31", "万圣夜"], ["2027-11-10", "万圣夜"], ["2027-12-25", "圣诞"]].forEach(([d, n]) => assert.equal((at(d + "T12:00:00+08:00") || {}).name, n, d));
+});
+test("少年时那期：俩人都是少年，只到少年时那种干净的程度", () => { const x = L.find(e => e.id === "youth27"); assert.ok(x.line.includes("你们俩都回到十几岁") && x.line.includes("不写身体上的暧昧") && x.look.includes("你们俩都是十几岁的少年")); });
+test("年前：文字补年味和那一身，海报上有灯笼、窗花、福", () => {
+  const x = L.find(e => e.id === "spring27");
+  assert.ok(!x.line.includes("不把常见的年货意象直接套进来") && !x.look.includes("不靠堆道具") && x.fit && x.rolls.includes("赶路回家"));
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf("cny ? (() => {"), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('lantern("lan1"') && seg.includes('lantern("lan2"') && seg.includes('key: "chuang"') && seg.includes('"福"'));
+});
+test("情人节海报：飘的心形、缎带结、玫瑰", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "valentine" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('heart("h1"') && seg.includes('key: "letter"') && seg.includes('key: "rose"') && !seg.includes('"#e8607a"'));
+});
+test("2027 起的场合里没有「照常上班」那一格", () => {
+  L.filter(x => x.from >= "2027-01-01").forEach(x => assert.ok(!x.rolls.some(r => r.includes("上班")), x.id));
+});
+test("马戏团海报：旗子、帐篷、小星", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "circus" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "flags"') && seg.includes('key: "tent"') && seg.includes('"cs" + i'));
+});
+test("马戏团：重点是马戏团风的画面，不写幕后干活、不写巡演赶路", () => {
+  const x = L.find(e => e.id === "circus27");
+  assert.ok(!x.line.includes("故事放轻") && x.line.includes("从马戏团里这一刻你们俩之间真会发生的事找故事") && x.fit.includes("台上表演的那一身行头"));
+  assert.ok(!/幕后|搭台|赶路/.test(x.line + x.fit + x.rolls.join("")));
+});
+test("白色情人节海报：实心渐变的白缎带、糖、柔光（不跟情人节同一种细线）", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "whiteday" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "ribbon"') && seg.includes('candy("c1"') && !seg.includes('key: "sprig"'));
+});
