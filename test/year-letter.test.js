@@ -197,3 +197,9 @@ test("写歌词照歌的写法：意象、留白，真事当底子不逐件交�
   assert.strictEqual(app.split("歌词要像一首歌：用意象、比喻和留白来写").length - 1, 3);
   assert.ok(!app.includes("照你这个人会写的样子写，只写真发生过的。"));
 });
+
+test("信封里那几样各长各的样子：小卡片能翻、清单打勾、竖签、剪报不挂工具条、编曲默认收起", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('rotateY(180deg)') && cp.includes('writingMode: "vertical-rl"') && cp.includes("h(HtmlCardBox, { html: it.zine, bare: true })") && cp.includes('compact: true'));
+  assert.ok(cp.includes('"《", T(it.song.title || "无题"), "》"'));
+});

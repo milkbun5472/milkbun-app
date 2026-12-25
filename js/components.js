@@ -16095,17 +16095,26 @@ function HtmlCard({ html, onAct, maxH }) {
 // 聊天里那张网页卡（群友 2026-12-21「代码能不能像豆包那样有预览」）：上面一条小工具栏——预览／代码／全屏。
 //   气泡只有屏幕七成宽，照整屏写的网页塞进来会偏、会截；「全屏」铺满整个屏幕打开，跟单独开那个网页一样。
 //   只挂在 TransText 那一处（单聊、群聊、小房间都走它）；心声卡那种整张卡就是网页的不挂，免得把样子弄坏
-function HtmlCardBox({ html }) {
+function HtmlCardBox({ html, bare }) {
   const t = useTheme();
   const [tab, setTab] = useState("view");
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState(false), [fullCode, setFullCode] = useState(false);
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const btn = (on, label, onClick, part) => h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": part, "data-on": on ? "1" : "0", onClick,
     style: { padding: "3px 10px", borderRadius: 8, fontSize: fs(12), color: on ? t.bg2 : t.sub, background: on ? t.ink : "transparent", border: "none" } }, label);
   const fullPage = full && typeof ReactDOM !== "undefined" ? ReactDOM.createPortal(h("div", { "data-wk": "htmlcardfullpage", style: { position: "fixed", inset: 0, zIndex: 9999, background: "#fff", display: "flex", flexDirection: "column" } },
-    h("iframe", { srcDoc: String(html), sandbox: "allow-scripts", referrerPolicy: "no-referrer", style: { flex: "1 1 auto", width: "100%", border: "none", colorScheme: "light" } }),
+    // bare（年末的信里那页小报）：卡上不挂工具条，代码收在全屏这一页左上角
+    bare && fullCode ? h("pre", { "data-wk": "htmlcardcode", style: { flex: "1 1 auto", margin: 0, overflow: "auto", padding: "calc(env(safe-area-inset-top, 0px) + 54px) 14px 20px", background: "#22252a", color: "#e6e6e6", fontSize: fs(11), lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-all", userSelect: "text", WebkitUserSelect: "text" } }, String(html))
+      : h("iframe", { srcDoc: String(html), sandbox: "allow-scripts", referrerPolicy: "no-referrer", style: { flex: "1 1 auto", width: "100%", border: "none", colorScheme: "light" } }),
+    bare ? h("button", { type: "button", "data-wk": "htmlcardfullcode", onClick: () => setFullCode(v => !v),
+      style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", left: 12, height: 34, padding: "0 12px", borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(12) } }, fullCode ? "看网页" : "看代码") : null,
     h("button", { type: "button", "data-wk": "htmlcardfullclose", onClick: () => setFull(false), "aria-label": "退出全屏",
       style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", right: 12, width: 34, height: 34, borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(16), lineHeight: "34px" } }, "\u2715")), document.body) : null;
+  if (bare) return h("div", { "data-wk": "htmlcardbox", "data-part": "bare", style: { width: "100%", minWidth: 0 } },
+    h(HtmlCard, { html }),
+    h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "full", onClick: () => setFull(true), className: "active:opacity-60",
+      style: { display: "block", margin: "6px 0 0 auto", padding: 0, border: "none", background: "none", color: "inherit", opacity: .6, fontSize: fs(11.5), textDecoration: "underline" } }, "全屏看"),
+    fullPage);
   return h("div", { "data-wk": "htmlcardbox", style: { width: "100%", minWidth: 0, background: t.bg2, borderRadius: 12, padding: 4, boxSizing: "border-box" } },
     h("div", { "data-wk": "htmlcardbar", style: { display: "flex", alignItems: "center", gap: 4, marginBottom: 4 } },
       btn(tab === "view", "预览", () => setTab("view"), "view"), btn(tab === "code", "代码", () => setTab("code"), "code"),
@@ -18132,34 +18141,45 @@ function YearLetterExtras({ yid, pp, fc, who }) {
   return h("div", { "data-wk": "yearletterextras" },
     it.word ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } },
       h("div", { style: { width: 54, height: 54, border: "2px solid #a8323a", borderRadius: 4, color: "#a8323a", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: fz(28), transform: "rotate(-6deg)", opacity: .85 } }, T(it.word))) : null,
-    it.keepsake ? h("button", { type: "button", "data-wk": "yearletterkeepsake", onClick: () => setFlip(v => !v), style: Object.assign({}, box, { display: "block", width: "calc(100% - 52px)", textAlign: "left", color: ink }) },
-      lab(flip ? "背面" : "信封里还夹着"),
-      h("div", { style: { fontFamily: fc, fontSize: fz(flip ? 14.5 : 16), lineHeight: 1.6 } }, T(flip ? (it.keepsake.back || "（背面什么也没写）") : it.keepsake.name)),
-      flip ? null : h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), opacity: .5, marginTop: 4 } }, "点一下翻到背面")) : null,
-    (it.plans || []).length ? h("div", { "data-wk": "yearletterplans", style: box },
-      lab("明年想和你做的事"),
+    // 每样长成它自己像的那样东西（她 2026-12-26「另外几样长啥样…做的样式好不好看」→ 改吧）：不再一律套同一种框
+    it.keepsake ? h("div", { style: { display: "flex", justifyContent: "flex-start", margin: "18px 30px 0", perspective: 800 } },
+      h("button", { type: "button", "data-wk": "yearletterkeepsake", onClick: () => setFlip(v => !v), "aria-label": flip ? "翻回正面" : "翻到背面",
+        style: { position: "relative", width: "min(250px, 78%)", minHeight: 120, padding: 0, border: "none", background: "none", transform: "rotate(-3deg)" } },
+        h("div", { style: { position: "relative", minHeight: 120, transformStyle: "preserve-3d", transition: "transform .6s cubic-bezier(.3,.7,.3,1)", transform: flip ? "rotateY(180deg)" : "none" } },
+          [0, 1].map(side => h("div", { key: side, style: { position: side ? "absolute" : "relative", inset: side ? 0 : "auto", minHeight: 120, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: side ? "rotateY(180deg)" : "none",
+              padding: "16px 16px 14px", boxSizing: "border-box", background: side ? "#fbf7ef" : "#fffdf8", border: "1px solid rgba(0,0,0,.08)", borderRadius: 3, boxShadow: "0 6px 14px rgba(60,40,20,.14), 0 1px 2px rgba(60,40,20,.12)", textAlign: "left", color: ink } },
+            h("div", { style: { position: "absolute", top: -9, left: "50%", width: 54, height: 18, marginLeft: -27, background: "rgba(214,196,160,.55)", transform: "rotate(2deg)" } }),
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10), letterSpacing: ".3em", opacity: .5, marginBottom: 8 } }, side ? "背面" : "随信夹着"),
+            h("div", { style: { fontFamily: fc, fontSize: fz(side ? 14 : 16.5), lineHeight: 1.65 } }, T(side ? (it.keepsake.back || "（背面什么也没写）") : it.keepsake.name)),
+            side ? null : h("div", { style: { position: "absolute", right: 12, bottom: 9, fontFamily: F_BODY, fontSize: fz(10), opacity: .4 } }, "翻过来 ↻")))))) : null,
+    (it.plans || []).length ? h("div", { "data-wk": "yearletterplans", style: { margin: "22px 30px 0", color: ink } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55, marginBottom: 6 } }, "明年想和你做的事"),
       it.plans.map((t, i) => { const on = ok.indexOf(i) >= 0;
-        return h("div", { key: i, className: "flex items-center", style: { gap: 10, padding: "6px 0", borderTop: i ? "1px dashed " + line : "none" } },
-          h("div", { className: "flex-1", style: { fontFamily: fc, fontSize: fz(14.5), lineHeight: 1.55, color: ink } }, T(t)),
-          h("button", { type: "button", disabled: on, onClick: () => YL.plan(yid.year, yid.cid, i), className: "shrink-0 active:opacity-60",
-            style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: "1px solid " + (on ? "transparent" : ink), background: on ? "rgba(0,0,0,.06)" : "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, on ? "说好了" : "好呀")); }),
-      h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), opacity: .5, marginTop: 6 } }, "点了「好呀」就记成你们说好的事，" + who + " 会记得")) : null,
-    it.fortune ? h("div", { "data-wk": "yearletterfortune", style: Object.assign({}, box, { textAlign: "center" }) },
-      lab("新年签"),
-      it.fortune.level ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(18), color: "#a8323a", marginBottom: 6 } }, T(it.fortune.level)) : null,
-      h("div", { style: { fontFamily: fc, fontSize: fz(15), lineHeight: 1.9, whiteSpace: "pre-line", color: ink } }, T(it.fortune.poem)),
-      it.fortune.read ? h("div", { style: { fontFamily: fc, fontSize: fz(13.5), lineHeight: 1.7, marginTop: 8, opacity: .85, textAlign: "left", color: ink } }, T(it.fortune.read)) : null) : null,
+        return h("button", { key: i, type: "button", disabled: on, onClick: () => YL.plan(yid.year, yid.cid, i), "data-on": on ? "1" : "0", className: "active:opacity-60",
+            style: { display: "flex", alignItems: "flex-start", gap: 10, width: "100%", padding: "7px 0", border: "none", borderBottom: "1px solid " + line, background: "none", textAlign: "left", color: ink } },
+          h("span", { style: { position: "relative", flexShrink: 0, width: 16, height: 16, marginTop: 4, border: "1.5px solid " + ink, borderRadius: 2, opacity: on ? 1 : .7 } },
+            on ? h("svg", { viewBox: "0 0 20 20", style: { position: "absolute", left: -2, top: -6, width: 22, height: 22 } }, h("path", { d: "M3 11 L8 16 L18 2", fill: "none", stroke: "#a8323a", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round" })) : null),
+          h("span", { style: { flex: 1, fontFamily: fc, fontSize: fz(15), lineHeight: 1.6 } }, T(t))); }),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), opacity: .5, marginTop: 6 } }, ok.length ? "勾上的记成你们说好的事，" + who + " 会记得" : "想一起做的就勾上，" + who + " 会记得")) : null,
+    it.fortune ? h("div", { "data-wk": "yearletterfortune", style: { display: "flex", flexDirection: "column", alignItems: "center", margin: "24px 26px 0", color: ink } },
+      h("div", { style: { position: "relative", minWidth: 92, padding: "16px 20px 18px", boxSizing: "border-box", background: "linear-gradient(#fbf3e4,#f3e6cf)", border: "1px solid rgba(120,80,40,.22)", borderRadius: "4px 4px 2px 2px", boxShadow: "0 4px 10px rgba(60,40,20,.12)", display: "flex", flexDirection: "column", alignItems: "center" } },
+        h("div", { style: { width: 10, height: 10, borderRadius: 5, border: "1px solid rgba(120,80,40,.35)", marginBottom: 10 } }),
+        it.fortune.level ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(17), color: "#a8323a", letterSpacing: ".15em", marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid rgba(168,50,58,.25)" } }, T(it.fortune.level)) : null,
+        h("div", { style: { fontFamily: fc, fontSize: fz(14), lineHeight: 1.9, writingMode: "vertical-rl", whiteSpace: "pre-line", maxHeight: 300, letterSpacing: ".12em" } }, T(it.fortune.poem))),
+      it.fortune.read ? h("div", { style: { fontFamily: fc, fontSize: fz(13.5), lineHeight: 1.75, marginTop: 12, opacity: .85, textAlign: "center", maxWidth: 280 } }, T(it.fortune.read)) : null) : null,
     it.photo && (it.photo.imgKey || it.photo.imgUrl) ? h("div", { "data-wk": "yearletterphoto", style: Object.assign({}, box, { padding: 8 }) },
       it.photo.imgKey ? h(GoodsPic, { imgKey: it.photo.imgKey, style: { width: "100%", borderRadius: 4 } }) : h("img", { src: it.photo.imgUrl, alt: "", style: { display: "block", width: "100%", borderRadius: 4 } })) : null,
-    it.zine ? h("div", { "data-wk": "yearletterzine", style: Object.assign({}, box, { padding: 6 }) }, lab("年度小报"), h(HtmlCardBox, { html: it.zine })) : null,
-    it.song ? h("div", { "data-wk": "yearlettersong", style: box },
-      lab("写给你的歌"),
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(16), color: ink } }, T(it.song.title || "无题")),
-      it.song.style ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .6, margin: "2px 0 8px" } }, T(it.song.style)) : null,
-      h("div", { style: { fontFamily: fc, fontSize: fz(14), lineHeight: 1.85, whiteSpace: "pre-line", color: ink } }, T(it.song.lyrics)),
-      it.score ? h("div", { "data-wk": "yearletterscore", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + line, color: ink } }, h(MusicScorePlayer, { score: it.score, title: "他编的曲" }))
+    it.zine ? h("div", { "data-wk": "yearletterzine", style: { position: "relative", margin: "26px 30px 0", padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(1.2deg)", color: ink } },
+      h("div", { style: { position: "absolute", top: -8, right: 26, width: 50, height: 16, background: "rgba(214,196,160,.55)", transform: "rotate(-4deg)", zIndex: 1 } }),
+      h(HtmlCardBox, { html: it.zine, bare: true })) : null,
+    it.song ? h("div", { "data-wk": "yearlettersong", style: { margin: "26px 30px 0", color: ink } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55 } }, "写给你的歌"),
+      h("div", { style: { fontFamily: fc, fontSize: fz(18), marginTop: 6 } }, "《", T(it.song.title || "无题"), "》"),
+      it.song.style ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .55, margin: "2px 0 10px" } }, T(it.song.style)) : null,
+      h("div", { style: { fontFamily: fc, fontSize: fz(14.5), lineHeight: 2, whiteSpace: "pre-line", paddingLeft: 12, borderLeft: "2px solid " + line } }, T(it.song.lyrics)),
+      it.score ? h("div", { "data-wk": "yearletterscore", style: { marginTop: 14, color: ink } }, h(MusicScorePlayer, { score: it.score, title: "他编的曲", compact: true }))
         : h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "score", disabled: !!busy, onClick: () => go("score"), className: "active:opacity-60 disabled:opacity-40",
-          style: { marginTop: 10, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "score" ? "在写谱…" : "让他编个曲"),
+          style: { marginTop: 12, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "score" ? "在写谱…" : "让他编个曲"),
       it.sung ? h("div", { "data-wk": "yearlettersung", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + line, color: ink } }, lab("他唱给你听"), h(SungAudio, { k: it.sung, title: it.song.title }))
         : (typeof window.__singReady === "function" && window.__singReady() ? h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "sing", disabled: !!busy, onClick: () => go("sing"), className: "active:opacity-60 disabled:opacity-40",
           style: { marginTop: 10, marginLeft: 8, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "sing" ? "在唱，要等一两分钟…" : "让他唱出来") : null)) : null,
@@ -18314,7 +18334,8 @@ function scorePlay(ac, sc, opts) {
   return { marks, total: t - t0, t0 };
 }
 const SCORE_SILENT = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
-function MusicScorePlayer({ score, title }) {
+function MusicScorePlayer({ score, title, compact }) {
+  const [more, setMore] = useState(!compact);
   const [on, setOn] = useState(false), [pos, setPos] = useState(null), [cInst, setCInst] = useState(""), [mInst, setMInst] = useState("");
   const ref = useRef(null);
   // 停的时候把媒体通道还回去、那条垫底的静音 <audio> 也停掉
@@ -18345,13 +18366,17 @@ function MusicScorePlayer({ score, title }) {
         title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(14.5) } }, typeof transShow === "function" ? transShow(title) : title) : null,
         h("div", { style: { fontSize: fz(11), opacity: .65, marginTop: 2 } }, "♩=" + sc.bpm + (sc.key ? " · " + sc.key + " 调" : "") + " · " + sc.meter + "/4"),
         h("div", { style: { height: 3, borderRadius: 2, background: "rgba(0,0,0,.08)", marginTop: 6, overflow: "hidden" } }, h("div", { style: { width: ((pos && pos.p) || 0) * 100 + "%", height: "100%", background: "currentColor", opacity: .6 } })))),
+    // compact（年末的信里）：只露播放键，换乐器和和弦格点「展开」才出来
+    compact ? h("button", { type: "button", "data-wk": "scoremore", onClick: () => setMore(v => !v), className: "active:opacity-60",
+      style: { marginTop: 6, padding: 0, border: "none", background: "none", color: "inherit", opacity: .55, fontSize: fz(11), textDecoration: "underline" } }, more ? "收起" : "展开：换乐器、看和弦") : null,
+    !more ? null : h(Fragment, null,
     h("div", { className: "flex flex-wrap items-center", style: { gap: 6, marginTop: 10, fontSize: fz(11.5) } },
       h("span", { style: { opacity: .6 } }, "和弦"), sel(cInst, setCInst, sc.chordInst, "scorechordinst"), h("span", { style: { opacity: .6, marginLeft: 6 } }, "旋律"), sel(mInst, setMInst, sc.melodyInst, "scoremelodyinst")),
     h("div", { style: { marginTop: 10 } }, sc.sections.map((sec, si) => h("div", { key: si, style: { marginBottom: 8 } },
       h("div", { style: { fontSize: fz(11), opacity: .6, marginBottom: 4 } }, typeof transShow === "function" ? transShow(sec.name) : sec.name),
       h("div", { className: "flex flex-wrap", style: { gap: 4 } }, sec.chords.map((c, bi) => { const cur = pos && pos.si === si && pos.bi === bi;
         return h("span", { key: bi, style: { minWidth: 34, textAlign: "center", padding: "3px 6px", borderRadius: 6, border: "1px solid " + (cur ? "currentColor" : "rgba(0,0,0,.12)"), fontSize: fz(12), fontWeight: cur ? 600 : 400, background: cur ? "rgba(0,0,0,.06)" : "transparent" } }, c); }))))),
-    h("div", { style: { fontSize: fz(10.5), opacity: .5, marginTop: 4 } }, "手机自己弹的，听起来像八音盒或电子琴"));
+    h("div", { style: { fontSize: fz(10.5), opacity: .5, marginTop: 4 } }, "手机自己弹的，听起来像八音盒或电子琴")));
 }
 if (typeof window !== "undefined") { window.MusicScorePlayer = MusicScorePlayer; window.scoreNormalize = scoreNormalize; window.__scorePlayForTest = scorePlay; }
 // 设置·动 里的「编曲试听」（她 2026-12-26「再给我个单独开口试一下效果」）：挑一个人、写歌词和曲风，让他写谱、马上听
