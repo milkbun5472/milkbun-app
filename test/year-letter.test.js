@@ -177,3 +177,10 @@ test("唱出来没成的原因写在唱出来那颗键底下", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('"data-wk": "singerr"') && cp.includes("setSingErr(String((e && e.message) || e)"));
 });
+
+test("编曲：伴奏和鼓按段由他挑，不再所有歌同一种弹法；速度不给样例数字", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('const SCORE_PLAY = ["arp", "strum", "block", "ballad", "pulse", "sparse", "waltz"]') && cp.includes("sec.play || sc.play"));
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(!app.includes('\\"bpm\\":84') && app.includes("每一段伴奏怎么弹和鼓怎么打"));
+});

@@ -18214,11 +18214,15 @@ function scoreChord(sym, oct) {
   if (/9/.test(q)) iv = iv.concat([14]);
   return { root, notes: iv.map(x => root + x) };
 }
+// 伴奏怎么弹、鼓怎么打：他按段挑（她 2026-12-26「再编了个恋爱感听起来跟之前的基本上一模一样」——原来所有歌都是同一种八分分解和弦＋同一套鼓，只有音不一样）
+//   arp 分解和弦 / strum 每拍扫一下 / block 整小节长和弦 / ballad 低音起头往上分解 / pulse 八分连拍 / sparse 一、三拍各一下 / waltz 三拍子嘭恰恰
+const SCORE_PLAY = ["arp", "strum", "block", "ballad", "pulse", "sparse", "waltz"];
+const SCORE_DRUMS = ["none", "soft", "beat", "brush", "half", "four"];
 function scoreNormalize(raw) {
   const d = raw && typeof raw === "object" ? raw : {};
   const pickInst = (v, dft) => SCORE_INST.indexOf(String(v || "")) >= 0 ? String(v) : dft;
   const out = { bpm: Math.max(50, Math.min(160, Math.round(Number(d.bpm) || 84))), meter: Number(d.meter) === 3 ? 3 : 4, key: String(d.key || "").slice(0, 8),
-    chordInst: pickInst(d.chordInst, "piano"), melodyInst: pickInst(d.melodyInst, "musicbox"), bass: d.bass !== false, drums: ["none", "soft", "beat"].indexOf(d.drums) >= 0 ? d.drums : "soft", sections: [] };
+    chordInst: pickInst(d.chordInst, "piano"), melodyInst: pickInst(d.melodyInst, "musicbox"), bass: d.bass !== false, drums: SCORE_DRUMS.indexOf(d.drums) >= 0 ? d.drums : "soft", play: SCORE_PLAY.indexOf(d.play) >= 0 ? d.play : "arp", sections: [] };
   let total = 0;
   (Array.isArray(d.sections) ? d.sections : []).forEach(sec => {
     if (!sec || total >= 48) return;
@@ -18229,7 +18233,8 @@ function scoreNormalize(raw) {
     const full = Array.from({ length: bars }, (_, i) => chords[i % chords.length]);
     const melody = String(sec.melody || "").split(/\s+/).map(tk => { const m = /^([A-Ga-gR][#b]?-?\d?):([\d.]+)$/.exec(tk); if (!m) return null; const beats = Math.max(.25, Math.min(8, Number(m[2]) || 1));
       return /^R/i.test(m[1]) ? { r: true, beats } : (scoreMidi(m[1]) != null ? { midi: scoreMidi(m[1]), beats } : null); }).filter(Boolean);
-    out.sections.push({ name: String(sec.name || "").slice(0, 12) || "一段", bars, chords: full, melody });
+    out.sections.push({ name: String(sec.name || "").slice(0, 12) || "一段", bars, chords: full, melody,
+      play: SCORE_PLAY.indexOf(sec.play) >= 0 ? sec.play : "", drums: SCORE_DRUMS.indexOf(sec.drums) >= 0 ? sec.drums : "" });
   });
   return out.sections.length ? out : null;
 }
@@ -18276,19 +18281,30 @@ function scorePlay(ac, sc, opts) {
   const master = ac.createGain(), comp = ac.createDynamicsCompressor(); master.gain.value = .6; master.connect(comp); comp.connect(ac.destination);
   const beat = 60 / sc.bpm, bar = beat * sc.meter, t0 = ac.currentTime + .15, marks = [];
   const cInst = (opts && opts.chordInst) || sc.chordInst, mInst = (opts && opts.melodyInst) || sc.melodyInst;
+  const pad = cInst === "strings" || cInst === "pad";
   let t = t0;
   sc.sections.forEach((sec, si) => {
-    const secStart = t;
+    const secStart = t, play = sec.play || sc.play || "arp", drums = sec.drums || sc.drums || "soft";
     sec.chords.forEach((sym, bi) => {
-      const bt = secStart + bi * bar, ch = scoreChord(sym, 3) || scoreChord("C", 3); marks.push({ t: bt - t0, si, bi });
-      if (cInst === "strings" || cInst === "pad") ch.notes.forEach(n => scoreVoice(ac, master, cInst, n + 12, bt, bar * .96, .18));
-      else for (let k = 0; k < sc.meter * 2; k++) { const n = ch.notes[k % ch.notes.length] + 12 + (k >= ch.notes.length ? 12 * (k % 2) : 0); scoreVoice(ac, master, cInst, n, bt + k * beat / 2, beat / 2, k === 0 ? .26 : .17); }
-      if (sc.bass) for (let k = 0; k < sc.meter; k += 2) scoreVoice(ac, master, "bass", ch.root - 12, bt + k * beat, beat * 1.8, .5);
-      if (sc.drums !== "none") for (let k = 0; k < sc.meter; k++) {
+      const bt = secStart + bi * bar, ch = scoreChord(sym, 3) || scoreChord("C", 3), N = ch.notes; marks.push({ t: bt - t0, si, bi });
+      const v = (n, at, d, vel) => scoreVoice(ac, master, cInst, n, at, d, vel);
+      const all = (at, d, vel, spread) => N.forEach((n, i) => v(n + 12, at + i * (spread || 0), d, vel));
+      if (pad || play === "block") all(bt, bar * .96, .18);
+      else if (play === "strum") for (let k = 0; k < sc.meter; k++) all(bt + k * beat, beat * .9, k === 0 ? .2 : .14, .018);
+      else if (play === "pulse") for (let k = 0; k < sc.meter * 2; k++) all(bt + k * beat / 2, beat * .4, k % 2 ? .1 : .15);
+      else if (play === "sparse") for (let k = 0; k < sc.meter; k += 2) all(bt + k * beat, beat * 1.9, .17, .03);
+      else if (play === "waltz") { v(N[0], bt, beat * .9, .24); for (let k = 1; k < sc.meter; k++) N.slice(1).forEach(n => v(n + 12, bt + k * beat, beat * .8, .13)); }
+      else if (play === "ballad") { const up = [N[0], N[2] || N[0] + 7, N[0] + 12, (N[1] || N[0] + 4) + 12]; for (let k = 0; k < sc.meter; k++) v(up[k % up.length] + (k ? 12 : 0), bt + k * beat, beat * 1.6, k ? .15 : .24); }
+      else for (let k = 0; k < sc.meter * 2; k++) { const n = N[k % N.length] + 12 + (k >= N.length ? 12 * (k % 2) : 0); v(n, bt + k * beat / 2, beat / 2, k === 0 ? .26 : .17); }
+      if (sc.bass) { const step = play === "pulse" ? 1 : 2; for (let k = 0; k < sc.meter; k += step) scoreVoice(ac, master, "bass", (k && step === 1 && k % 2 ? (N[2] || ch.root + 7) : ch.root) - 12, bt + k * beat, beat * step * .9, .5); }
+      if (drums !== "none") for (let k = 0; k < sc.meter; k++) {
         const bk = bt + k * beat;
-        if (k === 0 || (sc.drums === "beat" && k === 2)) scoreDrum(ac, master, "kick", bk);
-        if (sc.drums === "beat" && (k === 1 || k === 3)) scoreDrum(ac, master, "snare", bk);
-        scoreDrum(ac, master, "hat", bk); if (sc.drums === "beat") scoreDrum(ac, master, "hat", bk + beat / 2);
+        if (drums === "four") { scoreDrum(ac, master, "kick", bk); if (k % 2) scoreDrum(ac, master, "snare", bk); scoreDrum(ac, master, "hat", bk + beat / 2); continue; }
+        if (drums === "half") { if (k === 0) scoreDrum(ac, master, "kick", bk); if (k === 2) scoreDrum(ac, master, "snare", bk); scoreDrum(ac, master, "hat", bk); continue; }
+        if (drums === "brush") { scoreDrum(ac, master, "hat", bk); scoreDrum(ac, master, "hat", bk + beat * .66); if (k === 0) scoreDrum(ac, master, "kick", bk); continue; }
+        if (k === 0 || (drums === "beat" && k === 2)) scoreDrum(ac, master, "kick", bk);
+        if (drums === "beat" && (k === 1 || k === 3)) scoreDrum(ac, master, "snare", bk);
+        scoreDrum(ac, master, "hat", bk); if (drums === "beat") scoreDrum(ac, master, "hat", bk + beat / 2);
       }
     });
     let mt = secStart; const secEnd = secStart + sec.bars * bar;
