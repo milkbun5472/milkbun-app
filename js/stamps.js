@@ -1240,6 +1240,20 @@
           return [h("style", { key: "grs" }, "@keyframes stToss2{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:.9}55%{transform:translateY(-380px) rotate(200deg);opacity:.9}100%{transform:translateY(-120px) rotate(380deg);opacity:0}}@keyframes stConf{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:.8}100%{transform:translate(30px,470px) rotate(540deg);opacity:0}}"),
             diploma, cap("c1", 18, 0, 7, 40), cap("c2", 64, 2.4, 8, 34), cap("c3", 82, 4.6, 7.5, 30)].concat(confetti);
         })() : null,
+        cur.lim && cur.lim.deco === "sea" ? (() => {
+          // 海边：下面三层浪一层压一层、慢慢左右推；水面上一道道碎光闪；沙滩那条边上散着一只贝壳和一颗小海星
+          const wave = (k, bottom, col, op, dur, amp) => h("svg", { key: k, viewBox: "0 0 600 40", preserveAspectRatio: "none", style: { position: "absolute", left: "-50%", bottom: bottom, width: "200%", height: 40, opacity: op, pointerEvents: "none", animation: "stWave " + dur + "s ease-in-out infinite alternate" } },
+            h("path", { d: "M0 20 C 50 " + (20 - amp) + ", 100 " + (20 + amp) + ", 150 20 S 250 " + (20 - amp) + ", 300 20 S 400 " + (20 + amp) + ", 450 20 S 550 " + (20 - amp) + ", 600 20 L600 40 L0 40 Z", fill: col }));
+          const glint = (k, l, b, d) => h("span", { key: k, style: { position: "absolute", left: l + "%", bottom: b, width: 18, height: 2, borderRadius: 2, background: "#e8fbff", opacity: 0, pointerEvents: "none", animation: "stGlint 2.8s ease-in-out " + d + "s infinite" } });
+          const shell = h("svg", { key: "shell", viewBox: "0 0 30 26", style: { position: "absolute", left: 18, bottom: 70, width: 34, height: 29, transform: "rotate(-14deg)", pointerEvents: "none", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.3))" } },
+            h("path", { d: "M15 24 C 4 22, 1 12, 4 6 C 8 1, 22 1, 26 6 C 29 12, 26 22, 15 24 Z", fill: "#f6e6d6" }),
+            [6, 10, 15, 20, 24].map(x => h("path", { key: x, d: "M15 24 L " + x + " 4", stroke: "#d8b89a", strokeWidth: .8 })));
+          const star = h("svg", { key: "star", viewBox: "0 0 24 24", style: { position: "absolute", left: 58, bottom: 62, width: 22, height: 22, transform: "rotate(18deg)", pointerEvents: "none" } },
+            h("path", { d: "M12 1 L14.5 8.5 L22.5 9 L16.2 14 L18.5 22 L12 17.5 L5.5 22 L7.8 14 L1.5 9 L9.5 8.5 Z", fill: "#f2a07a", stroke: "#e07a52", strokeWidth: .6, strokeLinejoin: "round" }));
+          return [h("style", { key: "ses" }, "@keyframes stWave{0%{transform:translateX(0)}100%{transform:translateX(12%)}}@keyframes stGlint{0%,100%{opacity:0;transform:scaleX(.4)}50%{opacity:.8;transform:scaleX(1)}}"),
+            wave("w1", 26, "#3d8ea0", .28, 6, 8), wave("w2", 12, "#5fb4c4", .3, 5, 6), wave("w3", 0, "#9fe0e6", .32, 4, 5),
+            glint("g1", 20, 40, 0), glint("g2", 60, 30, 1), glint("g3", 40, 50, 1.8), glint("g4", 78, 44, .6), shell, star];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
