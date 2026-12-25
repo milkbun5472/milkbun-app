@@ -7565,7 +7565,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const singSong = async o => {
     const cr = mmMusicCred(); if (!cr) throw new Error("要先填一个 MiniMax 密钥（设置里语音、视频或图像任一处都行）");
     const lyrics = String((o && o.lyrics) || "").trim().slice(0, 3000); if (!lyrics) throw new Error("唱出来要有歌词");
-    const prompt = String((o && o.style) || "").trim().slice(0, 300) || "抒情流行";
+    let prompt = String((o && o.style) || "").trim().slice(0, 300) || "抒情流行";
+    // 谁写的谁的声音（她 2026-12-26「女生写的歌能让女生唱吗」）：曲风里自己写了男声／女声／对唱就听曲风的；性别没填就交给 MiniMax
+    const gd = String((o && o.gender) || "");
+    if (!/男声|女声|对唱|合唱|童声|male|female|vocal/i.test(prompt)) { const v = /女|female|woman|girl/i.test(gd) ? "女声" : /男|male|man|boy/i.test(gd) ? "男声" : ""; if (v) prompt += "，" + v + "演唱"; }
     let lastErr = null;
     for (const model of ["music-2.0", "music-1.5"]) {
       const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 300000);
@@ -7615,7 +7618,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     }
     if (kind === "sing") {
       if (!it.song) throw new Error("先让他写一首歌");
-      ylPut(year, cid, { sung: await singSong(it.song) }); return true;
+      ylPut(year, cid, { sung: await singSong(Object.assign({}, it.song, { gender: c.gender })) }); return true;
     }
     if (kind === "song") {
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·一首歌",

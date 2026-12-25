@@ -145,3 +145,8 @@ test("编曲播放走媒体通道：iPhone 静音键下也有声", () => {
   const i = cp.indexOf("function MusicScorePlayer"); const seg = cp.slice(i, i + 3000);
   assert.ok(seg.includes('prepareCallAudio(null, "playback")') && seg.includes("SCORE_SILENT") && seg.includes("routeCallAudio(r.ac, null)"));
 });
+
+test("唱出来按写歌那个人的性别选男女声，曲风写明了就听曲风", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('"女声" : /男|male|man|boy/i.test(gd) ? "男声"') && app.includes("gender: c.gender"));
+});

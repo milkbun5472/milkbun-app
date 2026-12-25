@@ -18350,7 +18350,7 @@ function ComposeTrySetting() {
     h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, lineHeight: 1.5 } }, "唱出来：把上面的歌词和曲风交给 MiniMax，出一首有人唱的。要先在设置里填过 MiniMax 密钥（语音、视频、图像任一处），按 MiniMax 那边计费，一首要等一两分钟。"),
       h("button", { type: "button", "data-wk": "singgo", disabled: singBusy || !lyrics.trim(), onClick: async () => { setSingBusy(true); setErr(""); setSung("");
-          try { setSung(await window.__singSong({ style, lyrics })); } catch (e) { setErr(String((e && e.message) || e).slice(0, 100)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
+          try { setSung(await window.__singSong({ style, lyrics, gender: c ? c.gender : "" })); } catch (e) { setErr(String((e && e.message) || e).slice(0, 100)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
         style: { marginTop: 8, padding: "8px 16px", borderRadius: 10, border: "1px solid " + t.ink, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }, singBusy ? "在唱，要等一两分钟…" : "唱出来"),
       sung ? h("div", { style: { marginTop: 10, color: t.ink } }, h(SungAudio, { k: sung, title: title || "试听" })) : null));
 }
