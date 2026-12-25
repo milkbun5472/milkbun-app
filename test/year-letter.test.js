@@ -163,7 +163,7 @@ test("唱出来的歌进一起听「TA 写的歌」、跟照片同一条上云�
 test("信封里那几样不给模板：签不定格式、小报不给版式、明年的事从真聊过的来、歌不定分段", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   ["上上签", "四句签文", "几个小栏目", "分主歌副歌"].forEach(w => assert.ok(!app.includes(w), w));
-  assert.ok(app.includes("从你们真聊到过、真提过、还没做成的事里来") && app.includes("签长什么样、写几句、吉不吉利，都照你这个人来"));
+  assert.ok(app.includes("是你新想的，照你们这一年") && app.includes("签长什么样、写几句、吉不吉利，都照你这个人来"));
 });
 
 test("编曲试听：歌名、歌词空着他来写，写好填回；唱之前歌词空着先写词", () => {
@@ -327,4 +327,11 @@ test("被折成两行的结尾标签（</scrip 换行 t>）放进小窗前接回
 test("年度小报底下能「重做一张」，只重做小报不重写信", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes(`yid.year !== "try" ? null : h("button", { type: "button", "data-wk": "yearletterreportredo"`) && cp.includes('onClick: () => { setRepErr(""); go("report"); }'));
+});
+
+test("明年想做的事是新想的、不抄未了约定；小报拿信纸颜色当线索、照他的审美挑配色", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.strictEqual(app.split("是你新想的，照你们这一年和 Ta 这个人来想；已经说好还没做的那些 Ta 都知道，不用再列").length - 1, 2);
+  assert.ok(!app.includes("从你们真聊到过、真提过、还没做成的事里来"));
+  assert.ok(app.includes("小报可以跟它配套") && app.includes("配色、字体和整页的质感照你自己的审美"));
 });
