@@ -38,6 +38,6 @@ test("马戏团海报：旗子、帐篷、小星", () => {
 });
 test("马戏团：重点是马戏团风的画面，不写幕后干活、不写巡演赶路", () => {
   const x = L.find(e => e.id === "circus27");
-  assert.ok(x.line.includes("让画面是主角") && x.fit.includes("台上表演的那一身行头"));
+  assert.ok(!x.line.includes("故事放轻") && x.line.includes("从马戏团里这一刻你们俩之间真会发生的事找故事") && x.fit.includes("台上表演的那一身行头"));
   assert.ok(!/幕后|搭台|赶路/.test(x.line + x.fit + x.rolls.join("")));
 });
