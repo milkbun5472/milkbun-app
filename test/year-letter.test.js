@@ -348,3 +348,8 @@ test("年度小报：给信的色号、颜色从信上取；记忆按月份铺�
   assert.ok(app.includes("letterPaper(it.paper || \"cream\")") && app.includes("不另外加一种跳出来的颜色"));
   assert.ok(app.includes("if (!seenM.has(mo)) { seenM.add(mo); big.push(e); }"));
 });
+
+test("年度小报：数字写在他说的话里，不单独做成数字格子", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("要提就写在你说的话里，不单独做成数字格子或数字栏"));
+});
