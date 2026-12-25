@@ -11108,6 +11108,8 @@ function MemoryLib({
   const [bAxesOpen, setBAxesOpen] = useState(false);
   const [aEmoOpen, setAEmoOpen] = useState(false);
   const [somaticOpen, setSomaticOpen] = useState(false);
+  const [wallBy, setWallBy] = useState("time"); // 便签墙：按时间排 / 按标签分区
+  const [toolOpen, setToolOpen] = useState(""); // 便签墙上面那四样工具：probe / fading / dup / long
   const [manageOpen, setManageOpen] = useState(false); // 日常页面只留搜索与记忆；低频整理统一收进这里
   const [diagOpen, setDiagOpen] = useState(false); // 工程仪表抽屉：默认合拢，别压着记忆
   const [duplicatePreview, setDuplicatePreview] = useState(null);
@@ -11552,6 +11554,11 @@ function MemoryLib({
     !inRoom && focusChar && (onExtractFor || importable) ? h("div", { "data-wk": "memcharTools", className: "flex", style: { gap: 7, margin: "0 0 10px" } },
       onExtractFor ? h("button", { "data-wk": "memextract", onClick: () => onExtractFor(focusChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, busy ? "抽取中…" : "从最近的聊天抽一次") : null,
       importable && onImportOld ? h("button", { "data-wk": "memimportold", onClick: () => onImportOld(focusChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "导入旧长期记忆") : null) : null,
+    !inRoom ? h(MemWallTools, { t, entries, characters, charId: personKey || (focusChar && focusChar.id) || "", open: toolOpen, setOpen: setToolOpen, onUpdate, onEdit: setEditing,
+      onFindDuplicates: onScanDuplicates ? () => setDuplicatePreview(onScanDuplicates()) : null }) : null,
+    !inRoom && list.length ? h("div", { "data-wk": "memwallby", className: "flex items-center", style: { gap: 6, margin: "2px 2px 6px" } },
+      [["time", "按时间"], ["tag", "按标签分区"]].map(([k, zh]) => h("button", { key: k, "data-on": wallBy === k ? "1" : "0", onClick: () => setWallBy(k), className: "active:opacity-70",
+        style: { minHeight: 30, padding: "3px 11px", borderRadius: 999, border: "1px solid " + (wallBy === k ? t.ink : t.line), background: wallBy === k ? t.ink : "transparent", color: wallBy === k ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, zh))) : null,
     !inRoom && h("div", { className: "flex items-center justify-between", style: { margin: "2px 2px 9px" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } },
         "这一摞 " + list.length + " 张"
@@ -11561,57 +11568,52 @@ function MemoryLib({
       text: qlc ? "没找到这段记忆" : statusFilter === "open" ? "没有未了的事" : statusFilter === "pinned" ? "还没有常驻记忆" : "还没有记忆",
       sub: qlc ? "换个说法、角色名或标签试试" : "点右上角 + 手动记下，聊天也会自动沉淀"
     }),
-    (inRoom ? [] : list.slice(0, memShown)).map((e, index) => {
-      const d = shortDateOf(e);
-      const tags = (e.tags || []).slice(0, 2);
-      const faded = isFading(e);
-      // 短期状况（生病、这周在考试这类）：没过期写「短期·到几号」，过了写「多半已过去」（不删，只是少想起）
-      const _exp = Number(e.expiresTs) > 0 && !e.pinned && !e.open ? new Date(Number(e.expiresTs)) : null;
-      const ttlState = _exp ? (Date.now() > _exp.getTime() ? "多半已过去" : "短期·到" + (_exp.getMonth() + 1) + "/" + _exp.getDate()) : "";
-      const states = [e.open ? "未了" : "", e.pinned ? "常驻" : "", ttlState, faded ? "快淡了" : ""].filter(Boolean);
-      const accent = e.open ? "#b06a4f" : e.pinned ? t.tint : t.line;
-      const trace = refineSrcCount(e);
-      return h("button", {
-        key: e.id,
-        onClick: () => { if (!correctionPicking) setEditing(e); else pickCorrectionRow(e); },
-        "aria-label": "编辑记忆",
-        className: "w-full text-left flex active:opacity-75",
-        style: { gap: 10, marginBottom: 10 }
-      },
-        h("div", { "data-wk": "memdate", className: "shrink-0", style: { width: 38, textAlign: "center", paddingTop: 9, position: "relative" } },
-          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".08em" } }, d.month + "/" + d.day),
-          // 情绪不再报数字（原来写「情绪 +4 · 强度 2」——那是把内部记分板端上桌）。
-          // 它就画在时间轴上那颗点里：颜色是当时的心情，大小是这件事有多重。
-          // 没评过情绪的是一颗空心小点，一眼看得出「这条还没评」。
-          (() => {
-            const rated = typeof e.a === "number";
-            const a = rated ? Math.max(0, Math.min(5, e.a)) : 0;
-            const v = e.v || 0;
-            const dia = rated ? 5 + a * 1.7 : 6;
-            const col = !rated ? "transparent" : v >= 2 ? "#c98a3c" : v <= -2 ? "#5f7c9a" : "#9a9082";
-            return h("span", {
-              title: rated ? "心情 " + (v > 0 ? "+" : "") + v + " · 分量 " + a : "还没评过情绪",
-              style: { display: "inline-block", width: dia, height: dia, borderRadius: 999,
-                background: col, border: rated ? "none" : "1px solid " + t.fog,
-                opacity: faded ? 0.4 : 1,
-                boxShadow: "0 0 0 4px " + t.bg, marginTop: 9 + (13 - dia) / 2 } });
-          })(),
-          index < list.length - 1 ? h("span", { "aria-hidden": "true", style: { position: "absolute", width: 1, background: t.line, left: 18.5, top: 34, bottom: -20 } }) : null),
-        // 每一条就是盒里的一张索引卡（v62.71）：方角、顶边一条色标带（未了＝赭、常驻＝主色）、
-        // 卡面印一条横线——跟上面那三张 tab 是同一样东西，不是另一种圆角卡。
-        // 原来色标是【左边一道内阴影】：那是通用卡片的强调条，跟「索引卡」没关系。
-        h("div", { "data-wk": "memcard", "data-open": e.open ? "1" : "0", "data-pinned": e.pinned ? "1" : "0", className: "flex-1 min-w-0", style: { position: "relative", background: t.bg2, border: "1px solid " + t.line, borderRadius: 3, padding: "13px 13px 10px", overflow: "hidden" } },
-          h("span", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, top: 0, height: 3, background: accent } }),
-          h("span", { "aria-hidden": "true", style: { position: "absolute", left: 12, right: 12, top: 30, height: 1, background: t.line, opacity: .55 } }),
-          h("div", { className: "flex items-center justify-between", style: { gap: 10, marginBottom: 7 } },
-            h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, audienceOf(e) + " · " + sourceLabelOf(e)),
-            states.length ? h("div", { className: "shrink-0", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: e.open ? "#a66550" : e.pinned ? t.tint : t.fog } }, states.join(" · ")) : null),
-          h("div", { "data-wk": "memtext", style: { fontFamily: F_BODY, fontSize: "calc(14.5px * var(--app-fs, 1))", lineHeight: 1.68, color: t.ink, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, (typeof transShow === "function" ? transShow(e.text) : e.text)),
-          (tags.length || trace) ? h("div", { className: "flex flex-wrap items-center", style: { gap: "3px 8px", marginTop: 8, paddingTop: 7, borderTop: "1px solid " + t.line } },
-            tags.map((tag, i) => h("span", { key: "tag_" + i, style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.sub } }, "#" + tag)),
-            (e.tags || []).length > 2 ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog } }, "+" + ((e.tags || []).length - 2)) : null,
-            trace ? h("span", { title: "原件仍在归档里", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog } }, "由 " + trace + " 条旧忆收拢") : null) : null));
-    }),
+    // 便签墙（她 2026-12-25「便签墙吧」）：一条记忆一张便签，样子都对着召回真用的那几样数——
+    //   褪色＝多久没被想起（memRetentionOf，跟召回打分同一个）；纸色＝当时的心情；情绪重的占满一行；
+    //   没了结的钉一枚红图钉；常驻的贴一条胶带。可以按时间排，也可以按标签分区贴
+    !inRoom && list.length ? (() => {
+      const now = Date.now();
+      const noteOf = (e, index) => {
+        const d = shortDateOf(e);
+        const tags = (e.tags || []).slice(0, 2);
+        const ret = typeof memRetentionOf === "function" ? memRetentionOf(e, now).retention : 1;
+        const rated = typeof e.a === "number", a = rated ? Math.max(0, Math.min(5, e.a)) : 1, v = e.v || 0;
+        const big = a >= 4;
+        const paper = v >= 2 ? "#fbf0d9" : v <= -2 ? "#e6edf3" : "#f6f3ec";
+        const tilt = ((String(e.id).split("").reduce((x, c) => x + c.charCodeAt(0), 0) % 5) - 2) * 0.6;
+        const _exp = Number(e.expiresTs) > 0 && !e.pinned && !e.open ? new Date(Number(e.expiresTs)) : null;
+        const ttlState = _exp ? (now > _exp.getTime() ? "多半已过去" : "短期·到" + (_exp.getMonth() + 1) + "/" + _exp.getDate()) : "";
+        const faded = isFading(e);
+        const states = [e.open ? "未了" : "", e.pinned ? "常驻" : "", ttlState, faded ? "快淡了" : ""].filter(Boolean);
+        const trace = refineSrcCount(e);
+        return h("button", { key: e.id, "data-wk": "memcard", "data-open": e.open ? "1" : "0", "data-pinned": e.pinned ? "1" : "0", "data-fade": !e.pinned && !e.open && ret < 0.5 ? "1" : "0",
+          onClick: () => { if (!correctionPicking) setEditing(e); else pickCorrectionRow(e); }, "aria-label": "编辑记忆", className: "text-left active:opacity-75",
+          style: { gridColumn: big ? "1 / -1" : "auto", position: "relative", display: "block", width: "100%", padding: "16px 12px 10px", background: paper, color: "#3f3a33",
+            border: "1px solid rgba(0,0,0,.06)", borderRadius: 2, boxShadow: "0 " + (2 + a) + "px " + (6 + a * 2) + "px rgba(60,45,25," + (0.08 + a * 0.02) + ")",
+            transform: "rotate(" + tilt + "deg)", opacity: e.pinned || e.open ? 1 : 0.42 + 0.58 * Math.min(1, (ret - 0.25) / 0.75), filter: !e.pinned && !e.open && ret < 0.5 ? "saturate(.5)" : "none" } },
+          // 常驻：顶上一条半透明胶带
+          e.pinned ? h("span", { "aria-hidden": "true", style: { position: "absolute", left: "50%", top: -7, width: 54, height: 16, marginLeft: -27, background: "rgba(220,205,160,.7)", transform: "rotate(-3deg)", boxShadow: "0 1px 2px rgba(0,0,0,.08)" } }) : null,
+          // 未了：一枚红图钉
+          e.open ? h("span", { "aria-hidden": "true", style: { position: "absolute", left: "50%", top: -5, width: 12, height: 12, marginLeft: -6, borderRadius: 999, background: "radial-gradient(circle at 35% 30%, #e07a6a, #b0453a)", boxShadow: "0 2px 3px rgba(0,0,0,.25)" } }) : null,
+          h("div", { className: "flex items-center justify-between", style: { gap: 8, marginBottom: 6 } },
+            h("span", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "rgba(63,58,51,.55)" } }, d.month + "/" + d.day + " · " + audienceOf(e) + " · " + sourceLabelOf(e)),
+            states.length ? h("span", { className: "shrink-0", style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: e.open ? "#a64a3c" : "rgba(63,58,51,.6)" } }, states.join(" · ")) : null),
+          h("div", { "data-wk": "memtext", style: { fontFamily: F_BODY, fontSize: "calc(" + (big ? 14.5 : 13.5) + "px * var(--app-fs, 1))", lineHeight: 1.62, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+            display: "-webkit-box", WebkitLineClamp: big ? 8 : 6, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(e.text) : e.text)),
+          (tags.length || trace) ? h("div", { className: "flex flex-wrap items-center", style: { gap: "2px 7px", marginTop: 7 } },
+            tags.map((tag, i) => h("span", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(63,58,51,.6)" } }, "#" + tag)),
+            trace ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(63,58,51,.45)" } }, "由 " + trace + " 条旧忆收拢") : null) : null);
+      };
+      const shown = list.slice(0, memShown);
+      const grid = items => h("div", { "data-wk": "memwall", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gridAutoFlow: "row dense", alignItems: "start", gap: "16px 12px", padding: "8px 2px 4px" } }, items.map(noteOf));
+      if (wallBy !== "tag") return grid(shown);
+      const groups = [];
+      shown.forEach(e => { const k = (e.tags || [])[0] || "没贴标签"; let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, items: [] }); g.items.push(e); });
+      groups.sort((x, y) => y.items.length - x.items.length);
+      return h("div", null, groups.map(g => h("div", { key: g.k, "data-wk": "memwallzone", style: { marginBottom: 14 } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, margin: "4px 2px 2px" } }, "#" + g.k + "  ", h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog } }, g.items.length + " 张")),
+        grid(g.items))));
+    })() : null,
     // 还剩几张没画：这根哨子进视野就自己续一截。
     // ⚠️还要写一句话给她看——一声不吭地停在第 60 条，看着像「后面的记忆没了」。
     !inRoom && memMore ? h("div", { ref: memSentinel, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, textAlign: "center", padding: "14px 0" } },
@@ -11721,6 +11723,79 @@ function MemCfgSheet({ cfg, onSave, onClose, onPurgeWithered, witheredCount, onD
               h("button", { onClick: () => { onDowngradeRoutineOpen(); setConfirmRoutine(false); onClose(); }, className: "flex-1 active:opacity-70", style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff", background: t.accent, borderRadius: 10, padding: "10px 0" } }, "确认软降级 " + routineOpenCount + " 条"))
             : h("button", { onClick: () => setConfirmRoutine(true), className: "w-full active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.accent, border: "1px solid " + t.line, borderRadius: 10, padding: "11px 0" } }, "筛掉明显日常伪开环"))
         : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, textAlign: "center", paddingTop: 8 } }, "没有识别到明显日常伪开环；其余请点「⏳未了结」查看。")));
+}
+// 便签墙上面那四样（她 2026-12-25「工具都做」）：
+//   看看他会想起什么（只读试一次召回，讲清每条为什么被挑中、没挑中差在哪，想要的那条没出来就把这句话加成它的关键词）
+//   快淡掉的重要事（情绪重、很久没被想起：钉住或提醒他一下）／几乎一样的几条（现成的查重）／太长的（点开拆短）
+function MemWallTools({ t, entries, characters, charId, open, setOpen, onUpdate, onEdit, onFindDuplicates }) {
+  const [q, setQ] = useState(""), [res, setRes] = useState(null), [want, setWant] = useState("");
+  const [, bump] = useState(0);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const live = (entries || []).filter(e => e && e.text && !e.archived && (e.surfaceState || "active") === "active");
+  const mine = charId && typeof memoryVisibleTo === "function" ? live.filter(e => memoryVisibleTo(e, charId)) : live;
+  const now = Date.now();
+  const retOf = e => typeof memRetentionOf === "function" ? memRetentionOf(e, now).retention : 1;
+  const fading = mine.filter(e => !e.pinned && typeof e.a === "number" && e.a >= 3 && retOf(e) < 0.55).sort((x, y) => retOf(x) - retOf(y)).slice(0, 30);
+  const long = mine.filter(e => String(e.text).length > 140).sort((x, y) => y.text.length - x.text.length).slice(0, 30);
+  const who = (characters || []).find(c => c.id === charId);
+  const chip = (k, zh, n) => h("button", { key: k, "data-wk": "memtool", "data-part": k, "data-on": open === k ? "1" : "0", onClick: () => setOpen(open === k ? "" : k), className: "active:opacity-70",
+    style: { flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "6px 4px", borderRadius: 10, border: "1px solid " + (open === k ? t.ink : t.line), background: open === k ? t.bg2 : "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(11.5), lineHeight: 1.3 } },
+    zh, n != null ? h("span", { style: { display: "block", fontSize: fz(9.5), color: t.fog } }, n + " 条") : null);
+  const run = () => {
+    if (!charId || !q.trim() || typeof retrieveMemories !== "function") return;
+    let rc = null;
+    const picked = retrieveMemories(entries, charId, q.trim(), { touch: false, source: "probe", onReceipt: r => { rc = r; } });
+    setRes({ q: q.trim(), picked: picked || [], rc }); setWant("");
+  };
+  const whyOf = row => {
+    if (!row) return "";
+    if (row.pinned) return "钉住的，每次都带着";
+    const p = row.scoreParts || {}, bits = [];
+    if (p.directText) bits.push("原话对上了");
+    else if (p.overlap >= 0.3) bits.push("说到的词对上了");
+    if (p.tagHit > 0) bits.push("标签对上了");
+    if (p.cosine != null && p.cosine >= 0.5) bits.push("意思相近");
+    if (p.recency >= 0.6) bits.push("最近刚想起过");
+    if (p.arousal >= 0.6) bits.push("当时情绪重");
+    if (p.open > 0) bits.push("还没了结，一直惦记");
+    if (row.recallKind === "association") bits.push("顺着联想到的");
+    return bits.join("、") || "综合分最高";
+  };
+  const missWhy = r => ({ score_floor: "分数不够，没过线", cooldown: "刚想起过，歇一会儿", main_cap: "名额满了，差一点", association_cap: "联想名额满了", relevance_gate: "跟这句关系不大" })[r] || "没挑上";
+  const row = (e, extra) => h("div", { key: e.id, "data-wk": "memtoolrow", style: { padding: "9px 10px", borderBottom: "1px dashed " + t.line } },
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), color: t.ink, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, typeof transShow === "function" ? transShow(String(e.text)) : e.text),
+    extra);
+  const btn = (zh, fn, strong) => h("button", { onClick: fn, className: "active:opacity-60", style: { minHeight: 34, padding: "0 10px", marginTop: 5, marginRight: 6, borderRadius: 8, border: "1px solid " + (strong ? t.ink : t.line), background: strong ? t.ink : "transparent", color: strong ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: fz(11.5) } }, zh);
+  const pickedIds = new Set(res ? res.picked.map(e => String(e.id)) : []);
+  const wantList = res && want.trim() ? mine.filter(e => !pickedIds.has(String(e.id)) && String(e.text).indexOf(want.trim()) >= 0).slice(0, 8) : [];
+  const box = { margin: "8px 0 4px", border: "1px solid " + t.line, borderRadius: 12, background: t.bg2, overflow: "hidden" };
+  const hint = s => h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), color: t.fog, padding: "9px 10px 4px", lineHeight: 1.55 } }, s);
+  return h("div", { "data-wk": "memtools", style: { margin: "4px 0 10px" } },
+    h("div", { className: "flex", style: { gap: 6 } }, chip("probe", "他会想起什么"), chip("fading", "快淡掉的", fading.length), chip("dup", "重复的"), chip("long", "太长的", long.length)),
+    open === "probe" ? h("div", { style: box },
+      !charId ? hint("先在下面那排脸里挑一个人，看看说一句话时TA会想起哪几条。") : h(React.Fragment, null,
+        hint("说一句话，看看" + (who ? (who.remark || who.name) : "TA") + "会想起哪几条。只是试试，不算TA真的想起过。"),
+        h("div", { className: "flex", style: { gap: 6, padding: "4px 10px 8px" } },
+          h("input", { "data-wk": "input", value: q, onChange: e => setQ(e.target.value), onKeyDown: e => { if (e.key === "Enter") run(); }, placeholder: "比如：上次那家面馆", className: "flex-1 min-w-0 outline-none",
+            style: { height: 38, padding: "0 10px", borderRadius: 9, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }),
+          h("button", { onClick: run, className: "active:opacity-70", style: { minHeight: 38, padding: "0 14px", borderRadius: 9, background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(12.5) } }, "试试")),
+        res ? h("div", null,
+          hint(res.picked.length ? "会想起这 " + res.picked.length + " 条：" : "一条都想不起来。"),
+          res.picked.map(e => { const r = res.rc && (res.rc.picked || []).find(x => x.id === String(e.id)); return row(e, h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), color: t.accent, marginTop: 3 } }, whyOf(r))); }),
+          res.rc && (res.rc.excluded || []).length ? h(React.Fragment, null, hint("差一点的："), (res.rc.excluded || []).slice(0, 4).map(r => { const e = mine.find(x => String(x.id) === r.id); return e ? row(e, h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), color: t.fog, marginTop: 3 } }, missWhy(r.reason))) : null; })) : null,
+          hint("想要的那条没出来？搜一下它，把「" + res.q.slice(0, 12) + "」加成它的关键词，下次一说就想得起。"),
+          h("div", { style: { padding: "0 10px 8px" } }, h("input", { "data-wk": "input", value: want, onChange: e => setWant(e.target.value), placeholder: "搜那条记忆里的几个字", className: "w-full outline-none",
+            style: { height: 36, padding: "0 10px", borderRadius: 9, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: fz(12.5) } })),
+          wantList.map(e => row(e, btn("把这句加成它的关键词", () => { const tag = res.q.slice(0, 12); onUpdate && onUpdate(e.id, { tags: Array.from(new Set((e.tags || []).concat([tag]))) }); setWant(""); setTimeout(run, 0); }, true)))) : null)) : null,
+    open === "fading" ? h("div", { style: box },
+      hint(fading.length ? "情绪很重、但很久没被想起的。钉住就每次都带着；「提醒TA一下」算TA刚想起过，又能常被想起了。" : "没有快淡掉的重要事。"),
+      fading.map(e => row(e, h("div", null, btn("钉住", () => { onUpdate && onUpdate(e.id, { pinned: true }); bump(x => x + 1); }), btn("提醒TA一下", () => { onUpdate && onUpdate(e.id, { lastHit: Date.now(), hits: (e.hits || 0) + 1 }); bump(x => x + 1); }))))) : null,
+    open === "dup" ? h("div", { style: box },
+      hint("几乎一样的几条会互相抢召回的名额，合成一条更容易被想起。"),
+      h("div", { style: { padding: "0 10px 10px" } }, onFindDuplicates ? btn("找出几乎一样的", onFindDuplicates, true) : hint("这里暂时用不了查重。"))) : null,
+    open === "long" ? h("div", { style: box },
+      hint(long.length ? "太长的一条里塞了好几件事，聊到其中一件时不容易对上。点开拆成几条短的。" : "没有太长的。"),
+      long.map(e => row(e, btn("点开拆短", () => onEdit && onEdit(e))))) : null);
 }
 function MemEntrySheet({
   entry,

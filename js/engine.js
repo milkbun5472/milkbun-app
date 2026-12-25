@@ -5933,11 +5933,7 @@ function explainMemEntry(entry, qTokens, now, qVec, queryText, qW) {
   // ⭐艾宾浩斯（2026-07-09）：记忆有「保持率」——多久没被想起就渐渐淡；被检索到=复习，会刷新并变牢
   // stability：复习(hits)越多越稳（遗忘半衰期变长）；情绪强度大的事本身更难忘
   const aRaw = Math.max(0, Math.min(5, entry.a == null ? 1 : entry.a));
-  const stability = 1 + Math.min(1.6, (entry.hits || 0) * 0.3) + aRaw * 0.12;
-  // 从「上次被想起」（没有就创建时）开始遗忘，半衰期 = 21天 × stability
-  const freshTs = Math.max(entry.ts || 0, entry.lastHit || 0) || now;
-  const idleDays = Math.max(0, (now - freshTs) / 86400000);
-  const retention = Math.max(0.25, Math.pow(0.5, idleDays / (21 * stability))); // 陈年老事仍想得起，只是不再抢戏
+  const { retention, idleDays } = memRetentionOf(entry, now);
   // 时间新近度（也按 freshTs 算：昨天刚聊起的旧事＝很新鲜）
   const recency = Math.pow(0.5, idleDays / 30);
   // 权重池：情绪强度 arousal 越高越难忘、未了结 open 的开环会一直惦记 → 更容易被想起
@@ -5962,6 +5958,17 @@ function explainMemEntry(entry, qTokens, now, qVec, queryText, qW) {
 // 上一轮真实召回快照（仅当前页面内存）：和 MemoryV2Shadow 的匿名统计分工不同，
 // 这里就是给主人在「上下文诊断」里核对【究竟哪几条正文真的进了模型】。
 // 不落 localStorage / 云端，刷新即清空；后台预览与诊断重建也不许覆盖真实聊天收据。
+// 一条记忆还剩多少「保持率」（召回打分和记忆墙的褪色用同一个，她 2026-12-25 便签墙）：
+//   从「上次被想起」（没有就创建时）开始遗忘，半衰期 = 21天 × stability；被想起越多、情绪越强越稳；陈年老事最低留 0.25
+function memRetentionOf(entry, now) {
+  now = now || Date.now();
+  const aRaw = Math.max(0, Math.min(5, entry && entry.a == null ? 1 : (entry ? entry.a : 1)));
+  const stability = 1 + Math.min(1.6, ((entry && entry.hits) || 0) * 0.3) + aRaw * 0.12;
+  const freshTs = Math.max((entry && entry.ts) || 0, (entry && entry.lastHit) || 0) || now;
+  const idleDays = Math.max(0, (now - freshTs) / 86400000);
+  return { retention: Math.max(0.25, Math.pow(0.5, idleDays / (21 * stability))), idleDays, stability };
+}
+if (typeof window !== "undefined") window.memRetentionOf = memRetentionOf;
 function noteMemoryRecallSnapshot(charId, meta, opts) {
   if (typeof window === "undefined" || !charId || !opts || opts.touch === false || opts.source !== "chat") return;
   const row = Object.assign({ ts: Date.now(), charId: String(charId), candidateCount: 0, mode: "keyword", model: "", picked: [] }, meta || {});
@@ -6183,7 +6190,7 @@ function retrieveMemories(lib, charId, queryText, opts = {}) {
       } : null
     };
   };
-  noteMemoryRecallSnapshot(charId, {
+  const _receipt = {
     candidateCount: list.length,
     mode: qVec && qVec.v ? "hybrid" : "keyword",
     model: qVec && qVec.m || "",
@@ -6191,7 +6198,10 @@ function retrieveMemories(lib, charId, queryText, opts = {}) {
     excluded: excludedAll.slice(0, 24).map(row => receiptRow(row.x.e, row.x.why.lane, row.reason)),
     excludedCounts,
     hiddenCount: Math.max(0, (lib || []).filter(e => e && e.text && !e.archived && (e.surfaceState || "active") === "active").length - list.length)
-  }, opts);
+  };
+  noteMemoryRecallSnapshot(charId, _receipt, opts);
+  // 记忆墙「看看他会想起什么」：只读试一次（touch:false），把这张收据交回去讲清每条为什么被挑中、差在哪
+  if (typeof opts.onReceipt === "function") { try { opts.onReceipt(_receipt); } catch (eR) {} }
   attachMemoryRecallMeta(picked, {
     source: opts.source || "", noHit: picked.length === 0, candidateCount: list.length,
     kindById, excludedCounts
