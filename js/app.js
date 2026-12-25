@@ -7520,6 +7520,26 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     addPact(cid, "明年想一起做的：" + t);
     ylPut(year, cid, { plansOk: (it.plansOk || []).concat([i]) });
   };
+  // 夹着的四样漏了（她 2026-12-26「万一模型生成失败或者偷懒没写几项咋办」）：只补缺的那几样，已经有的不动，一次调用
+  const ylMissing = it => { const m = []; if (!it.keepsake) m.push("keepsake"); if ((it.plans || []).length < 3) m.push("plans"); if (!it.word) m.push("word"); if (!it.fortune) m.push("fortune"); return m; };
+  const ylFill = async (year, cid) => {
+    const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
+    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    if (it.status !== "done") throw new Error("先拆开这封信");
+    const miss = ylMissing(it); if (!miss.length) return true;
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    const want = { keepsake: "一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）", plans: "三到五件明年想和 Ta 一起做的事" + ((it.plans || []).length ? "（已经写了：" + it.plans.join("；") + "，别重复，凑够三到五件）" : ""), word: "你替你们这一年挑的一个字", fortune: "你给 Ta 写的一支新年签（签的等级、四句签文、一段你自己口气的解签）" };
+    const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·补上夹着的",
+      instruction: "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600) + "\n\n信封里还要夹上这几样，照这封信、照你们这一年、照你这个人来：" + miss.map(k => want[k]).join("；") + "。",
+      schemaHint: "{\"keepsake\":{\"name\":\"\",\"back\":\"\"},\"plans\":[\"\"],\"word\":\"\",\"fortune\":{\"level\":\"\",\"poem\":\"\",\"read\":\"\"}}（只交要补的那几栏）" });
+    const patch = {};
+    if (miss.indexOf("keepsake") >= 0 && d && d.keepsake && d.keepsake.name) patch.keepsake = { name: String(d.keepsake.name).trim().slice(0, 30), back: String(d.keepsake.back || "").trim().slice(0, 120) };
+    if (miss.indexOf("plans") >= 0 && Array.isArray(d && d.plans)) { const add = d.plans.map(x => String(x || "").trim().slice(0, 60)).filter(x => x && (it.plans || []).indexOf(x) < 0); patch.plans = (it.plans || []).concat(add).slice(0, 5); }
+    if (miss.indexOf("word") >= 0 && d && d.word) patch.word = String(d.word).trim().slice(0, 2);
+    if (miss.indexOf("fortune") >= 0 && d && d.fortune && d.fortune.poem) patch.fortune = { level: String(d.fortune.level || "").trim().slice(0, 8), poem: String(d.fortune.poem).trim().slice(0, 120), read: String(d.fortune.read || "").trim().slice(0, 300) };
+    if (!Object.keys(patch).length) throw new Error("这次还是没补上，再点一次");
+    ylPut(year, cid, patch); return true;
+  };
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
   const ylExtra = async (year, cid, kind) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
@@ -7552,7 +7572,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
-    plan: ylPlan, extra: ylExtra,
+    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing,
     quiet: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true, quiet: true } }); },
     reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); } }; } catch (e) {}
   // 生日零点那封信：TA本人亲笔，走跟TA说话同一条（专线 → 线上）；落成聊天里一张信封，点开读全文

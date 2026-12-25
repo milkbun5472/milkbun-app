@@ -183,7 +183,16 @@
           what: { kind: "chat", lines: said }, img: null });
       });
     });
-    return dated.concat(pinned, world, gpins, gfest).sort((x, y) => y.ts - x.ts);
+    // 年末的信（她 2026-12-26「除了存情书还可以存时刻里面」）：读年末的信那一份（window.__yearLetter），不另存；拆开过的才摆，没拆的不剧透
+    const letters = [];
+    try {
+      const YL = typeof window !== "undefined" && window.__yearLetter, all = YL && typeof YL.load === "function" ? YL.load() || {} : {};
+      Object.keys(all).forEach(y => { const it = ((all[y] || {}).items || {})[c.id]; if (!it || it.status !== "done" || !it.body) return;
+        const ts = Number(it.ts || (all[y] || {}).at || 0); if (!ts) return;
+        letters.push({ key: "yl_" + y, ylYear: Number(y), ts, title: "年末的信 · " + (it.label || (y + "年")) + (it.title ? "《" + it.title + "》" : ""), kind: "letter",
+          what: { kind: "letter", lines: String(it.body).split("\n").map(x => x.trim()).filter(Boolean).slice(0, 3) }, img: it.photo && it.photo.imgKey ? { imgKey: it.photo.imgKey } : null }); });
+    } catch (e) {}
+    return dated.concat(pinned, world, gpins, gfest, letters).sort((x, y) => y.ts - x.ts);
   }
   function MomentArt({ img }) {
     const idbUrl = typeof useIdbImgUrl === "function" ? useIdbImgUrl(img && img.imgKey) : null;

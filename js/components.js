@@ -18157,6 +18157,9 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(16), color: ink } }, T(it.song.title || "无题")),
       it.song.style ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .6, margin: "2px 0 8px" } }, T(it.song.style)) : null,
       h("div", { style: { fontFamily: fc, fontSize: fz(14), lineHeight: 1.85, whiteSpace: "pre-line", color: ink } }, T(it.song.lyrics))) : null,
+    typeof YL.missing === "function" && YL.missing(it).length ? h("div", { "data-yl-noshot": "1", style: { textAlign: "center", margin: "14px 22px 0" } },
+      h("button", { type: "button", "data-wk": "yearletterfill", disabled: !!busy, onClick: async () => { if (busy) return; setBusy("fill"); setErr(""); try { await YL.fill(yid.year, yid.cid); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } }, className: "active:opacity-60 disabled:opacity-40",
+        style: { minHeight: 36, padding: "0 16px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "fill" ? "在补…" : "信封里好像还漏了几样，补上")) : null,
     h("div", { "data-yl-noshot": "1", className: "flex flex-wrap justify-center", style: { gap: 8, margin: "18px 22px 0" } },
       [["photo", "拍一张新年合照", it.photo], ["zine", "做一张年度小报", it.zine], ["song", "给我写一首歌", it.song]].map(([k, zh, has]) => has ? null :
         h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",

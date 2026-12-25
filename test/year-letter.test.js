@@ -114,3 +114,11 @@ test("年末的信夹着的几样：同一次调用交 keepsake/plans/word/fortu
   const i = comp.indexOf("function YearLetterExtras"), cseg = comp.slice(i, comp.indexOf("\nfunction ", i + 10));
   assert.ok(cseg.includes("it.zine") && !cseg.includes("it.paper ?") && cseg.includes("YL.plan(") && cseg.includes("YL.extra("));
 });
+
+test("夹着的漏了能补（只补缺的）；年末的信也出现在时刻里（读同一份，没拆的不摆）", () => {
+  assert.ok(app.includes("const ylMissing = it =>") && app.includes("const ylFill = async (year, cid)") && app.includes("fill: ylFill, missing: ylMissing"));
+  const core = fs.readFileSync(path.join(__dirname, "..", "js", "shike-core.js"), "utf8");
+  assert.ok(core.includes('it.status !== "done"') && core.includes('kind: "letter"') && core.includes("window.__yearLetter"));
+  const sk = fs.readFileSync(path.join(__dirname, "..", "js", "shike.js"), "utf8");
+  assert.ok(sk.includes('"data-wk": "shikeyl"') && sk.includes("h(YearLetterSheet, { yid: ylRead"));
+});
