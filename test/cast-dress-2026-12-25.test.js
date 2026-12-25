@@ -21,3 +21,11 @@ test("生图频道里【照片和衣服】每轮都带，别的频道聊到才�
   assert.ok("照片和衣服" in pruneExtra({ 照片和衣服: [] }, "这张怎么怪怪的", "img"));
   assert.ok(!("照片和衣服" in pruneExtra({ 照片和衣服: [] }, "这张怎么怪怪的", "all")));
 });
+test("群里问秋秋：报的是这个群和群里的人，不是上一个打开的单聊", () => {
+  const i = app.indexOf("  const dockPage = ");
+  const run = env => new Function(...Object.keys(env), app.slice(i, app.indexOf("\n  const assistExtraCtx", i)) + "\nreturn dockPage();")(...Object.values(env));
+  const base = { screen: "gthread", offlineChar: null, activeChar: { id: "a", name: "甲" }, offlineGroup: null, activeGroup: { id: "g", name: "群", memberIds: ["b", "c"] },
+    characters: [{ id: "b", name: "乙" }, { id: "c", name: "丙" }], groupOfflinesRef: { current: {} }, groupChatsRef: { current: { g: [{ senderId: "c" }, { senderId: "b" }] } } };
+  const p = run(base); assert.equal(p.charId, ""); assert.equal(p.groupId, "g"); assert.deepEqual(p.members, ["丙", "乙"]);
+  assert.equal(run({ ...base, screen: "thread" }).charId, "a");
+});

@@ -39875,6 +39875,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
 
   // 秋秋多管的几样要的读写口（她 2026-10-14「都做吧」）：整页和悬浮屏是同一个秋秋，两处都 spread 这一份，别各写各的
+  // 群里（她 2026-12-25「在谁的聊天窗口问不能知道吗」）：原来报的是上一个打开过的单聊那个人；改报这个群和群里的人，刚说过话的排后面
+  const dockPage = () => (g => { if (!g) return { screen: screen, charName: (offlineChar || activeChar || {}).name || "", charId: (offlineChar || activeChar || {}).id || "" };
+        const off = !!offlineGroup, last = {}, ms = off ? ((groupOfflinesRef.current[g.id] || []).find(x => x && !x.endTs) || {}).msgs || [] : groupChatsRef.current[g.id] || [];
+        ms.slice(-60).forEach((m, i) => { if (m && m.senderId) last[m.senderId] = i + 1; });
+        return { screen: off ? "gthread" : screen, charName: "", charId: "", groupName: g.name || "这个群", groupId: g.id, groupOff: off,
+          members: (g.memberIds || []).map(id => (characters || []).find(c => c && c.id === id)).filter(Boolean).sort((a, b) => (last[a.id] || 0) - (last[b.id] || 0)).map(c => c.name) }; })(offlineChar ? null : offlineGroup || (screen === "gthread" ? activeGroup : null));
   const assistExtraCtx = () => ({
     // 跳转卡（她 2026-10-16）：攻略那条的 app 键大多就是屏幕名，几个对不上的在这儿换一下；认不得的就不跳
     onOpenPage: (app, entryId, sub) => {
@@ -44626,7 +44632,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 她此刻开着哪一页 + 这一页上是谁（她 2026-09-03 点名要的「页面上下文」）：
       // 有了它，「这一页」「这里」「TA」才有指代对象，秋秋不用反问是哪一页。
       // ⚠️id 也要给：不然它没法填 patch 的 id，只能反问「你说的是谁」——她正开着那个窗口
-      page: { screen: screen, charName: (offlineChar || activeChar || {}).name || "", charId: (offlineChar || activeChar || {}).id || "" },
+      page: dockPage(),
       // 她 2026-09-03：「还可以跟随全局 api 或者单独设定一个」。
       // active 是【跟随全局】那一档要走的线路（＝线上主模型，和线下/后台的兜底同一条）；
       // 挑了别的线路的话由 Assistant.activeFor 解析，解析只写在那一处。

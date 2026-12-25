@@ -1045,7 +1045,8 @@
     (list || []).forEach(c => {
       const n = c && c.name ? String(c.name) : "";
       if (!n) return;
-      const at = f.lastIndexOf(n);
+      const rk = String((c && c.remark) || "").trim();   // 她平时叫的多半是备注名
+      const at = Math.max(f.lastIndexOf(n), rk.length > 1 ? f.lastIndexOf(rk) : -1);
       if (at >= 0) hit.push({ id: c.id, at: at });
     });
     hit.sort((a, b) => b.at - a.at);
@@ -1381,8 +1382,9 @@
     // ⚠️她此刻开着的那一页上的人也算「在说谁」：站在 V 的聊天里说「TA的卡有点 ooc」，
     //   一个名字都没提，可指的就是TA——这张卡必须是全的。
     const here = pageOf(ctx.page);
+    // 站在群里问：最近说话的那三个人也算在说的（放最前面，她话里点了谁还是谁优先）
     const focus = chatWindow(history).map(m => String(m && m.text || "")).concat(
-      [String(question || ""), (here && here.who) || ""]).join("\n");
+      [String(question || ""), (here && here.who) || ""]).reduce((all, x) => all.concat(x), ((here && here.members) || []).slice(-3)).join("\n");
     const _ch = curChannel();
     const snap = channelSnap(snapshot(ctx, focus, _ch && _ch.dir), _ch);
     const cfg = loadCfg();
@@ -1741,7 +1743,7 @@
     const Z = typeof SCREEN_ZH !== "undefined" ? SCREEN_ZH : {};
     const zh = Z[pg.screen] || "";
     if (!zh) return null;
-    return { zh: zh, man: SCREEN_MAN[pg.screen] || "", who: pg.charName || "", whoId: pg.charId || "" };
+    return { zh: zh, man: SCREEN_MAN[pg.screen] || "", who: pg.charName || "", whoId: pg.charId || "", members: pg.members || [] };
   }
   function pageLine(pg) {
     // 线下是盖在聊天页上面的一层，screen 还是 thread（群友 2026-10-26：线下改了十轮字色都是黑的——
@@ -1756,6 +1758,8 @@
         + "台词自带内联字色，要改台词颜色就直接写 [data-wk=\"offsay\"]，带 !important。";
     }
     const p = pageOf(pg); if (!p) return "";
+    if (pg.groupId) return "【她此刻在哪儿】她正开着群「" + pg.groupName + "」（id＝" + pg.groupId + "）" + (pg.groupOff ? "的【线下见面】那一层" : "的聊天窗")
+      + "，群里有：" + p.members.join("、") + "。她说「这个群」「这里」指的就是它；说「TA」又没点名的，先看是不是最近说话、发照片的那个人（" + (p.members[p.members.length - 1] || "") + "），拿不准就问一句是谁。";
     return "【她此刻在哪儿】她正开着「" + p.zh + "」"
       + (p.who ? "，这一页上是「" + p.who + "」" : "")
       + (p.whoId ? "（id＝" + p.whoId + "，要改这个聊天窗的气泡就填这个 id，别再问她是谁）" : "")
