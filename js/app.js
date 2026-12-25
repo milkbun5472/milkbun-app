@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.849";
+const APP_VERSION = "v91.876";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7469,7 +7469,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const [ylTick, setYlTick] = useState(0);
   const ylLoad = () => { const v = loadJSON("x_yearLetters", {}); return v && typeof v === "object" ? v : {}; };
   const ylSave = n => { saveJSON("x_yearLetters", n); setYlTick(x => x + 1); try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} };
-  const ylPut = (year, cid, patch) => { const all = ylLoad(), y = all[year]; if (!y) return; ylSave({ ...all, [year]: { ...y, items: { ...y.items, [cid]: { ...(y.items[cid] || {}), ...patch } } } }); };
+  // 试写（她 2026-12-26「把试写信再放出来，我这次要看全貌」）：存在另一格 x_yearLetterTry，年份记成 "try"——
+  //   不占真信那一年、不进信箱／时刻／情侣空间，点「好呀」也不记成真约定
+  const ylTryLoad = () => { const v = loadJSON("x_yearLetterTry", null); return v && typeof v === "object" && v.items ? v : { items: {} }; };
+  const ylItem = (year, cid) => year === "try" ? (ylTryLoad().items[cid] || {}) : (((ylLoad()[year] || {}).items || {})[cid] || {});
+  const ylPut = (year, cid, patch) => { if (year === "try") { const v = ylTryLoad(); saveJSON("x_yearLetterTry", { items: { ...v.items, [cid]: { ...(v.items[cid] || {}), ...patch } } }); setYlTick(x => x + 1); try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} return; }
+    const all = ylLoad(), y = all[year]; if (!y) return; ylSave({ ...all, [year]: { ...y, items: { ...y.items, [cid]: { ...(y.items[cid] || {}), ...patch } } } }); };
   const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === "user"));
   // 跟着各人的钟走（她 2026-12-24「虚拟时间的咋算」→「跟着各人的钟走」）：TA 认的那张面具开了虚拟钟就看那只钟，没开就是现实
   const ylDate = (ts, cid) => new Date(typeof vclockMap === "function" ? vclockMap(ts, cid) : ts);
@@ -7511,7 +7516,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         + "这是写给 Ta 的信，是在跟 Ta 说话。照你这个人写：你平时怎么说话，这封信就怎么写，从哪儿开头、怎么收尾、写成什么样子、想起哪些往事，都是你自己的性子决定的。"
         + "称呼和落款也是你自己的，落款写在信的最后一段。从你们真的发生过的事、你对 Ta 真的看法里写，没有的事不编。至少写" + minLen + "字。"
         // 信封里还夹着几样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：跟信同一次写，都照你们这一年、照你这个人来
-        + "\n信封里还夹着几样东西，跟信一起交：一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）；三到五件明年想和 Ta 一起做的事，从你们真聊到过、真提过、还没做成的事里来；你替你们这一年挑的一个字；你给 Ta 写的一支新年签，签长什么样、写几句、吉不吉利，都照你这个人来。",
+        + "\n信封里还夹着几样东西，跟信一起交：一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）；三到五件明年想和 Ta 一起做的事，是你新想的，照你们这一年和 Ta 这个人来想；已经说好还没做的那些 Ta 都知道，不用再列，想到的事可以跟你们聊过的有关系，但要是新的；你替你们这一年挑的一个字；你给 Ta 写的一支新年签，签长什么样、写几句、吉不吉利，都照你这个人来。",
       schemaHint: "{\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\",\"keepsake\":{\"name\":\"夹进去的那样东西\",\"back\":\"背面写的一句话\"},\"plans\":[\"明年想一起做的事\"],\"word\":\"一个字\",\"fortune\":{\"level\":\"签名（可空）\",\"poem\":\"签文，用换行分开\",\"read\":\"你的解签（可空）\"}}", logFrom: "年末的信" });
     const body = String((d && d.body) || "").trim();
     if (!body) throw new Error("这封没写出来，再点一次");
@@ -7525,7 +7530,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   const ylOpen = async (cid, year) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
-    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    const it = ylItem(year, cid);
     if (it.status === "done" || it.status === "writing") return it;
     ylPut(year, cid, { status: "writing" });
     try {
@@ -7537,20 +7542,20 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   // 信里那几件「明年想一起做的事」点了「好呀」：存成一条未了的约定（跟记忆库「我们说好的」同一条 addPact）
   const ylPlan = (year, cid, i) => {
-    const it = ((ylLoad()[year] || {}).items || {})[cid] || {}; const t = (it.plans || [])[i];
+    const it = ylItem(year, cid); const t = (it.plans || [])[i];
     if (!t || (it.plansOk || []).indexOf(i) >= 0) return;
-    addPact(cid, "明年想一起做的：" + t);
+    if (year !== "try") addPact(cid, "明年想一起做的：" + t);
     ylPut(year, cid, { plansOk: (it.plansOk || []).concat([i]) });
   };
   // 夹着的四样漏了（她 2026-12-26「万一模型生成失败或者偷懒没写几项咋办」）：只补缺的那几样，已经有的不动，一次调用
   const ylMissing = it => { const m = []; if (!it.keepsake) m.push("keepsake"); if ((it.plans || []).length < 3) m.push("plans"); if (!it.word) m.push("word"); if (!it.fortune) m.push("fortune"); return m; };
   const ylFill = async (year, cid) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
-    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    const it = ylItem(year, cid);
     if (it.status !== "done") throw new Error("先拆开这封信");
     const miss = ylMissing(it); if (!miss.length) return true;
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
-    const want = { keepsake: "一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）", plans: "三到五件明年想和 Ta 一起做的事，从你们真聊到过、真提过、还没做成的事里来" + ((it.plans || []).length ? "（已经写了：" + it.plans.join("；") + "，别重复，凑够三到五件）" : ""), word: "你替你们这一年挑的一个字", fortune: "你给 Ta 写的一支新年签，签长什么样、写几句、吉不吉利，都照你这个人来" };
+    const want = { keepsake: "一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）", plans: "三到五件明年想和 Ta 一起做的事，是你新想的，照你们这一年和 Ta 这个人来想；已经说好还没做的那些 Ta 都知道，不用再列，想到的事可以跟你们聊过的有关系，但要是新的" + ((it.plans || []).length ? "（已经写了：" + it.plans.join("；") + "，别重复，凑够三到五件）" : ""), word: "你替你们这一年挑的一个字", fortune: "你给 Ta 写的一支新年签，签长什么样、写几句、吉不吉利，都照你这个人来" };
     const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·补上夹着的",
       instruction: "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600) + "\n\n信封里还要夹上这几样，照这封信、照你们这一年、照你这个人来：" + miss.map(k => want[k]).join("；") + "。",
       schemaHint: "{\"keepsake\":{\"name\":\"\",\"back\":\"\"},\"plans\":[\"\"],\"word\":\"\",\"fortune\":{\"level\":\"\",\"poem\":\"\",\"read\":\"\"}}（只交要补的那几栏）" });
@@ -7570,12 +7575,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "") + (o && o.lyrics ? "歌词：\n" + String(o.lyrics).slice(0, 2000) + "\n" : "")
         // 空着的他来写（她 2026-12-26「编曲试听为啥不会写曲名和歌词」）：歌名、歌词没给就一起写，写了的照原样用
         + (!(o && o.title) || !(o && o.lyrics) ? "\n这首歌" + [!(o && o.title) ? "的歌名" : "", !(o && o.lyrics) ? "的歌词" : ""].filter(Boolean).join("和") + "还空着，你先照" + (o && o.style ? "这个曲风" : "你自己想写的") + "写出来，再给它编曲。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。" : "")
-        + "\n照这首歌的歌词和曲风，你亲手给它写一份编曲谱：你自己定速度、调、拍子、分几段（照这首歌需要的来）、每一小节一个和弦、每一段的主旋律、用哪几样乐器、每一段伴奏怎么弹和鼓怎么打（段和段之间可以不一样，照这一段要的情绪来）。旋律要好唱、有起伏，副歌比主歌更亮更高，落在和弦里的音上；和弦进行照曲风来。整首 24 到 40 小节。",
-      schemaHint: "{" + (!(o && o.title) ? "\"title\":\"歌名\"," : "") + (!(o && o.lyrics) ? "\"lyrics\":\"歌词，用换行分开\"," : "") + (!(o && o.style) ? "\"style\":\"曲风一句话\"," : "") + "\"bpm\":\"速度，每分钟几拍\",\"meter\":\"3 或 4\",\"key\":\"调\",\"chordInst\":\"piano|guitar|strings|pad|musicbox\",\"melodyInst\":\"piano|flute|bell|strings|musicbox\",\"bass\":true,\"play\":\"整首默认伴奏：arp 分解和弦|strum 每拍扫弦|block 长和弦|ballad 低音起头往上分解|pulse 八分连拍|sparse 稀疏两下|waltz 三拍子\",\"drums\":\"none|soft|beat|brush 刷子|half 半速|four 四踩\",\"sections\":[{\"name\":\"段名\",\"play\":\"这一段的伴奏（可空＝用整首的）\",\"drums\":\"这一段的鼓（可空）\",\"bars\":\"小节数\",\"chords\":[\"每小节一个和弦记号，如 C、Am、F、G7\"],\"melody\":\"音名八度:拍数，空格隔开，如 E4:1 G4:0.5 R:0.5；R 是休止；这一段的拍数加起来等于小节数×拍子\"}]}" });
+        + "\n照这首歌的歌词和曲风，你亲手给它写一份编曲谱，旋律是给这些词唱的：分段跟着歌词的分段走，每一段写明它唱哪几句词，每一句的旋律照字来写，原则上一个字一个音，拖长的字可以一个字几个音，句和句之间留换气；你自己定速度、调、拍子、分几段（照这首歌需要的来）、每一小节一个和弦、用哪几样乐器、每一段伴奏怎么弹和鼓怎么打（段和段之间可以不一样，照这一段要的情绪来）。旋律要好唱、有起伏，副歌比主歌更亮更高，落在和弦里的音上；和弦进行照曲风来。",
+      schemaHint: "{" + (!(o && o.title) ? "\"title\":\"歌名\"," : "") + (!(o && o.lyrics) ? "\"lyrics\":\"歌词，用换行分开\"," : "") + (!(o && o.style) ? "\"style\":\"曲风一句话\"," : "") + "\"bpm\":\"速度，每分钟几拍\",\"meter\":\"3 或 4\",\"key\":\"调\",\"chordInst\":\"piano 钢琴|epiano 电钢琴|guitar 吉他|harp 竖琴|strings 弦乐|pad 铺底|organ 风琴|accordion 手风琴|marimba 马林巴|musicbox 八音盒\",\"melodyInst\":\"flute 长笛|violin 小提琴|clarinet 单簧管|whistle 口哨|kalimba 拇指琴|synth 合成器|bell 钟琴|musicbox 八音盒|piano 钢琴|epiano 电钢琴|harp 竖琴|marimba 马林巴\",\"bass\":true,\"play\":\"整首默认伴奏：arp 分解和弦|strum 每拍扫弦|block 长和弦|ballad 低音起头往上分解|pulse 八分连拍|sparse 稀疏两下|waltz 三拍子\",\"drums\":\"none|soft|beat|brush 刷子|half 半速|four 四踩\",\"sections\":[{\"name\":\"段名\",\"play\":\"这一段的伴奏（可空＝用整首的）\",\"drums\":\"这一段的鼓（可空）\",\"bars\":\"小节数\",\"lines\":[{\"lyric\":\"这一段的一句词\",\"melody\":\"这一句的旋律：音名八度:拍数，空格隔开，如 E4:1 G4:0.5 R:0.5；R 是休止\"}],\"chords\":[\"每小节一个和弦记号，如 C、Am、F、G7\"]}]}" });
     const sc = typeof scoreNormalize === "function" ? scoreNormalize(d) : null;
     if (!sc) throw new Error("这份谱没写成，再试一次");
     sc.title = String((o && o.title) || (d && d.title) || "").trim().slice(0, 40);
-    sc.lyrics = String((o && o.lyrics) || (d && d.lyrics) || "").trim().slice(0, 3000);
+    sc.lyrics = String((o && o.lyrics) || (d && d.lyrics) || "").replace(/\\n/g, "\n").trim().slice(0, 3000);
     sc.style = String((o && o.style) || (d && d.style) || "").trim().slice(0, 80);
     return sc;
   };
@@ -7588,7 +7593,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "")
         + "\n写一首歌" + (o && o.style ? "，照这个曲风" : "，写什么、什么曲风你自己定") + "：" + (o && o.title ? "" : "歌名、") + (o && o.style ? "" : "曲风一句话、") + "完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
       schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
-    const ly = String((d && d.lyrics) || "").trim(); if (!ly) throw new Error("这首没写出来，再试一次");
+    const ly = String((d && d.lyrics) || "").replace(/\\n/g, "\n").trim(); if (!ly) throw new Error("这首没写出来，再试一次");
     return { title: String((o && o.title) || (d && d.title) || "").trim().slice(0, 40), style: String((o && o.style) || (d && d.style) || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) };
   };
   try { window.__writeSongText = writeSongText; } catch (e) {}
@@ -7645,12 +7650,38 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 先藏起来（她 2026-12-26「藏吧」）：MiniMax 写歌不对新用户开放了，别家官方都没有免费额度；代码留着，以后有路子再把 SING_ON 打开
   const SING_ON = false;
   try { window.__singSong = singSong; window.__singReady = () => SING_ON && !!mmMusicCred(); } catch (e) {}
+  // 这一年的真数字（年度小报用）：都在本地数，不花调用
+  const ylStats = (c, year, older) => {
+    const inY = ts => ts && ylDate(ts, c.id).getFullYear() === year;
+    // older：云上归档的旧聊天（她 2026-12-26「聊天条数没算云里面的」），拉到了就一起数
+    const all = (older || []).concat(chatsRef.current[c.id] || []).filter(m => m && (m.role === "user" || m.role === "assistant") && m.ts);
+    const ms = all.filter(m => inY(m.ts));
+    const byM = Array(12).fill(0), days = new Set();
+    ms.forEach(m => { const d = ylDate(m.ts, c.id); byM[d.getMonth()]++; days.add(d.getMonth() + "-" + d.getDate()); });
+    const mine = ms.filter(m => m.role === "user").length, top = byM.indexOf(Math.max(...byM));
+    const first = all.reduce((x, m) => Math.min(x, m.ts), Infinity);
+    const fmt = ts => { const d = ylDate(ts, c.id); return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日"; };
+    const sv = typeof coupleStart === "function" ? coupleStart((couplesRef.current || {})[c.id], c.id) : 0;
+    const mems = (memLibRef.current || []).filter(e => e && (e.charIds || []).indexOf(c.id) >= 0);
+    const big = mems.filter(e => inY(e.ts) && !(e.tags || []).includes("约定")).sort((x, y) => (y.a || 0) - (x.a || 0)).slice(0, 8);
+    const L = [];
+    // 手机上只留最近一千条，更早的在云上归档：有归档时最早那条不是真的第一句，条数也只是手机上的这些，照实说
+    const arch = older && older.length ? 0 : Number((chatArch || {})[c.id]) || 0;
+    if (isFinite(first) && !arch) L.push("第一次说话：" + fmt(first));
+    if (sv) L.push("在一起的那天：" + fmt(sv));
+    if (arch) L.push("（下面的条数、天数只算了手机上留着的最近这些聊天，更早的 " + arch + " 条存在云上没算进来；写的时候说成「至少」或者不提具体总数）");
+    L.push("这一年一共聊了 " + ms.length + " 条（Ta 发的 " + mine + " 条，你发的 " + (ms.length - mine) + " 条），有 " + days.size + " 天说过话");
+    if (ms.length) L.push("每个月的条数：" + byM.map((n, i) => (i + 1) + "月 " + n).join("，") + "；最多的是 " + (top + 1) + " 月");
+    if (big.length) L.push("这一年记忆库里分量最重的几件：\n" + big.map(e => "- " + fmt(e.ts) + "：" + String(e.text || "").slice(0, 80)).join("\n"));
+    return L.join("\n");
+  };
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
-  const ylExtra = async (year, cid, kind) => {
+  const ylExtra = async (year, cid, kind, note) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
-    const it = ((ylLoad()[year] || {}).items || {})[cid] || {};
+    const it = ylItem(year, cid);
     if (it.status !== "done") throw new Error("先拆开这封信");
     const gist = "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600);
+    if (kind === "photoNew") { ylPut(year, cid, { photoPlan: null }); kind = "photo"; it.photoPlan = null; }   // 换个想法重拍：让他重新想
     if (kind === "photo") {
       // 新年合照（她 2026-12-26「新年合照的 prompt 和衣服是啥」→ 改吧）：先让他照这封信和你们俩，自己写这张照片的画面和两个人各穿什么，
       //   存在信上（重拍沿用）；衣服走照相馆「挑好的衣服」那一格，整柜清单和固定服装就不再跟它打架
@@ -7659,25 +7690,72 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         const p0 = apiFor(c.id); if (!p0) throw new Error("先去 设置 → 模 配一条线路");
         const me0 = profileFor(c.id) || profile, uN0 = (me0 && me0.name) || userName(profile);
         const d = await runProbe(p0, ctxFor(c), { voice: true, logFrom: "年末的信·新年合照",
-          instruction: gist + "\n\n新年刚开头，你想和 " + uN0 + " 拍一张新年合照。照这封信、你们俩的关系和你自己的样子，写这张照片给出图的人看："
-            + "在哪、什么光、周围有什么、你们俩在做什么、离得多近、什么表情，是你心里新年刚开头的那一刻；再替你们俩各挑一身新年穿的衣服（不是平常那身，款式、颜色、料子写清楚），照你的审美和你们的关系来。不写镜头参数和画质词。",
+          // 第二版（她 2026-12-26「这个合照也很敷衍啊」：拍成了沙发上的随手自拍，他自己穿着平常的开衫）
+          instruction: gist + "\n\n新年刚开头，你想和 " + uN0 + " 拍一张新年合照。这是你们想好好留下来的一张，是认真拍的照片，不是随手自拍；画面要一眼看得出是新年刚开头的那一刻，怎么拍你自己想。"
+            + "照这封信、你们俩的关系和你自己的样子，写这张照片给出图的人看：在哪、什么光、周围有什么、你们俩在做什么、离得多近、什么表情。"
+            // 不一定冲着镜头（她 2026-12-26「不一定要面向镜头啊…」）：认真拍不等于摆好姿势看镜头
+            + "认真拍不等于两个人摆好姿势看镜头：你们俩看不看镜头、在互相做什么、是安静的还是闹的，都照你们俩平时的样子和这一刻的心情来。"
+            + "再替你们俩各挑一身新年穿的衣服：两个人都是为这一天郑重打扮过的，不是平常那身，你自己那身也一样用心；款式、颜色、料子写清楚，照你的审美和你们的关系来。不写镜头参数和画质词。",
           schemaHint: "{\"scene\":\"画面，一段话，150 字以内\",\"his\":\"你穿的那一身\",\"mine\":\"Ta 穿的那一身\"}" });
         const tidy = v => String(v || "").trim().replace(/、/g, "，").slice(0, 120);
         shot = { scene: String((d && d.scene) || "").trim().slice(0, 300), his: tidy(d && d.his), mine: tidy(d && d.mine) };
         if (!shot.scene) throw new Error("这张没想好怎么拍，再点一次");
         ylPut(year, cid, { photoPlan: shot });
       }
-      const row = await studioShoot(c, { scene: "新年刚开头，" + shot.scene, theirs: shot.his, mine: shot.mine });
+      // 拍法跟着想法存（她 2026-12-26「第一张是对镜自拍，第二张会变成远景，不固定」）：第一次拍时抽一次，重拍沿用，换个想法才重抽
+      if (!shot.frame) { shot = { ...shot, frame: stampFrameLine(null) }; ylPut(year, cid, { photoPlan: shot }); }
+      const row = await studioShoot(c, { scene: "新年刚开头，一张认真拍的新年合照：不是自拍，也不是对着镜子的自拍，是别人或三脚架站在对面拍的；两个人照下面写的那样互动，不一定看镜头：" + shot.scene
+        + "。" + shot.frame + "拍多远以这一句为准：下面衣服写到了哪里，不代表要把那里拍进画面。", theirs: shot.his, mine: shot.mine });
       if (!row || !(row.imgKey || row.imgUrl)) throw new Error("这张没拍成");
       ylPut(year, cid, { photo: { imgKey: row.imgKey || "", imgUrl: row.imgUrl || "" } }); return true;
     }
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
-    if (kind === "zine") {
+    // 年度小报接回来（她 2026-12-26「年度总结小报是不是可以接回来」）：这回它就是做总结的。不给信（给了就照着信抄），
+    //   给这一年本地算出来的真数字和真事；数字只用这份里的，怎么排、怎么点评照他。走造物集那套好看的写法，在造物集小窗里跑
+    // 小报坏了让他修（她 2026-12-26「又打不开」）：带上报的错、或者她说点不动，只修坏的地方
+    if (kind === "reportFix") {
+      if (!it.report) throw new Error("还没有小报");
+      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·修小报",
+        instruction: "【你做的那页年度小报】\n" + it.report + "\n\n它在 Ta 手机上" + (note ? "报错了：" + note : "有地方点了没反应") + "。把坏的地方修好，内容和样子都不改；点击用 addEventListener 绑好，脚本在页面画完以后再跑，不用 alert、confirm、prompt。交回修好的完整一份 HTML。",
+        schemaHint: "{\"html\":\"修好的完整一页 HTML\"}" });
+      const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("没修出来，再点一次");
+      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000) }); return true;
+    }
+    if (kind === "report") {
+      // 试写的那封年份记的是 "try"：数的时候换回它写的那一年（她 2026-12-26 截图全是 0）
+      // 不让他提这些数是谁数的（她 2026-12-26「不要让他提到秋秋机」）
+      let older = [];
+      if (Number((chatArch || {})[c.id]) > 0 && window.Cloud && typeof window.Cloud.chatArchiveGet === "function") { try { older = await window.Cloud.chatArchiveGet(c.id); } catch (e) { older = []; } }
+      // 说好还没做的不再给它（她 2026-12-26「小报里怎么也在流水账记这个记忆库未了」）
+      const st = ylStats(c, year === "try" ? (it.yr || ylDate(Date.now(), c.id).getFullYear()) : year, older);
+      // 信纸颜色给它当线索（她 2026-12-26「样式怎么都是红黄」）：每个人的信纸本来就各挑各的，小报可以跟这封信配套
+      const PAPER_ZH = { cream: "米白", kraft: "牛皮纸", pink: "浅粉", blue: "浅蓝", mint: "薄荷绿" };
+      const paperLine = it.paper ? "这封信用的是" + (PAPER_ZH[it.paper] || it.paper) + "的信纸，小报可以跟它配套。" : "";
+      const GF = window.GenFrame, design = GF && GF.design ? ["好看", "动起来", "窄屏排版", "写法"].map(k => GF.design[k]).join("") : "";
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·年度小报",
-        instruction: gist + "\n\n照这封信和你们这一年，做一页只给 Ta 看的小网页，关于你们这一年。里面放什么、长什么样，都照你这个人来；只写真发生过的，不编。内联样式，不用外部资源和脚本，在手机上竖着看。",
+        instruction: "【你们这一年】\n" + st + "\n\n这些是你本来就知道的你们这一年；写的时候就当是你自己记得的，不提这些数是从哪来的、谁数的。\n\n给 Ta 做一张你们这一年的年度小报：一页只给 Ta 看的小网页。它是你来总结这一年，不是一份数据报表：照你这个人会怎么回想、怎么跟 Ta 讲这一年来写，你记得最清楚的、你在意的、你想拿出来说的放在前面，用你自己的口气和你会用的说法；上面这些数字只是让你心里有底，你自己会提的才提，不用一格一格摆出来。用到的日子和事是真发生过的，数字只用上面有的，不编、不估。可以写自己的脚本和样式、有动画和互动，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + paperLine + "配色、字体和整页的质感照你自己的审美和你们这一年的气氛来挑，让人一看就知道是你做的。" + design,
         schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
-      const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这页没做出来");
-      ylPut(year, cid, { zine: html.slice(0, 60000) }); return true;   // 不叫 paper：paper 是信纸颜色
+      const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这张小报没做出来，再点一次");
+      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000) }); return true;
+    }
+    // 给你造一个 app（她 2026-12-26「还是很无聊」→ 放进造物集）：先由他想好造什么，再走造物集同一条写法写出来，
+    //   挂进造物集（主屏最后一页也有图标），能存东西、能在里面让他开口；信上只留一张卡片指过去
+    if (kind === "zine" || kind === "app") {
+      if (window.LazyMods && !(window.Maker && window.MakerBuild)) await window.LazyMods.load("maker");
+      const M = window.Maker, MB = window.MakerBuild; if (!M || !MB) throw new Error("造物集没载进来，再点一次");
+      const me0 = profileFor(c.id) || profile, uN0 = (me0 && me0.name) || userName(profile);
+      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·想造什么",
+        instruction: gist + "\n\n你要亲手给 " + uN0 + " 造一个只给 Ta 的手机小 app，放进 Ta 的造物集里，以后 Ta 能一直打开来用。照你们这一年、你对 Ta 的了解和你自己的样子，想一个 Ta 真会想打开、点了会有新东西的点子：Ta 打开以后能做什么，每一步会发生什么，哪里会让你在里面亲口说话或写东西。不是第二封信，也不是这一年的汇总。"
+          + "用你自己的口气，把这个点子写成交给造 app 的人的一段要求：说清楚它是什么、怎么用、有哪几页、你在里面会怎么出现；里面用到的你们的事是真发生过的，不编。",
+        schemaHint: "{\"name\":\"app 的名字，八个字以内\",\"want\":\"交给造 app 的人的要求，一段话，六百字以内\"}" });
+      const want = String((d && d.want) || "").trim().slice(0, 1200); if (!want) throw new Error("他没想好造什么，再点一次");
+      const ins = M.buildInstruction("这是" + (c.remark || c.name) + "亲手送给" + uN0 + "的新年礼物。" + want, "", 0);
+      const { text } = await MB.writeAll((i, sofar, onText) => callAI(p, i, sofar ? [{ role: "user", content: "交出这一份。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。" }],
+        { ...LONG_WRITE, onDelta: (x, full) => onText(full), noBi: true, tag: "maker", logLabel: "年末的信·造 app" }), ins, MB.doneHtml, () => {}, "", null);
+      const r = M.parseBuilt(text), bad = MB.syntaxBad(r.html); if (bad) throw new Error("写出来的代码读不通（" + bad + "），再点一次");
+      const app = M.newApp(Object.assign({}, r, { src: "mine", name: String((d && d.name) || r.name || "").trim() || r.name }));
+      if (M.patchApp) M.patchApp(app.id, { want: want.slice(0, 2000), giftFrom: c.id });
+      ylPut(year, cid, { gift: { appId: app.id, name: app.name, desc: app.desc || "", ts: Date.now() } }); return true;
     }
     if (kind === "score") {
       if (!it.song) throw new Error("先让他写一首歌");
@@ -7692,7 +7770,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·一首歌",
         instruction: gist + "\n\n再给 Ta 写一首歌，写你们这一年和明年：歌名、你想要的曲风一句话、完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
         schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
-      const ly = String((d && d.lyrics) || "").trim(); if (!ly) throw new Error("这首没写出来");
+      const ly = String((d && d.lyrics) || "").replace(/\\n/g, "\n").trim(); if (!ly) throw new Error("这首没写出来");
       ylPut(year, cid, { song: { title: String(d.title || "").trim().slice(0, 40), style: String(d.style || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) } }); return true;
     }
     return false;
@@ -7701,7 +7779,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
-    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing,
+    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem,
+    tryWrite: async cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("先挑一个人");
+      ylPut("try", cid, { status: "writing" });
+      try { const y = ylDate(Date.now(), cid).getFullYear(), r = await ylWrite(c, y);
+        saveJSON("x_yearLetterTry", { items: { ...ylTryLoad().items, [cid]: { status: "done", label: ylLabel(y, cid), yr: y, ...r, ts: Date.now() } } }); setYlTick(x => x + 1);
+        try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} }
+      catch (e) { ylPut("try", cid, { status: "failed" }); throw e; } },
+    tryClear: cid => { const v = ylTryLoad(); const items = { ...v.items }; delete items[cid]; saveJSON("x_yearLetterTry", { items }); setYlTick(x => x + 1); try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} },
     quiet: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true, quiet: true } }); },
     reopen: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: false } }); } }; } catch (e) {}
   // 生日零点那封信：TA本人亲笔，走跟TA说话同一条（专线 → 线上）；落成聊天里一张信封，点开读全文
