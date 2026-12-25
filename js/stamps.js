@@ -829,7 +829,7 @@
   }
   // 每期限时主题一套颜色：[海报底色, 字和边的亮色]。新的一期加一行，海报、左边小邮票、邮戳圈都跟着变（她 2026-10-27：「为啥每次都要截图才去补」）
   // 2027 全年那 21 期（2026-12-26）各配一对底色和亮色；这一行别折（测试按一行读）
-  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"],     valentine: ["#3a1420", "#e8c4a8"], circus: ["#4a1c1c", "#f2c14e"], whiteday: ["#3e4658", "#f4f1ea"], heian: ["#3d2a3a", "#e9b9c9"], aprilfool: ["#2b3a52", "#f6d365"], rain: ["#2a3a46", "#a9c3d1"], travel: ["#3a3324", "#e8c98f"], "520": ["#5c1a2b", "#ff8fa8"], duanwu: ["#1f3a2a", "#c6e0a3"], grad: ["#1f2b44", "#e4c77d"], sea: ["#123a4a", "#9fe0e6"], matsuri: ["#2a1a3a", "#ffb36b"], qixi: ["#1e2250", "#e7c8f5"], racing: ["#1a1a1a", "#e8473a"], midautumn: ["#2a2240", "#f3d98a"], magic: ["#24204a", "#c9b6ff"], cyber: ["#140f2a", "#3ff0e0"], firstsnow: ["#2c3644", "#eef3f8"], youth: ["#21405a", "#bfe3f2"] };
+  const LIM_TONE = { autumn: ["#4a2e1c", "#d9a25a"], onsen: ["#1f3a44", "#9fd0d6"], xmas: ["#1d3a2c", "#e3b65c"], newyear: ["#1f2a44", "#d8c7f0"], spring: ["#7a1f1a", "#f3c766"],     valentine: ["#3a1420", "#e8c4a8"], circus: ["#3e1a1a", "#e2c27a"], whiteday: ["#3e4658", "#f4f1ea"], heian: ["#3d2a3a", "#e9b9c9"], aprilfool: ["#2b3a52", "#f6d365"], rain: ["#2a3a46", "#a9c3d1"], travel: ["#3a3324", "#e8c98f"], "520": ["#5c1a2b", "#ff8fa8"], duanwu: ["#1f3a2a", "#c6e0a3"], grad: ["#1f2b44", "#e4c77d"], sea: ["#123a4a", "#9fe0e6"], matsuri: ["#2a1a3a", "#ffb36b"], qixi: ["#1e2250", "#e7c8f5"], racing: ["#1a1a1a", "#e8473a"], midautumn: ["#2a2240", "#f3d98a"], magic: ["#24204a", "#c9b6ff"], cyber: ["#140f2a", "#3ff0e0"], firstsnow: ["#2c3644", "#eef3f8"], youth: ["#21405a", "#bfe3f2"] };
   // 时间线卡（群里 2026-10-29「除了 if 卡也可以调节时间线」）：同一个他，换一个时间点
   const TIME_ZH = { before: "认识你之前", early: "刚认识那阵子", later1: "一年后", laterN: "几年后" };
   function StampBookApp(props) {
@@ -1107,6 +1107,24 @@
             h("circle", { cx: 30, cy: 22, r: 5.5, fill: "#8f2a3c", stroke: G, strokeWidth: .8 }));
           return [h("style", { key: "vls" }, "@keyframes stRise{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:.6}100%{transform:translateY(-420px) scale(1.05);opacity:0}}"),
             heart("h1", 14, 0, 11, 12), heart("h2", 32, 3.6, 13, 9), heart("h3", 72, 1.6, 12, 13), heart("h4", 86, 6, 14, 9), rose, letter];
+        })() : null,
+        cur.lim && cur.lim.deco === "circus" ? (() => {
+          // 马戏团：顶上斜拉一串旧旗子（暗红、米白、旧金三色轮换，轻轻晃），右下一顶线描的条纹帐篷，几颗小星一闪一闪
+          const G = "#e2c27a";
+          const cols = ["#9c3b32", "#efe3c8", "#c9a24f"];
+          const flags = h("svg", { key: "flags", viewBox: "0 0 300 30", preserveAspectRatio: "none", style: { position: "absolute", left: 0, top: 0, width: "100%", height: 26, pointerEvents: "none" } },
+            h("path", { d: "M-4 2 Q 150 16 304 3", fill: "none", stroke: G, strokeWidth: .8 }),
+            Array.from({ length: 17 }, (_, i) => { const x = 6 + i * 18, y = 2 + (Math.sin((x + 4) / 304 * Math.PI) * 7);
+              return h("path", { key: i, d: "M" + (x - 5) + " " + y + " L" + (x + 5) + " " + (y + .3) + " L" + x + " " + (y + 10) + " Z", fill: cols[i % 3], opacity: .82, style: { transformOrigin: x + "px " + y + "px", animation: "stFlag 3.2s ease-in-out " + (i * .18) + "s infinite" } }); }));
+          const tent = h("svg", { key: "tent", viewBox: "0 0 80 70", style: { position: "absolute", left: 10, top: "64%", width: 74, height: 65, opacity: .6, pointerEvents: "none" } },
+            h("path", { d: "M40 4 L40 14 M40 4 L50 8 L40 11", fill: "none", stroke: G, strokeWidth: 1.1 }),
+            h("path", { d: "M8 38 Q 24 22 40 14 Q 56 22 72 38", fill: "none", stroke: G, strokeWidth: 1.2 }),
+            h("path", { d: "M40 14 L 28 38 M40 14 L 52 38 M40 14 L 18 38 M40 14 L 62 38", fill: "none", stroke: G, strokeWidth: .8 }),
+            h("path", { d: "M12 38 L12 66 L68 66 L68 38 M8 38 L72 38", fill: "none", stroke: G, strokeWidth: 1.1 }),
+            h("path", { d: "M33 66 L33 50 Q 40 42 47 50 L47 66", fill: "none", stroke: G, strokeWidth: 1 }));
+          const stars = [[78, 22, 0], [88, 40, 1.1], [66, 58, 2], [20, 52, .6]].map((q, i) => h("svg", { key: "cs" + i, viewBox: "0 0 20 20", style: { position: "absolute", left: q[0] + "%", top: q[1] + "%", width: i % 2 ? 10 : 14, height: i % 2 ? 10 : 14, pointerEvents: "none", animation: "stTwinkle 2.6s ease-in-out " + q[2] + "s infinite" } },
+            h("path", { d: "M10 1 L12 8 L19 10 L12 12 L10 19 L8 12 L1 10 L8 8 Z", fill: G })));
+          return [h("style", { key: "ccs" }, "@keyframes stFlag{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes stTwinkle{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:.8;transform:scale(1)}}"), flags, tent].concat(stars);
         })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带

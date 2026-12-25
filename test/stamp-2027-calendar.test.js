@@ -31,3 +31,8 @@ test("情人节海报：飘的心形、缎带结、玫瑰", () => {
 test("2027 起的场合里没有「照常上班」那一格", () => {
   L.filter(x => x.from >= "2027-01-01").forEach(x => assert.ok(!x.rolls.some(r => r.includes("上班")), x.id));
 });
+test("马戏团海报：旗子、帐篷、小星", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "circus" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "flags"') && seg.includes('key: "tent"') && seg.includes('"cs" + i'));
+});
