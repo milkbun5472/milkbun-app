@@ -289,7 +289,7 @@ test("年度小报接回来：给本地数的真数字不给信，数字只用�
   assert.ok(i > 0 && seg.includes("ylStats(c, year === \"try\"") && !seg.includes("gist") && seg.includes("数字只用上面有的") && seg.includes("不是一份数据报表") && seg.includes("GF.design"));
   assert.ok(app.includes("const ylStats = (c, year) =>"));
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes('["report", "做一张年度小报", it.report]') && cp.includes("h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr })"));
+  assert.ok(cp.includes('["report", "做一张年度小报", it.report]') && cp.includes("h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr, fileName: \"年度小报\" })"));
 });
 
 test("年度小报：试写那封按它写的那一年数；不提秋秋机；手机上只有一部分时照实说", () => {
@@ -309,4 +309,9 @@ test("年度小报坏了：小窗报的错显示在底下，点「让他修一�
   assert.ok(cp.includes('d.fn === "__error" && mine(e.source)') && cp.includes('YL.extra(yid.year, yid.cid, "reportFix", repErr)'));
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes('if (kind === "reportFix")') && app.includes("const ylExtra = async (year, cid, kind, note)"));
+});
+
+test("小报能存成 .html 文件：手机弹分享面板，不支持的下载", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('"data-part": "file"') && cp.includes('new File([blob], name, { type: "text/html" })') && cp.includes('fileName: "年度小报"'));
 });

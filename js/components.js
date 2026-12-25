@@ -16102,7 +16102,7 @@ function HtmlCard({ html, onAct, maxH }) {
 // 聊天里那张网页卡（群友 2026-12-21「代码能不能像豆包那样有预览」）：上面一条小工具栏——预览／代码／全屏。
 //   气泡只有屏幕七成宽，照整屏写的网页塞进来会偏、会截；「全屏」铺满整个屏幕打开，跟单独开那个网页一样。
 //   只挂在 TransText 那一处（单聊、群聊、小房间都走它）；心声卡那种整张卡就是网页的不挂，免得把样子弄坏
-function HtmlCardBox({ html, bare, onError }) {
+function HtmlCardBox({ html, bare, onError, fileName }) {
   const t = useTheme();
   // bare 的小窗里报错了告诉外面（她 2026-12-26「又打不开」：页面脚本坏了，点了没反应，外面一点不知道）
   const frameA = useRef(null), frameB = useRef(null);
@@ -16132,8 +16132,16 @@ function HtmlCardBox({ html, bare, onError }) {
       style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", right: 12, width: 34, height: 34, borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(16), lineHeight: "34px" } }, "\u2715")), document.body) : null;
   if (bare) return h("div", { "data-wk": "htmlcardbox", "data-part": "bare", style: { width: "100%", minWidth: 0 } },
     h("iframe", { ref: frameA, "data-wk": "htmlcardbareframe", srcDoc: bareDoc, sandbox: bareSandbox, referrerPolicy: "no-referrer", title: "小东西", style: { display: "block", width: "100%", height: 460, border: "none", background: "#fff", colorScheme: "light" } }),
-    h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "full", onClick: () => setFull(true), className: "active:opacity-60",
-      style: { display: "block", margin: "6px 0 0 auto", padding: 0, border: "none", background: "none", color: "inherit", opacity: .6, fontSize: fs(11.5), textDecoration: "underline" } }, "全屏看"),
+    h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 14, marginTop: 6 } },
+      // 存成一个 .html 文件（她 2026-12-26「小报不能存代码文件吗」）：手机上弹分享面板（iPhone 选「存储到文件」），不支持的就下载
+      h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "file", className: "active:opacity-60",
+        onClick: async () => { const name = ((String(html).match(/<title[^>]*>([^<]{1,40})<\/title>/i) || [])[1] || fileName || "小报").replace(/[\\/:*?"<>|]/g, "").trim() + ".html";
+          const blob = new Blob([String(html)], { type: "text/html" });
+          try { const f = new File([blob], name, { type: "text/html" }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+          const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); },
+        style: { padding: 0, border: "none", background: "none", color: "inherit", opacity: .6, fontSize: fs(11.5), textDecoration: "underline" } }, "存成文件"),
+      h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "full", onClick: () => setFull(true), className: "active:opacity-60",
+        style: { padding: 0, border: "none", background: "none", color: "inherit", opacity: .6, fontSize: fs(11.5), textDecoration: "underline" } }, "全屏看")),
     fullPage);
   return h("div", { "data-wk": "htmlcardbox", style: { width: "100%", minWidth: 0, background: t.bg2, borderRadius: 12, padding: 4, boxSizing: "border-box" } },
     h("div", { "data-wk": "htmlcardbar", style: { display: "flex", alignItems: "center", gap: 4, marginBottom: 4 } },
@@ -18207,7 +18215,7 @@ function YearLetterExtras({ yid, pp, fc, who }) {
     it.report ? h("div", { "data-wk": "yearletterreport", "data-yl-noshot": "1", style: { position: "relative", margin: "26px 30px 0", padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(-1deg)", color: ink } },
       h("div", { style: { position: "absolute", top: -8, left: 26, width: 50, height: 16, background: "rgba(214,196,160,.55)", transform: "rotate(3deg)", zIndex: 1 } }),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55, margin: "2px 0 6px" } }, "年度小报"),
-      h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr }),
+      h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr, fileName: "年度小报" }),
       h("div", { "data-yl-noshot": "1", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" } },
         repErr ? h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), color: "#a4442e", flex: "1 1 100%", wordBreak: "break-all" } }, "这页有地方坏了：" + repErr) : null,
         h("button", { type: "button", "data-wk": "yearletterreportfix", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
