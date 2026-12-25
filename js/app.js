@@ -7677,7 +7677,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         if (!shot.scene) throw new Error("这张没想好怎么拍，再点一次");
         ylPut(year, cid, { photoPlan: shot });
       }
-      const row = await studioShoot(c, { scene: "新年刚开头，一张认真拍的新年合照，不是自拍，两个人照下面写的那样互动，不一定看镜头：" + shot.scene + "。" + stampFrameLine(null), theirs: shot.his, mine: shot.mine });
+      // 拍法跟着想法存（她 2026-12-26「第一张是对镜自拍，第二张会变成远景，不固定」）：第一次拍时抽一次，重拍沿用，换个想法才重抽
+      if (!shot.frame) { shot = { ...shot, frame: stampFrameLine(null) }; ylPut(year, cid, { photoPlan: shot }); }
+      const row = await studioShoot(c, { scene: "新年刚开头，一张认真拍的新年合照：不是自拍，也不是对着镜子的自拍，是别人或三脚架站在对面拍的；两个人照下面写的那样互动，不一定看镜头：" + shot.scene
+        + "。" + shot.frame + "拍多远以这一句为准：下面衣服写到了哪里，不代表要把那里拍进画面。", theirs: shot.his, mine: shot.mine });
       if (!row || !(row.imgKey || row.imgUrl)) throw new Error("这张没拍成");
       ylPut(year, cid, { photo: { imgKey: row.imgKey || "", imgUrl: row.imgUrl || "" } }); return true;
     }

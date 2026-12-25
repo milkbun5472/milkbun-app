@@ -277,3 +277,8 @@ test("小东西走造物集同一个小窗、同一套好看的写法：点得�
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes('["好看", "动起来", "窄屏排版", "写法"].map(k => window.GenFrame.design[k])'));
 });
+
+test("新年合照拍法跟着想法存、重拍沿用；写明不是对镜自拍；距离以拍法为准不跟衣服走", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("if (!shot.frame) { shot = { ...shot, frame: stampFrameLine(null) }") && app.includes("也不是对着镜子的自拍") && app.includes("拍多远以这一句为准"));
+});
