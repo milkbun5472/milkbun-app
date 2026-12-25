@@ -97,7 +97,7 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 .fld textarea{display:block;resize:none;background:none;line-height:1.5}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{padding:4px 14px;background:#fff;border:1px solid var(--line);border-radius:3px 12px 3px 12px;font-size:15px;line-height:1.35;text-align:left;overflow-wrap:anywhere;max-width:100%}
-.chips button.has{border-color:var(--rose)}.chips button small{display:block;font-size:12px;line-height:1.2;color:var(--soft)}.chips button[aria-pressed=true] small{color:#ffe3df}.closet{max-height:212px;overflow-y:auto;padding-right:2px}
+.chips button.has{border-color:var(--rose)}.chips button small{display:block;font-size:12px;line-height:1.2;color:var(--soft)}.chips button[aria-pressed=true] small{color:#ffe3df}.closet{max-height:250px;overflow-y:auto;padding-right:2px}
 .chips button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#fff}
 .looks{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;margin:0 -20px;padding:2px 20px 8px}
 .looks button{flex:none;width:92px;text-align:center;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
@@ -482,7 +482,7 @@ function door(){const D=$("#door"),b=busy&&P&&busy.id===P.id?busy:null;document.
  D.replaceChildren(pm,h("h1",null,b?"在画"+P.name:P.name+"还没有立绘"),h("p",null,b?"要一两分钟，可以先出去，画好了会留着":"画一张，或者从手机里选一张正面的"),h("div.go",null,errs.look?h("div.err",null,errs.look):null,h("button.btn",{disabled:!!busy,tap:()=>openSheet(drawSheet)},b?"在画…":"画一张"),h("button.btn.q",{disabled:!!busy,tap:fromPhone},"从手机里选"),h("button.lk",{style:"color:#fbe6de",tap:()=>people.length>1?openSheet(whoSheet):addOne()},"换个人")))}
 async function addOne(){try{const [p]=await qiu.pick({max:1,title:"选一个人"});if(!p)return;cast=cast.filter(x=>x.id!==p.id).concat(p);if(P)keep();await openPerson(p)}catch(e){oops(e)}}
 async function fromPhone(){try{const [u]=await qiu.photo({max:1,title:P.name+"的立绘",ask:P.name+"的半身立绘，正面看着镜头，一只手抬起来手心朝前"});if(!u)return;const k=uid();imgs[k]=u;await qiu.save("img:"+k,u);const l={id:uid(),name:"第 "+(P.looks.length+1)+" 身",img:k,pts:JSON.parse(JSON.stringify(PTS)),faces:{},style:""};P.looks.push(l);P.look=l.id;await keep();await enter();if(P.pack)openSheet(()=>[h("h2",null,"认一下位置"),h("p.sub",null,"让模型看着这张立绘，把头发、脸、手这些各在哪儿圈出来，碰起来才对得上"),h("button.btn",{tap:()=>locate("look")},"认位置（一次调用）"),h("button.btn.q",{tap:()=>{closeSheet();startPins()}},"我自己挪")])}catch(e){oops(e)}}
-function openSheet(f){if(f!==lookSheet)tossing=false;if(game&&!game.over)stopGame();sheet=f;endWant();$("#over").hidden=false;paint();$("#sheet").scrollTop=0}
+function openSheet(f){if(f===lookSheet||f===drawSheet)peekCloset();if(f!==lookSheet)tossing=false;if(game&&!game.over)stopGame();sheet=f;endWant();$("#over").hidden=false;paint();$("#sheet").scrollTop=0}
 function paint(){const w=h("div",{id:"xw"},h("button",{id:"x","aria-label":"关上",tap:closeSheet},ic(XI,20)));$("#sheet").replaceChildren(w,...sheet().flat(3).filter(x=>x!=null&&x!==false))}
 function closeSheet(){sheet=null;quiet=0;$("#over").hidden=true;$("#sheet").replaceChildren()}
 $("#over").addEventListener("click",e=>e.target.id==="over"&&closeSheet());
@@ -501,10 +501,14 @@ let reading=false;$("#hear").addEventListener("click",async()=>{if(reading){read
 // 换一身
 const POSE={palm:["抬手给你","一只手抬到跟肩膀差不多高、在画面偏左，手心朝镜头伸过来，像要让人把手放上去，五根手指画清楚；另一只手自然垂着"],chin:["托着脸","一只手托着自己的下巴，手肘撑着桌面，手指画清楚，不挡住脸颊"],cross:["抱着手臂","两只手臂抱在胸前，露出一只手的手指"],pocket:["插着兜","两只手插在口袋里，肩膀放松"],hair:["撩头发","一只手抬起来拨自己的头发，手指画清楚，不挡住脸"],lean:["往前凑","身子往镜头这边倾，一只手撑在前面，像要凑近说话"],free:["TA自己摆","姿势照TA这个人平时的样子来，手露不露出来都行"]};
 let pose="palm",wear="",where="",sty="anime",closet=[],closetOf="";
-async function peekCloset(){const id=closetOf=P.id;closet=[];try{const [c]=await qiu.closet([id]);if(closetOf===id)closet=((c&&c.sets)||[]).slice(0,24)}catch(e){}if(sheet===drawSheet&&!typingIn())paint()}
-const drawSheet=()=>{if(closetOf!==P.id)peekCloset();return[h("h2",null,"画"+P.name),h("p.sub",null,"长相照TA的外貌和参考照来，画一张花一次调用"),h("div.lab",null,"画成什么样"),h("div.chips",null,Object.keys(STYLE).map(k=>h("button",{"aria-pressed":String(sty===k),tap:()=>{sty=k;qiu.save("sty",k);paint()}},STYLE[k][0]))),
+let closetSt="";
+// 每次打开都重新读一遍（新加的衣服看得到），读到了就把这一页刷新出来；正打着字就等打完
+async function peekCloset(){const id=P.id;if(closetOf!==id)closet=[];closetOf=id;closetSt=closet.length?"":"wait";let L=null;try{const [c]=await qiu.closet([id]);L=((c&&c.sets)||[]).filter(x=>x.name||x.note)}catch(e){}if(closetOf!==id)return;closetSt=L?(L.length?"":"none"):"err";if(L)closet=L;const show=()=>{if(sheet!==lookSheet&&sheet!==drawSheet)return;if(typingIn())return setTimeout(show,700);paint()};show()}
+// 衣柜那一块：按场合分开摆，点一件就填进上面的框里
+const closetBox=(val,set1)=>{if(!closet.length)return h("p.sub",{style:"margin:10px 0 0"},closetSt==="wait"?"在翻TA的衣柜…":closetSt==="err"?"衣柜没读出来，关上再打开试试":P.name+"的衣柜是空的，去主屏「随身物」里添几件，这儿就能点了");const G=new Map();closet.forEach(c=>{const k=c.occasion||"";G.set(k,(G.get(k)||[]).concat(c))});return[h("div.lab",null,P.name+"衣柜里的，"+closet.length+" 身，点一身填上去"),h("div.closet",null,[...G].map(([k,L])=>[k?h("div.lab",{style:"margin:6px 0 4px;font-size:13px"},k):null,h("div.chips",null,L.map(c=>{const v=cut([c.name,c.note].filter(Boolean).join("："),200);return h("button",{"aria-pressed":String(val===v),tap:()=>{set1(v);paint()}},cut(c.name||c.note,34))}))]))]};
+const drawSheet=()=>{return[h("h2",null,"画"+P.name),h("p.sub",null,"长相照TA的外貌和参考照来，画一张花一次调用"),h("div.lab",null,"画成什么样"),h("div.chips",null,Object.keys(STYLE).map(k=>h("button",{"aria-pressed":String(sty===k),tap:()=>{sty=k;qiu.save("sty",k);paint()}},STYLE[k][0]))),
  h("div.lab",null,"什么姿势"),h("div.chips",null,Object.keys(POSE).map(k=>h("button",{"aria-pressed":String(pose===k),tap:()=>{pose=k;paint()}},POSE[k][0]))),
- h("div.lab",null,"穿什么"),h("div.fld",null,h("textarea",{rows:2,maxlength:200,placeholder:"不写就照TA平时穿的",value:wear,type:v=>{wear=v}})),closet.length?h("div.chips.closet",{style:"margin-top:8px"},closet.map(s=>h("button",{"aria-pressed":String(!!wear&&wear===cut(s.note||s.name,200)),tap:()=>{wear=cut(s.note||s.name,200);paint()}},cut(s.name||s.note,34)))):null,
+ h("div.lab",null,"穿什么"),h("div.fld",null,h("textarea",{rows:2,maxlength:200,placeholder:"不写就照TA平时穿的",value:wear,type:v=>{wear=v}})),closetBox(wear,v=>{wear=v}),
  h("div.lab",null,"在哪儿"),h("div.fld",null,h("input",{maxlength:60,placeholder:"不写就是TA的房间里",value:where,type:v=>{where=v}})),h("button.btn",{style:"margin-top:18px",disabled:!!busy,tap:()=>{const w=cut(wear,200),p=cut(where,60);closeSheet();run({k:"look",style:sty,p0:pose==="free"?"":POSE[pose][0],name:w?w.slice(0,12):"第 "+(P.looks.length+1)+" 身",req:{who:[P.id],size:"tall",
   ask:`${STYLE[sty][1]}。竖图，画面里只有一个人，腰部以上，正面朝着镜头，看着镜头。脸在画面上方三分之一的正中间，头顶留一点空，两边脸颊和一只耳朵都看得见，不被头发挡住。${POSE[pose][1]}。重要的东西都在画面上面三分之二里。${w?"穿着"+w:"穿着平时常穿的衣服"}，衣服穿得整齐。背景是${p||"TA自己的房间"}，虚化，光从侧面来。`}})}},P.pack?"画（两次：画图、认位置）":"画（一次调用）")]};
 let tab="wear",fit="";
@@ -535,8 +539,8 @@ function repose(name,how,k){const l=look();closeSheet();run({k:"look",pose:name,
 const tossAsk=L=>{if(L.length>=P.looks.length)return qiu.toast("这是最后一张了，先画一张新的再删");openSheet(()=>[h("h2",null,"删掉「"+L[0].name+"」"+(L.length===sameG(L[0]).length?"这一身？":"的这个姿势？")),h("p.sub",null,(L.length>1?L.length+" 个姿势":"「"+poseOf(L[0])+"」")+"和画好的表情一起删掉，找不回来"),h("button.btn",{tap:()=>{tossing=false;toss(L).catch(oops)}},"删掉"),h("button.btn.q",{tap:()=>{tossing=false;openSheet(lookSheet)}},"留着")])};
 async function toss(L){closeSheet();const was=look();for(const l of L){for(const d of P.looks.filter(x=>x.src===l.id)){if(!L.includes(d)){d.faces=d.faces||{};for(const f of Object.keys(l.faces||{}))if(!d.faces[f]){const u=await faceImg(d,f).catch(()=>"");if(u){const k=uid();imgs[k]=u;await qiu.save("img:"+k,u);d.faces[f]=k}}}d.src=""}}
  L.forEach(l=>[l.img,...Object.values(l.faces||{})].forEach(k=>{delete imgs[k];qiru(k)}));P.looks=P.looks.filter(x=>!L.includes(x));if(L.includes(was)){P.look=(P.looks.find(x=>gOf(x)===gOf(was))||P.looks[0]).id;await keep();await enter()}else{await keep();draw()}openSheet(lookSheet);qiu.toast("删掉了")}
-const wearTab=l=>{if(closetOf!==P.id)peekCloset();return[errs.look?h("div.err",null,errs.look):null,...rackTab(l),
- h("div.lab",{style:"margin-top:20px"},"换一件新的，脸不变，照现在这个姿势画"),h("div.fld",null,h("textarea",{rows:2,maxlength:200,placeholder:"比如：黑色高领毛衣，外面搭灰大衣",value:fit,type:v=>{fit=v}})),closet.length?h("div.chips.closet",{style:"margin-top:8px"},closet.map(c=>h("button",{"aria-pressed":String(!!fit&&fit===cut(c.note||c.name,200)),tap:()=>{fit=cut(c.note||c.name,200);paint()}},cut(c.name||c.note,34)))):null,
+const wearTab=l=>{return[errs.look?h("div.err",null,errs.look):null,...rackTab(l),
+ h("div.lab",{style:"margin-top:20px"},"换一件新的，脸不变，照现在这个姿势画"),h("div.fld",null,h("textarea",{rows:2,maxlength:200,placeholder:"比如：黑色高领毛衣，外面搭灰大衣",value:fit,type:v=>{fit=v}})),closetBox(fit,v=>{fit=v}),
  h("div.two",null,h("button.btn",{disabled:!!busy,tap:()=>change(cut(fit,200))},"换上",h("small",null,"一次调用")),h("button.btn.q",{disabled:!!busy,tap:()=>change("")},"让TA自己挑",h("small",null,"一次调用"))),
  h("div.two",{style:"margin-top:22px"},h("button.btn.q",{disabled:!!busy,tap:()=>openSheet(drawSheet)},"重画立绘"),h("button.btn.q",{disabled:!!busy,tap:()=>{closeSheet();fromPhone()}},"从手机里选")),picBtns(l)]};
 const qiru=k=>qiu.remove("img:"+k);
