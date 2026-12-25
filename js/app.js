@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.863";
+const APP_VERSION = "v91.864";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7650,6 +7650,29 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 先藏起来（她 2026-12-26「藏吧」）：MiniMax 写歌不对新用户开放了，别家官方都没有免费额度；代码留着，以后有路子再把 SING_ON 打开
   const SING_ON = false;
   try { window.__singSong = singSong; window.__singReady = () => SING_ON && !!mmMusicCred(); } catch (e) {}
+  // 这一年的真数字（年度小报用）：都在本地数，不花调用
+  const ylStats = (c, year) => {
+    const inY = ts => ts && ylDate(ts, c.id).getFullYear() === year;
+    const all = (chatsRef.current[c.id] || []).filter(m => m && (m.role === "user" || m.role === "assistant") && m.ts);
+    const ms = all.filter(m => inY(m.ts));
+    const byM = Array(12).fill(0), days = new Set();
+    ms.forEach(m => { const d = ylDate(m.ts, c.id); byM[d.getMonth()]++; days.add(d.getMonth() + "-" + d.getDate()); });
+    const mine = ms.filter(m => m.role === "user").length, top = byM.indexOf(Math.max(...byM));
+    const first = all.reduce((x, m) => Math.min(x, m.ts), Infinity);
+    const fmt = ts => { const d = ylDate(ts, c.id); return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日"; };
+    const sv = typeof coupleStart === "function" ? coupleStart((couplesRef.current || {})[c.id], c.id) : 0;
+    const mems = (memLibRef.current || []).filter(e => e && (e.charIds || []).indexOf(c.id) >= 0);
+    const big = mems.filter(e => inY(e.ts) && !(e.tags || []).includes("约定")).sort((x, y) => (y.a || 0) - (x.a || 0)).slice(0, 8);
+    const pacts = mems.filter(e => (e.tags || []).includes("约定") && e.open).slice(0, 6);
+    const L = [];
+    if (isFinite(first)) L.push("第一次说话：" + fmt(first));
+    if (sv) L.push("在一起的那天：" + fmt(sv));
+    L.push("这一年一共聊了 " + ms.length + " 条（Ta 发的 " + mine + " 条，你发的 " + (ms.length - mine) + " 条），有 " + days.size + " 天说过话");
+    if (ms.length) L.push("每个月的条数：" + byM.map((n, i) => (i + 1) + "月 " + n).join("，") + "；最多的是 " + (top + 1) + " 月");
+    if (big.length) L.push("这一年记忆库里分量最重的几件：\n" + big.map(e => "- " + fmt(e.ts) + "：" + String(e.text || "").slice(0, 80)).join("\n"));
+    if (pacts.length) L.push("说好了还没做的：\n" + pacts.map(e => "- " + String(e.text || "").slice(0, 60)).join("\n"));
+    return L.join("\n");
+  };
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
   const ylExtra = async (year, cid, kind) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
@@ -7685,6 +7708,18 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       ylPut(year, cid, { photo: { imgKey: row.imgKey || "", imgUrl: row.imgUrl || "" } }); return true;
     }
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    // 年度小报接回来（她 2026-12-26「年度总结小报是不是可以接回来」）：这回它就是做总结的。不给信（给了就照着信抄），
+    //   给这一年本地算出来的真数字和真事；数字只用这份里的，怎么排、怎么点评照他。走造物集那套好看的写法，在造物集小窗里跑
+    if (kind === "report") {
+      const st = ylStats(c, year);
+      const GF = window.GenFrame, design = GF && GF.design ? ["好看", "动起来", "窄屏排版", "写法"].map(k => GF.design[k]).join("") : "";
+      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·年度小报",
+        instruction: "【你们这一年，秋秋机替你数出来的】\n" + st + "\n\n照上面这份，给 Ta 做一张你们这一年的年度小报：一页只给 Ta 看的小网页，是总结，也是你对这一年的点评。"
+          + "里面的数字、日子、事只用上面这份里有的，不编、不估；怎么挑、怎么排、怎么点评，照你这个人和你的口气来。可以写自己的脚本和样式、有动画和互动，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + design,
+        schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
+      const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这张小报没做出来，再点一次");
+      ylPut(year, cid, { report: html.slice(0, 120000) }); return true;
+    }
     // 给你造一个 app（她 2026-12-26「还是很无聊」→ 放进造物集）：先由他想好造什么，再走造物集同一条写法写出来，
     //   挂进造物集（主屏最后一页也有图标），能存东西、能在里面让他开口；信上只留一张卡片指过去
     if (kind === "zine" || kind === "app") {
