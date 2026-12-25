@@ -1227,6 +1227,19 @@
             [["#e2b04a", 14], ["#3f8f5a", 18], ["#2f5fa0", 22], ["#c7463a", 26]].map(([c, x], i) => h("path", { key: i, d: "M" + x + " 64 C " + (x - 1) + " 80, " + (x + 1) + " 92, " + x + " 108", stroke: c, strokeWidth: 1.4, fill: "none" })));
           return [h("style", { key: "dws" }, "@keyframes stRow{0%{transform:translateX(0)}100%{transform:translateX(560px)}}@keyframes stSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}"), river, boat, sachet];
         })() : null,
+        cur.lim && cur.lim.deco === "grad" ? (() => {
+          // 毕业季：几顶学士帽被抛起来，转着往上飞、再落下；一张卷起来系着丝带的证书斜斜地压在下沿；几片纸屑从上面飘
+          const C = "#e4c77d";
+          const cap = (k, left, delay, dur, sz) => h("svg", { key: k, viewBox: "0 0 40 30", style: { position: "absolute", left: left + "%", bottom: -40, width: sz, height: sz * .75, opacity: 0, pointerEvents: "none", animation: "stToss2 " + dur + "s ease-out " + delay + "s infinite" } },
+            h("path", { d: "M20 2 L 38 10 L 20 18 L 2 10 Z", fill: "#1d2333", stroke: C, strokeWidth: .8 }), h("path", { d: "M9 14 L 9 21 C 14 25, 26 25, 31 21 L 31 14 L 20 18 Z", fill: "#262d40" }),
+            h("path", { d: "M20 10 L 33 12 L 33 22", stroke: C, strokeWidth: 1, fill: "none" }), h("circle", { cx: 33, cy: 23, r: 1.6, fill: C }));
+          const diploma = h("svg", { key: "diploma", viewBox: "0 0 120 36", style: { position: "absolute", left: 10, bottom: 58, width: 120, height: 36, transform: "rotate(-12deg)", pointerEvents: "none", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.35))" } },
+            h("rect", { x: 6, y: 8, width: 108, height: 20, rx: 10, fill: "#f4ecd8" }), h("ellipse", { cx: 112, cy: 18, rx: 4, ry: 10, fill: "#e2d6b8" }),
+            h("rect", { x: 54, y: 6, width: 10, height: 24, fill: "#a8323a" }), h("path", { d: "M59 30 L 52 36 M59 30 L 66 36", stroke: "#a8323a", strokeWidth: 3, strokeLinecap: "round" }));
+          const confetti = Array.from({ length: 10 }, (_, i) => h("span", { key: "cf" + i, style: { position: "absolute", left: ((i * 41) % 96) + "%", top: -10, width: 5, height: 8, background: [C, "#f4ecd8", "#a8c4e0"][i % 3], opacity: 0, pointerEvents: "none", animation: "stConf " + (7 + i % 4) + "s linear " + (i * .9) + "s infinite" } }));
+          return [h("style", { key: "grs" }, "@keyframes stToss2{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:.9}55%{transform:translateY(-380px) rotate(200deg);opacity:.9}100%{transform:translateY(-120px) rotate(380deg);opacity:0}}@keyframes stConf{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:.8}100%{transform:translate(30px,470px) rotate(540deg);opacity:0}}"),
+            diploma, cap("c1", 18, 0, 7, 40), cap("c2", 64, 2.4, 8, 34), cap("c3", 82, 4.6, 7.5, 30)].concat(confetti);
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
