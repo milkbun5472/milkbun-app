@@ -116,3 +116,8 @@ test("中秋海报：大满月、飘过的薄云、升起的孔明灯；场合�
   assert.ok(seg.includes('key: "moon"') && seg.includes('key: "cloud"') && seg.includes('lantern("l1"'));
   const x = L.find(e => e.id === "midautumn27"); assert.ok(x.fit && !x.rolls.includes("节前在准备"));
 });
+test("魔法大陆海报：转着的魔法阵、螺旋飘的光团、翻开的书", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "magic" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "circle"') && seg.includes('orb("o1"') && seg.includes('key: "book"'));
+});

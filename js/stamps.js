@@ -1309,6 +1309,21 @@
           return [h("style", { key: "mas" }, "@keyframes stCloud{0%{transform:translateX(0)}100%{transform:translateX(-90px)}}@keyframes stLift{0%{transform:translate(0,0);opacity:0}10%{opacity:.9}100%{transform:translate(24px,-480px);opacity:0}}"),
             moon, cloud, lantern("l1", 10, 0, 14, 14), lantern("l2", 24, 4, 16, 11), lantern("l3", 6, 8.5, 15, 9), lantern("l4", 34, 11, 17, 10)];
         })() : null,
+        cur.lim && cur.lim.deco === "magic" ? (() => {
+          // 魔法大陆：右上一个慢慢旋转的魔法阵（两圈细环、中间六芒星、外圈一圈符文点）；几颗发光的小光团从下往上螺旋着飘；左下一本翻开的书，书页上浮着一点光
+          const M = "#c9b6ff";
+          const circle = h("svg", { key: "circle", viewBox: "0 0 120 120", style: { position: "absolute", right: -26, top: -22, width: 150, height: 150, opacity: .45, pointerEvents: "none", animation: "stSpin 40s linear infinite", filter: "drop-shadow(0 0 6px " + M + ")" } },
+            h("circle", { cx: 60, cy: 60, r: 56, fill: "none", stroke: M, strokeWidth: .8 }), h("circle", { cx: 60, cy: 60, r: 48, fill: "none", stroke: M, strokeWidth: .6, strokeDasharray: "2 4" }),
+            h("path", { d: "M60 16 L98 82 L22 82 Z M60 104 L22 38 L98 38 Z", fill: "none", stroke: M, strokeWidth: .8 }), h("circle", { cx: 60, cy: 60, r: 12, fill: "none", stroke: M, strokeWidth: .8 }),
+            Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return h("circle", { key: i, cx: 60 + 52 * Math.cos(a), cy: 60 + 52 * Math.sin(a), r: i % 2 ? 1 : 1.8, fill: M }); }));
+          const orb = (k, left, delay, dur, sz) => h("span", { key: k, style: { position: "absolute", left: left + "%", bottom: -20, width: sz, height: sz, borderRadius: 999, background: "radial-gradient(circle, #fff 0, " + M + " 45%, transparent 70%)", opacity: 0, pointerEvents: "none", animation: "stOrb " + dur + "s ease-in-out " + delay + "s infinite" } });
+          const book = h("svg", { key: "book", viewBox: "0 0 80 50", style: { position: "absolute", left: 10, top: "68%", width: 80, height: 50, transform: "rotate(-8deg)", pointerEvents: "none", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.4))" } },
+            h("path", { d: "M40 12 C 30 6, 14 6, 4 10 L 4 44 C 14 40, 30 40, 40 46 Z", fill: "#efe6d2" }), h("path", { d: "M40 12 C 50 6, 66 6, 76 10 L 76 44 C 66 40, 50 40, 40 46 Z", fill: "#f6efde" }),
+            h("path", { d: "M40 12 L40 46", stroke: "#b8a888", strokeWidth: 1 }), [18, 24, 30].map(y => h("path", { key: y, d: "M10 " + y + " C 20 " + (y - 2) + ", 30 " + (y - 2) + ", 36 " + y + " M44 " + y + " C 52 " + (y - 2) + ", 62 " + (y - 2) + ", 70 " + y, stroke: "#c8b898", strokeWidth: .6, fill: "none" })),
+            h("circle", { cx: 40, cy: 4, r: 3, fill: "#fff", style: { filter: "drop-shadow(0 0 4px " + M + ")" } }));
+          return [h("style", { key: "mgs" }, "@keyframes stSpin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}@keyframes stOrb{0%{transform:translate(0,0);opacity:0}15%{opacity:.9}50%{transform:translate(18px,-230px)}100%{transform:translate(-14px,-460px);opacity:0}}"),
+            circle, book, orb("o1", 16, 0, 9, 12), orb("o2", 44, 2.6, 10, 9), orb("o3", 72, 1.2, 11, 14), orb("o4", 86, 5, 9.5, 8), orb("o5", 30, 6.4, 10.5, 10)];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
