@@ -1092,10 +1092,16 @@
           const G = "#e8c4a8";
           const heart = (k, left, delay, dur, sz) => h("svg", { key: k, viewBox: "0 0 24 22", style: { position: "absolute", left: left + "%", bottom: -20, width: sz, height: sz, opacity: 0, pointerEvents: "none", animation: "stRise " + dur + "s ease-in " + delay + "s infinite" } },
             h("path", { d: "M12 20 C 5 14, 1 10.5, 1 6.2 C 1 3.2, 3.4 1, 6.2 1 C 8.4 1, 10.4 2.3, 12 4.4 C 13.6 2.3, 15.6 1, 17.8 1 C 20.6 1, 23 3.2, 23 6.2 C 23 10.5, 19 14, 12 20 Z", fill: "none", stroke: G, strokeWidth: 1.3 }));
-          const rose = h("svg", { key: "rose", viewBox: "0 0 50 80", style: { position: "absolute", right: 14, top: 10, width: 46, height: 74, opacity: .75, pointerEvents: "none" } },
-            h("path", { d: "M25 30 C 24 46, 27 60, 22 78", stroke: G, strokeWidth: 1.1, fill: "none" }),
-            h("path", { d: "M24 48 C 14 42, 10 48, 8 51 C 15 53, 20 52, 24 48 Z M26 58 C 35 53, 40 58, 42 61 C 35 63, 30 62, 26 58 Z", fill: "none", stroke: G, strokeWidth: 1 }),
-            h("path", { d: "M25 30 C 15 30, 11 22, 13 14 C 16 18, 19 19, 22 18 C 20 12, 23 6, 25 4 C 27 6, 30 12, 28 18 C 31 19, 34 18, 37 14 C 39 22, 35 30, 25 30 Z M19 18 C 22 23, 28 23, 31 18", fill: "none", stroke: G, strokeWidth: 1.1 }));
+          // 玫瑰重画（她 2026-12-26 笑说上一版像别的东西）：花头开着、比杆宽一倍多，里面一圈卷瓣；杆子带弯、带刺、两片叶，整枝斜放
+          const rose = h("svg", { key: "rose", viewBox: "0 0 60 90", style: { position: "absolute", right: 8, top: 6, width: 58, height: 87, opacity: .78, transform: "rotate(14deg)", pointerEvents: "none" } },
+            h("path", { d: "M12 20 C 10 33, 21 41, 30 41 C 39 41, 50 33, 48 20", fill: "none", stroke: G, strokeWidth: 1.2 }),
+            h("path", { d: "M12 20 C 13 11, 22 7, 30 12 C 38 7, 47 11, 48 20", fill: "none", stroke: G, strokeWidth: 1.2 }),
+            h("path", { d: "M17 29 C 23 35, 37 35, 43 29", fill: "none", stroke: G, strokeWidth: 1 }),
+            h("path", { d: "M23 22 C 21 15, 30 11, 35 15 C 39 19, 35 26, 29 25 C 25 24, 25 19, 29 18 C 32 18, 33 21, 31 22", fill: "none", stroke: G, strokeWidth: 1.1, strokeLinecap: "round" }),
+            h("path", { d: "M30 41 C 31 54, 27 68, 31 88", fill: "none", stroke: G, strokeWidth: 1.1 }),
+            h("path", { d: "M30 52 l-4 -3 M29.5 70 l4 -3", stroke: G, strokeWidth: 1, strokeLinecap: "round" }),
+            h("path", { d: "M30 60 C 21 53, 13 56, 10 61 C 18 66, 25 65, 30 60 Z M30 60 L 14 60", fill: "none", stroke: G, strokeWidth: 1 }),
+            h("path", { d: "M30 76 C 38 70, 46 72, 49 76 C 42 81, 35 80, 30 76 Z M30 76 L 45 76", fill: "none", stroke: G, strokeWidth: 1 }));
           const letter = h("svg", { key: "letter", viewBox: "0 0 60 40", style: { position: "absolute", left: 12, top: "66%", width: 56, height: 37, opacity: .6, transform: "rotate(-10deg)", pointerEvents: "none" } },
             h("rect", { x: 1, y: 1, width: 58, height: 38, rx: 2, fill: "none", stroke: G, strokeWidth: 1.1 }), h("path", { d: "M1 2 L30 22 L59 2", fill: "none", stroke: G, strokeWidth: 1.1 }),
             h("circle", { cx: 30, cy: 22, r: 5.5, fill: "#8f2a3c", stroke: G, strokeWidth: .8 }));
