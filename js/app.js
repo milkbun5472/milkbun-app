@@ -39933,9 +39933,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const offs = offlinesRef.current[id] || loadJSON("x_offline:" + id, []) || [], chat = chatsRef.current[id] || loadJSON("x_chat:" + id, []) || [];   // 没点开过的那几份还没读进内存
       const open = offs.find(x => x && !x.endTs), inG = groups.filter(g => g && (g.memberIds || []).indexOf(id) >= 0).map(g => [g.id, (groupOfflinesRef.current[g.id] || loadJSON("x_goffline:" + g.id, []) || []).find(x => x && !x.endTs)]).filter(x => x[1]);
       const shot = (where, m) => ({ 在哪拍的: where, 多久前: ago(m.ts), 类型: { self: "TA自拍", other: "拍TA", duo: "合照", group: "好几个人", me: "TA拍她", myself: "她自拍", myshot: "拍她", view: "空景", part: "只拍局部", art: "TA画的画" }[m.photoKind] || String(m.photoKind || ""),
-        画面描述: String(m.desc || "").slice(0, 200), TA那身来自: m.wear || "（没记）", ...(m.failed ? { 没拍成: String(m.failErr || "").slice(0, 160) } : {}) });
+        画面描述: String(m.desc || "").slice(0, 200), TA那身来自: m.senderId && m.senderId !== id ? "（这张是别人发的，TA 是一起入镜的）" : m.wear || "（没记）", ...(m.failed ? { 没拍成: String(m.failErr || "").slice(0, 160) } : {}) });
       const own = m => m && m.kind === "selfie" && !m.recalled, list = chat.filter(own).map(m => ["线上", m]).concat(...offs.slice(-3).concat(open || []).filter((x, i, a) => a.indexOf(x) === i).map(s => (s.msgs || []).filter(own).map(m => ["线下", m])),
-        ...inG.map(([g, s]) => (s.msgs || []).filter(m => own(m) && (m.senderId === id || (m.cast || []).some(x => x && x.id === id))).map(m => ["群线下", m])));
+        ...inG.map(([g, s]) => (s.msgs || []).filter(m => own(m) && (m.senderId === id || (m.cast || []).some(x => x && x.id === id))).map(m => ["群线下", m])),
+        ...groups.filter(g => g && (g.memberIds || []).indexOf(id) >= 0).map(g => (groupChatsRef.current[g.id] || loadJSON("x_gchat:" + g.id, []) || []).filter(m => own(m) && (m.senderId === id || (m.cast || []).some(x => x && x.id === id))).map(m => ["群聊「" + (g.name || "群") + "」", m])));
       const myOf = who => { const P = meOf(who) || {}; return { 资料里固定的那身: String(P.photoOutfit || "").slice(0, 200) || "（空）", 她衣柜里有衣服: !!myClosetText(who) }; };
       return { 固定服装锁: String(c.photoOutfit || "").slice(0, 300) || "（空）",
         状态卡穿着: st.wearing ? String(st.wearing).slice(0, 200) + (freshLiveStateValue(st, "wearing") ? "（" + ago(st.wearingUpdatedAt) + "写的，还算数）" : "（超过 18 小时没更新，出图不认了）") : "（空）",
