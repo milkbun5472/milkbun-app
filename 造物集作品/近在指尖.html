@@ -199,7 +199,7 @@ function h(tag,o,...kids){const [t,...c]=tag.split("."),e=document.createElement
 const svg=(s)=>{const d=document.createElement("div");d.innerHTML=s;return d.firstElementChild};
 const ic=(d,s=24)=>svg(`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`);
 // 两个开关：TA说的话自动念；做成了什么让TA聊天时知道
-let set={voice:false,log:true,clean:false,daily:true,touch:true};const note=t=>set.log?qiu.log(t):Promise.resolve(false);
+let set={voice:false,log:true,clean:false,daily:true,touch:true,whole:true};const note=t=>set.log?qiu.log(t):Promise.resolve(false);
 let vt=0,vn=0;function autoSay(t){clearTimeout(vt);if(!set.voice||!t||!P)return;const id=P.id,n=++vn;vt=setTimeout(()=>qiu.speak({who:id,text:t,quiet:true}).catch(e=>{if(n!==vn)return;set.voice=false;qiu.save("set",set);qiu.toast("念不出来，先关掉了："+cut(e&&e.message,60))}),350)}
 const oops=e=>qiu.toast(cut(e&&e.message||"没成",90));
 
@@ -248,7 +248,8 @@ function stamp(x,q,p,W,H){const w=p.w*H,h=w*q.naturalHeight/q.naturalWidth;x.sav
 let mine=[];const reg=t=>{PROP[t.k]=[t.name,t.at,t.w,t.dy||0,t.vb,t.svg||""];if(t.img)PIMG[t.k]=t.img};
 const safeSvg=v=>String(v||"").replace(/<\/?svg\b[^>]*>/gi,"").replace(/<(script|foreignObject|style|image|use|a)\b[\s\S]*?(?:<\/\1\s*>|\/>)/gi,"").replace(/\s(?:on\w+|(?:xlink:)?href)\s*=\s*("[^"]*"|'[^']*')/gi,"").slice(0,9000);
 const propUrl=k=>{if(PIMG[k])return PIMG[k];const [w,g]=PROP[k][4];return"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w*3}" height="${g*3}" viewBox="0 0 ${w} ${g}">${PROP[k][5]}</svg>`)};
-const LIGHT={day:["原来的",[1,1,1],""],dusk:["黄昏",[1.1,.87,.68],""],night:["夜里",[.55,.62,.86],""],candle:["烛光",[1.04,.74,.5],""],rain:["下雨",[.74,.82,.92],"rain"],snow:["下雪",[.92,.97,1.07],"snow"],petal:["落花",[1.05,.97,.97],"petal"],neon:["霓虹",[1,.68,1.06],""],late:["",[.88,.84,.88],""]};
+// 光：第二样是没照到的地方压成什么颜色；第四样是那盏灯：c 颜色，s 照在人身上多亮，g 光晕多浓，p 在哪儿（图上的百分比），r 照多远，c2 对面还有一盏
+const LIGHT={day:["原来的",[1,1,1],"",{c:[1,1,1],s:0,g:0,p:[.1,.08],r:.5}],morning:["晨光",[.86,.85,.9],"",{c:[1,.86,.6],s:.36,g:.24,p:[.04,.06],r:.55}],dusk:["黄昏",[.68,.6,.66],"",{c:[1,.58,.26],s:.68,g:.36,p:[.97,.14],r:.55}],lamp:["台灯",[.6,.56,.6],"",{c:[1,.76,.46],s:.78,g:.36,p:[.94,.3],r:.42}],night:["月光",[.44,.49,.66],"",{c:[.62,.77,1],s:.55,g:.26,p:[.08,.05],r:.55}],candle:["烛光",[.42,.35,.37],"",{c:[1,.6,.26],s:1,g:.4,p:[.12,.8],r:.42,f:1}],neon:["霓虹",[.5,.44,.62],"",{c:[1,.24,.6],s:.7,g:.3,p:[.97,.25],r:.45,c2:[.2,.68,1]}],rain:["下雨",[.7,.76,.86],"rain",{c:[.76,.88,1],s:.3,g:.16,p:[.06,.1],r:.6}],snow:["下雪",[.84,.89,.98],"snow",{c:[.92,.97,1],s:.24,g:.22,p:[.5,.02],r:.6}],petal:["落花",[.88,.83,.86],"petal",{c:[1,.85,.78],s:.36,g:.26,p:[.94,.08],r:.55}],late:["",[.62,.57,.62],"",{c:[1,.74,.45],s:.66,g:.28,p:[.95,.24],r:.45}]};
 
 // ───── 存着的东西：一个人一份 ─────
 let me={name:"我"},cast=[],people=[],P=null,busy=null,errs={},sheet=null,pinning=false,now=new Date(),imgs={};
@@ -279,17 +280,24 @@ const GL=(()=>{const cv=$("#gl"),g=cv.getContext("webgl",{preserveDrawingBuffer:
  float bm=smoothstep(uChin+.012,uChin+.15,a.y);vec2 b=(a-uBody)*k;float bw=exp(-dot(b*vec2(1.,1.500),b*vec2(1.,1.500))/.07)*bm;
  p.y-=uBr*.0055*bw*e;p.x+=(a.x-uBody.x)*uBr*.012*bw*e;p+=uHead*bw*e;
  vec2 s=p*uV.xy+uV.zw;gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0.,1.);}`;
- const FS=`precision mediump float;varying vec2 v;uniform sampler2D t0,t1;uniform float uMix,uBl,uA,uDim,uGl;uniform vec3 uTi;uniform vec2 uK0,uK1,uF;uniform float uCr;
+ const FS=`precision mediump float;varying vec2 v;uniform sampler2D t0,t1;uniform float uMix,uBl,uA,uDim,uGl;uniform vec3 uTi,uLc,uL2;uniform vec2 uLp,uFc;uniform float uLs,uLg,uLr,uFw,uTm;uniform vec2 uK0,uK1,uF;uniform float uCr;
  void main(){vec3 c=mix(texture2D(t0,v).rgb,texture2D(t1,v).rgb,uMix);vec2 k=vec2(uA,1.);vec2 a=(v-uK0)*k,b=(v-uK1)*k;a.y*=1.45;b.y*=1.45;
  float q=max(exp(-dot(a,a)/(uCr*uCr)),exp(-dot(b,b)/(uCr*uCr)));float l=dot(c,vec3(.3,.59,.11));q*=uBl*smoothstep(.28,.62,l)*smoothstep(-.06,.08,c.r-c.b);
  c=mix(c,vec3(min(1.,c.r*1.04+.03),c.g*.72,c.b*.76),q*.62);
- c*=uTi;vec2 f=(v-uF)*k;float r=dot(f,f);c+=vec3(1.,.72,.58)*uGl*.17*exp(-r/.012);c*=1.-uDim*(.62-.62*exp(-r/.045));gl_FragColor=vec4(c,1.);}`;
+ // 一盏灯：离得近的亮，脸和身子朝着灯的那一侧亮、背着的暗；灯那儿有一团光晕，往外透几道光
+ vec3 b0=c;c*=uTi;vec2 ld=(uLp-v)*k;float dd=length(ld);float fa=1./(1.+dd*dd/(uLr*uLr));vec2 di=ld/max(dd,.001);
+ vec2 n1=((v-uFc)*k+vec2(0.,uFw*.42))/(uFw*vec2(1.02,1.42));float m1=1.-smoothstep(.62,1.,length(n1));vec2 n2=vec2((v.x-uFc.x)*uA/(uFw*3.),0.);float m2=(1.-smoothstep(.45,1.05,abs(n2.x)))*smoothstep(uFc.y+uFw,uFc.y+uFw*2.2,v.y);
+ float la=dot(n1,di)*m1+dot(n2,di)*m2*.8;c+=b0*uLc*uLs*fa*max(0.,1.+la*1.15);
+ vec2 l2=(vec2(1.-uLp.x,uLp.y+.12)-v)*k;float d2=length(l2);c+=b0*uL2*uLs*.8/(1.+d2*d2/(uLr*uLr))*max(0.,1.+(dot(n1,l2/max(d2,.001))*m1)*1.15);
+ float an=atan(ld.y,ld.x);float ry=.5+.5*sin(an*9.+uTm*.21)*sin(an*21.-uTm*.13);float hz=uLg*(exp(-dd*dd/(uLr*uLr*.42))*.85+fa*fa*ry*.5*smoothstep(.02,.3,dd));
+ c=1.-(1.-clamp(c,0.,1.))*(1.-uLc*hz)*(1.-uL2*uLg*.5*exp(-d2*d2/(uLr*uLr*.4)));
+ vec2 f=(v-uF)*k;float r=dot(f,f);c+=vec3(1.,.72,.58)*uGl*.17*exp(-r/.012);c*=1.-uDim*(.62-.62*exp(-r/.045));gl_FragColor=vec4(c,1.);}`;
  const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(x));return x};
  if(g){pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,VS));g.attachShader(pr,sh(g.FRAGMENT_SHADER,FS));g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(pr));g.useProgram(pr);
   const vs=[],ix=[];for(let y=0;y<=NY;y++)for(let x=0;x<=NX;x++)vs.push(x/NX,y/NY);for(let y=0;y<NY;y++)for(let x=0;x<NX;x++){const i=y*(NX+1)+x;ix.push(i,i+1,i+NX+1,i+1,i+NX+2,i+NX+1)}n=ix.length;
   g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(vs),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),g.STATIC_DRAW);
   const a=g.getAttribLocation(pr,"a");g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
-  ["uT","uP","uHead","uBody","uBr","uChin","uAr","uA","uV","t0","t1","uMix","uBl","uDim","uGl","uK0","uK1","uF","uCr","uTi"].forEach(k=>U[k]=g.getUniformLocation(pr,k));g.uniform1i(U.t0,0);g.uniform1i(U.t1,1);
+  ["uT","uP","uHead","uBody","uBr","uChin","uAr","uA","uV","t0","t1","uMix","uBl","uDim","uGl","uK0","uK1","uF","uCr","uTi","uLc","uL2","uLp","uFc","uLs","uLg","uLr","uFw","uTm"].forEach(k=>U[k]=g.getUniformLocation(pr,k));g.uniform1i(U.t0,0);g.uniform1i(U.t1,1);
   for(let i=0;i<2;i++){tex[i]=g.createTexture();g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,tex[i]);g.texImage2D(g.TEXTURE_2D,0,g.RGB,1,1,0,g.RGB,g.UNSIGNED_BYTE,new Uint8Array([74,58,70]));[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T].forEach(k=>g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE));g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR)}}
  const im=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("这张图打不开"));i.src=u});
  o.load=async(k,u,props)=>{const i=await im(u),ps=[];for(const p of props||[])if(PROP[p.k])ps.push([p,await im(propUrl(p.k))]);if(k===0){w=i.naturalWidth;hh=i.naturalHeight;o.ar=w/hh}if(!g){if(k===0)$("#stage").style.background=`center/cover url("${u}")`;return}
@@ -304,12 +312,14 @@ const GL=(()=>{const cv=$("#gl"),g=cv.getContext("webgl",{preserveDrawingBuffer:
  o.toImg=(x,y)=>[(x-o.ox)/o.iw,(y-o.oy)/o.ih];o.toScr=(x,y)=>[o.ox+x*o.iw,o.oy+y*o.ih];
  o.draw=s=>{if(!g)return;g.viewport(0,0,cv.width,cv.height);{const n=parseInt((o.head||"#4a3a46").slice(1),16);g.clearColor((n>>16)/255*s.ti[0],(n>>8&255)/255*s.ti[1],(n&255)/255*s.ti[2],1);g.clear(g.COLOR_BUFFER_BIT)}const p=s.pts,q=k=>[p[k][0]/100,p[k][1]/100],a=q("cheek"),b=q("cheek2"),f=Math.hypot((a[0]-b[0])*o.ar,a[1]-b[1])||.08;
   g.uniform4fv(U.uT,s.T);g.uniform2fv(U.uP,s.P);g.uniform2fv(U.uHead,s.head);const ht=q("heart"),sd=q("shoulder");const ch=s.chin||Math.max(a[1],b[1])+f*.95;g.uniform2f(U.uBody,(ht[0]+a[0]+b[0])/3,Math.max(ch+.16,(ht[1]+sd[1])/2));
-  g.uniform1f(U.uBr,s.br);g.uniform1f(U.uChin,s.chin||Math.max(a[1],b[1])+f*.95);g.uniform1f(U.uAr,o.ar);g.uniform1f(U.uA,o.ar);g.uniform4f(U.uV,o.iw/o.W,o.ih/o.H,o.ox/o.W,o.oy/o.H);g.uniform1f(U.uMix,o.mix);g.uniform1f(U.uBl,s.bl);g.uniform1f(U.uDim,s.dim);g.uniform1f(U.uGl,s.gl);g.uniform2fv(U.uK0,a);g.uniform2fv(U.uK1,b);g.uniform2fv(U.uF,s.f);g.uniform1f(U.uCr,f*.42);g.uniform3fv(U.uTi,s.ti);
+  g.uniform1f(U.uBr,s.br);g.uniform1f(U.uChin,s.chin||Math.max(a[1],b[1])+f*.95);g.uniform1f(U.uAr,o.ar);g.uniform1f(U.uA,o.ar);g.uniform4f(U.uV,o.iw/o.W,o.ih/o.H,o.ox/o.W,o.oy/o.H);g.uniform1f(U.uMix,o.mix);g.uniform1f(U.uBl,s.bl);g.uniform1f(U.uDim,s.dim);g.uniform1f(U.uGl,s.gl);g.uniform2fv(U.uK0,a);g.uniform2fv(U.uK1,b);g.uniform2fv(U.uF,s.f);g.uniform1f(U.uCr,f*.42);g.uniform3fv(U.uTi,s.ti);{const q=s.lit||[1,1,1,0,0,.1,.1,.5,0,0,0];g.uniform3f(U.uLc,q[0],q[1],q[2]);g.uniform1f(U.uLs,q[3]);g.uniform1f(U.uLg,q[4]);g.uniform2f(U.uLp,q[5],q[6]);g.uniform1f(U.uLr,q[7]);g.uniform3f(U.uL2,q[8],q[9],q[10]);g.uniform2f(U.uFc,(a[0]+b[0])/2,(a[1]+b[1])/2);g.uniform1f(U.uFw,f);g.uniform1f(U.uTm,s.tm||0)}
   g.drawElements(g.TRIANGLES,n,g.UNSIGNED_SHORT,0)};o.cv=cv;return o})();
 function setTop(){document.querySelector("meta[name=theme-color]").content=GL.head||"#4a3a46"}
 
 // ───── 每一帧 ─────
-const tint=[1,1,1];let brp=0,far=false,cur={},zoomOn=false,zoom=1,blush=0,bpm=70,bpmTo=70,phase=0,want=null,quiet=0,lastT=0,dim=0,glow=0,foc=[.5,.4],push=0,pv=0,pTo=0,side=0,sv=0,sTo=0,head=[0,0],hv=[0,0],hTo=[0,0],hUntil=0;
+const tint=[1,1,1],lit=[1,1,1,0,0,.1,.1,.5,0,0,0];
+// 她挪过的灯：每种光各记各的位置和强弱
+const litTo=k=>{const q=(LIGHT[k]||LIGHT.day)[3],m=P&&P.lamp&&P.lamp[k]||{},p=m.p||q.p,n=m.n==null?1:m.n;return[...q.c,q.s*n,q.g*n,p[0],p[1],q.r,...(q.c2||[0,0,0])]};let brp=0,far=false,cur={},zoomOn=false,zoom=1,blush=0,bpm=70,bpmTo=70,phase=0,want=null,quiet=0,lastT=0,dim=0,glow=0,foc=[.5,.4],push=0,pv=0,pTo=0,side=0,sv=0,sTo=0,head=[0,0],hv=[0,0],hTo=[0,0],hUntil=0;
 const sp=[0,1,2].map(()=>({x:.5,y:.4,d:[0,0],v:[0,0],to:[0,0],p:0,pv:0,pt:0,r:.09}));let spi=0;
 const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
 function frame(t){requestAnimationFrame(frame);const l=look();if($("#stage").hidden||!l||document.hidden){lastT=t;return}
@@ -318,8 +328,8 @@ function frame(t){requestAnimationFrame(frame);const l=look();if($("#stage").hid
  if(t>hUntil){hTo=[0,0];pTo=sTo=0}for(let i=0;i<2;i++){hv[i]+=((hTo[i]-head[i])*46-hv[i]*9.500)*dt;head[i]+=hv[i]*dt}
  const base=(P.pack&&P.pack.bpm)||70;bpmTo+=(base+P.near*.06-bpmTo)*dt*(game&&game.k==="beat"?.055:.12);bpm+=(bpmTo-bpm)*dt*(game?3:1.500);const was=phase;phase=(phase+dt*bpm/60)%1;if(phase<was)thump();
  blush=Math.max(0,blush-dt*.05);dim+=((cur.zone==="heart"&&cur.held?1:0)-dim)*dt*4;glow+=((cur.down?1:0)-glow)*dt*8;if(cur.uv)foc=cur.uv;GL.mix+=(GL.mixTo-GL.mix)*Math.min(1,dt*6);
- {const c=(LIGHT[lightNow()]||LIGHT.day)[1];for(let i=0;i<3;i++)tint[i]+=(c[i]-tint[i])*Math.min(1,dt*2.2)}if(game&&game.tick)game.tick(dt);const T=[],Q=[];sp.forEach(s=>{T.push(s.x,s.y,s.d[0],s.d[1]);Q.push(s.p,s.r)});const sway=calm?0:Math.sin(t/2900)*.0016;
- GL.draw({pts:l.pts,T:new Float32Array(T),P:new Float32Array(Q),head:new Float32Array(l.set?[head[0]*1.3+sway,head[1]*1.3]:[0,0]),chin:l.box&&l.box.face&&l.box.face.length?Math.max(...l.box.face.map(b=>b[3])):0,br:calm||!l.set?0:Math.sin(brp+=dt*Math.max(.7,1.45+(bpm-70)*.014)),bl:clamp(blush,0,1)*(GL.face==="羞"?1-GL.mix*.8:1),dim,gl:glow,ti:new Float32Array(tint),f:new Float32Array(foc)});
+ {const k=lightNow(),D=LIGHT[k]||LIGHT.day,c=D[1],e=Math.min(1,dt*2.2);for(let i=0;i<3;i++)tint[i]+=(c[i]-tint[i])*e;litTo(k).forEach((v,i)=>{lit[i]+=(v-lit[i])*e});if(D[3].f&&!calm)lit[3]+=Math.sin(t/90)*.006+Math.sin(t/41)*.005}if(game&&game.tick)game.tick(dt);const T=[],Q=[];sp.forEach(s=>{T.push(s.x,s.y,s.d[0],s.d[1]);Q.push(s.p,s.r)});const sway=calm?0:Math.sin(t/2900)*.0016;
+ GL.draw({pts:l.pts,T:new Float32Array(T),P:new Float32Array(Q),head:new Float32Array(l.set?[head[0]*1.3+sway,head[1]*1.3]:[0,0]),chin:l.box&&l.box.face&&l.box.face.length?Math.max(...l.box.face.map(b=>b[3])):0,br:calm||!l.set?0:Math.sin(brp+=dt*Math.max(.7,1.45+(bpm-70)*.014)),bl:clamp(blush,0,1)*(GL.face==="羞"?1-GL.mix*.8:1),dim,gl:glow,ti:new Float32Array(tint),lit,tm:calm?0:t/1000%600,f:new Float32Array(foc)});
  $("#bpm").textContent=Math.round(bpm);ecg();if(want)place(want.el,want.zone);
  if(cur.down)held(t);else if(!sheet&&!pinning&&!busy&&!game&&P.pack&&!typing){quiet+=dt;if(quiet>13){quiet=0;idle()}}}
 function ecg(){let d="";for(let i=0;i<=46;i++){const u=((phase-i/46*1.15)%1+2)%1,x=92-i*2;let y=16;if(u<.05)y=16-u/.05*4;else if(u<.09)y=20;else if(u<.13)y=2;else if(u<.17)y=29;else if(u<.21)y=16;else if(u>.34&&u<.48)y=16-Math.sin((u-.34)/.14*Math.PI)*5;d+=(i?"L":"M")+x+" "+y.toFixed(1)}$("#ecg").setAttribute("d",d)}
@@ -378,7 +388,7 @@ function closer(on){if(game)return;far=false;zoomOn=on;bpmTo+=on?7:0;if(on){blus
 // 每天不一样：TA那边几点、什么天气、在忙什么，都是现成的，不花调用
 const today={id:"",auto:"",face:"",doing:"",sky:""},ymd=()=>now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
 const lightNow=()=>P?(set.daily&&P.lightDay!==ymd()?(today.id===P.id&&today.auto)||"day":P.light||"day"):"day";
-async function dayOf(){const id=P.id;now=new Date(await qiu.now());const H=now.getHours(),T={id,auto:H>=22||H<6?"late":H>=17&&H<20?"dusk":"day",face:H<8||H>=23?"困":"",doing:"",sky:""};Object.assign(today,T);mood();air();
+async function dayOf(){const id=P.id;now=new Date(await qiu.now());const H=now.getHours(),T={id,auto:H>=22||H<6?"late":H<9?"morning":H>=17&&H<20?"dusk":"day",face:H<8||H>=23?"困":"",doing:"",sky:""};Object.assign(today,T);mood();air();
  const [w,q,d]=await Promise.all([qiu.weather({who:id}).catch(()=>null),qiu.schedule(id).catch(()=>[]),qiu.load("day:"+id,null).catch(()=>null)]);if(!P||P.id!==id)return;
  if(w){today.sky=[w.desc,w.temp!=null?w.temp+"度":""].filter(Boolean).join("，");if(/雪/.test(w.desc))today.auto="snow";else if(/雨|雷/.test(w.desc))today.auto="rain"}const s=q&&q[0];if(s&&s.now>=0&&s.list[s.now])today.doing=cut(s.list[s.now].title,8);
  if(d&&d.date===ymd()&&(!P.day||P.day.date!==d.date)){const L=list(d.value&&d.value.lines);if(L.length){P.day={date:d.date,L};keep()}}mood();air()}
@@ -419,7 +429,7 @@ async function land(job,v){const mine=P&&P.id===job.id,Q=mine?P:Object.assign(bl
  if(job.k==="mkfill"){await landFill(job,v);return}
  if(job.k==="fig"){const k=await put(await cutOut(v)),old=Q.fig;Q.fig=k;if(old){delete imgs[old];qiu.remove("img:"+old)}await qiu.save("p:"+Q.id,Q);Q.figBox=null;await qiu.save("p:"+Q.id,Q);if(mine)job.next="fig"}
  if(job.k==="loc"){const B=readBox(v&&v.pos);if(!B)throw new Error("没认出来，可以再试一次，或者自己挪");if(job.fig)Q.figBox=B;else{const l=Q.looks.find(x=>x.id===job.lk);if(l)setLoc(l,B)}await qiu.save("p:"+Q.id,Q);if(mine){deskOn();if(job.fig)setTimeout(()=>openSheet(figSheet),60);else setTimeout(()=>{if(!sheet&&!game)hints()},300)}}
- if(job.k==="face"){const l=Q.looks.find(x=>x.id===job.lk);if(l){l.faces=l.faces||{};const old=l.faces[job.f];l.faces[job.f]=await put(await onlyFace(l,v));if(old)qiu.remove("img:"+old);await qiu.save("p:"+Q.id,Q);if(mine&&look()===l){GL.face="";setFace(job.f)}if(mine&&job.rest&&job.rest.length)job.next={face:job.rest,lk:l.id}}}}
+ if(job.k==="face"){const l=Q.looks.find(x=>x.id===job.lk);if(l){l.faces=l.faces||{};const old=l.faces[job.f];l.faces[job.f]=await put(await fitFace(l,v));if(old)qiu.remove("img:"+old);await qiu.save("p:"+Q.id,Q);if(mine&&look()===l){GL.face="";setFace(job.f)}if(mine&&job.rest&&job.rest.length)job.next={face:job.rest,lk:l.id}}}}
 const mapL=x=>{if(typeof x==="string")return cut(x,1)?{d:"",s:cut(x,300),f:""}:null;if(!x||typeof x!=="object")return null;const L={d:cut(x.d,120),s:cut(x.s,300),f:cut(x.f,4)};return L.d||L.s?L:null},list=x=>(Array.isArray(x)?x:x?[x]:[]).map(mapL).filter(Boolean);
 function clean(v){if(!v||!v.zones||typeof v.zones!=="object")throw new Error("写回来的对不上，再点一次");const K={zones:{},vv:1};let n=0;
  ZK.forEach(z=>{K.zones[z]={};GK.forEach(g=>{let a=(v.zones[z]||{})[g];a=Array.isArray(a)?a:[];if(a.length&&!Array.isArray(a[0])){const m=Math.ceil(a.length/3);a=[a.slice(0,m),a.slice(m,m*2),a.slice(m*2)]}K.zones[z][g]=[0,1,2].map(i=>{const L=list(a[i]);n+=L.length;return L})})});if(n<18)throw new Error("写得太少了，再点一次");
@@ -516,7 +526,7 @@ const poseTab=l=>{const mates=sameG(l),got=new Set(mates.map(poseOf)),lend=P.loo
   h("div.lab",null,"换个新姿势，衣服不变，一张两次调用（画图、认位置）"),h("div.chips",null,Object.keys(POSE).filter(k=>k!=="free"&&!got.has(POSE[k][0])).map(k=>h("button",{disabled:!!busy,tap:()=>repose(POSE[k][0],POSE[k][1],k)},POSE[k][0],h("small",null,"去画")))),
   h("div.fld",{style:"margin-top:10px"},h("input",{maxlength:40,placeholder:"自己写一个姿势，比如：趴在桌上、比耶",value:poseTx,type:v=>{poseTx=v}})),h("button.btn.q",{style:"margin-top:10px",disabled:!!busy,tap:()=>{const t=cut(poseTx,40);if(!t)return qiu.toast("先写是什么姿势");poseTx="";repose(t.slice(0,10),t,"")}},"画这个姿势（两次调用）"),
   h("div.lab",{style:"margin-top:22px"},freeZ()),errs.loc?h("div.err",null,errs.loc):null,h("div.two",{style:"margin-top:6px"},h("button.btn.q",{disabled:!!busy,tap:()=>locate("look")},"认位置",h("small",null,"一次调用")),h("button.btn.q",{tap:()=>{closeSheet();startPins()}},"自己挪",h("small",null,"不花调用")))]};
-const faceTab=l=>[h("div.lab",{style:"margin-top:0"},"画过的碰到了会自己换上；点一下能一直挂着"),errs.face?h("div.err",null,errs.face):null,faceBox(l)];
+const faceTab=l=>[h("div.lab",{style:"margin-top:0"},"画过的碰到了会自己换上；点一下能一直挂着"),errs.face?h("div.err",null,errs.face):null,faceBox(l),h("div",{style:"margin-top:16px"},h("button.sw",{role:"switch","aria-checked":String(!!set.whole),tap:()=>{set.whole=!set.whole;qiu.save("set",set);GL.face="";setFace(l.hold||"平");paint()}},h("span",null,"整张用新画的",h("small",null,"开着：表情怎么画就怎么摆，头歪一点、肩膀动一点都随它。关掉：只换头，衣服、手、背景留原来的。以后换衣服也照这个来")),h("i")))];
 const rackTab=l=>{const seen=new Set(),G=P.looks.filter(x=>!seen.has(gOf(x))&&seen.add(gOf(x)));
  return[h("div.lab",{style:"margin-top:0"},tossing?"点哪身就删哪身":"点一下换上"),h("div.looks",null,G.map(x=>{const all=sameG(x),t1=all.includes(l)?l:all.find(y=>poseOf(y)===poseOf(l))||all[0];return thumb(t1,all.includes(l),x.name+(all.length>1?"，"+all.length+" 个姿势":""),()=>tossing?tossAsk(all):wearIt(t1,true))})),tossLk("删掉不要的衣服")]};
 function repose(name,how,k){const l=look();closeSheet();run({k:"look",pose:name,keepF:/^(palm|cross|pocket)$/.test(k),lk:l.id,from:l.img,style:l.style,name:l.name,req:{who:[P.id],size:"tall",ask:`给用户那张图里的人换一个姿势，这张图最要紧的就是姿势：${how}。原来那个姿势不要了，手和胳膊按新姿势重新画，手指画清楚，一共两只手，不多画。人、脸、发型、身上穿的衣服（颜色、款式、料子）、背景、光线、画风都跟图里一样；脸还在画面上方正中，大小差不多。衣服穿得整齐。`}})}
@@ -559,13 +569,13 @@ function pasteHead(to,from,l,neck){const W=to.width,H=to.height,m=headMask(l,nec
  x.globalCompositeOperation="destination-in";x.imageSmoothingQuality="high";x.drawImage(m,0,0,W,H);t.drawImage(c,0,0);return to}
 const toCv=i=>{const c=document.createElement("canvas");c.width=i.naturalWidth||i.width;c.height=i.naturalHeight||i.height;c.getContext("2d").drawImage(i,0,0);return c};
 const FIT=.62,faceB=l=>l.box&&l.box.face&&l.box.face[0];
-// 新表情：把新画的整个头接回原图；对不上（头都转了）就老实用整张
-async function onlyFace(l,u){const F=faceB(l);if(!F)return u;try{const A=await loadIm(await getImg(l.img)),B=await loadIm(u),q=align(A,B,F);if(!q||q.err>FIT)return u;l.ar=A.naturalWidth/A.naturalHeight;return pasteHead(toCv(A),placed(A,B,q),l,.34).toDataURL("image/jpeg",.93)}catch(e){return u}}
+// 新表情：存的是整张新画的，只挪一挪、缩一缩跟原图对齐；对不上（头都转了）就原样用。用整张还是只接头，摆上去的时候再定
+async function fitFace(l,u){const F=faceB(l);if(!F)return u;try{const A=await loadIm(await getImg(l.img)),B=await loadIm(u),q=align(A,B,F);return!q||q.err>FIT?u:placed(A,B,q).toDataURL("image/jpeg",.93)}catch(e){return u}}
 // 新衣服：整张挪到跟原来对齐，再把原来的脸贴回去，脸就真的没变；认好的位置也接着能用
-async function keepFace(o,u){const F=faceB(o);if(!F)return[u,false];try{const A=await loadIm(await getImg(o.img)),B=await loadIm(u),q=align(A,B,F);if(!q||q.err>FIT)return[u,false];o.ar=A.naturalWidth/A.naturalHeight;return[pasteHead(placed(A,B,q),toCv(A),o,.1).toDataURL("image/jpeg",.93),true]}catch(e){return[u,false]}}
+async function keepFace(o,u){const F=faceB(o);if(!F)return[u,false];try{const A=await loadIm(await getImg(o.img)),B=await loadIm(u),q=align(A,B,F);if(!q||q.err>FIT)return[u,false];o.ar=A.naturalWidth/A.naturalHeight;const nu=placed(A,B,q);return[(set.whole?nu:pasteHead(nu,toCv(A),o,.1)).toDataURL("image/jpeg",.93),true]}catch(e){return[u,false]}}
 // 换衣服前画过的表情，新这身也能用：现贴，不花调用
 const faceSrc=(l,f)=>{if(l.faces&&l.faces[f])return l;const o=l.src&&P.looks.find(x=>x.id===l.src);return o&&o.faces&&o.faces[f]?o:null};
-async function faceImg(l,f){const o=faceSrc(l,f);if(!o)return"";if(o===l)return getImg(l.faces[f]);const k="mem:"+l.id+f+o.faces[f];if(imgs[k])return imgs[k];const F=faceB(o);if(!F)return"";const A=await loadIm(await getImg(l.img)),B=await loadIm(await getImg(o.faces[f]));o.ar=B.naturalWidth/B.naturalHeight;return imgs[k]=pasteHead(toCv(A),toCv(B),o,.1).toDataURL("image/jpeg",.92)}
+async function faceImg(l,f){const o=faceSrc(l,f);if(!o)return"";if(o===l&&set.whole)return getImg(l.faces[f]);const k="mem:"+l.id+f+o.faces[f];if(imgs[k])return imgs[k];const F=faceB(o);if(!F)return"";const A=await loadIm(await getImg(l.img)),B=await loadIm(await getImg(o.faces[f]));o.ar=B.naturalWidth/B.naturalHeight;return imgs[k]=pasteHead(toCv(A),toCv(B),o,o===l?.34:.1).toDataURL("image/jpeg",.92)}
 // 帘子拉上，换好了再拉开
 const wait=ms=>new Promise(k=>setTimeout(k,ms));let dressing=false;
 async function dressTo(l,say){if(dressing)return;dressing=true;stopGame();closeSheet();cur={};endWant();const C=$("#cur");try{if(!$("#stage").hidden){C.classList.add("on");await wait(660)}await showLook(l);draw();await wait(240)}catch(e){oops(e)}C.classList.remove("on");dressing=false;if(!P.pack)return;if(say===true&&P.pack.dress&&P.pack.dress.length){setTimeout(()=>show(pick(P.pack.dress)),420);bpmTo+=4;note(`给TA换了身衣服：${l.name}`.slice(0,40)).catch(()=>{})}else if(!say)hello()}
@@ -603,7 +613,12 @@ function putProp(l,k){closeSheet();stopGame();pinning=true;far=false;zoomOn=true
  $("#pinbar").hidden=false;$("#pinbar").replaceChildren(h("p",{style:"margin:0"},"拖一拖，放到合适的地方"),sld("角度",-180,180,Math.round(o.r),v=>v+"°",v=>{o.r=v}),sld("大小",20,300,clamp(Math.round(o.w/w0*100),20,300),v=>v+"%",v=>{o.w=w0*v/100}),
   h("div.two",{style:"margin:6px 0 0"},h("button.btn",{tap:()=>end(true)},"戴好了"),h("button.btn.q",{tap:()=>{o.fx=o.fx?0:1}},"左右翻")),h("button.lk",{style:"margin-top:4px",tap:()=>end(false)},old?"摘下来":"不戴了"))}
 // 光和天气
-const lightTab=()=>[h("p.sub",null,"不花调用，点了就变"),h("button.sw",{role:"switch","aria-checked":String(!!set.daily&&P.lightDay!==ymd()),tap:()=>{if(set.daily&&P.lightDay!==ymd()){P.lightDay=ymd();P.light=P.light||"day"}else{set.daily=true;P.lightDay="";qiu.save("set",set)}keep();air();paint()}},h("span",null,"跟着TA那边走",h("small",null,"早晚、下雨、下雪自己变。底下挑过的，今天就照你挑的")),h("i")),h("div.grid",{style:"margin-top:12px"},Object.keys(LIGHT).filter(k=>LIGHT[k][0]).map(k=>{const c=LIGHT[k][1].map(v=>Math.min(255,Math.round(v*205)));return h("button",{"aria-pressed":String(lightNow()===k),tap:()=>{P.light=k;P.lightDay=ymd();keep();air();paint()}},h("i",{style:`background:radial-gradient(circle at 35% 30%,#fff,rgb(${c}) 62%)`}),LIGHT[k][0])}))];
+const lightTab=()=>[h("p.sub",null,"不花调用，点了就变"),h("button.sw",{role:"switch","aria-checked":String(!!set.daily&&P.lightDay!==ymd()),tap:()=>{if(set.daily&&P.lightDay!==ymd()){P.lightDay=ymd();P.light=P.light||"day"}else{set.daily=true;P.lightDay="";qiu.save("set",set)}keep();air();paint()}},h("span",null,"跟着TA那边走",h("small",null,"早晚、下雨、下雪自己变。底下挑过的，今天就照你挑的")),h("i")),h("div.grid",{style:"margin-top:12px"},Object.keys(LIGHT).filter(k=>LIGHT[k][0]).map(k=>{const c=LIGHT[k][1].map(v=>Math.min(255,Math.round(v*190)));return h("button",{"aria-pressed":String(lightNow()===k),tap:()=>{P.light=k;P.lightDay=ymd();keep();air();paint()}},h("i",{style:`background:radial-gradient(circle at ${LIGHT[k][3].p[0]*100}% ${LIGHT[k][3].p[1]*100}%,rgb(${LIGHT[k][3].s?LIGHT[k][3].c.map(v=>v*255|0):[255,255,255]}),rgb(${c}) 72%)`}),LIGHT[k][0])})),lightNow()!=="day"?h("button.btn.q",{style:"margin-top:14px",tap:moveLamp},"挪一挪这盏灯"):null];
+function moveLamp(){const k=lightNow(),q=LIGHT[k][3];P.lamp=P.lamp||{};const old=P.lamp[k],m=Object.assign({p:q.p.slice(),n:1},JSON.parse(JSON.stringify(old||{})));P.lamp[k]=m;closeSheet();stopGame();pinning=true;zoomOn=far=false;$("#foot").hidden=true;
+ const W=$("#pins"),e=h("div.pin",null,h("i",{style:`background:rgb(${q.c.map(v=>v*255|0)});box-shadow:0 0 18px 6px rgb(${q.c.map(v=>v*255|0)})`}),h("span",null,"灯")),put=()=>{if(e.done)return;const[x,y]=GL.toScr(m.p[0],m.p[1]);e.style.left=clamp(x,18,GL.W-18)+"px";e.style.top=clamp(y,70,GL.H-($("#pinbar").offsetHeight||190)-46)+"px";requestAnimationFrame(put)};W.hidden=false;W.replaceChildren(e);put();
+ e.addEventListener("pointerdown",v=>{v.preventDefault();e.setPointerCapture(v.pointerId);e.on=1});e.addEventListener("pointermove",v=>{if(!e.on)return;const[x,y]=GL.toImg(v.clientX,v.clientY);m.p=[clamp(x,-.15,1.15),clamp(y,-.15,1.15)]});["pointerup","pointercancel"].forEach(z=>e.addEventListener(z,()=>{e.on=0}));
+ const n=h("b",null,Math.round(m.n*100)+"%"),sl=h("input",{"aria-label":"亮不亮"});Object.assign(sl,{type:"range",min:0,max:200,step:5,value:Math.round(m.n*100)});sl.addEventListener("input",()=>{m.n=sl.value/100;n.textContent=sl.value+"%"});
+ const end=()=>{e.done=true;pinning=false;W.hidden=true;$("#pinbar").hidden=true;$("#foot").hidden=false;keep();draw()};$("#pinbar").hidden=false;$("#pinbar").replaceChildren(h("p",{style:"margin:0"},"拖那颗灯，光就从那儿照过来"),h("label.sld",null,"亮度",sl,n),h("div.two",{style:"margin:6px 0 0"},h("button.btn",{tap:end},"就这样"),h("button.btn.q",{tap:()=>{delete P.lamp[k];end()}},"放回原来的地方")))}
 function air(){const k=(LIGHT[lightNow()]||LIGHT.day)[2],A=$("#air");A.replaceChildren();if(!k||calm)return;for(let i=0;i<(k==="rain"?46:24);i++){const t=k==="rain"?.55+Math.random()*.4:5+Math.random()*6;A.append(h("i."+k,{style:`left:${Math.random()*108-4}%;--dx:${k==="rain"?-14:Math.random()*90-45|0}px;--rt:${k==="petal"?500:0}deg;animation-duration:${t.toFixed(2)}s;animation-delay:-${(Math.random()*t).toFixed(2)}s`}))}}
 
 // ───── 玩一玩：三个不花调用，写字那个让TA猜一次花一次 ─────
