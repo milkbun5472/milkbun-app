@@ -4087,7 +4087,8 @@ function bubbleGlueBrokenLines(list) {
     if (isStr(prev) && /^[\u4e00-\u9fff]/.test(cur) && prev.trim().length >= 6 && BUBBLE_DANGLE.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; }
     if (isStr(prev) && /^[\u4e00-\u9fff]/.test(cur) && prev.trim().length >= 4 && /[\u4e00-\u9fff]$/.test(prev.trim()) && BUBBLE_DANGLE_ADV.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; }
     { const m = /^([\u4e00-\u9fff]{1,2})[，,]/.exec(cur);
-      if (m && !BUBBLE_INTERJ.test(m[1]) && isStr(prev) && prev.trim().length >= 10 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; } }
+      // 「有啊，我十三岁……」（她 2026-12-25 截图：粘成了「多待一阵有啊」）：两个字、以语气词收尾，或者自己能单发的，是这一句自己起的头，不粘——跟上面①同一套认法
+      if (m && !BUBBLE_INTERJ.test(m[1]) && !BUBBLE_ALONE.test(m[1]) && !(m[1].length === 2 && BUBBLE_TAIL_PARTICLE.test(m[1])) && isStr(prev) && prev.trim().length >= 10 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; } }
     if (BUBBLE_CONJ.test(cur) && isStr(list[i + 1]) && /^[\u4e00-\u9fff]/.test(list[i + 1].trim())) { list = list.slice(); list[i + 1] = cur + list[i + 1].trim(); continue; }
     out.push(x);
   }
