@@ -654,7 +654,7 @@
         ["dock", "底部 dock 那一条"],
         ["shikeotd", "主屏上那张「去年今天」小卡（时刻）"],
         ["bdaycard", "主屏顶上那张生日提醒卡（角色生日前一天和当天）"],
-        ["widget", "组件卡那一格（天气、音乐、木鱼这些）"], ["decor", "装饰那一格"], ["decorapp", "自己造的 app 摆在主屏上的那一小块"], ["decorcode", "装饰「自己写」画出来的那个小窗（贴进去的 HTML 在里面跑）"], ["decorcodeimgs", "「自己写」里自己传的那排图"],
+        ["widget", "组件卡那一格（天气、音乐、木鱼这些）"], ["decor", "装饰那一格"], ["decorapp", "自己造的 app 摆在主屏上的那一小块"], ["decorpoke", "主屏上能直接戳的摆件；data-fit=stand 透明底小人 / cover 照片铺满"], ["decorpokesay", "戳摆件时冒出来的那句话"], ["decorpokeopen", "摆件角上打开 app 的小箭头"], ["decorcode", "装饰「自己写」画出来的那个小窗（贴进去的 HTML 在里面跑）"], ["decorcodeimgs", "「自己写」里自己传的那排图"],
         ["homeclock", "顶上时钟那一块"], ["homeclockink", "时钟的数字"], ["homedate", "时钟底下那行日期"],
         ["pager", "页码点那一行"], ["pagerarrow", "主屏整理页面时左右那两颗翻页箭头；data-part＝prev/next"], ["pagerdot", "单个页码点（data-on=\"1\" 是当前页）"],
         // 组件里面（她 2026-10-08：「具体组件也要挂点」）：一套共用的名字，哪个组件用 [data-wk="widget"][data-appkey="w_music"] 这样圈

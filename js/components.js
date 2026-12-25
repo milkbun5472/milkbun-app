@@ -6236,11 +6236,52 @@ function HomeAppFace({ html, now }) {
     srcDoc: "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}</style></head><body>" + homeAppFaceFill(html, now) + "</body></html>",
     style: { width: "1px", minWidth: "100%", maxWidth: "100%", height: "100%", minHeight: 54, border: 0, display: "block", background: "transparent", pointerEvents: "none", colorScheme: "normal" } });
 }
-function HomeMakerWidget({ id, now, sub }) {
+// 能直接戳的摆件（她 2026-12-25）：图和字是 app 给的，怎么晃、怎么说话由这边画，照旧没有它的脚本。
+//   戳中离得最近的那一处，图从那儿软一下，底下冒一句；戳了几下记在 x_mkPoke_<app 的 id>，app 下次打开来读
+//   整格外面包着「打开这个 app」的那颗按钮：戳图时拦住，只有角上的箭头放过去；编辑主屏时一概不拦
+function HomePokeFace({ poke, appId, editMode }) {
+  var box = useRef(null), img = useRef(null), last = useRef({ n: 0, t: 0, i: -1, say: "" }), hide = useRef(0);
+  var [say, setSay] = useState(""), [wide, setWide] = useState(false);
+  useEffect(function () { var e = box.current; if (!e) return; var f = function () { setWide(e.clientWidth > e.clientHeight * 1.6); }; f(); if (typeof ResizeObserver === "undefined") return; var o = new ResizeObserver(f); o.observe(e); return function () { o.disconnect(); }; }, []);
+  useEffect(function () { return function () { clearTimeout(hide.current); }; }, []);
+  var fx = poke.stand ? (wide ? .16 : .5) : .5, fy = poke.stand ? 1 : 0;
+  // 铺满的那种：别把脸裁掉
+  var rect = function () { var b = box.current.getBoundingClientRect(), i = img.current, nw = i.naturalWidth || 1, nh = i.naturalHeight || 1, pad = poke.stand ? 6 : 0, W = b.width, H = b.height - pad, s = poke.stand ? Math.min(W / nw, H / nh) : Math.max(W / nw, H / nh), dw = nw * s, dh = nh * s;
+    return { b: b, dw: dw, dh: dh, x: (W - dw) * fx, y: poke.stand ? pad + H - dh : Math.max(H - dh, Math.min(0, H * .42 - poke.focus[1] * dh)) }; };
+  var [top, setTop] = useState(0);
+  var fit = function () { if (box.current && img.current && !poke.stand) setTop(rect().y); };
+  useEffect(fit, [wide, poke.image]);
+  var tap = function (e) {
+    if (editMode || !img.current) return;
+    if (appId && e.target.closest && e.target.closest("[data-wk=decorpokeopen]")) return;   // 点的是箭头：放过去，外面那颗按钮打开 app
+    e.stopPropagation(); e.preventDefault();
+    var r = rect(), px = e.clientX - r.b.left, py = e.clientY - r.b.top, u = (px - r.x) / r.dw, v = (py - r.y) / r.dh, best = -1, bd = 9;
+    poke.spots.forEach(function (s, i) { var d = Math.hypot((s.x - u) * r.dw, (s.y - v) * r.dh) / r.dh; if (d < bd) { bd = d; best = i; } });
+    var L = last.current, now = Date.now(); L.n = now - L.t < 1300 ? L.n + 1 : 1; L.t = now;
+    var pool = L.n >= 6 && poke.lines.length ? poke.lines : best >= 0 && poke.spots[best].lines.length ? poke.spots[best].lines : poke.lines, rest = pool.filter(function (x) { return x !== L.say; }), one = (rest.length ? rest : pool)[Math.floor(Math.random() * (rest.length || pool.length || 1))] || "";
+    if (L.n >= 6) L.n = 0; L.say = one; setSay(one); clearTimeout(hide.current); hide.current = setTimeout(function () { setSay(""); }, 2600 + one.length * 90);
+    var dir = u < .5 ? 1 : -1, el = img.current;
+    try { el.style.transformOrigin = poke.stand ? "50% 100%" : (u * 100) + "% " + (v * 100) + "%";
+      el.animate(poke.stand ? [{ transform: "none" }, { transform: "scale(1.07,.9) rotate(" + 2 * dir + "deg)" }, { transform: "scale(.96,1.05) rotate(" + -3 * dir + "deg)" }, { transform: "scale(1.02,.98) rotate(" + 1.2 * dir + "deg)" }, { transform: "none" }] : [{ transform: "scale(1)" }, { transform: "scale(1.055)" }, { transform: "scale(1.012)" }, { transform: "scale(1.03)" }, { transform: "scale(1)" }], { duration: 560, easing: "ease-out" });
+      for (var k = 0; k < 4; k++) { var d = document.createElement("span"); d.style.cssText = "position:absolute;left:" + px + "px;top:" + py + "px;width:" + (k ? 6 : 22) + "px;height:" + (k ? 6 : 22) + "px;margin:" + (k ? "-3px" : "-11px") + ";border-radius:50%;pointer-events:none;" + (k ? "background:#fff;box-shadow:0 0 7px 2px rgba(255,170,150,.8)" : "border:2px solid #fff;box-shadow:0 0 6px rgba(80,30,40,.35)");
+        box.current.appendChild(d); (function (d, k) { var a = d.animate(k ? [{ transform: "none", opacity: 1 }, { transform: "translate(" + (k - 2) * 24 + "px,-" + (30 + k * 8) + "px) scale(.4)", opacity: 0 }] : [{ transform: "scale(.6)", opacity: 1 }, { transform: "scale(2.6)", opacity: 0 }], { duration: k ? 900 : 520, easing: "ease-out" }); a.onfinish = function () { d.remove(); }; })(d, k); } } catch (x) {}
+    if (appId) { var key = "x_mkPoke_" + appId, c = loadJSON(key, null) || { total: 0, spots: {} }; c.total += 1; if (best >= 0) c.spots[best] = (c.spots[best] || 0) + 1; saveJSON(key, c); }
+  };
+  return h("div", { ref: box, "data-wk": "decorpoke", "data-fit": poke.stand ? "stand" : "cover", role: "button", "aria-label": "戳一下" + poke.name, onClick: tap, style: { position: "relative", width: "100%", height: "100%", minHeight: 54, overflow: "hidden", borderRadius: poke.stand ? 0 : 17, touchAction: "manipulation" } },
+    poke.stand ? h("i", { style: { position: "absolute", left: wide ? "4%" : "24%", width: wide ? "30%" : "52%", bottom: 1, height: 9, borderRadius: "50%", background: "radial-gradient(closest-side,rgba(40,25,35,.34),transparent)" } }) : null,
+    h("img", { ref: img, src: poke.image, alt: "", draggable: false, onLoad: fit, style: poke.stand ? { position: "absolute", left: 0, top: 6, width: "100%", height: "calc(100% - 6px)", objectFit: "contain", objectPosition: (fx * 100) + "% 100%" } : { position: "absolute", left: 0, top: top, width: "100%", minHeight: "100%", objectFit: "cover", objectPosition: "50% 0" } }),
+    say ? h("div", { "data-wk": "decorpokesay", style: Object.assign({ position: "absolute", background: "rgba(255,252,248,.95)", color: "#33252e", borderRadius: "4px 13px 13px 13px", padding: "6px 10px 7px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.45, textAlign: "left", overflowWrap: "anywhere", boxShadow: "0 2px 9px rgba(40,20,30,.28)", pointerEvents: "none", display: "-webkit-box", WebkitBoxOrient: "vertical", overflow: "hidden" }, wide ? { left: "38%", right: 34, top: "50%", transform: "translateY(-50%)", WebkitLineClamp: 5 } : { left: 6, right: 6, bottom: 6, WebkitLineClamp: 3 }) }, typeof transShow === "function" ? transShow(say) : say) : null,
+    // 角上的箭头：点它才打开 app（不拦，交给外面那颗按钮）
+    h("span", { "data-wk": "decorpokeopen", "aria-hidden": "true", style: { position: "absolute", right: 0, top: 0, width: 38, height: 38, display: "grid", placeItems: "center" } },
+      h("svg", { width: 23, height: 23, viewBox: "0 0 24 24", fill: "none", stroke: "#fff", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", style: { padding: 5, borderRadius: "50%", background: "rgba(45,28,38,.42)", boxSizing: "border-box" } }, h("path", { d: "M7 17L17 7M9 7h8v8" })))) ;
+}
+if (typeof window !== "undefined") window.HomePokeFace = HomePokeFace;
+function HomeMakerWidget({ id, now, sub, editMode }) {
   var key = "x_mkWidget_" + String(id || "").replace(/^d_mkw_/, "");
   var [html, setHtml] = useState(function () { return loadJSON(key, "") || ""; });
   useEffect(function () { var on = function () { setHtml(loadJSON(key, "") || ""); }; window.addEventListener("makerwidget", on); return function () { window.removeEventListener("makerwidget", on); }; }, [key]);
   if (!html) return h("div", { style: { width: "100%", height: "100%", minHeight: 54, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: 11, color: sub } }, "点开它，让它摆一块出来");
+  if (html && html.poke) return h(HomePokeFace, { poke: html.poke, appId: String(id || "").replace(/^d_mkw_/, ""), editMode: editMode });
   return h(HomeAppFace, { html: html, now: now });
 }
 if (typeof window !== "undefined") window.HomeAppFace = HomeAppFace;
@@ -6864,7 +6905,7 @@ function dmark(item, fallback) {
   return v || fallback;
 }
 // 桌面上的字是她自己写的（标题、照片说明）：原样摆，不挂翻译（她 2026-12-01「我自己写的英文为啥也有译文 去掉吧」）
-function HomeDecorItem({ item, preset, now }) {
+function HomeDecorItem({ item, preset, now, editMode }) {
   const t = useTheme();
   // 底挑成深色（或放了一张图）之后，这一件就按深色画——ink / sub 全跟着走
   const dark = preset === "film" || decorGroundDark(item);
@@ -7169,7 +7210,7 @@ function HomeDecorItem({ item, preset, now }) {
   //   读不到这台 app 的 localStorage、IndexedDB、cookie，也碰不到外面这一页。
   //   ⚠️pointerEvents 关掉：iframe 会把触摸吞掉，长按拿起来拖、打开样式页就都失灵了——这一件只看不点。
   if (item.type === "code") return h(HomeDecorCode, { code: String(item.detail || ""), refs: item.imageRefs, sub: sub });
-  if (item.type === "mkapp") return h(HomeMakerWidget, { id: item.id === "__preview" ? item.mkOf : item.id, now: now, sub: sub });
+  if (item.type === "mkapp") return h(HomeMakerWidget, { id: item.id === "__preview" ? item.mkOf : item.id, now: now, sub: sub, editMode: editMode || item.id === "__preview" });
   if (item.type === "spacer") return h("div", { "aria-label": "留白占位", style: { width: "100%", height: "100%", minHeight: 54, background: "transparent" } });
   if (item.type === "countdown" || item.type === "anniversary") {
     var target = /^\d{4}-\d{2}-\d{2}$/.test(String(detail || "")) ? new Date(detail + "T12:00:00") : null;
@@ -8205,7 +8246,7 @@ function Home({
       else if (it.which === "map") inner = (window.MapKit ? h(window.MapKit.MapWidget, { characters: characters, status: mapStatus, userGeo: userGeo, worlds: worlds, onOpen: function () { return onOpenApp("map"); } }) : null);
       else if (it.kind === "decor") inner = it.which === "shortcut"
         ? h("button", { onClick: function () { if (!editMode) { var tk = shortcutTarget(it.decor.detail); if (tk) onOpenApp(tk); } }, style: { width: "100%", height: "100%", textAlign: "inherit" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now }))
-        : it.which === "mkapp" ? h("button", { "aria-label": "打开" + ((REG["mk_" + key.slice(6)] || {}).zh || "这个 app"), onClick: function () { var k = "mk_" + key.slice(6); if (!editMode) { if (makerApps.some(function (a) { return "mk_" + a.id === k; })) onOpenApp(k); else if (typeof toast === "function") toast("这个 app 已经删掉了，长按把这块也拿掉吧"); } }, style: { width: "100%", height: "100%", borderRadius: 17, overflow: "hidden" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "bare", now: now }))
+        : it.which === "mkapp" ? h("button", { "aria-label": "打开" + ((REG["mk_" + key.slice(6)] || {}).zh || "这个 app"), onClick: function () { var k = "mk_" + key.slice(6); if (!editMode) { if (makerApps.some(function (a) { return "mk_" + a.id === k; })) onOpenApp(k); else if (typeof toast === "function") toast("这个 app 已经删掉了，长按把这块也拿掉吧"); } }, style: { width: "100%", height: "100%", borderRadius: 17, overflow: "hidden" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "bare", now: now, editMode: editMode }))
         : h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now });
     return it.kind === "widget" ? h(ThemeContext.Provider, { value: homeWidgetGroundTheme(t, lookOf(key).ground) }, inner) : inner;
   }

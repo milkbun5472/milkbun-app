@@ -198,7 +198,7 @@ const LIGHT={day:["原来的",[1,1,1],""],dusk:["黄昏",[1.1,.87,.68],""],night
 
 // ───── 存着的东西：一个人一份 ─────
 let me={name:"我"},cast=[],people=[],P=null,busy=null,errs={},sheet=null,pinning=false,now=new Date(),imgs={};
-const blank=p=>({id:p.id,name:p.name,near:null,seen:{},found:{},pack:null,looks:[],look:"",last:0,said:[],best:{},light:"day"});
+const blank=p=>({id:p.id,name:p.name,near:null,seen:{},found:{},pack:null,looks:[],look:"",last:0,said:[],best:{},light:"day",fig:"",onDesk:""});
 const keep=()=>P&&qiu.save("p:"+P.id,P).catch(oops);
 const look=()=>P&&(P.looks.find(l=>l.id===P.look)||P.looks[0])||null;
 const getImg=async k=>k?(imgs[k]||(imgs[k]=await qiu.load("img:"+k,""))):"";
@@ -302,13 +302,15 @@ function react(z,g,uv){quiet=0;if(game)return game.on&&game.on(z,g,uv||cur.uv);i
  const st=stageOf(),shy=K.shy===z,like=K.like===z;nod(uv,shy&&st<2?-1:1);bpmTo=Math.min(138,bpmTo+(g==="tap"?3:6)*(shy||like?1.8:1));blush=Math.min(1,blush+(shy?.5:like?.36:z==="cheek"||z==="ear"?.24:.13));
  if(want&&want.zone===z){const w=want;endWant();P.near=clamp(P.near+4,0,100);mood();show(w.done);keep();return}
  let s=st,L=K.zones[z][g][s];while(!L.length&&s>0)L=K.zones[z][g][--s];if(!L.length)return;let i=L.findIndex((_,j)=>!P.seen[lineKey(z,g,s,j)]);const fresh=i>=0;if(!fresh){i=Math.random()*L.length|0;if(L.length>1&&L[i]===shown)i=(i+1)%L.length}
- P.seen[lineKey(z,g,s,i)]=1;P.near=clamp(P.near+(fresh?1.8:.25),0,100);if(stageOf()>st)setTimeout(()=>{motes(GL.W/2,GL.H*.4,14)},300);
+ P.seen[lineKey(z,g,s,i)]=1;P.near=clamp(P.near+(fresh?1.8:.25),0,100);if(stageOf()>st){setTimeout(()=>{motes(GL.W/2,GL.H*.4,14)},300);deskOn()}
  if((shy||like)&&!P.found[z]){P.found[z]=1;setTimeout(()=>qiu.toast(shy?"原来TA最怕碰"+Z[z]:"原来TA喜欢人碰"+Z[z]),1500);qiu.log((shy?"摸出来TA最怕碰的是":"摸出来TA喜欢被碰的是")+Z[z]).catch(()=>{})}
  mood();show(L[i]);keep();tell()}
 let tt=0;function tell(){clearTimeout(tt);tt=setTimeout(()=>P&&qiu.status(`${me.name}在这里跟${P.name}的立绘待着，碰过${ZK.filter(z=>Object.keys(P.seen).some(k=>k.startsWith(z+"."))).map(z=>Z[z]).join("、")||"还没碰过"}`+(P.pack&&P.found[P.pack.shy]?`，知道${P.name}最怕碰${Z[P.pack.shy]}`:"")).catch(()=>{}),2500)}
 function idle(){const K=P.pack;if(want){endWant();return}if(K.asks.length&&Math.random()<.5){const a=pick(K.asks);want={zone:a.zone,done:a.done,el:h("div.want")};place(want.el,a.zone);$("#fx").append(want.el);show(a.say)}else if(K.idle.length)show(pick(K.idle))}
 function endWant(){if(want){want.el.remove();want=null}}
 function closer(on){if(game)return;zoomOn=on;bpmTo+=on?7:0;if(on){blush+=.2;if(P.pack&&P.pack.close.length)show(pick(P.pack.close))}bar()}
+// 不在的时候在主屏上戳了几下，进来算进亲近里
+async function poked(){try{const v=await qiu.pokes();if(!v||!v.total)return;let Q=P&&P.onDesk?P:null;if(!Q)for(const q of people){const x=await qiu.load("p:"+q.id,null);if(x&&x.onDesk){Q=x;break}}if(!Q)return;Q.near=clamp((Q.near||0)+Math.min(12,v.total*.35),0,100);await qiu.save("p:"+Q.id,Q);if(Q===P)mood();qiu.toast("你在主屏上戳了"+Q.name+" "+v.total+" 下");if(v.total>=5)qiu.log(`在主屏上戳了TA的摆件 ${v.total} 下`).catch(()=>{})}catch(e){}}
 const mood=()=>{$("#mood").textContent=P&&P.pack?P.pack.mood[stageOf()]||"":""};
 let shown=null,typing=0;
 function show(L){if(!L)return;shown=L;plate(L.d,L.s);setFace(L.f)}
@@ -324,8 +326,9 @@ function fail(job,e){errs[job.k]=cut(e&&e.message||"没弄成",200);if(job.k==="
 async function clear(job){busy=null;await qiu.remove("job");await qiu.remove(job.key);draw()}
 async function resume(){const job=await qiu.load("job",null);if(!job||!job.key)return;busy=job;draw();try{let v=await qiu.wait(job.key);if(!v)v=await qiu.load(job.key,null);if(v)await land(job,v);else errs[job.k]="上次弄到一半停了，再点一次就好"}catch(e){fail(job,e)}finally{await clear(job)}}
 async function land(job,v){const mine=P&&P.id===job.id,Q=mine?P:Object.assign(blank({id:job.id,name:""}),await qiu.load("p:"+job.id,null)||{}),put=async u=>{if(!isPic(u))throw new Error("没拿到图");const k=uid();imgs[k]=u;await qiu.save("img:"+k,u);return k};
- if(job.k==="pack"){const K=clean(v);Q.pack=K;Q.seen={};Q.found={};Q.blind=false;const l=Q.looks.find(x=>x.id===job.lk);if(l&&K.pos&&!l.set)l.pts=K.pos;await qiu.save("p:"+Q.id,Q);if(mine){closeSheet();draw();hello();setTimeout(hints,900)}}
+ if(job.k==="pack"){const K=clean(v);Q.pack=K;Q.seen={};Q.found={};Q.blind=false;const l=Q.looks.find(x=>x.id===job.lk);if(l&&K.pos&&!l.set)l.pts=K.pos;await qiu.save("p:"+Q.id,Q);if(mine){closeSheet();draw();hello();setTimeout(hints,900);deskOn()}}
  if(job.k==="look"){const o=job.lk&&Q.looks.find(x=>x.id===job.lk),l={id:uid(),name:job.name,img:await put(v),pts:JSON.parse(JSON.stringify(o?o.pts:PTS)),set:!!(o&&(o.set||Q.pack&&Q.pack.pos)),faces:{},props:o?(o.props||[]).slice():[],style:job.style};Q.looks.push(l);Q.look=l.id;await qiu.save("p:"+Q.id,Q);if(mine)await dressTo(l,!!o)}
+ if(job.k==="fig"){const k=await put(await cutOut(v)),old=Q.fig;Q.fig=k;if(old){delete imgs[old];qiu.remove("img:"+old)}await qiu.save("p:"+Q.id,Q);if(mine){if(Q.onDesk==="fig")deskOn();setTimeout(()=>openSheet(figSheet),60)}}
  if(job.k==="face"){const l=Q.looks.find(x=>x.id===job.lk);if(l){l.faces=l.faces||{};const old=l.faces[job.f];l.faces[job.f]=await put(v);if(old)qiu.remove("img:"+old);await qiu.save("p:"+Q.id,Q);if(mine&&look()===l){GL.face="";setFace(job.f)}}}}
 const mapL=x=>{if(typeof x==="string")return cut(x,1)?{d:"",s:cut(x,300),f:""}:null;if(!x||typeof x!=="object")return null;const L={d:cut(x.d,120),s:cut(x.s,300),f:cut(x.f,4)};return L.d||L.s?L:null},list=x=>(Array.isArray(x)?x:x?[x]:[]).map(mapL).filter(Boolean);
 function clean(v){if(!v||!v.zones||typeof v.zones!=="object")throw new Error("写回来的对不上，再点一次");const K={zones:{}};let n=0;
@@ -351,7 +354,7 @@ const PALM=`<svg viewBox="0 0 220 260" fill="none"><circle class="warm" cx="112"
 const XI='<path d="M5 5l14 14M19 5L5 19"/>';
 function draw(){const l=look(),b=busy&&P&&busy.id===P.id?busy:null;$("#stage").hidden=!l;$("#door").hidden=!!l;if(!l){door();return}
  $("#name").textContent=P.name;const c=cast.find(x=>x.id===P.id);$("#who").replaceChildren(c&&isPic(c.avatar)?h("img",{src:c.avatar,alt:""}):P.name.slice(0,1));mood();bar();
- $("#busy").hidden=!b;if(b)$("#busy").replaceChildren(svg(PALM),b.k==="pack"?"在写"+P.name+"的反应，可以先出去":b.lk&&b.k==="look"?P.name+"去换衣服了，要一两分钟":b.k==="face"?"在画"+P.name+(b.f==="闭眼"?"闭眼":b.f==="羞"?"脸红":"笑")+"的样子":"在画新的一身，要一两分钟");
+ $("#busy").hidden=!b;if(b)$("#busy").replaceChildren(svg(PALM),b.k==="pack"?"在写"+P.name+"的反应，可以先出去":b.k==="fig"?"在画Q版小人，要一两分钟":b.lk&&b.k==="look"?P.name+"去换衣服了，要一两分钟":b.k==="face"?"在画"+P.name+(b.f==="闭眼"?"闭眼":b.f==="羞"?"脸红":"笑")+"的样子":"在画新的一身，要一两分钟");
  if(!P.pack)plate("","");if(sheet&&!typingIn())paint()}
 const typingIn=()=>{const a=document.activeElement;return a&&/^(TEXTAREA|INPUT)$/.test(a.tagName)&&$("#sheet").contains(a)};
 function bar(){const B=(d,t,f,on)=>h("button",{tap:f,"aria-pressed":on==null?null:String(on)},ic(d),t);
@@ -457,10 +460,29 @@ const bookSheet=()=>{const K=P.pack;if(!K)return[h("h2",null,"听过的"),h("p.s
 function snap(){const c=document.createElement("canvas"),W=c.width=900,H=c.height=Math.round(900*GL.H/GL.W),x=c.getContext("2d");if(!GL.ok)return qiu.toast("这台手机存不了这一刻");x.drawImage(GL.cv,0,0,W,H);const L=shown||{d:"",s:""},k=W/390,wrap=(t,f,w)=>{x.font=f;const o=[];t.split("\n").forEach(p=>{let l="";for(const ch of p){if(x.measureText(l+ch).width>w&&l){o.push(l);l=ch}else l+=ch}o.push(l)});return o.slice(0,7)};
  const f1=`${14*k}px "PingFang SC",sans-serif`,f2=`500 ${19*k}px "Songti SC","Noto Serif SC",serif`,a=L.d?wrap(L.d,f1,W-68*k):[],b=L.s?wrap(L.s,f2,W-68*k):[];
  if(a.length||b.length){const bh=(a.length*21+b.length*30+42)*k,y0=H-bh-16*k;x.fillStyle="#fcf6f1";x.beginPath();x.roundRect?x.roundRect(12*k,y0,W-24*k,bh,[4*k,20*k,4*k,20*k]):x.rect(12*k,y0,W-24*k,bh);x.fill();x.font=`600 ${17*k}px "Songti SC","Noto Serif SC",serif`;const nw=Math.min(x.measureText(P.name).width,W*.6)+32*k;x.fillStyle="#cf4a62";x.fillRect(26*k,y0-15*k,nw,31*k);x.fillStyle="#fff";x.textBaseline="middle";x.fillText(P.name,40*k,y0+.5*k,W*.6);let y=y0+34*k;x.fillStyle="#8a7480";x.font=f1;a.forEach(t=>{x.fillText(t,34*k,y);y+=21*k});x.fillStyle="#33252e";x.font=f2;y+=4*k;b.forEach(t=>{x.fillText(t,34*k,y);y+=30*k})}
- const u=c.toDataURL("image/jpeg",.9);openSheet(()=>[h("h2",null,"这一刻"),h("img.pic",{src:u,alt:"",style:"margin-top:10px;max-height:52vh;object-fit:contain"}),h("div.two",null,h("button.btn",{tap:()=>qiu.saveImage(u,P.name+".jpg").catch(oops)},"存到手机"),h("button.btn.q",{tap:()=>qiu.send({title:"和"+P.name,text:L.s||L.d||"",image:u,to:P.id}).catch(oops)},"发到聊天"))])}
+ const u=c.toDataURL("image/jpeg",.9);openSheet(()=>[h("h2",null,"这一刻"),h("img.pic",{src:u,alt:"",style:"margin-top:10px;max-height:52vh;object-fit:contain"}),h("div.two",null,h("button.btn",{tap:()=>qiu.saveImage(u,P.name+".jpg").catch(oops)},"存到手机"),h("button.btn.q",{tap:()=>qiu.send({title:"和"+P.name,text:L.s||L.d||"",image:u,to:P.id}).catch(oops)},"发到聊天")),h("button.btn",{style:"margin-top:14px",tap:()=>openSheet(figSheet)},"摆到主屏，直接戳")])}
+
+// 主屏摆件：一个透明底的小人，或者把现在这一身装进相框；不打开这里也能戳
+const FIGPT={hair:[.5,.12],cheek:[.42,.36],ear:[.82,.33],shoulder:[.72,.6],hand:[.2,.68],heart:[.5,.7]};
+const lineOf=L=>L.s||(L.d?"（"+L.d+"）":"");
+function pokeLines(pts){const K=P.pack,s=stageOf();return{name:P.name,lines:K?K.poked.map(lineOf):[],spots:ZK.map(z=>{let L=[],i=s;while(K&&!L.length&&i>=0)L=K.zones[z].tap[i--];return{x:pts[z][0],y:pts[z][1],lines:L.concat(K&&K.shy!==z&&L.length<3?K.idle.slice(0,1):[]).map(lineOf).filter(Boolean)}})}}
+const loadIm=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("这张图打不开"));i.src=u});
+async function framePic(l){const i=await loadIm(await getImg(l.img)),W=460,H=Math.round(W*i.naturalHeight/i.naturalWidth),c=document.createElement("canvas"),x=c.getContext("2d");c.width=W;c.height=H;x.drawImage(i,0,0,W,H);for(const p of l.props||[])if(PROP[p.k]){const q=await loadIm(propUrl(p.k)),w=p.w*H,h=w*q.naturalHeight/q.naturalWidth;x.drawImage(q,p.x*W-w/2,p.y*H-h/2,w,h)}return c.toDataURL("image/jpeg",.84)}
+async function setFig(kind,quiet){const l=look();if(!P.pack)return quiet?false:qiu.toast("先让"+P.name+"有反应，戳了才有话说");const p=l.pts,fr=kind==="frame";const poke=Object.assign(pokeLines(fr?Object.fromEntries(ZK.map(z=>[z,[p[z][0]/100,p[z][1]/100]])):FIGPT),{image:fr?await framePic(l):await getImg(P.fig),fit:fr?"cover":"stand",focus:[(p.cheek[0]+p.cheek2[0])/200,(p.cheek[1]+p.cheek2[1])/200]});
+ try{const ok=await qiu.widget({poke,size:"square",update:!!quiet});if(ok&&!quiet){P.onDesk=kind;keep();people.forEach(async q=>{if(q.id!==P.id){const v=await qiu.load("p:"+q.id,null);if(v&&v.onDesk){v.onDesk="";qiu.save("p:"+q.id,v)}}});closeSheet()}return ok}catch(e){if(!quiet)qiu.toast(/没给要摆/.test(String(e.message))?"先把秋秋机更新到最新，才能摆能戳的":cut(e.message,80))}}
+const deskOn=()=>P&&P.onDesk&&setFig(P.onDesk,true).catch(()=>{});
+const figSheet=()=>{const l=look(),a=h("img",{alt:"",style:"display:block;height:170px;margin:0 auto;object-fit:contain"}),b=h("img",{alt:"",style:"display:block;width:150px;height:150px;margin:10px auto;object-fit:cover;object-position:50% 12%;border-radius:17px"});if(P.fig)getImg(P.fig).then(u=>{if(u)a.src=u});getImg(l.img).then(u=>{if(u)b.src=u});const job=busy&&busy.k==="fig";
+ return[h("h2",null,"摆到主屏"),h("p.sub",null,"摆好以后在主屏上直接戳，戳不同的地方反应不一样，不花调用。主屏上只摆一个，再摆会换掉"),errs.fig?h("div.err",null,errs.fig):null,
+ h("div.two",null,h("div",{style:"text-align:center"},P.fig?a:h("div",{style:"height:170px;display:grid;place-items:center;color:var(--soft);font-size:14px;border:2px dashed var(--line);border-radius:3px 16px 3px 16px"},job?"在画，要一两分钟":"还没有小人"),h("div.lab",{style:"margin:8px 0"},P.fig?"Q 版小人":"Q 版小人，画一次一次调用")),h("div",{style:"text-align:center"},b,h("div.lab",{style:"margin:8px 0"},"现在这一身"))),
+ h("div.two",{style:"margin-top:4px"},P.fig?h("button.btn",{tap:()=>setFig("fig")},"摆小人"):h("button.btn",{disabled:!!busy,tap:drawFig},"画小人"),h("button.btn.q",{tap:()=>setFig("frame")},"摆这一身")),P.fig?h("button.lk",{tap:drawFig},"照现在这一身重新画小人，一次调用"):null]};
+async function drawFig(){const l=look();closeSheet();const w=(l.props||[]).map(p=>PROP[p.k][0]).join("、");run({k:"fig",lk:l.id,from:l.img,req:{who:[P.id],size:"tall",ask:`照着用户给的那张图里的人画一个 Q 版小人，像桌上的小摆件：两头身，脑袋大，全身从头顶到鞋都画出来，正面站着，看着镜头，一只手抬起来打招呼。发型、发色、五官特点、衣服跟图里一样${w?"，还戴着"+w:""}，衣服穿得整齐，线条干净，边缘清楚。整个人站在画面正中，四周都留出空。背景是平涂的纯绿色 #00FF00，没有渐变、影子、地面和别的东西；人身上不用这种绿。`}})}
+// 把纯色底抠掉，裁到人的边上
+async function cutOut(u){const i=await loadIm(u),r=Math.min(1,900/i.naturalHeight),W=Math.round(i.naturalWidth*r),H=Math.round(i.naturalHeight*r),c=document.createElement("canvas"),x=c.getContext("2d",{willReadFrequently:true});c.width=W;c.height=H;x.drawImage(i,0,0,W,H);const im=x.getImageData(0,0,W,H),d=im.data,at=(a,b)=>{const q=(b*W+a)*4;return[d[q],d[q+1],d[q+2]]},cs=[at(4,4),at(W-5,4),at(4,H-5),at(W-5,H-5)],K=[0,1,2].map(j=>cs.reduce((n,v)=>n+v[j],0)/4),far=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);if(cs.some(v=>far(v,K)>70)||K[1]-Math.max(K[0],K[2])<60)throw new Error("这张的背景不是纯绿色，抠不出来，再画一张");
+ let x0=W,y0=H,x1=0,y1=0;for(let q=0;q<d.length;q+=4){const m=Math.max(d[q],d[q+2]),g=d[q+1]-m,a=1-clamp((g-24)/70,0,1);if(g>0)d[q+1]=m+g*.25*a;d[q+3]=Math.round(255*a);if(a>.5){const n=q/4,X=n%W,Y=n/W|0;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y}}if(x1-x0<40||y1-y0<40)throw new Error("没抠出人来，再画一张");x.putImageData(im,0,0);
+ const w=x1-x0+1,hh=y1-y0+1,k=Math.min(1,460/hh),o=document.createElement("canvas");o.width=Math.round(w*k);o.height=Math.round(hh*k);const y=o.getContext("2d");y.imageSmoothingQuality="high";y.drawImage(c,x0,y0,w,hh,0,0,o.width,o.height);return o.toDataURL("image/png")}
 
 (async()=>{now=new Date(await qiu.now());[me,cast,people]=await Promise.all([qiu.me().catch(()=>me),qiu.cast().catch(()=>[]),qiu.load("people",[])]);me=Object.assign({name:"我"},me);me.name=me.name||"我";cast=cast||[];
- sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);await resume()})().catch(oops);
+ sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);poked();await resume()})().catch(oops);
 </script>
 </body>
 </html>
