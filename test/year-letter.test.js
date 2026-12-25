@@ -373,3 +373,8 @@ test("年度小报多挑几件、这一年不同时候都要有", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("多挑几件，这一年不同时候的都要有"));
 });
+
+test("年度小报：每块有标题不写第几版；做成能左右翻页的", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("不写「第几版」这种编号") && app.includes("一块一页，左右划或者点着翻页"));
+});
