@@ -7580,7 +7580,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const sc = typeof scoreNormalize === "function" ? scoreNormalize(d) : null;
     if (!sc) throw new Error("这份谱没写成，再试一次");
     sc.title = String((o && o.title) || (d && d.title) || "").trim().slice(0, 40);
-    sc.lyrics = String((o && o.lyrics) || (d && d.lyrics) || "").trim().slice(0, 3000);
+    sc.lyrics = String((o && o.lyrics) || (d && d.lyrics) || "").replace(/\\n/g, "\n").trim().slice(0, 3000);
     sc.style = String((o && o.style) || (d && d.style) || "").trim().slice(0, 80);
     return sc;
   };
@@ -7593,7 +7593,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       instruction: (o && o.title ? "歌名：" + o.title + "\n" : "") + (o && o.style ? "曲风：" + o.style + "\n" : "")
         + "\n写一首歌" + (o && o.style ? "，照这个曲风" : "，写什么、什么曲风你自己定") + "：" + (o && o.title ? "" : "歌名、") + (o && o.style ? "" : "曲风一句话、") + "完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
       schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
-    const ly = String((d && d.lyrics) || "").trim(); if (!ly) throw new Error("这首没写出来，再试一次");
+    const ly = String((d && d.lyrics) || "").replace(/\\n/g, "\n").trim(); if (!ly) throw new Error("这首没写出来，再试一次");
     return { title: String((o && o.title) || (d && d.title) || "").trim().slice(0, 40), style: String((o && o.style) || (d && d.style) || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) };
   };
   try { window.__writeSongText = writeSongText; } catch (e) {}
@@ -7656,6 +7656,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const it = ylItem(year, cid);
     if (it.status !== "done") throw new Error("先拆开这封信");
     const gist = "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600);
+    if (kind === "photoNew") { ylPut(year, cid, { photoPlan: null }); kind = "photo"; it.photoPlan = null; }   // 换个想法重拍：让他重新想
     if (kind === "photo") {
       // 新年合照（她 2026-12-26「新年合照的 prompt 和衣服是啥」→ 改吧）：先让他照这封信和你们俩，自己写这张照片的画面和两个人各穿什么，
       //   存在信上（重拍沿用）；衣服走照相馆「挑好的衣服」那一格，整柜清单和固定服装就不再跟它打架
@@ -7664,15 +7665,17 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         const p0 = apiFor(c.id); if (!p0) throw new Error("先去 设置 → 模 配一条线路");
         const me0 = profileFor(c.id) || profile, uN0 = (me0 && me0.name) || userName(profile);
         const d = await runProbe(p0, ctxFor(c), { voice: true, logFrom: "年末的信·新年合照",
-          instruction: gist + "\n\n新年刚开头，你想和 " + uN0 + " 拍一张新年合照。照这封信、你们俩的关系和你自己的样子，写这张照片给出图的人看："
-            + "在哪、什么光、周围有什么、你们俩在做什么、离得多近、什么表情，是你心里新年刚开头的那一刻；再替你们俩各挑一身新年穿的衣服（不是平常那身，款式、颜色、料子写清楚），照你的审美和你们的关系来。不写镜头参数和画质词。",
+          // 第二版（她 2026-12-26「这个合照也很敷衍啊」：拍成了沙发上的随手自拍，他自己穿着平常的开衫）
+          instruction: gist + "\n\n新年刚开头，你想和 " + uN0 + " 拍一张新年合照。这是你们想好好留下来的一张，是认真拍的照片，不是随手自拍；画面要一眼看得出是新年刚开头的那一刻，怎么拍你自己想。"
+            + "照这封信、你们俩的关系和你自己的样子，写这张照片给出图的人看：在哪、什么光、周围有什么、你们俩在做什么、离得多近、什么表情。"
+            + "再替你们俩各挑一身新年穿的衣服：两个人都是为这一天郑重打扮过的，不是平常那身，你自己那身也一样用心；款式、颜色、料子写清楚，照你的审美和你们的关系来。不写镜头参数和画质词。",
           schemaHint: "{\"scene\":\"画面，一段话，150 字以内\",\"his\":\"你穿的那一身\",\"mine\":\"Ta 穿的那一身\"}" });
         const tidy = v => String(v || "").trim().replace(/、/g, "，").slice(0, 120);
         shot = { scene: String((d && d.scene) || "").trim().slice(0, 300), his: tidy(d && d.his), mine: tidy(d && d.mine) };
         if (!shot.scene) throw new Error("这张没想好怎么拍，再点一次");
         ylPut(year, cid, { photoPlan: shot });
       }
-      const row = await studioShoot(c, { scene: "新年刚开头，" + shot.scene, theirs: shot.his, mine: shot.mine });
+      const row = await studioShoot(c, { scene: "新年刚开头，一张认真拍的新年合照，不是自拍：" + shot.scene + "。" + stampFrameLine(null), theirs: shot.his, mine: shot.mine });
       if (!row || !(row.imgKey || row.imgUrl)) throw new Error("这张没拍成");
       ylPut(year, cid, { photo: { imgKey: row.imgKey || "", imgUrl: row.imgUrl || "" } }); return true;
     }
@@ -7699,7 +7702,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·一首歌",
         instruction: gist + "\n\n再给 Ta 写一首歌，写你们这一年和明年：歌名、你想要的曲风一句话、完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
         schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
-      const ly = String((d && d.lyrics) || "").trim(); if (!ly) throw new Error("这首没写出来");
+      const ly = String((d && d.lyrics) || "").replace(/\\n/g, "\n").trim(); if (!ly) throw new Error("这首没写出来");
       ylPut(year, cid, { song: { title: String(d.title || "").trim().slice(0, 40), style: String(d.style || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) } }); return true;
     }
     return false;

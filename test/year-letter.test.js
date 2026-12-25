@@ -242,3 +242,10 @@ test("年度小报不再拿到信的正文，说明是拿来看的、不是第�
   const i = app.indexOf('logFrom: "年末的信·年度小报"'); const seg = app.slice(i, i + 600);
   assert.ok(!/instruction: gist/.test(seg) && seg.includes("不是第二封信"));
 });
+
+test("新年合照：认真拍、不自拍、两身都郑重，拍法跟卡池同一句；照片下看得到想法，能换个想法重拍；歌词里的 \\n 还原成换行", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('if (kind === "photoNew")') && app.includes("stampFrameLine(null)") && app.includes("你自己那身也一样用心"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('"data-wk": "yearletterphotoplan"') && cp.includes('["photoNew", "换个想法重拍"]') && cp.includes('String(it.song.lyrics || "").replace(/\\\\n/g'));
+});
