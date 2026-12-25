@@ -55,11 +55,12 @@ function cardSplitGreeting(text, name) {
   return t.split(/\n+/).map(x => x.trim()).filter(Boolean).join("\n");
 }
 // 一张卡里可能夹着的「跟 app 打架」的东西，导入前挑明，不偷偷吞掉
-function cardWarnings(text, hadExample) {
+function cardWarnings(text, hadExample, keepEg) {
   const w = [];
   const t = String(text || "");
   if (/\{\{\s*(char|user)\s*\}\}|<\s*(BOT|USER)\s*>/i.test(t)) w.push("卡里有 {{char}}/{{user}} 占位符，已经替换成角色名和你的名字");
-  if (hadExample || /<\s*START\s*>/i.test(t)) w.push("卡里有对话示例（<START> / mes_example），没有导入——它会让 TA 照着例句的格式说话");
+  if (keepEg) w.push("例句这一节是你点着要进人设的，已经原样留在人设里——TA 可能会照着例句的格式说话");
+  else if (hadExample || /<\s*START\s*>/i.test(t)) w.push("卡里有对话示例（<START> / mes_example），没有导入——它会让 TA 照着例句的格式说话；想要就在上面把「示例对话」那一节点成「人设」");
   if (/(手机|微信|状态栏|输出格式|回复格式|输出要求|status\s*bar)/i.test(t)) w.push("卡里像是带了「手机 / 输出格式」那种脚手架，导入后翻一眼人设，跟 app 自带的机制打架就删掉");
   return w;
 }
@@ -128,7 +129,9 @@ function splitDocSections(text, colonKws) {
   secs.lead = firstAt > 0 ? text.slice(0, firstAt).trim() : "";
   return secs;
 }
-function parseCharCard(raw, userName) {
+// routes：{ 分节标题: "persona" | "lore" | "drop" }——预览页上她自己点的「这一节放哪儿」，
+//   没点过的照默认走。她 2026-12-25：「给个选择……让她确认一下到底放哪儿」。
+function parseCharCard(raw, userName, routes) {
   const text0 = String(raw || "").replace(/\r/g, "");
   const asJson = cardFromJSON(text0);
   const out = asJson || { name: "", tagline: "", persona: "", longMem: "", seeds: [], greeting: "", hadExample: false, from: "text" };
@@ -153,9 +156,17 @@ function parseCharCard(raw, userName) {
     const mSec = secs.find(s => !(sSec && s === sSec) && ["长期记忆", "初始记忆", "long_term_memory", "memory"].some(k => s.title.toLowerCase().includes(k)));
     // 一份文件里人设和世界书写在一起（群友 2026-11-01，小窝传上来的就是这种）：
     //   「世界书」这一节往下的分节，全归世界书，拿标题当关键词；不许一股脑并进人设。
-    const lIdx = secs.findIndex(x => /世界书|世界观|世界设定|背景设定|补充设定|设定集|关系网|词条|lore_?book|world_?(info|book|setting)|social_circle/i.test(x.title));
-    const loreSecs = lIdx < 0 ? [] : secs.slice(lIdx).filter(x => x === secs[lIdx] || !["长期记忆", "初始记忆", "开场白", "问候语", "第一句", "记忆库种子", "记忆种子"].some(k => x.title.includes(k)));
-    const isLore = x => loreSecs.indexOf(x) >= 0;
+    // ⚠️「补充设定」从这一串里拿掉了（她 2026-12-25）：那是人设模板最后那块补充说明，
+    //   不是世界书；而且 lIdx 是「从这一节往下全归世界书」，它排在中间就把后面几节一起带走了。
+    const lIdx = secs.findIndex(x => /世界书|世界观|世界设定|背景设定|设定集|关系网|词条|lore_?book|world_?(info|book|setting)|social_circle/i.test(x.title));
+    const autoLore = lIdx < 0 ? [] : secs.slice(lIdx).filter(x => x === secs[lIdx] || !["长期记忆", "初始记忆", "开场白", "问候语", "第一句", "记忆库种子", "记忆种子"].some(k => x.title.includes(k)));
+    // 例句默认不进人设（会让 TA 照着例句的格式说话，跟 app 自己的气泡机制打架）——默认而已，预览页一点就能改。
+    const isEg = x => /示例对话|对话示例|例句|对话范例|example\s*dialog|dialogue\s*example|mes_example/i.test(x.title);
+    const rt = (routes && typeof routes === "object") ? routes : {};
+    const defOf = x => isEg(x) ? "drop" : (autoLore.indexOf(x) >= 0 ? "lore" : "persona");
+    const asOf = x => (rt[x.title] === "persona" || rt[x.title] === "lore" || rt[x.title] === "drop") ? rt[x.title] : defOf(x);
+    const loreSecs = secs.filter(x => asOf(x) === "lore");
+    const isLore = x => asOf(x) === "lore";
     const pSec = secs.find(x => !isLore(x) && ["人设", "设定", "描述", "简介", "persona", "description", "character", "profile"].some(k => x.title.toLowerCase().includes(k)));
     const gSec = find(["开场白", "问候语", "第一句", "greeting", "first_mes", "first_message"]);
     const tSec = find(["一句话", "标签", "tagline", "summary"]);
@@ -183,9 +194,12 @@ function parseCharCard(raw, userName) {
     //   一万多字的 word 传上来只剩 600 字）。没被别的栏收走的分节，一律跟着人设一起留下。
     const named = s => /名字|姓名|角色名|人物名|角色卡/.test(s.title) || /^name$/i.test(s.title);
     // 【示例对话】整节不并进人设：切掉例句以后只剩一个空标题，看着像「导进来缺了一块」
-    const isEg = s => /示例对话|对话示例|例句|对话范例|example\s*dialog|dialogue\s*example|mes_example/i.test(s.title);
     if (secs.some(isEg)) out.hadExample = true;
-    const keep = secs.filter(s => s !== sSec && s !== mSec && s !== gSec && s !== tSec && !named(s) && !isLore(s) && !isEg(s) && s.body.trim());
+    const own = s => s !== sSec && s !== mSec && s !== gSec && s !== tSec && !named(s) && s.body.trim();
+    const keep = secs.filter(s => own(s) && asOf(s) === "persona");
+    // 预览页那一排「这一节放哪儿」：每一节现在落在哪、默认落在哪、多少字
+    out.routes = secs.filter(own).map(s => ({ title: s.title, as: asOf(s), def: defOf(s), chars: s.body.trim().length }));
+    out.keepEg = secs.some(s => isEg(s) && asOf(s) === "persona");
     if (pSec && keep.length <= 1) out.persona = pSec.body.trim();
     else if (keep.length) out.persona = [secs.lead || ""].concat(keep.map(s => "【" + s.title + "】\n" + s.body.trim())).filter(x => x.trim()).join("\n\n");
     // 整篇都是世界书（单独一份世界书文件）：人设留整篇兜底，但挂个记号，
@@ -202,10 +216,11 @@ function parseCharCard(raw, userName) {
     }
     if (!out.persona) out.persona = text0.trim(); // 没认出结构：整篇当人设，名字留给她改
   }
-  out.warnings = cardWarnings(text0, out.hadExample);
+  out.warnings = cardWarnings(text0, out.hadExample, out.keepEg);
   // 占位符替换和例句脚手架，两条路（JSON 和纯文本）都要走一遍
   const nm = out.name || "TA";
-  out.persona = cardFillNames(cardStripScaffold(out.persona), nm, userName);
+  // 她自己点了「例句也进人设」，就别再被脚手架清理切掉
+  out.persona = cardFillNames(out.keepEg ? out.persona : cardStripScaffold(out.persona), nm, userName);
   out.longMem = cardFillNames(out.longMem, nm, userName);
   out.greeting = cardSplitGreeting(cardFillNames(cardStripScaffold(out.greeting), nm, userName), nm);
   out.tagline = cardFillNames(out.tagline, nm, userName);
@@ -225,8 +240,9 @@ function CardImportSheet({ onImport, onClose, userName }) {
   const [fileErr, setFileErr] = useState("");
   const [extraLore, setExtraLore] = useState([]);   // 选中的文件里点成世界书的那几份
   const [picked, setPicked] = useState([]);        // 这次选的几份文件，各自是人设还是世界书
+  const [routes, setRoutes] = useState({});        // 这一份卡里，每一节她点着要放哪儿
   const fileRef = useRef(null);
-  const p = txt.trim() ? parseCharCard(txt, userName) : null;
+  const p = txt.trim() ? parseCharCard(txt, userName, routes) : null;
   const seedsToText = arr => (arr || []).map(x => (x.pinned ? "〔置顶〕" : "") + x.text).join("\n");
   const textToSeeds = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean).map(x => {
     const pinned = /^[〔\[【]\s*置顶\s*[〕\]】]/.test(x);
@@ -253,7 +269,7 @@ function CardImportSheet({ onImport, onClose, userName }) {
       if (f.as === "lore") lore.push.apply(lore, loreFromPicked(f));
       else texts.push(many ? "【" + f.title + "】\n" + f.text : f.text);
     });
-    setPicked(list); setTxt(texts.join("\n\n")); setEdits({}); setExtraLore(lore);
+    setPicked(list); setTxt(texts.join("\n\n")); setEdits({}); setRoutes({}); setExtraLore(lore);
     setFileErr(texts.length ? "" : "这几份都点成世界书了，人设那一份点回「人设」");
   };
   const importFile = async e => {
@@ -289,7 +305,7 @@ function CardImportSheet({ onImport, onClose, userName }) {
     h(Head, { zh: "导入角色卡", bg: "transparent", onBack: onClose }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-10" },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, margin: "14px 0 10px", lineHeight: 1.65 } },
-        "整篇粘进来，或者直接选文件（.docx / .txt / .md / .json，一次可以选好几份，选完每一份自己点是「人设」还是「世界书」：人设那几份按顺序接起来，世界书那几份只绑给 TA）。认得出常见 JSON 角色卡（v1/v2，卡里的世界书收成只给 TA 的世界书词条），也认「# / ## / **加粗** / 【】」这几种分节。{{char}}/{{user}} 会自动换掉，<START> 之后的对话示例不导入。拆得不对就在下面的预览里直接改。"),
+        "整篇粘进来，或者直接选文件（.docx / .txt / .md / .json，一次可以选好几份，选完每一份自己点是「人设」还是「世界书」：人设那几份按顺序接起来，世界书那几份只绑给 TA）。认得出常见 JSON 角色卡（v1/v2，卡里的世界书收成只给 TA 的世界书词条），也认「# / ## / **加粗** / 【】」这几种分节。{{char}}/{{user}} 会自动换掉。对话示例默认不导入（会让 TA 照着例句的格式说话），想要的话在预览里把那一节点成「人设」。拆得不对就在下面的预览里直接改，每一节放人设还是世界书也能自己点。"),
       h("button", {
         onClick: () => fileRef.current && fileRef.current.click(), disabled: fileBusy,
         className: "w-full active:opacity-70",
@@ -307,7 +323,7 @@ function CardImportSheet({ onImport, onClose, userName }) {
             style: { padding: "3px 10px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", border: "1px solid " + (f.as === k ? t.ink : t.line), background: f.as === k ? t.ink : "transparent", color: f.as === k ? t.bg2 : t.fog }
           }, k === "persona" ? "人设" : "世界书"))))) : null,
       fileErr ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent || t.ink, marginBottom: 8 } }, fileErr) : null,
-      h("textarea", { "data-wk": "textarea", value: txt, onChange: e => { setTxt(e.target.value); setEdits({}); setExtraLore([]); setPicked([]); }, rows: 10, placeholder: "在这里粘贴整篇角色卡…", style: { width: "100%", background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, padding: "11px 13px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, resize: "none", lineHeight: 1.6 } }),
+      h("textarea", { "data-wk": "textarea", value: txt, onChange: e => { setTxt(e.target.value); setEdits({}); setRoutes({}); setExtraLore([]); setPicked([]); }, rows: 10, placeholder: "在这里粘贴整篇角色卡…", style: { width: "100%", background: t.bg2, border: "1px solid " + t.line, borderRadius: 12, padding: "11px 13px", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, resize: "none", lineHeight: 1.6 } }),
       p ? h("div", { "data-wk": "block", style: { marginTop: 12, padding: "12px 14px", borderRadius: 14, background: t.bg2, border: "1px solid " + t.line } },
         h(Eyebrow, { style: { marginBottom: 7 } }, p.from === "json" ? "解析预览 · 认出是 JSON 角色卡 · 可直接改" : "解析预览 · 可直接改"),
         h("div", { className: "flex items-center gap-2", style: { marginBottom: 5 } },
@@ -325,6 +341,18 @@ function CardImportSheet({ onImport, onClose, userName }) {
             style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, borderBottom: "1px solid " + t.line, padding: "2px 0" }
           })),
         label("人设" + count("persona")), box("persona", 8, "人设是必填的"),
+        // 她 2026-12-25：「给个选择……让她确认一下到底放哪儿」。自动判的只是默认，点一下就改；
+        //   改完整篇重解析一遍，人设和世界书两边同时跟着变。
+        (p.routes || []).length > 1 ? h("div", { "data-wk": "block", style: { marginTop: 9, padding: "9px 11px", borderRadius: 12, background: t.bg, border: "1px solid " + t.line } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 6, lineHeight: 1.6 } }, "卡里这几节各放哪儿？点一下能改，改完上面的人设跟着变"),
+          p.routes.map((r, i) => h("div", { key: r.title + i, className: "flex items-center gap-2", style: { marginBottom: 5 } },
+            h("span", { className: "flex-1 min-w-0 truncate", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: r.as === "drop" ? t.fog : t.ink } }, r.title + "（" + r.chars + " 字）"),
+            ["persona", "lore", "drop"].map(k => h("button", {
+              key: k,
+              onClick: () => { setRoutes(o => Object.assign({}, o, { [r.title]: k })); setEdits(e => { const n = Object.assign({}, e); delete n.persona; return n; }); },
+              className: "active:opacity-70",
+              style: { padding: "3px 9px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", border: "1px solid " + (r.as === k ? t.ink : t.line), background: r.as === k ? t.ink : "transparent", color: r.as === k ? t.bg2 : t.fog, flexShrink: 0 }
+            }, k === "persona" ? "人设" : k === "lore" ? "世界书" : "不要")))))  : null,
         (p.allLore ? [] : (p.lore || [])).concat(extraLore).length ? (lore => h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 8, lineHeight: 1.7 } },
           "自带世界书 " + lore.length + " 条（" + lore.reduce((n, e) => n + String(e.payload || "").length, 0) + " 字），导入时只绑给 TA：" + lore.map(e => e.title).filter(Boolean).slice(0, 8).join("、") + (lore.length > 8 ? "…" : "")))((p.allLore ? [] : (p.lore || [])).concat(extraLore)) : null,
         label("长期记忆" + count("longMem")), box("longMem", 3, "（可空）"),
