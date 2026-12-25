@@ -18179,7 +18179,15 @@ function YearLetterExtras({ yid, pp, fc, who }) {
   const lab = t => h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .6, marginBottom: 8 } }, t);
   const go = async kind => { if (busy) return; setBusy(kind); setErr(""); try { await YL.extra(yid.year, yid.cid, kind); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } };
   const ok = it.plansOk || [];
-  const wordSeal = it.word ? h("div", { style: { width: 54, height: 54, border: "2px solid #a8323a", borderRadius: 4, color: "#a8323a", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: fz(28), transform: "rotate(-8deg)", opacity: .85, background: "rgba(255,255,255,.08)" } }, T(it.word)) : null;
+  // 盖章重画（她 2026-12-26「这个盖章有点太方了」）：圆形朱文印，外粗内细两道圈、墨色不匀、年份沿着上沿走一圈，斜着盖
+  const sealYear = String((it.yr || (typeof yid.year === "number" ? yid.year : "")) || "").slice(0, 4);
+  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .86, overflow: "visible" } },
+    h("defs", null, h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
+    h("circle", { cx: 40, cy: 40, r: 35, fill: "none", stroke: "#a8323a", strokeWidth: 3.4, strokeDasharray: "62 2.5 40 1.5 90 3", strokeLinecap: "round" }),
+    h("circle", { cx: 40, cy: 40, r: 30.5, fill: "none", stroke: "#a8323a", strokeWidth: 1, opacity: .75 }),
+    sealYear ? h("text", { fill: "#a8323a", style: { fontFamily: F_BODY, fontSize: 7, letterSpacing: 2.4 } }, h("textPath", { href: "#ylsealarc-" + yid.cid, startOffset: "50%", textAnchor: "middle" }, sealYear)) : null,
+    h("text", { x: 40, y: 51, textAnchor: "middle", fill: "#a8323a", style: { fontFamily: F_DISPLAY, fontSize: 29, fontWeight: 600 } }, String(it.word).slice(0, 2)),
+    h("circle", { cx: 58, cy: 63, r: 1.6, fill: "#a8323a", opacity: .5 }), h("circle", { cx: 20, cy: 22, r: 1.1, fill: "#a8323a", opacity: .4 })) : null;
   return h("div", { "data-wk": "yearletterextras" },
     // 那个字盖在随信那张小卡片的角上（她 2026-12-26「这个字压在随信上面，不要单独了」）；没有小卡片才单独盖一枚
     it.word && !it.keepsake ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } }, wordSeal) : null,

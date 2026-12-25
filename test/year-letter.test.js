@@ -378,3 +378,8 @@ test("年度小报：每块有标题不写第几版；做成能左右翻页的",
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("不写「第几版」这种编号") && app.includes("一块一页，左右划或者点着翻页"));
 });
+
+test("那个字的印章是圆形朱文印：两道圈、年份沿上沿", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('h("path", { id: "ylsealarc-" + yid.cid') && cp.includes("String(it.word).slice(0, 2)"));
+});
