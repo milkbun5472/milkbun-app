@@ -172,3 +172,8 @@ test("编曲试听：歌名、歌词空着他来写，写好填回；唱之前�
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes("if (!lyrics.trim() && r.lyrics) setLyrics(r.lyrics)") && cp.includes("await window.__writeSongText(c && c.id, o)"));
 });
+
+test("唱出来没成的原因写在唱出来那颗键底下", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('"data-wk": "singerr"') && cp.includes("setSingErr(String((e && e.message) || e)"));
+});

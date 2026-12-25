@@ -18344,7 +18344,7 @@ function ComposeTrySetting() {
   const YL = useYearLetters();
   const list = YL && typeof YL.chatted === "function" ? YL.chatted() : [];
   const [who, setWho] = useState(""), [title, setTitle] = useState(""), [style, setStyle] = useState(""), [lyrics, setLyrics] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [sc, setSc] = useState(null);
-  const [singBusy, setSingBusy] = useState(false), [sung, setSung] = useState("");
+  const [singBusy, setSingBusy] = useState(false), [sung, setSung] = useState(""), [singErr, setSingErr] = useState("");
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const c = list.find(x => x.id === who);
   const go = async () => { if (!c || busy || typeof window.__composeScore !== "function") return; setBusy(true); setErr(""); setSc(null);
@@ -18367,11 +18367,13 @@ function ComposeTrySetting() {
     sc ? h("div", { style: { marginTop: 12, color: t.ink } }, h(MusicScorePlayer, { score: sc, title: title || "无题" })) : null,
     h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, lineHeight: 1.5 } }, "唱出来：把上面的歌词和曲风交给 MiniMax，出一首有人唱的，自动收进一起听的「TA 写的歌」。要先在设置里填过 MiniMax 密钥（语音、视频、图像任一处），按 MiniMax 那边计费，一首要等一两分钟。"),
-      h("button", { type: "button", "data-wk": "singgo", disabled: singBusy || !(lyrics.trim() || c), onClick: async () => { setSingBusy(true); setErr(""); setSung("");
+      h("button", { type: "button", "data-wk": "singgo", disabled: singBusy || !(lyrics.trim() || c), onClick: async () => { setSingBusy(true); setSingErr(""); setSung("");
           try { let o = { title, style, lyrics };
             if (!lyrics.trim()) { o = await window.__writeSongText(c && c.id, o); setTitle(o.title); setStyle(o.style); setLyrics(o.lyrics); }
-            setSung(await window.__singSong(Object.assign({}, o, { gender: c ? c.gender : "", who: c ? (c.remark || c.name) : "" }))); } catch (e) { setErr(String((e && e.message) || e).slice(0, 100)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
+            setSung(await window.__singSong(Object.assign({}, o, { gender: c ? c.gender : "", who: c ? (c.remark || c.name) : "" }))); } catch (e) { setSingErr(String((e && e.message) || e).slice(0, 160)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
         style: { marginTop: 8, padding: "8px 16px", borderRadius: 10, border: "1px solid " + t.ink, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }, singBusy ? "在唱，要等一两分钟…" : "唱出来"),
+      // 唱出来没成的原因就写在这颗键底下（她 2026-12-26「点唱出来一下就恢复原样没反应了」：原因原来写在上面编曲那儿，看不见）
+      singErr ? h("div", { "data-wk": "singerr", style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6, lineHeight: 1.5, wordBreak: "break-all" } }, singErr) : null,
       sung ? h("div", { style: { marginTop: 10, color: t.ink } }, h(SungAudio, { k: sung, title: title || "试听" })) : null));
 }
 // 情侣空间「我们的情书」里那一排：这个人写过的每年那封，读年末的信那一份（不另存）；开空间之前写的也在
