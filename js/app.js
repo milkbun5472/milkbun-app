@@ -7620,7 +7620,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const next = has ? pls.map(x => x.id === "pl_tasongs" ? { ...x, songs: [song, ...(x.songs || [])] } : x) : [{ id: "pl_tasongs", name: "TA 写的歌", songs: [song], ts: Date.now() }, ...pls];
       return { ...p, playlists: next }; });
   };
-  try { window.__singSong = singSong; window.__singReady = () => !!mmMusicCred(); } catch (e) {}
+  // 先藏起来（她 2026-12-26「藏吧」）：MiniMax 写歌不对新用户开放了，别家官方都没有免费额度；代码留着，以后有路子再把 SING_ON 打开
+  const SING_ON = false;
+  try { window.__singSong = singSong; window.__singReady = () => SING_ON && !!mmMusicCred(); } catch (e) {}
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
   const ylExtra = async (year, cid, kind) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");

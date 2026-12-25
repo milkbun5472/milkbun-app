@@ -184,3 +184,10 @@ test("编曲：伴奏和鼓按段由他挑，不再所有歌同一种弹法；�
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(!app.includes('\\"bpm\\":84') && app.includes("每一段伴奏怎么弹和鼓怎么打"));
 });
+
+test("唱出来先藏起来：SING_ON 关着，年末的信和试听都不出那颗键", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("const SING_ON = false;") && app.includes("SING_ON && !!mmMusicCred()"));
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('window.__singReady() ? h("div", { style: { marginTop: 14'));
+});

@@ -18381,7 +18381,7 @@ function ComposeTrySetting() {
       style: { marginTop: 10, padding: "8px 16px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(13) } }, busy ? (c ? (c.remark || c.name) + " 在写谱…" : "在写…") : c ? "让 " + (c.remark || c.name) + " 编曲" : "先挑一个人"),
     err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, err) : null,
     sc ? h("div", { style: { marginTop: 12, color: t.ink } }, h(MusicScorePlayer, { score: sc, title: title || "无题" })) : null,
-    h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
+    typeof window.__singReady === "function" && window.__singReady() ? h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, lineHeight: 1.5 } }, "唱出来：把上面的歌词和曲风交给 MiniMax，出一首有人唱的，自动收进一起听的「TA 写的歌」。要先在设置里填过 MiniMax 密钥（语音、视频、图像任一处），按 MiniMax 那边计费，一首要等一两分钟。"),
       h("button", { type: "button", "data-wk": "singgo", disabled: singBusy || !(lyrics.trim() || c), onClick: async () => { setSingBusy(true); setSingErr(""); setSung("");
           try { let o = { title, style, lyrics };
@@ -18390,7 +18390,7 @@ function ComposeTrySetting() {
         style: { marginTop: 8, padding: "8px 16px", borderRadius: 10, border: "1px solid " + t.ink, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }, singBusy ? "在唱，要等一两分钟…" : "唱出来"),
       // 唱出来没成的原因就写在这颗键底下（她 2026-12-26「点唱出来一下就恢复原样没反应了」：原因原来写在上面编曲那儿，看不见）
       singErr ? h("div", { "data-wk": "singerr", style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6, lineHeight: 1.5, wordBreak: "break-all" } }, singErr) : null,
-      sung ? h("div", { style: { marginTop: 10, color: t.ink } }, h(SungAudio, { k: sung, title: title || "试听" })) : null));
+      sung ? h("div", { style: { marginTop: 10, color: t.ink } }, h(SungAudio, { k: sung, title: title || "试听" })) : null) : null);
 }
 // 情侣空间「我们的情书」里那一排：这个人写过的每年那封，读年末的信那一份（不另存）；开空间之前写的也在
 function YearLetterShelf({ c }) {
