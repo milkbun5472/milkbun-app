@@ -94,3 +94,8 @@ test("海边海报：三层浪、水面碎光、贝壳和海星", () => {
   const seg = src.slice(src.indexOf('cur.lim.deco === "sea" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('wave("w1"') && seg.includes('glint("g1"') && seg.includes('key: "shell"') && seg.includes('key: "star"'));
 });
+test("夏夜祭典海报：上沿一串灯笼、实心彩色烟花、萤火虫", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "matsuri" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('lamp("l1"') && seg.includes('burst("b1"') && seg.includes('fly("f1"'));
+});

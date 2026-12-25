@@ -1254,6 +1254,20 @@
             wave("w1", 26, "#3d8ea0", .28, 6, 8), wave("w2", 12, "#5fb4c4", .3, 5, 6), wave("w3", 0, "#9fe0e6", .32, 4, 5),
             glint("g1", 20, 40, 0), glint("g2", 60, 30, 1), glint("g3", 40, 50, 1.8), glint("g4", 78, 44, .6), shell, star];
         })() : null,
+        cur.lim && cur.lim.deco === "matsuri" ? (() => {
+          // 夏夜祭典：上沿一排暖黄的灯笼串，灯一明一暗地呼吸；夜空里烟花一朵接一朵炸开（实心的彩色火花，跟新年那种细线不一样）；几只萤火虫在下半张慢慢飘
+          const lamp = (k, x, d) => h("div", { key: k, style: { position: "absolute", left: x + "%", top: 4, width: 12, height: 15, marginLeft: -6, borderRadius: "45%", background: "radial-gradient(circle at 50% 40%, #ffe2a8, #ffb36b 60%, #d9783a)", boxShadow: "0 0 14px 4px rgba(255,179,107,.45)", pointerEvents: "none", animation: "stLamp 2.6s ease-in-out " + d + "s infinite" } },
+            h("div", { style: { position: "absolute", left: 5, right: 5, top: -3, height: 3, background: "#5a3a2a" } }), h("div", { style: { position: "absolute", left: 5, right: 5, bottom: -3, height: 3, background: "#5a3a2a" } }));
+          const string = h("svg", { key: "string", viewBox: "0 0 300 30", preserveAspectRatio: "none", style: { position: "absolute", left: 0, top: 0, width: "100%", height: 26, pointerEvents: "none" } },
+            h("path", { d: "M-4 2 Q 150 10 304 2", stroke: "#5a3a2a", strokeWidth: 1.2, fill: "none" }));
+          const burst = (k, l, t, col, d, r) => h("div", { key: k, style: { position: "absolute", left: l + "%", top: t + "%", width: r * 2, height: r * 2, marginLeft: -r, marginTop: -r, pointerEvents: "none", opacity: 0, animation: "stBurst 3.4s ease-out " + d + "s infinite" } },
+            Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 360; return h("span", { key: i, style: { position: "absolute", left: "50%", top: "50%", width: 4, height: 4, marginLeft: -2, marginTop: -2, borderRadius: 9, background: col, boxShadow: "0 0 6px " + col, transform: "rotate(" + a + "deg) translateY(-" + r + "px)" } }); }));
+          const fly = (k, l, t, d) => h("span", { key: k, style: { position: "absolute", left: l + "%", top: t + "%", width: 4, height: 4, borderRadius: 9, background: "#f6ff9a", boxShadow: "0 0 8px 2px rgba(246,255,154,.7)", opacity: 0, pointerEvents: "none", animation: "stFly 6s ease-in-out " + d + "s infinite" } });
+          return [h("style", { key: "mts" }, "@keyframes stLamp{0%,100%{opacity:.75}50%{opacity:1}}@keyframes stBurst{0%{transform:scale(.2);opacity:0}12%{opacity:1}60%{transform:scale(1);opacity:.9}100%{transform:scale(1.15);opacity:0}}@keyframes stFly{0%,100%{transform:translate(0,0);opacity:0}25%{opacity:.9}50%{transform:translate(14px,-18px);opacity:.4}75%{opacity:.9}}"),
+            string, lamp("l1", 8, 0), lamp("l2", 22, .5), lamp("l3", 36, 1), lamp("l4", 50, 1.5), lamp("l5", 64, .8), lamp("l6", 78, .3), lamp("l7", 92, 1.2),
+            burst("b1", 80, 22, "#ffb36b", 0, 30), burst("b2", 18, 34, "#ff7aa8", 1.3, 24), burst("b3", 64, 12, "#9fd8ff", 2.4, 22),
+            fly("f1", 14, 72, 0), fly("f2", 40, 82, 2), fly("f3", 74, 66, 3.6), fly("f4", 28, 60, 1.2)];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
