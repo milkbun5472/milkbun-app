@@ -74,3 +74,13 @@ test("太长的能让模型拆成几条：跟导入旧长期记忆同一个拆�
   assert.ok(i > 0 && seg.includes("splitMemoryToEntries(bgActive, ctxFor(char)") && seg.includes("archived: true"));
   assert.ok(app.includes("onSplitLong: splitLongMemEntry,"));
 });
+
+test("按标签分区能只看一个标签", () => {
+  assert.match(CODE, /"data-wk": "memtagpick"/);
+  assert.match(CODE, /wallBy === "tag" && tagPick \? list\.filter/);
+});
+
+test("便签墙能按情绪浓度排", () => {
+  assert.match(CODE, /\["emo", "按情绪浓度"\]/);
+  assert.match(CODE, /wallBy === "emo" \? byEmo\(list\)\.slice\(0, memShown\)/);
+});

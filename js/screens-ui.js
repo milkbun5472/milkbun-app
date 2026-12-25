@@ -11110,7 +11110,8 @@ function MemoryLib({
   const [bAxesOpen, setBAxesOpen] = useState(false);
   const [aEmoOpen, setAEmoOpen] = useState(false);
   const [somaticOpen, setSomaticOpen] = useState(false);
-  const [wallBy, setWallBy] = useState("time"); // 便签墙：按时间排 / 按标签分区
+  const [wallBy, setWallBy] = useState("time");
+  const [tagPick, setTagPick] = useState(""); // 按标签分区时只看哪一个标签（空＝全部） // 便签墙：按时间排 / 按标签分区
   const [toolOpen, setToolOpen] = useState(""); // 便签墙上面那四样工具：probe / fading / dup / long
   const [manageOpen, setManageOpen] = useState(false); // 日常页面只留搜索与记忆；低频整理统一收进这里
   const [diagOpen, setDiagOpen] = useState(false); // 工程仪表抽屉：默认合拢，别压着记忆
@@ -11559,8 +11560,16 @@ function MemoryLib({
     !inRoom ? h(MemWallTools, { t, entries, characters, charId: personKey || (focusChar && focusChar.id) || "", open: toolOpen, setOpen: setToolOpen, onUpdate, onSplitLong, onEdit: setEditing,
       onFindDuplicates: onScanDuplicates ? () => setDuplicatePreview(onScanDuplicates()) : null }) : null,
     !inRoom && list.length ? h("div", { "data-wk": "memwallby", className: "flex items-center", style: { gap: 6, margin: "2px 2px 6px" } },
-      [["time", "按时间"], ["tag", "按标签分区"]].map(([k, zh]) => h("button", { key: k, "data-on": wallBy === k ? "1" : "0", onClick: () => setWallBy(k), className: "active:opacity-70",
+      [["time", "按时间"], ["tag", "按标签分区"], ["emo", "按情绪浓度"]].map(([k, zh]) => h("button", { key: k, "data-on": wallBy === k ? "1" : "0", onClick: () => setWallBy(k), className: "active:opacity-70",
         style: { minHeight: 30, padding: "3px 11px", borderRadius: 999, border: "1px solid " + (wallBy === k ? t.ink : t.line), background: wallBy === k ? t.ink : "transparent", color: wallBy === k ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, zh))) : null,
+    // 按标签分区时上面一排标签：点一个只看那一区（她 2026-12-26「没有一个 filter 能只看某个标签」）
+    !inRoom && list.length && wallBy === "tag" ? (() => {
+      const cnt = {}; list.forEach(e => { const ts = (e.tags || []).length ? Array.from(new Set(e.tags)) : ["没贴标签"]; ts.forEach(k => { cnt[k] = (cnt[k] || 0) + 1; }); });
+      const keys = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x]);
+      const chipT = (k, zh, n) => h("button", { key: k || "__all", "data-wk": "memtagpick", "data-on": tagPick === k ? "1" : "0", onClick: () => setTagPick(k), className: "shrink-0 active:opacity-70",
+        style: { minHeight: 30, padding: "3px 10px", borderRadius: 999, border: "1px solid " + (tagPick === k ? t.accent : t.line), background: "transparent", color: tagPick === k ? t.accent : t.sub, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, zh + " " + n);
+      return h("div", { className: "flex overflow-x-auto", style: { gap: 6, margin: "0 2px 8px", paddingBottom: 2 } }, [chipT("", "全部", list.length)].concat(keys.map(k => chipT(k, "#" + k, cnt[k]))));
+    })() : null,
     !inRoom && h("div", { className: "flex items-center justify-between", style: { margin: "2px 2px 9px" } },
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } },
         "这一摞 " + list.length + " 张"
@@ -11606,11 +11615,13 @@ function MemoryLib({
             tags.map((tag, i) => h("span", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(63,58,51,.6)" } }, "#" + tag)),
             trace ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(63,58,51,.45)" } }, "由 " + trace + " 条旧忆收拢") : null) : null);
       };
-      const shown = list.slice(0, memShown);
+      // 按情绪浓度（她 2026-12-26）：情绪最重的在上，一样重的新的在前，没评过的放最后
+      const byEmo = arr => arr.slice().sort((x, y) => { const ax = typeof x.a === "number" ? x.a : -1, ay = typeof y.a === "number" ? y.a : -1; return ay - ax || (y.ts || 0) - (x.ts || 0); });
+      const shown = wallBy === "emo" ? byEmo(list).slice(0, memShown) : (wallBy === "tag" && tagPick ? list.filter(e => (e.tags || []).indexOf(tagPick) >= 0 || (tagPick === "没贴标签" && !(e.tags || []).length)) : list).slice(0, memShown);
       const grid = items => h("div", { "data-wk": "memwall", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gridAutoFlow: "row dense", alignItems: "start", gap: "16px 12px", padding: "8px 2px 4px" } }, items.map(noteOf));
       if (wallBy !== "tag") return grid(shown);
       const groups = [];
-      shown.forEach(e => { const k = (e.tags || [])[0] || "没贴标签"; let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, items: [] }); g.items.push(e); });
+      shown.forEach(e => { const k = tagPick || (e.tags || [])[0] || "没贴标签"; let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, items: [] }); g.items.push(e); });
       groups.sort((x, y) => y.items.length - x.items.length);
       return h("div", null, groups.map(g => h("div", { key: g.k, "data-wk": "memwallzone", style: { marginBottom: 14 } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, margin: "4px 2px 2px" } }, "#" + g.k + "  ", h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog } }, g.items.length + " 张")),
