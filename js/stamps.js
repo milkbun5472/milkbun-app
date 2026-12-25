@@ -1268,6 +1268,19 @@
             burst("b1", 80, 22, "#ffb36b", 0, 30), burst("b2", 18, 34, "#ff7aa8", 1.3, 24), burst("b3", 64, 12, "#9fd8ff", 2.4, 22),
             fly("f1", 14, 72, 0), fly("f2", 40, 82, 2), fly("f3", 74, 66, 3.6), fly("f4", 28, 60, 1.2)];
         })() : null,
+        cur.lim && cur.lim.deco === "qixi" ? (() => {
+          // 七夕：一道银河从左下斜着铺到右上（一大片很淡的光雾＋密密的小星点）；银河两岸各一颗亮星（牛郎、织女）一闪一闪；几只喜鹊剪影从银河上飞过去
+          const band = h("div", { key: "band", style: { position: "absolute", left: "-30%", top: "38%", width: "160%", height: 120, transform: "rotate(-38deg)", background: "radial-gradient(ellipse at center, rgba(231,200,245,.22), rgba(160,170,255,.1) 45%, transparent 70%)", pointerEvents: "none" } });
+          const dots = Array.from({ length: 46 }, (_, i) => { const t = (i * 37 % 100) / 100, off = ((i * 53 % 100) / 100 - .5) * 70;
+            const x = 4 + t * 92, y = 86 - t * 78 + off * .35;
+            return h("span", { key: "d" + i, style: { position: "absolute", left: x + "%", top: y + "%", width: i % 5 ? 2 : 3, height: i % 5 ? 2 : 3, borderRadius: 9, background: "#f3e8ff", opacity: .25 + (i % 4) * .15, pointerEvents: "none" } }); });
+          const star = (k, l, t, d) => h("svg", { key: k, viewBox: "0 0 30 30", style: { position: "absolute", left: l + "%", top: t + "%", width: 26, height: 26, marginLeft: -13, marginTop: -13, pointerEvents: "none", animation: "stTwinkle2 2.8s ease-in-out " + d + "s infinite", filter: "drop-shadow(0 0 6px #e7c8f5)" } },
+            h("path", { d: "M15 1 L17 13 L29 15 L17 17 L15 29 L13 17 L1 15 L13 13 Z", fill: "#fff8ff" }));
+          const bird = (k, d, top) => h("svg", { key: k, viewBox: "0 0 30 14", style: { position: "absolute", left: -40, top: top + "%", width: 26, height: 12, pointerEvents: "none", animation: "stMagpie 12s linear " + d + "s infinite" } },
+            h("path", { d: "M1 8 C 6 2, 11 2, 15 7 C 19 2, 24 2, 29 8 C 24 5, 19 6, 15 10 C 11 6, 6 5, 1 8 Z", fill: "#0e1030", opacity: .85 }));
+          return [h("style", { key: "qxs" }, "@keyframes stTwinkle2{0%,100%{opacity:.5;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}@keyframes stMagpie{0%{transform:translate(0,0)}100%{transform:translate(460px,-200px)}}"),
+            band].concat(dots, [star("s1", 12, 72, 0), star("s2", 88, 30, 1.4), bird("m1", 0, 70), bird("m2", 1.2, 74), bird("m3", 6, 66)]);
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },

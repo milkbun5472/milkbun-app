@@ -99,3 +99,9 @@ test("夏夜祭典海报：上沿一串灯笼、实心彩色烟花、萤火虫",
   const seg = src.slice(src.indexOf('cur.lim.deco === "matsuri" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('lamp("l1"') && seg.includes('burst("b1"') && seg.includes('fly("f1"'));
 });
+test("七夕海报：斜铺的银河、两岸两颗亮星、飞过的喜鹊；场合不定死", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "qixi" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "band"') && seg.includes('star("s1"') && seg.includes('bird("m1"'));
+  assert.ok(!L.find(e => e.id === "qixi27").rolls.includes("节前在准备"));
+});
