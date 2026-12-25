@@ -23,3 +23,8 @@ test("年前：文字补年味和那一身，海报上有灯笼、窗花、福",
   const seg = src.slice(src.indexOf("cny ? (() => {"), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('lantern("lan1"') && seg.includes('lantern("lan2"') && seg.includes('key: "chuang"') && seg.includes('"福"'));
 });
+test("情人节海报：飘的心形、缎带结、玫瑰", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "valentine" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('heart("h1"') && seg.includes('key: "bow"') && seg.includes('key: "rose"'));
+});

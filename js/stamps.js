@@ -1085,6 +1085,20 @@
             h("div", { key: "fu", style: { position: "absolute", left: "10%", top: "64%", width: 54, height: 54, transform: "rotate(45deg)", border: "1.5px solid #f3c766", borderRadius: 3, opacity: .16, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" } },
               h("span", { style: { transform: "rotate(-45deg)", fontFamily: F_DISPLAY, fontSize: 30, color: "#f3c766" } }, "福"))];
         })() : null,
+        // 2027 那几期的海报装饰（她 2026-12-26「一期一期画」）：一期一个，只加在边角，不动整张模板
+        cur.lim && cur.lim.deco === "valentine" ? (() => {
+          // 情人节：几颗小心形从下沿慢慢往上飘、淡出；右上角系着一个缎带结，左下斜着一枝玫瑰
+          const heart = (k, left, delay, dur, sz, col) => h("svg", { key: k, viewBox: "0 0 24 22", style: { position: "absolute", left: left + "%", bottom: -20, width: sz, height: sz, opacity: 0, pointerEvents: "none", animation: "stRise " + dur + "s ease-in " + delay + "s infinite" } },
+            h("path", { d: "M12 21 C 5 15, 0 11, 0 6 C 0 2.5, 2.8 0, 6 0 C 8.5 0, 10.5 1.4, 12 3.6 C 13.5 1.4, 15.5 0, 18 0 C 21.2 0, 24 2.5, 24 6 C 24 11, 19 15, 12 21 Z", fill: col }));
+          const bow = h("svg", { key: "bow", viewBox: "0 0 60 40", style: { position: "absolute", right: 10, top: 8, width: 64, height: 43, pointerEvents: "none" } },
+            h("path", { d: "M30 18 C 18 4, 4 6, 6 16 C 8 26, 22 24, 30 18 Z", fill: "#e8607a" }), h("path", { d: "M30 18 C 42 4, 56 6, 54 16 C 52 26, 38 24, 30 18 Z", fill: "#d84a66" }),
+            h("path", { d: "M28 20 L 20 38 L 25 35 L 27 39 L 30 22 Z M32 20 L 40 38 L 35 35 L 33 39 L 30 22 Z", fill: "#c93d5a" }), h("ellipse", { cx: 30, cy: 18, rx: 5, ry: 4.5, fill: "#f08aa0" }));
+          const rose = h("svg", { key: "rose", viewBox: "0 0 40 60", style: { position: "absolute", left: 6, top: "62%", width: 44, height: 66, opacity: .7, transform: "rotate(-18deg)", pointerEvents: "none" } },
+            h("path", { d: "M20 22 C 19 34, 21 46, 18 58", stroke: "#5b8a5a", strokeWidth: 2, fill: "none" }), h("path", { d: "M19 38 C 10 34, 8 40, 6 42 C 12 44, 16 42, 19 38 Z", fill: "#6a9a68" }),
+            h("circle", { cx: 20, cy: 14, r: 11, fill: "#c93d5a" }), h("path", { d: "M12 12 C 16 6, 24 6, 28 12 M14 17 C 18 11, 24 12, 26 18 M17 14 C 20 10, 23 12, 22 16", stroke: "#8f2340", strokeWidth: 1.2, fill: "none" }));
+          return [h("style", { key: "vls" }, "@keyframes stRise{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:.75}100%{transform:translateY(-420px) scale(1.1);opacity:0}}"),
+            heart("h1", 12, 0, 9, 14, "#f0a3b5"), heart("h2", 28, 3.2, 11, 10, "#e8607a"), heart("h3", 70, 1.4, 10, 16, "#f0a3b5"), heart("h4", 84, 5, 12, 11, "#ffc2cf"), heart("h5", 50, 6.6, 9.5, 9, "#e8607a"), bow, rose];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
