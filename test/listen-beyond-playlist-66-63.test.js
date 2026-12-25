@@ -36,7 +36,7 @@ test("② 歌单外的歌也能推：两处都说清了", () => {
   assert.match(ll, /\*\*歌单里的和歌单外的都行\*\*——按你自己的品味挑/);
   assert.ok(ll.indexOf("可自然提起其中某首") < 0, "「其中某首」把他框在单子里了");
   // ⚠️能力本来就有：这两句说的不是新功能，是把已有的那条路告诉他
-  assert.match(app, /const s = await neteaseSearchOne\(want, \{ throwOnError: true \}\)/, "搜歌那条路没了，那上面两句就成了空头支票");
+  assert.match(app, /const s = await neteaseSearchBest\(want, \{ throwOnError: true \}\)/, "搜歌那条路没了，那上面两句就成了空头支票");
 });
 
 test("② 不聊歌的时候不铺开歌名（十轮里九轮用不上的层不该常驻）", () => {
