@@ -73,3 +73,8 @@ test("限时池每张掷一个距离：大多看得清脸也看得见那一身�
   assert.ok(app.includes("const stampFrameLine = lim =>") && app.includes("+ (lim.themeLook || \"\") + stampFrameLine(lim)"));
   assert.ok(app.includes("不是贴着脸的自拍，也不是远得看不清脸的全身照"));
 });
+test("520 海报：心电线跳成一颗心、对话气泡 520、正在输入", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "520" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "pulse"') && seg.includes('key: "bubble"') && seg.includes('key: "typing"'));
+});
