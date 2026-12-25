@@ -203,3 +203,9 @@ test("信封里那几样各长各的样子：小卡片能翻、清单打勾、�
   assert.ok(cp.includes('rotateY(180deg)') && cp.includes('writingMode: "vertical-rl"') && cp.includes("h(HtmlCardBox, { html: it.zine, bare: true })") && cp.includes('compact: true'));
   assert.ok(cp.includes('"《", T(it.song.title || "无题"), "》"'));
 });
+
+test("新年合照：他先写画面和两个人的新年衣服，存在信上重拍沿用，衣服走挑好的那一格", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('logFrom: "年末的信·新年合照"') && app.includes("ylPut(year, cid, { photoPlan: shot })") && app.includes("theirs: shot.his, mine: shot.mine"));
+  assert.ok(!app.includes("照这封信里写到的来：\" + clipAtSentence"));
+});

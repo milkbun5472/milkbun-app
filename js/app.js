@@ -7630,7 +7630,22 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (it.status !== "done") throw new Error("先拆开这封信");
     const gist = "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600);
     if (kind === "photo") {
-      const row = await studioShoot(c, { scene: "新年刚开头，你们俩在一起的一刻，照这封信里写到的来：" + clipAtSentence(String(it.body || ""), 260) });
+      // 新年合照（她 2026-12-26「新年合照的 prompt 和衣服是啥」→ 改吧）：先让他照这封信和你们俩，自己写这张照片的画面和两个人各穿什么，
+      //   存在信上（重拍沿用）；衣服走照相馆「挑好的衣服」那一格，整柜清单和固定服装就不再跟它打架
+      let shot = it.photoPlan;
+      if (!shot || !shot.scene) {
+        const p0 = apiFor(c.id); if (!p0) throw new Error("先去 设置 → 模 配一条线路");
+        const me0 = profileFor(c.id) || profile, uN0 = (me0 && me0.name) || userName(profile);
+        const d = await runProbe(p0, ctxFor(c), { voice: true, logFrom: "年末的信·新年合照",
+          instruction: gist + "\n\n新年刚开头，你想和 " + uN0 + " 拍一张新年合照。照这封信、你们俩的关系和你自己的样子，写这张照片给出图的人看："
+            + "在哪、什么光、周围有什么、你们俩在做什么、离得多近、什么表情，是你心里新年刚开头的那一刻；再替你们俩各挑一身新年穿的衣服（不是平常那身，款式、颜色、料子写清楚），照你的审美和你们的关系来。不写镜头参数和画质词。",
+          schemaHint: "{\"scene\":\"画面，一段话，150 字以内\",\"his\":\"你穿的那一身\",\"mine\":\"Ta 穿的那一身\"}" });
+        const tidy = v => String(v || "").trim().replace(/、/g, "，").slice(0, 120);
+        shot = { scene: String((d && d.scene) || "").trim().slice(0, 300), his: tidy(d && d.his), mine: tidy(d && d.mine) };
+        if (!shot.scene) throw new Error("这张没想好怎么拍，再点一次");
+        ylPut(year, cid, { photoPlan: shot });
+      }
+      const row = await studioShoot(c, { scene: "新年刚开头，" + shot.scene, theirs: shot.his, mine: shot.mine });
       if (!row || !(row.imgKey || row.imgUrl)) throw new Error("这张没拍成");
       ylPut(year, cid, { photo: { imgKey: row.imgKey || "", imgUrl: row.imgUrl || "" } }); return true;
     }
