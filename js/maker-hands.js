@@ -32,6 +32,14 @@
     if (t.length > WIDGET_MAX) throw new Error("摆到主屏上的那一块太大了，图缩小一点"); if (!t.trim()) throw new Error("没给要摆上去的画面");
     return t;
   }
+  // 能直接戳的摆件（她 2026-12-25「放到主屏幕的摆件然后可以也直接戳」）：app 只交图和字，动作由秋秋机自己画——照旧不让它的脚本上主屏
+  const POKE_MAX = 900000;
+  function cleanPoke(o) {
+    o = o && typeof o === "object" ? o : {}; const image = pics([o.image])[0]; if (!image) throw new Error("摆件要给一张图片"); if (image.length > POKE_MAX) throw new Error("摆件的图太大了，缩小一点");
+    const n = v => Math.max(0, Math.min(1, Number(v) || 0)), lines = v => (Array.isArray(v) ? v : v ? [v] : []).map(x => S(x).replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean).slice(0, 16);
+    return { image, stand: o.fit === "stand", name: S(o.name).trim().slice(0, 20), focus: Array.isArray(o.focus) ? [n(o.focus[0]), n(o.focus[1])] : [.5, .3], lines: lines(o.lines),
+      spots: (Array.isArray(o.spots) ? o.spots : []).slice(0, 12).map(x => ({ x: n(x && x.x), y: n(x && x.y), lines: lines(x && x.lines) })) };
+  }
   const LIFE = { calendar: ["日历", "这个月日历上的安排和备忘录里的提醒：日期、时间、叫什么"], weather: ["天气", "今天的天气，不说你在哪儿"], ledger: ["账本", "这个月记账每一类花了多少，不给每一笔"], closet: ["衣柜", "你衣柜里每一身叫什么、什么样"] };
   const lifeKinds = v => { const l = (Array.isArray(v) ? v : v ? [v] : Object.keys(LIFE)).map(S).filter(x => LIFE[x] && x !== "closet"); return [...new Set(l)]; };
 
@@ -123,12 +131,12 @@
 
   // ───────── 摆到主屏上：先看清楚长什么样 ─────────
   const SIZES = [["short", "2 × 1", 2, 1], ["square", "2 × 2", 2, 2], ["wide", "4 × 1", 4, 1], ["large", "4 × 2", 4, 2]];
-  function WidgetPage({ c, app, html, size, onDone }) {
+  function WidgetPage({ c, app, html, poke, size, onDone }) {
     const { css } = g.MakerBits, [k, setK] = useState(size), s = SIZES.find(x => x[0] === k) || SIZES[1];
     return h(Sheet, { c, wk: "makerwidget", zh: "摆到主屏", onBack: () => onDone(""), ok: "摆上去", onOk: () => onDone(k) },
-      h(Small, { c }, "摆在主屏上不用点开就看得见，点它就打开「" + app.name + "」。画面由这个 app 自己换。"),
+      h(Small, { c }, poke ? "摆在主屏上直接戳，戳不同的地方反应不一样。点右上角的小箭头打开「" + app.name + "」。" : "摆在主屏上不用点开就看得见，点它就打开「" + app.name + "」。画面由这个 app 自己换。"),
       h("div", { style: { display: "flex", justifyContent: "center", alignItems: "center", minHeight: 230, margin: "10px 0 18px", background: "repeating-linear-gradient(45deg, " + c.line + " 0 1px, transparent 1px 9px)" } },
-        h("div", { style: { width: s[2] === 4 ? "100%" : "50%", height: s[3] * 86, borderRadius: 17, overflow: "hidden", boxShadow: "0 5px 16px rgba(20,30,40,.25)" } }, h(g.HomeAppFace, { html }))),
+        h("div", { style: { width: s[2] === 4 ? "100%" : "50%", height: s[3] * 86, borderRadius: 17, overflow: "hidden", boxShadow: "0 5px 16px rgba(20,30,40,.25)" } }, poke ? h(g.HomePokeFace, { poke }) : h(g.HomeAppFace, { html }))),
       h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, SIZES.map(x => h("button", { key: x[0], "data-wk": "makerbtn", "data-part": "wsize", "aria-pressed": x[0] === k, onClick: () => setK(x[0]), style: css.btn(c, x[0] === k) }, x[1]))),
       h(Small, { c, top: 16 }, "长按它能挪、改大小、从主屏拿掉。"));
   }
@@ -160,5 +168,5 @@
       h("button", { "data-wk": "makerbtn", "data-part": "voicestop", onClick: onStop, style: { minWidth: 52, minHeight: 44, border: "none", background: "transparent", color: c.sub, fontFamily: F_BODY, fontSize: fs(13.5) } }, tap ? "算了" : "停"));
   }
 
-  g.MakerHands = { Sheet, Small, pickNow, useEarly, pics, cleanPlan, cleanWidget, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, useVoice, VoiceBar, SAY_MAX };
+  g.MakerHands = { Sheet, Small, pickNow, useEarly, pics, cleanPlan, cleanWidget, cleanPoke, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, useVoice, VoiceBar, SAY_MAX };
 })(window);
