@@ -7651,9 +7651,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const SING_ON = false;
   try { window.__singSong = singSong; window.__singReady = () => SING_ON && !!mmMusicCred(); } catch (e) {}
   // 这一年的真数字（年度小报用）：都在本地数，不花调用
-  const ylStats = (c, year) => {
+  const ylStats = (c, year, older) => {
     const inY = ts => ts && ylDate(ts, c.id).getFullYear() === year;
-    const all = (chatsRef.current[c.id] || []).filter(m => m && (m.role === "user" || m.role === "assistant") && m.ts);
+    // older：云上归档的旧聊天（她 2026-12-26「聊天条数没算云里面的」），拉到了就一起数
+    const all = (older || []).concat(chatsRef.current[c.id] || []).filter(m => m && (m.role === "user" || m.role === "assistant") && m.ts);
     const ms = all.filter(m => inY(m.ts));
     const byM = Array(12).fill(0), days = new Set();
     ms.forEach(m => { const d = ylDate(m.ts, c.id); byM[d.getMonth()]++; days.add(d.getMonth() + "-" + d.getDate()); });
@@ -7663,17 +7664,15 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const sv = typeof coupleStart === "function" ? coupleStart((couplesRef.current || {})[c.id], c.id) : 0;
     const mems = (memLibRef.current || []).filter(e => e && (e.charIds || []).indexOf(c.id) >= 0);
     const big = mems.filter(e => inY(e.ts) && !(e.tags || []).includes("约定")).sort((x, y) => (y.a || 0) - (x.a || 0)).slice(0, 8);
-    const pacts = mems.filter(e => (e.tags || []).includes("约定") && e.open).slice(0, 6);
     const L = [];
     // 手机上只留最近一千条，更早的在云上归档：有归档时最早那条不是真的第一句，条数也只是手机上的这些，照实说
-    const arch = Number((chatArch || {})[c.id]) || 0;
+    const arch = older && older.length ? 0 : Number((chatArch || {})[c.id]) || 0;
     if (isFinite(first) && !arch) L.push("第一次说话：" + fmt(first));
     if (sv) L.push("在一起的那天：" + fmt(sv));
     if (arch) L.push("（下面的条数、天数只算了手机上留着的最近这些聊天，更早的 " + arch + " 条存在云上没算进来；写的时候说成「至少」或者不提具体总数）");
     L.push("这一年一共聊了 " + ms.length + " 条（Ta 发的 " + mine + " 条，你发的 " + (ms.length - mine) + " 条），有 " + days.size + " 天说过话");
     if (ms.length) L.push("每个月的条数：" + byM.map((n, i) => (i + 1) + "月 " + n).join("，") + "；最多的是 " + (top + 1) + " 月");
     if (big.length) L.push("这一年记忆库里分量最重的几件：\n" + big.map(e => "- " + fmt(e.ts) + "：" + String(e.text || "").slice(0, 80)).join("\n"));
-    if (pacts.length) L.push("说好了还没做的：\n" + pacts.map(e => "- " + String(e.text || "").slice(0, 60)).join("\n"));
     return L.join("\n");
   };
   // 拆开以后另外再要的三样（她 2026-12-26 都要）：各花一次调用，存在这封信上
@@ -7725,7 +7724,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (kind === "report") {
       // 试写的那封年份记的是 "try"：数的时候换回它写的那一年（她 2026-12-26 截图全是 0）
       // 不让他提这些数是谁数的（她 2026-12-26「不要让他提到秋秋机」）
-      const st = ylStats(c, year === "try" ? (it.yr || ylDate(Date.now(), c.id).getFullYear()) : year);
+      let older = [];
+      if (Number((chatArch || {})[c.id]) > 0 && window.Cloud && typeof window.Cloud.chatArchiveGet === "function") { try { older = await window.Cloud.chatArchiveGet(c.id); } catch (e) { older = []; } }
+      // 说好还没做的不再给它（她 2026-12-26「小报里怎么也在流水账记这个记忆库未了」）
+      const st = ylStats(c, year === "try" ? (it.yr || ylDate(Date.now(), c.id).getFullYear()) : year, older);
       // 信纸颜色给它当线索（她 2026-12-26「样式怎么都是红黄」）：每个人的信纸本来就各挑各的，小报可以跟这封信配套
       const PAPER_ZH = { cream: "米白", kraft: "牛皮纸", pink: "浅粉", blue: "浅蓝", mint: "薄荷绿" };
       const paperLine = it.paper ? "这封信用的是" + (PAPER_ZH[it.paper] || it.paper) + "的信纸，小报可以跟它配套。" : "";

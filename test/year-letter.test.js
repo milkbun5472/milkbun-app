@@ -287,7 +287,7 @@ test("年度小报接回来：给本地数的真数字不给信，数字只用�
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   const i = app.indexOf('if (kind === "report")'); const seg = app.slice(i, app.indexOf('if (kind === "zine" || kind === "app")', i));
   assert.ok(i > 0 && seg.includes("ylStats(c, year === \"try\"") && !seg.includes("gist") && seg.includes("数字只用上面有的") && seg.includes("不是一份数据报表") && seg.includes("GF.design"));
-  assert.ok(app.includes("const ylStats = (c, year) =>"));
+  assert.ok(app.includes("const ylStats = (c, year, older) =>"));
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('["report", "做一张年度小报", it.report]') && cp.includes("h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr, fileName: \"年度小报\" })"));
 });
@@ -334,4 +334,11 @@ test("明年想做的事是新想的、不抄未了约定；小报拿信纸颜�
   assert.strictEqual(app.split("是你新想的，照你们这一年和 Ta 这个人来想；已经说好还没做的那些 Ta 都知道，不用再列").length - 1, 2);
   assert.ok(!app.includes("从你们真聊到过、真提过、还没做成的事里来"));
   assert.ok(app.includes("小报可以跟它配套") && app.includes("配色、字体和整页的质感照你自己的审美"));
+});
+
+test("年度小报：云上归档的旧聊天拉来一起数；不再给它说好还没做的", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("older = await window.Cloud.chatArchiveGet(c.id)") && app.includes("(older || []).concat(chatsRef.current[c.id] || [])"));
+  const i = app.indexOf("const ylStats = (c, year, older) =>"); const seg = app.slice(i, i + 3000);
+  assert.ok(!seg.includes("约定\") && e.open"));
 });
