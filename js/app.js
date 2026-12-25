@@ -20184,6 +20184,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 同一期限定已经写过的（她 2026-12-10 截图：圣诞十几张全是他一个人在家、手里摆弄一样小东西、各色毛衣）：
   //   把这一期他已经写的那几张——干的什么、在哪、穿的什么——各摘一句给他看，这张换开
+  // 限时池这张离多远（她 2026-12-26「不要怼脸自拍，也不要太远的全身照看不见脸，可以偶尔一两个但不要全部都是」）：
+  //   大多数是看得清脸、也看得见身上那一身和周围的距离；偶尔近一点或远一点。每张掷一次，免得一期全是同一种。那一期自己写了镜头的（温泉）照那一期的
+  const stampFrameLine = lim => {
+    if (lim && /镜头/.test(String(lim.themeLook || ""))) return "";
+    const r = Math.random();
+    return r < 0.12 ? "这张离得近一点，脸和神情是主角，但不是自拍、不是贴着脸拍。"
+      : r < 0.24 ? "这张离得远一点，看得见整个人和周围，脸仍然看得清。"
+      : "这张的距离是看得清脸和神情、也看得见身上那一身和身边一点环境的那种，不是贴着脸的自拍，也不是远得看不清脸的全身照。";
+  };
   const stampSamePeriod = (card, charId) => {
     if (!card || !card.limited) return "";
     const pick = (sh, k) => { const m = new RegExp(k + "\\s*[＝=：:]\\s*([^；;。\\n]+)", "i").exec(sh); return m ? m[1].trim().slice(0, 36) : ""; };
@@ -20236,7 +20245,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         + "写的是「如果」的你，不是真发生的事。先想清楚你是哪个世界、哪个年代的人，" + mode;
       // 限时池（她 2026-11-03～06）：主题排在最前；这一刻只有这一期才有；是他本人过这一期，不换身份；变装这类各期自己的要求写在那一期的 look 里
       if (card.limited) return "这一期的「" + theme + "」是硬条件：先保证这张落在「" + theme + "」里，再在这里面看你这个人对不对。" + head
-        + "这是限定卡：写只有在这一期才会发生的那一刻，换到平常哪一天都不成立。" + (lim.themeFit ? "shot 里的 outfit 照这一期的穿法写：" + lim.themeFit + "写的是这一身本身，不按天气和场景往厚里加。" : stampOutfit("这一期「" + theme + "」")) + (lim.themeLook || "")
+        + "这是限定卡：写只有在这一期才会发生的那一刻，换到平常哪一天都不成立。" + (lim.themeFit ? "shot 里的 outfit 照这一期的穿法写：" + lim.themeFit + "写的是这一身本身，不按天气和场景往厚里加。" : stampOutfit("这一期「" + theme + "」")) + (lim.themeLook || "") + stampFrameLine(lim)
         + stampRollLine(card) + stampSamePeriod(card, char.id)
         + "卡名从这件事里起，看得出是这一期的，不把「" + theme + "」挂在前面当前缀。";
       // 角色池主题跟他自己的世界本来就是同一种（她 2026-10-26：西幻主题撞上本来就是西幻的人）：世界不换，换他这个人

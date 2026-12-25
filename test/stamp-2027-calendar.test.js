@@ -68,3 +68,8 @@ test("远行海报：旧地图经纬线、虚线航线上飞的小飞机、两�
   const seg = src.slice(src.indexOf('cur.lim.deco === "travel" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('key: "map"') && seg.includes('animateMotion') && seg.includes('seal("s1"'));
 });
+test("限时池每张掷一个距离：大多看得清脸也看得见那一身，偶尔近或远；不贴脸自拍", () => {
+  const app = require("fs").readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("const stampFrameLine = lim =>") && app.includes("+ (lim.themeLook || \"\") + stampFrameLine(lim)"));
+  assert.ok(app.includes("不是贴着脸的自拍，也不是远得看不清脸的全身照"));
+});
