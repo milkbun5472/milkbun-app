@@ -159,3 +159,9 @@ test("唱出来的歌进一起听「TA 写的歌」、跟照片同一条上云�
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes("navigator.share({ files: [f]") && cp.includes('"data-wk": "sungsave"'));
 });
+
+test("信封里那几样不给模板：签不定格式、小报不给版式、明年的事从真聊过的来、歌不定分段", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  ["上上签", "四句签文", "几个小栏目", "分主歌副歌"].forEach(w => assert.ok(!app.includes(w), w));
+  assert.ok(app.includes("从你们真聊到过、真提过、还没做成的事里来") && app.includes("签长什么样、写几句、吉不吉利，都照你这个人来"));
+});
