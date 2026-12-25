@@ -154,3 +154,8 @@ test("圣诞 2027 跟今年不一样：同 series，海报换成酒红底挂饰�
   const seg = src.slice(src.indexOf('cur.lim.deco === "xmas27" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('bauble("o1"') && seg.includes('"lb" + i') && seg.includes('"sk" + i'));
 });
+
+test("圣诞 2027：每张一件只在这一晚才会发生的奇迹", () => {
+  const x = L.find(e => e.id === "xmas27");
+  assert.ok(x.line.includes("最可能发生奇迹的一晚") && x.hook.includes("奇迹"));
+});
