@@ -5,7 +5,8 @@ const R = f => require("fs").readFileSync(require("path").join(__dirname, "..", 
 const a = R("app.js");
 test("四个出口落地了都记一笔", () => {
   assert.match(a, /const dongnianSpent = \(cid, where\) =>/);
-  ["线下那一场里自己动了一拍", "在愿望板上钉了一条心愿", "在情侣空间里给你留了一样东西", "在私聊里给你发了消息"].forEach(w => assert.ok(a.includes('dongnianSpent(cid, "' + w), w));
+  ["线下那一场里自己动了一拍", "在愿望板上钉了一条心愿", "在情侣空间里给你留了一样东西"].forEach(w => assert.ok(a.includes('dongnianSpent(cid, "' + w), w));
+  assert.match(a, /dongnianSpent\(cid, friendCut\(cid\) \? "发了一条好友申请[^"]*" : _onCall && onCallWith\(cid\) \? "你们通着电话，在电话里先开口跟你说了话" : "在私聊里给你发了消息"\)/);
 });
 test("状态卡和秋秋都读它", () => {
   assert.match(R("components.js"), /"上一次想满：" \+/);
