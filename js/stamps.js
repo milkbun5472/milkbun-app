@@ -1146,6 +1146,27 @@
             candy("c1", 14, "70%", -18, "#f4f1ea", "#dfe6f2"), candy("c2", 46, "78%", 12, "#cfe0f3", "#f4f1ea"), candy("c3", 20, "82%", 34, "#e9dff2", "#f4f1ea"),
             glow("g1", 18, 30, 0), glow("g2", 80, 46, 1.2), glow("g3", 64, 70, 2.1), glow("g4", 30, 56, 1.6)];
         })() : null,
+        cur.lim && cur.lim.deco === "heian" ? (() => {
+          // 平安：右上一枝垂樱，左下一把展开的桧扇（扇骨一格格米白、樱色相间，挂两根穗子），樱花瓣斜着飘
+          const GOLD2 = "#d9b86a";
+          // 垂樱（金霞在深底上看着像灰条子，换掉）：右上角垂下几条细枝，枝上一簇簇实心的粉白樱花
+          const flower = (x, y, r, k) => h("g", { key: k }, [0, 72, 144, 216, 288].map(a2 => h("ellipse", { key: a2, cx: x, cy: y - r * .62, rx: r * .5, ry: r * .62, fill: k.charCodeAt(1) % 2 ? "#f7d5de" : "#f1b6c6", transform: "rotate(" + a2 + " " + x + " " + y + ")" })), h("circle", { cx: x, cy: y, r: r * .22, fill: "#d9a04a" }));
+          const blossoms = [[96, 22, 6], [88, 40, 5], [104, 52, 5.5], [78, 62, 4.5], [98, 78, 5], [62, 34, 4.5], [70, 88, 4], [108, 96, 4.5], [50, 58, 4], [84, 110, 4]];
+          const shidare = h("svg", { key: "shidare", viewBox: "0 0 120 130", style: { position: "absolute", right: -4, top: -2, width: 126, height: 137, pointerEvents: "none", filter: "drop-shadow(0 3px 5px rgba(0,0,0,.3))" } },
+            h("path", { d: "M120 0 C 104 10, 98 30, 98 60 C 98 80, 102 96, 108 120 M108 8 C 92 20, 86 40, 84 66 C 82 86, 86 104, 84 124 M100 6 C 80 16, 66 30, 62 52 C 58 70, 66 86, 70 100 M112 30 C 98 40, 84 50, 76 70", stroke: "#4a2e2a", strokeWidth: 1.3, fill: "none", strokeLinecap: "round" }),
+            blossoms.map((q, i) => flower(q[0], q[1], q[2], "f" + i)));
+          const n = 11, fan = h("svg", { key: "fan", viewBox: "0 0 120 80", style: { position: "absolute", left: 4, top: "63%", width: 116, height: 77, transform: "rotate(-12deg)", pointerEvents: "none", filter: "drop-shadow(0 4px 6px rgba(0,0,0,.3))" } },
+            Array.from({ length: n }, (_, i) => { const a0 = Math.PI * (1 - i / n), a1 = Math.PI * (1 - (i + 1) / n), R = 56, r = 10, cx = 60, cy = 72;
+              const p = (a, rr) => (cx + rr * Math.cos(a)).toFixed(1) + " " + (cy - rr * Math.sin(a)).toFixed(1);
+              return h("path", { key: i, d: "M" + p(a0, r) + " L" + p(a0, R) + " L" + p(a1, R) + " L" + p(a1, r) + " Z", fill: i % 2 ? "#f3c9d4" : "#f6efe2", stroke: GOLD2, strokeWidth: .5 }); }),
+            h("circle", { cx: 60, cy: 72, r: 4, fill: GOLD2 }),
+            h("path", { d: "M4 72 C 0 76, 2 80, 6 80 M116 72 C 120 76, 118 80, 114 80", stroke: "#c2475e", strokeWidth: 2, fill: "none", strokeLinecap: "round" }));
+          const petal = (k, left, delay, dur, sz) => h("svg", { key: k, viewBox: "0 0 12 12", style: { position: "absolute", left: left + "%", top: -14, width: sz, height: sz, opacity: 0, pointerEvents: "none", animation: "stSakura " + dur + "s linear " + delay + "s infinite" } },
+            h("path", { d: "M6 11 C 1 8, 0 4, 2 1.5 C 3.5 0, 5 1, 6 3 C 7 1, 8.5 0, 10 1.5 C 12 4, 11 8, 6 11 Z", fill: "#f1b6c6" }));
+          return [h("style", { key: "hes" }, "@keyframes stSakura{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:.85}100%{transform:translate(-70px,460px) rotate(320deg);opacity:0}}"),
+            shidare, fan,
+            petal("s1", 30, 0, 11, 11), petal("s2", 62, 2.5, 12.5, 9), petal("s3", 86, 5, 10.5, 12), petal("s4", 46, 7.2, 13, 8), petal("s5", 74, 9.5, 11.5, 10)];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
