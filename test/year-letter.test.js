@@ -218,3 +218,12 @@ test("编曲按句写谱：每句词带自己的旋律，播放时亮到哪句",
   assert.ok(app.includes("每一句的旋律照字来写，原则上一个字一个音") && app.includes('\\"lines\\":[{\\"lyric\\"'));
   assert.strictEqual(typeof sn, "function");
 });
+
+test("编曲乐器十七种：中文名齐全，持续音的风琴手风琴弹和弦按长和弦", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const insts = JSON.parse(cp.match(/const SCORE_INST = (\[[^\]]+\]);/)[1]);
+  assert.strictEqual(insts.length, 17);
+  const zh = cp.match(/const SCORE_INST_ZH = \{([^}]+)\}/)[1];
+  insts.forEach(k => assert.ok(new RegExp("\\b" + k + ":").test(zh), k));
+  assert.ok(cp.includes('["strings", "pad", "organ", "accordion"].indexOf(cInst) >= 0'));
+});

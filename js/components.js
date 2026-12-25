@@ -18229,8 +18229,9 @@ function SungAudio({ k, title }) {
       h("button", { type: "button", "data-wk": "sungsave", onClick: save, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fz(11.5), opacity: .75, color: "inherit", background: "none", border: "none", padding: 0, textDecoration: "underline" } }, "存到手机"),
       h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .55 } }, "一起听「TA 写的歌」里也有这首")));
 }
-const SCORE_INST = ["piano", "guitar", "strings", "pad", "musicbox", "flute", "bell"];
-const SCORE_INST_ZH = { piano: "钢琴", guitar: "吉他", strings: "弦乐", pad: "铺底", musicbox: "八音盒", flute: "长笛", bell: "钟琴" };
+// 多加十种（她 2026-12-26「和弦和旋律能不能多加几种选择」）：都是振荡器拼的，听着像那个乐器，不是录音
+const SCORE_INST = ["piano", "epiano", "guitar", "harp", "strings", "pad", "organ", "accordion", "marimba", "musicbox", "bell", "kalimba", "flute", "violin", "clarinet", "whistle", "synth"];
+const SCORE_INST_ZH = { piano: "钢琴", epiano: "电钢琴", guitar: "吉他", harp: "竖琴", strings: "弦乐", pad: "铺底", organ: "风琴", accordion: "手风琴", marimba: "马林巴", musicbox: "八音盒", bell: "钟琴", kalimba: "拇指琴", flute: "长笛", violin: "小提琴", clarinet: "单簧管", whistle: "口哨", synth: "合成器" };
 const SCORE_NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 function scoreMidi(name) { const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(String(name || "").trim()); if (!m) return null; return 12 * (Number(m[3]) + 1) + SCORE_NOTE[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0); }
 function scoreChord(sym, oct) {
@@ -18279,7 +18280,35 @@ function scoreVoice(ac, dest, inst, midi, t, dur, vel) {
   const osc = (type, freq, det) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = freq; if (det) o.detune.value = det; return o; };
   const lp = cut => { const b = ac.createBiquadFilter(); b.type = "lowpass"; b.frequency.value = cut; b.connect(g); return b; };
   let os = [], end;
-  if (inst === "strings" || inst === "pad") {
+  // 持续音的几种共用一个包络：起音 a、保持、松开 rel
+  const sustain = (a, rel, lv) => { end = t + dur + rel; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * lv, t + a); g.gain.setValueAtTime(vel * lv, t + Math.max(a, dur)); g.gain.linearRampToValueAtTime(0, end); };
+  const vib = (o, rate, depth, from) => { const l = osc("sine", rate), lg = ac.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * depth, t + (from || .25)); l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + .6); };
+  if (inst === "epiano") {
+    const g2 = ac.createGain(); g2.gain.value = .3; g2.connect(g); os = [osc("sine", f), osc("sine", f * 2.001)]; os[0].connect(g); os[1].connect(g2);
+    const trem = osc("sine", 4.5), tg = ac.createGain(); tg.gain.value = vel * .08; trem.connect(tg); tg.connect(g.gain); trem.start(t); trem.stop(t + dur + 1.6);
+    end = t + Math.min(2.4, dur + 1); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .55, t + .01); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "harp") {
+    const fl = lp(3200); os = [osc("triangle", f), osc("sine", f * 2)]; os.forEach(o => o.connect(fl)); end = t + 2.2;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .5, t + .003); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "organ") {
+    os = [osc("sine", f), osc("sine", f * 2), osc("sine", f * 3), osc("sine", f / 2)]; const gs = [.5, .3, .15, .25]; os.forEach((o, i) => { const x = ac.createGain(); x.gain.value = gs[i]; o.connect(x); x.connect(g); }); sustain(.02, .08, .45);
+  } else if (inst === "accordion") {
+    const fl = lp(2400); os = [osc("sawtooth", f, -9), osc("square", f, 9)]; os.forEach(o => o.connect(fl)); sustain(.06, .12, .22);
+  } else if (inst === "marimba") {
+    const g2 = ac.createGain(); g2.gain.value = .12; g2.connect(g); os = [osc("sine", f), osc("sine", f * 4)]; os[0].connect(g); os[1].connect(g2); end = t + .55;
+    g.gain.setValueAtTime(vel * .7, t); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "kalimba") {
+    const g2 = ac.createGain(); g2.gain.value = .2; g2.connect(g); os = [osc("sine", f), osc("sine", f * 5.4)]; os[0].connect(g); os[1].connect(g2); end = t + 1.4;
+    g.gain.setValueAtTime(vel * .65, t); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "violin") {
+    const fl = lp(3000); os = [osc("sawtooth", f)]; os[0].connect(fl); vib(os[0], 5.6, .007, .3); sustain(.12, .2, .32);
+  } else if (inst === "clarinet") {
+    const fl = lp(1800); os = [osc("square", f)]; os[0].connect(fl); vib(os[0], 4.8, .003, .4); sustain(.05, .1, .28);
+  } else if (inst === "whistle") {
+    os = [osc("sine", f * 2)]; os[0].connect(g); vib(os[0], 6, .008, .15); sustain(.04, .08, .4);
+  } else if (inst === "synth") {
+    const fl = lp(2200); os = [osc("sawtooth", f, -6), osc("square", f, 6)]; os.forEach(o => o.connect(fl)); sustain(.01, .15, .25);
+  } else if (inst === "strings" || inst === "pad") {
     const fl = lp(inst === "pad" ? 1200 : 2000); os = [osc(inst === "pad" ? "triangle" : "sawtooth", f, -7), osc(inst === "pad" ? "triangle" : "sawtooth", f, 7)]; os.forEach(o => o.connect(fl));
     const a = inst === "pad" ? .45 : .2; end = t + dur + .4;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .5, t + a); g.gain.setValueAtTime(vel * .5, t + Math.max(a, dur)); g.gain.linearRampToValueAtTime(0, end);
@@ -18316,7 +18345,7 @@ function scorePlay(ac, sc, opts) {
   const master = ac.createGain(), comp = ac.createDynamicsCompressor(); master.gain.value = .6; master.connect(comp); comp.connect(ac.destination);
   const beat = 60 / sc.bpm, bar = beat * sc.meter, t0 = ac.currentTime + .15, marks = [];
   const cInst = (opts && opts.chordInst) || sc.chordInst, mInst = (opts && opts.melodyInst) || sc.melodyInst;
-  const pad = cInst === "strings" || cInst === "pad";
+  const pad = ["strings", "pad", "organ", "accordion"].indexOf(cInst) >= 0;
   let t = t0;
   sc.sections.forEach((sec, si) => {
     const secStart = t, play = sec.play || sc.play || "arp", drums = sec.drums || sc.drums || "soft";
