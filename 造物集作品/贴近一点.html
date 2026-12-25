@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>贴近一点</title>
+<meta name="description" content="给TA一张立绘，伸手去碰：头发、脸、耳朵、手，碰哪儿、怎么碰，TA的反应都不一样">
+<meta name="theme-color" content="#4a3a46">
+<script type="image/svg+xml" id="appicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 12.500V6.300a1.400 1.400 0 0 1 2.800 0v4.200M10.300 10V4.400a1.400 1.400 0 0 1 2.800 0V10M13.100 10V5.400a1.400 1.400 0 0 1 2.800 0v6.100M15.900 11V8.400a1.400 1.400 0 0 1 2.800 0v6.100c0 3.800-2.600 6.500-6 6.500-2.700 0-4.200-1.100-5.600-3.400L4.600 14a1.500 1.500 0 0 1 2.500-1.600l.9 1.200"/></svg></script>
+<style>
+:root{--ink:#33252e;--soft:#8a7480;--paper:#fcf6f1;--rose:#cf4a62;--rose2:#a93449;--dusk:#4a3a46;--line:#ead9d2;
+ --song:"Songti SC","Noto Serif SC","Source Han Serif SC",STSong,serif;--hei:"PingFang SC",system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--dusk);color:var(--ink);font:15px/1.6 var(--hei);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;min-height:44px}
+button:disabled{opacity:.45}
+textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;width:100%;min-width:0;-webkit-user-select:text;user-select:text}
+::placeholder{color:#b7a1a4}
+[hidden]{display:none!important}
+.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+#stage{position:fixed;inset:0;touch-action:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fx{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+
+/* 心跳 */
+#beat{position:absolute;left:14px;top:12px;display:flex;align-items:center;gap:8px;color:#fff;filter:drop-shadow(0 1px 3px rgba(40,15,30,.65));pointer-events:none}
+#beat svg{width:92px;height:32px;overflow:visible}
+#beat b{font:600 25px/1 var(--hei);font-variant-numeric:tabular-nums}
+#beat small{display:block;font-size:12px;line-height:1.3;max-width:42vw}
+#who{position:absolute;right:10px;top:8px;width:50px;height:50px;min-height:0;border-radius:50%;border:2.5px solid #fff;overflow:hidden;background:#d9b7ae;color:#fff;font:600 19px/1 var(--song);box-shadow:0 2px 8px rgba(40,15,30,.4)}
+#who img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* 手底下的光 */
+.ring{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px}
+.ring svg{width:100%;height:100%;overflow:visible}
+.rip{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid #fff;border-radius:50%;animation:rip .7s ease-out forwards}
+@keyframes rip{to{transform:scale(3.4);opacity:0}}
+.mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffe3cf;box-shadow:0 0 9px 3px rgba(255,190,165,.75);animation:mote 1.5s ease-out forwards}
+@keyframes mote{from{opacity:.95}to{transform:translate(var(--x),var(--y)) scale(.3);opacity:0}}
+.hint{position:absolute;transform:translate(-50%,-50%);color:#fff;font-size:13px;line-height:1.2;text-align:center;text-shadow:0 1px 4px rgba(40,15,30,.9);animation:hint 2.8s forwards;white-space:nowrap}
+.hint i{display:block;width:26px;height:26px;margin:0 auto 4px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.28);box-shadow:0 0 14px rgba(255,220,205,.9)}
+@keyframes hint{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0}}
+.want{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 18px 3px rgba(255,205,185,.9),inset 0 0 16px rgba(255,215,200,.8);animation:want 1.500s ease-in-out infinite}
+@keyframes want{50%{transform:scale(1.22);opacity:.5}}
+
+/* 说话的那张纸 */
+#foot{position:absolute;left:0;right:0;bottom:0;z-index:4}
+#plate{position:relative;margin:0 12px 10px;padding:23px 18px 14px;min-height:112px;background:var(--paper);border-radius:4px 20px 4px 20px;box-shadow:0 8px 24px rgba(50,20,35,.35)}
+#plate:before{content:"";position:absolute;inset:5px;border:1px solid var(--line);border-radius:2px 16px 2px 16px;pointer-events:none}
+#name{position:absolute;left:14px;top:-15px;max-width:70%;padding:3px 18px 3px 14px;background:var(--rose);color:#fff;font:600 17px/1.45 var(--song);clip-path:polygon(0 0,100% 0,calc(100% - 9px) 50%,100% 100%,0 100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#act{color:var(--soft);font-size:14px;line-height:1.5;margin:0}
+#say{font:500 19px/1.6 var(--song);margin:1px 0 0;max-height:7.9em;overflow-y:auto}
+#plate .in{position:relative}
+#hear{position:absolute;right:4px;top:-13px;width:44px;height:44px;border-radius:50%;background:var(--paper);box-shadow:0 2px 7px rgba(50,20,35,.28);z-index:2}
+#hear svg,#bar svg{display:block;margin:auto}
+#bar{display:flex;padding:0 6px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(45,22,36,.62) 45%)}
+#bar button{flex:1 1 0;min-width:0;min-height:54px;color:#fff;font-size:13px;line-height:1.3;white-space:nowrap;text-shadow:0 1px 3px rgba(40,15,30,.8)}
+#bar button svg{margin-bottom:3px;filter:drop-shadow(0 1px 2px rgba(40,15,30,.6))}
+#bar button[aria-pressed=true]{color:#ffd3c4}
+.btn{display:block;width:100%;min-height:50px;padding:8px 14px;background:var(--rose);color:#fff;font:600 17px/1.4 var(--song);border-radius:3px 15px 3px 15px;box-shadow:0 3px 0 var(--rose2);text-align:center}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--rose2)}
+.btn.q{background:#f1e1d9;color:var(--ink);box-shadow:0 3px 0 #d9c1b7}
+.btn+.btn{margin-top:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.two .btn+.btn{margin-top:0}
+.err{margin:0 0 12px;padding:9px 12px;border-left:3px solid var(--rose);background:#f9e3e0;font-size:14px;overflow-wrap:anywhere}
+
+/* 第一次来 */
+#door{position:fixed;inset:0;z-index:6;overflow-y:auto;background:radial-gradient(75% 42% at 50% 38%,rgba(216,160,146,.85),transparent),linear-gradient(#a57177,#8b5d67 55%,#4a3a46);color:#fff;display:flex;flex-direction:column;align-items:center;padding:22px 26px 26px}
+#door .palm{width:min(66vw,270px);margin:auto 0 8px;flex:none}
+#door .palm svg{display:block;width:100%;overflow:visible}
+.warm{transform-origin:50% 60%;animation:warm 3.6s ease-in-out infinite}
+@keyframes warm{50%{transform:scale(1.1);opacity:.55}}
+.ln{stroke-dasharray:240;animation:ln 5s ease-in-out infinite}
+@keyframes ln{0%{stroke-dashoffset:240}45%,75%{stroke-dashoffset:0}100%{stroke-dashoffset:-240}}
+#door h1{font:600 27px/1.35 var(--song);margin:0 0 4px;text-align:center;overflow-wrap:anywhere}
+#door p{margin:0 0 18px;text-align:center;font-size:15px;color:#fbe6de}
+#door .go{width:100%;max-width:360px;margin-bottom:auto}
+#door .err{color:var(--ink)}
+
+/* 拉上来的一页 */
+#over{position:fixed;inset:0;z-index:10;background:rgba(45,20,35,.5);display:flex;align-items:flex-end}
+#sheet{position:relative;width:100%;max-height:88%;overflow-y:auto;background:var(--paper);border-radius:4px 30px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));animation:up .32s cubic-bezier(.2,1,.4,1)}
+@keyframes up{from{transform:translateY(60%)}}
+#sheet h2{font:600 22px/1.35 var(--song);margin:0 44px 4px 0;overflow-wrap:anywhere}
+#sheet .sub{margin:0 0 14px;font-size:14px;color:var(--soft)}
+#xw{position:sticky;top:0;height:0;z-index:3}#x{position:absolute;right:-10px;top:-8px;width:44px;height:44px;border-radius:50%;background:var(--paper)}#x svg{display:block;margin:auto}
+.lab{font-size:14px;color:var(--soft);margin:14px 0 5px}
+.fld{background:#fff;border:1px solid var(--line);border-radius:3px 12px 3px 12px;padding:10px 12px}
+.fld textarea{display:block;resize:none;background:none;line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:4px 14px;background:#fff;border:1px solid var(--line);border-radius:3px 12px 3px 12px;font-size:15px;line-height:1.35;text-align:left;overflow-wrap:anywhere;max-width:100%}
+.chips button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#fff}
+.looks{display:flex;gap:10px;overflow-x:auto;margin:0 -20px;padding:2px 20px 8px}
+.looks button{flex:none;width:92px;text-align:center;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.looks img,.looks span.no{display:block;width:92px;height:134px;object-fit:cover;object-position:50% 18%;border-radius:3px 14px 3px 14px;margin-bottom:5px;background:#e6d2ca}
+.looks button[aria-pressed=true] img{outline:3px solid var(--rose);outline-offset:-1px}
+.pic{display:block;width:100%;border-radius:3px 16px 3px 16px}
+.zrow{border-top:1px solid var(--line)}
+.zrow>button{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;text-align:left}
+.zrow b{font:600 18px/1.4 var(--song);flex:1;min-width:0}
+.zrow em{font-style:normal;font-size:13px;color:var(--rose);white-space:nowrap}
+.zrow small{font-size:14px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
+.zl{padding:0 0 12px}
+.zl p{margin:0 0 9px;font:15.500px/1.55 var(--song);overflow-wrap:anywhere}
+.zl p small{display:block;font:13px/1.5 var(--hei);color:var(--soft)}
+.lk{display:block;margin:10px auto 0;padding:0 8px;font-size:14px;color:var(--soft);text-decoration:underline;text-underline-offset:4px}
+
+/* 对位置 */
+#pins{position:absolute;inset:0;z-index:5;touch-action:none}
+.pin{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;display:grid;place-items:center;touch-action:none}
+.pin i{width:20px;height:20px;border-radius:50%;background:var(--rose);border:3px solid #fff;box-shadow:0 2px 6px rgba(40,15,30,.6)}
+.pin span{position:absolute;top:41px;padding:1px 8px;background:#fff;border-radius:2px 8px 2px 8px;font-size:13px;line-height:1.4;white-space:nowrap}
+#pinbar{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;background:var(--paper);border-radius:4px 20px 4px 20px;padding:14px 16px}
+#pinbar p{margin:0 0 10px;font-size:15px;line-height:1.5}
+#busy{position:absolute;left:50%;top:74px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:9px;padding:7px 16px 7px 10px;background:var(--paper);border-radius:3px 14px 3px 14px;font-size:14px;line-height:1.4;box-shadow:0 4px 12px rgba(50,20,35,.35);width:max-content;max-width:82%}
+#busy svg{width:26px;height:26px;flex:none;animation:want 1.500s infinite}
+</style>
+</head>
+<body>
+<div id="stage" hidden>
+ <canvas id="gl"></canvas><div id="fx"></div>
+ <div id="beat"><svg viewBox="0 0 92 32" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path id="ecg"/></svg><div><b id="bpm">70</b><small id="mood"></small></div></div>
+ <button id="who" aria-label="换个人"></button>
+ <div id="busy" hidden></div>
+ <div id="foot"><div id="plate"><div id="name"></div><button id="hear" aria-label="让TA念出来" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#cf4a62" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button><div class="in" id="talkbox"></div></div><div id="bar"></div></div>
+ <div id="pins" hidden></div><div id="pinbar" hidden></div>
+</div>
+<div id="door" hidden></div>
+<div id="over" hidden><div id="sheet"></div></div>
+<script>
+"use strict";
+const $=q=>document.querySelector(q),pad=n=>String(n).padStart(2,"0"),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const cut=(v,n)=>String(v==null?"":v).trim().slice(0,n),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),pick=a=>a[Math.random()*a.length|0],isPic=u=>/^data:image\//.test(String(u||""));
+function h(tag,o,...kids){const [t,...c]=tag.split("."),e=document.createElement(t||"div");if(c.length)e.className=c.join(" ");if(t==="button")e.type="button";
+ for(const k in o||{}){const v=o[k];if(v==null||v===false)continue;if(k==="tap")e.addEventListener("click",v);else if(k==="type"&&t!=="button")e.addEventListener("input",()=>v(e.value));else if(k==="value")e.value=v;else e.setAttribute(k,v===true?"":v)}
+ kids.flat(3).forEach(x=>x!=null&&x!==false&&e.append(x));return e}
+const svg=(s)=>{const d=document.createElement("div");d.innerHTML=s;return d.firstElementChild};
+const ic=(d,s=24)=>svg(`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`);
+const oops=e=>qiu.toast(cut(e&&e.message||"没成",90));
+
+// ───── 能碰的地方、怎么碰 ─────
+const Z={hair:"头发",cheek:"脸",ear:"耳朵",shoulder:"肩膀",hand:"手",heart:"心口"},ZK=Object.keys(Z);
+const G={tap:"点一下",hold:"手放着不动",stroke:"来回摸"},GK=Object.keys(G);
+const PINS=Object.assign({},Z,{cheek:"这边脸",cheek2:"那边脸"});
+const PTS={hair:[50,11],cheek:[44,29],cheek2:[56,29],ear:[63,26],shoulder:[74,46],hand:[28,56],heart:[56,58]};
+const RAD={hair:.115,cheek:.062,cheek2:.062,ear:.05,shoulder:.115,hand:.12,heart:.105};
+const FACES={"笑":"笑起来，眼睛弯一点","羞":"脸红，眼神往旁边躲，抿着嘴","闭眼":"闭着眼睛，神情放松"};
+const STYLE={anime:["手游立绘","精致的手游立绘画风，线条干净，头发和衣料的光影画细"],thick:["厚涂","厚涂插画，看得见笔触，光影强，颜色沉"],soft:["淡彩","淡彩手绘，线条轻，颜色浅而干净"],real:["像照片","真人照片，自然光，皮肤和布料有真实的质感"]};
+
+// ───── 存着的东西：一个人一份 ─────
+let me={name:"我"},cast=[],people=[],P=null,busy=null,errs={},sheet=null,pinning=false,now=new Date(),imgs={};
+const blank=p=>({id:p.id,name:p.name,near:null,seen:{},found:{},pack:null,looks:[],look:"",last:0,said:[]});
+const keep=()=>P&&qiu.save("p:"+P.id,P).catch(oops);
+const look=()=>P&&(P.looks.find(l=>l.id===P.look)||P.looks[0])||null;
+const getImg=async k=>k?(imgs[k]||(imgs[k]=await qiu.load("img:"+k,""))):"";
+const stageOf=()=>P.near>=70?2:P.near>=35?1:0;
+
+async function openPerson(p){let v=await qiu.load("p:"+p.id,null);P=Object.assign(blank(p),v||{});P.name=p.name||P.name;
+ if(P.near==null){let b=null;try{b=(await qiu.bond(p.id))[0]}catch(e){}P.near=b?(b.together>0||/恋|爱人|夫|妻|伴侣/.test(b.relation)?48:clamp((b.affinity||0)*.42,0,42)):10}
+ if(!people.some(x=>x.id===p.id))people.push({id:p.id,name:P.name});qiu.save("people",people);qiu.save("cur",P.id);await enter()}
+async function enter(){closeSheet();cur={};zoomOn=false;blush=0;want=null;const l=look();if(!l){draw();return}
+ await showLook(l);draw();if(P.pack)hello();else plate("","")}
+async function showLook(l){const u=await getImg(l.img);if(!u)return;await GL.load(0,u);GL.mix=GL.mixTo=0;GL.face="";setTop()}
+function hello(){const gap=(now.getTime()-(P.last||0))/864e5;const L=P.last&&gap>2&&P.pack.back.length?P.pack.back:P.pack.hello;if(L.length)show(pick(L));P.last=now.getTime();keep()}
+
+// ───── 画面：一张图铺成网，手指按下去那一块跟着动 ─────
+const GL=(()=>{const cv=$("#gl"),g=cv.getContext("webgl",{preserveDrawingBuffer:true,alpha:false,antialias:true}),NX=48,NY=72;let pr,U={},tex=[null,null],w=2,hh=3,n=0;
+ const o={mix:0,mixTo:0,face:"",ok:!!g,W:0,H:0,s:1,ox:0,oy:0,ar:.667};
+ const VS=`attribute vec2 a;varying vec2 v;uniform vec4 uT[3];uniform vec2 uP[3];uniform vec2 uHead,uC,uBody;uniform float uBr,uChin,uAr;uniform vec4 uV;
+ void main(){v=a;vec2 p=a;vec2 k=vec2(uAr,1.);float e=smoothstep(0.,.07,a.x)*(1.-smoothstep(.93,1.,a.x))*smoothstep(0.,.04,a.y)*(1.-smoothstep(.95,1.,a.y));
+ for(int i=0;i<3;i++){vec2 d=(a-uT[i].xy)*k;float q=exp(-dot(d,d)/(uP[i].y*uP[i].y));p+=(uT[i].zw*q-(a-uT[i].xy)*uP[i].x*q)*e;}
+ float hx=(a.x-uC.x)*uAr/.24;float hw=(1.-smoothstep(uChin-.05,uChin+.09,a.y))*exp(-hx*hx);p+=uHead*hw*e;
+ vec2 b=(a-uBody)*k;float bw=exp(-dot(b*vec2(1.,1.500),b*vec2(1.,1.500))/.06);p.y-=uBr*.0062*bw*e;p.x+=(a.x-uBody.x)*uBr*.016*bw*e;p.y-=uBr*.0034*hw*e;
+ vec2 s=p*uV.xy+uV.zw;gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0.,1.);}`;
+ const FS=`precision mediump float;varying vec2 v;uniform sampler2D t0,t1;uniform float uMix,uBl,uA,uDim,uGl;uniform vec2 uK0,uK1,uF;uniform float uCr;
+ void main(){vec3 c=mix(texture2D(t0,v).rgb,texture2D(t1,v).rgb,uMix);vec2 k=vec2(uA,1.);vec2 a=(v-uK0)*k,b=(v-uK1)*k;a.y*=1.45;b.y*=1.45;
+ float q=max(exp(-dot(a,a)/(uCr*uCr)),exp(-dot(b,b)/(uCr*uCr)));float l=dot(c,vec3(.3,.59,.11));q*=uBl*smoothstep(.28,.62,l)*smoothstep(-.06,.08,c.r-c.b);
+ c=mix(c,vec3(min(1.,c.r*1.04+.03),c.g*.72,c.b*.76),q*.62);
+ vec2 f=(v-uF)*k;float r=dot(f,f);c+=vec3(1.,.72,.58)*uGl*.17*exp(-r/.012);c*=1.-uDim*(.62-.62*exp(-r/.045));gl_FragColor=vec4(c,1.);}`;
+ const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(x));return x};
+ if(g){pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,VS));g.attachShader(pr,sh(g.FRAGMENT_SHADER,FS));g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(pr));g.useProgram(pr);
+  const vs=[],ix=[];for(let y=0;y<=NY;y++)for(let x=0;x<=NX;x++)vs.push(x/NX,y/NY);for(let y=0;y<NY;y++)for(let x=0;x<NX;x++){const i=y*(NX+1)+x;ix.push(i,i+1,i+NX+1,i+1,i+NX+2,i+NX+1)}n=ix.length;
+  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(vs),g.STATIC_DRAW);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),g.STATIC_DRAW);
+  const a=g.getAttribLocation(pr,"a");g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
+  ["uT","uP","uHead","uC","uBody","uBr","uChin","uAr","uA","uV","t0","t1","uMix","uBl","uDim","uGl","uK0","uK1","uF","uCr"].forEach(k=>U[k]=g.getUniformLocation(pr,k));g.uniform1i(U.t0,0);g.uniform1i(U.t1,1);
+  for(let i=0;i<2;i++){tex[i]=g.createTexture();g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,tex[i]);g.texImage2D(g.TEXTURE_2D,0,g.RGB,1,1,0,g.RGB,g.UNSIGNED_BYTE,new Uint8Array([74,58,70]));[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T].forEach(k=>g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE));g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR)}}
+ const im=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("这张图打不开"));i.src=u});
+ o.load=async(k,u)=>{const i=await im(u);if(k===0){w=i.naturalWidth;hh=i.naturalHeight;o.ar=w/hh}if(!g){if(k===0)$("#stage").style.background=`center/cover url("${u}")`;return}
+  const M=Math.min(2048,g.getParameter(g.MAX_TEXTURE_SIZE)),r=Math.min(1,M/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,i.naturalWidth*r|0);c.height=Math.max(1,i.naturalHeight*r|0);const x=c.getContext("2d");x.drawImage(i,0,0,c.width,c.height);
+  if(k===0)try{const d=x.getImageData(0,0,c.width,2).data;let R=0,Gn=0,B=0,m=0;for(let q=0;q<d.length;q+=16){R+=d[q];Gn+=d[q+1];B+=d[q+2];m++}o.head="#"+[R,Gn,B].map(v=>Math.round(v/m).toString(16).padStart(2,"0")).join("")}catch(e){}
+  g.activeTexture(g.TEXTURE0+k);g.bindTexture(g.TEXTURE_2D,tex[k]);g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,c)};
+ // 图铺满整屏；人脸往中间靠，凑近了就以脸为中心放大
+ o.fit=(z,pt)=>{const W=o.W=cv.clientWidth,H=o.H=cv.clientHeight,d=Math.min(2,devicePixelRatio||1);if(cv.width!==(W*d|0)||cv.height!==(H*d|0)){cv.width=W*d;cv.height=H*d}
+  const s=Math.max(W/w,H/hh)*z,iw=w*s,ih=hh*s,fx=(pt.cheek[0]+pt.cheek2[0])/200,fy=(pt.cheek[1]+pt.cheek2[1])/200;o.iw=iw;o.ih=ih;o.ox=clamp(W/2-fx*iw,W-iw,0);const y1=0,y2=clamp(H*.4-fy*ih,H-ih,0);o.oy=clamp(y1+(y2-y1)*clamp((z-1)/.35,0,1),H-ih,0)};
+ o.toImg=(x,y)=>[(x-o.ox)/o.iw,(y-o.oy)/o.ih];o.toScr=(x,y)=>[o.ox+x*o.iw,o.oy+y*o.ih];
+ o.draw=s=>{if(!g)return;g.viewport(0,0,cv.width,cv.height);const p=s.pts,q=k=>[p[k][0]/100,p[k][1]/100],a=q("cheek"),b=q("cheek2"),f=Math.hypot((a[0]-b[0])*o.ar,a[1]-b[1])||.08;
+  g.uniform4fv(U.uT,s.T);g.uniform2fv(U.uP,s.P);g.uniform2fv(U.uHead,s.head);g.uniform2f(U.uC,(a[0]+b[0])/2,(a[1]+b[1])/2);const ht=q("heart"),sd=q("shoulder");g.uniform2f(U.uBody,(ht[0]+a[0]+b[0])/3,(ht[1]+sd[1])/2);
+  g.uniform1f(U.uBr,s.br);g.uniform1f(U.uChin,Math.max(a[1],b[1])+f*.75);g.uniform1f(U.uAr,o.ar);g.uniform1f(U.uA,o.ar);g.uniform4f(U.uV,o.iw/o.W,o.ih/o.H,o.ox/o.W,o.oy/o.H);g.uniform1f(U.uMix,o.mix);g.uniform1f(U.uBl,s.bl);g.uniform1f(U.uDim,s.dim);g.uniform1f(U.uGl,s.gl);g.uniform2fv(U.uK0,a);g.uniform2fv(U.uK1,b);g.uniform2fv(U.uF,s.f);g.uniform1f(U.uCr,f*.42);
+  g.drawElements(g.TRIANGLES,n,g.UNSIGNED_SHORT,0)};o.cv=cv;return o})();
+function setTop(){document.querySelector("meta[name=theme-color]").content=GL.head||"#4a3a46"}
+
+// ───── 每一帧 ─────
+let cur={},zoomOn=false,zoom=1,blush=0,bpm=70,bpmTo=70,phase=0,want=null,quiet=0,lastT=0,dim=0,glow=0,foc=[.5,.4],head=[0,0],hv=[0,0],hTo=[0,0],hUntil=0;
+const sp=[0,1,2].map(()=>({x:.5,y:.4,d:[0,0],v:[0,0],to:[0,0],p:0,pv:0,pt:0,r:.09}));let spi=0;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function frame(t){requestAnimationFrame(frame);const l=look();if($("#stage").hidden||!l||document.hidden){lastT=t;return}
+ const dt=Math.min(.05,(t-lastT)/1000||.016);lastT=t;zoom+=((zoomOn?1.42:1)-zoom)*Math.min(1,dt*5);GL.fit(zoom,l.pts);
+ for(const s of sp){for(let i=0;i<2;i++){s.v[i]+=((s.to[i]-s.d[i])*190-s.v[i]*13)*dt;s.d[i]+=s.v[i]*dt}s.pv+=((s.pt-s.p)*170-s.pv*15)*dt;s.p+=s.pv*dt}
+ if(t>hUntil)hTo=[0,0];for(let i=0;i<2;i++){hv[i]+=((hTo[i]-head[i])*46-hv[i]*9.500)*dt;head[i]+=hv[i]*dt}
+ const base=(P.pack&&P.pack.bpm)||70;bpmTo+=(base+P.near*.06-bpmTo)*dt*.12;bpm+=(bpmTo-bpm)*dt*1.500;const was=phase;phase=(phase+dt*bpm/60)%1;if(phase<was)thump();
+ blush=Math.max(0,blush-dt*.05);dim+=((cur.zone==="heart"&&cur.held?1:0)-dim)*dt*4;glow+=((cur.down?1:0)-glow)*dt*8;if(cur.uv)foc=cur.uv;GL.mix+=(GL.mixTo-GL.mix)*Math.min(1,dt*6);
+ const T=[],Q=[];sp.forEach(s=>{T.push(s.x,s.y,s.d[0],s.d[1]);Q.push(s.p,s.r)});const sway=calm?0:Math.sin(t/2900)*.0016;
+ GL.draw({pts:l.pts,T:new Float32Array(T),P:new Float32Array(Q),head:new Float32Array([head[0]+sway,head[1]]),br:calm?0:Math.sin(t/1000*(1.45+(bpm-70)*.012)),bl:clamp(blush,0,1),dim,gl:glow,f:new Float32Array(foc)});
+ $("#bpm").textContent=Math.round(bpm);ecg();if(want)place(want.el,want.zone);
+ if(cur.down)held(t);else if(!sheet&&!pinning&&!busy&&P.pack&&!typing){quiet+=dt;if(quiet>13){quiet=0;idle()}}}
+function ecg(){let d="";for(let i=0;i<=46;i++){const u=((phase-i/46*1.15)%1+2)%1,x=92-i*2;let y=16;if(u<.05)y=16-u/.05*4;else if(u<.09)y=20;else if(u<.13)y=2;else if(u<.17)y=29;else if(u<.21)y=16;else if(u>.34&&u<.48)y=16-Math.sin((u-.34)/.14*Math.PI)*5;d+=(i?"L":"M")+x+" "+y.toFixed(1)}$("#ecg").setAttribute("d",d)}
+let ac=null;
+function thump(){if(!(cur.zone==="heart"&&cur.held))return;motes(...cur.xy,2);sp[cur.s].pv-=1.1;try{navigator.vibrate&&navigator.vibrate([22,110,14])}catch(e){}
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();[[0,58,.5],[.17,46,.32]].forEach(([w,f,v])=>{const o=ac.createOscillator(),k=ac.createGain(),t=ac.currentTime+w;o.frequency.setValueAtTime(f*1.7,t);o.frequency.exponentialRampToValueAtTime(f,t+.07);k.gain.setValueAtTime(.0001,t);k.gain.exponentialRampToValueAtTime(v,t+.018);k.gain.exponentialRampToValueAtTime(.0001,t+.2);o.connect(k).connect(ac.destination);o.start(t);o.stop(t+.22)})}catch(e){}}
+
+// ───── 手 ─────
+const stageEl=$("#stage"),ptrs=new Map();let pinch=0,pokes=[];
+function zoneAt(u,v){const p=look().pts;let best=null,bd=1;for(const k in RAD){const d=Math.hypot((u-p[k][0]/100)*GL.ar,v-p[k][1]/100)/RAD[k];if(d<bd){bd=d;best=k}}return best==="cheek2"?"cheek":best}
+$("#gl").addEventListener("pointerdown",e=>{if(!look()||pinning)return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);try{e.target.setPointerCapture(e.pointerId)}catch(x){}quiet=0;
+ if(ptrs.size===2){pinch=gap();letGo(true);return}if(ptrs.size>2)return;
+ const [u,v]=GL.toImg(e.clientX,e.clientY),z=zoneAt(u,v);spi=(spi+1)%3;const s=sp[spi];Object.assign(s,{x:u,y:v,to:[0,0],pt:z?.16:.07,r:z==="ear"||z==="cheek"?.055:.085});
+ cur={down:true,zone:z,s:spi,uv:[u,v],xy:[e.clientX,e.clientY],x0:e.clientX,y0:e.clientY,t0:performance.now(),path:0,held:false};fx("rip",e.clientX,e.clientY,700);if(z==="heart")try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(x){}});
+$("#gl").addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const q=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptrs.size===2&&pinch){const r=gap()/pinch;if(r>1.22&&!zoomOn){pinch=0;closer(true)}else if(r<.82&&zoomOn){pinch=0;closer(false)}return}
+ if(!cur.down)return;cur.path+=Math.hypot(e.clientX-q[0],e.clientY-q[1]);cur.xy=[e.clientX,e.clientY];cur.uv=GL.toImg(e.clientX,e.clientY);const s=sp[cur.s];
+ if(cur.path>14){const dx=(e.clientX-q[0])/GL.iw,dy=(e.clientY-q[1])/GL.ih;s.x+=(cur.uv[0]-s.x)*.35;s.y+=(cur.uv[1]-s.y)*.35;s.to=[clamp(s.to[0]*.8+dx*1.7,-.03,.03),clamp(s.to[1]*.8+dy*1.7,-.022,.022)];if(ring&&!cur.held){ring.remove();ring=null}if(ring)moveRing();if(Math.random()<.22&&cur.zone)motes(e.clientX,e.clientY,1);
+  if(!cur.did&&cur.path>150){const z=cur.zone||zoneAt(...cur.uv);if(z){cur.did=true;react(z,"stroke")}}}});
+const gap=()=>{const [a,b]=[...ptrs.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+function up(e){if(!ptrs.delete(e.pointerId))return;if(!ptrs.size)pinch=0;letGo(e.type==="pointercancel")}
+["pointerup","pointercancel"].forEach(k=>$("#gl").addEventListener(k,up));stageEl.addEventListener("contextmenu",e=>e.preventDefault());
+function letGo(drop){if(!cur.down)return;const c=cur,s=sp[c.s];s.to=[0,0];s.pt=0;if(ring){ring.remove();ring=null}cur={};if(drop||c.did||c.path>40)return;
+ if(!c.zone){hints();return}const n=Date.now();pokes=pokes.filter(p=>n-p[1]<4500&&p[0]===c.zone);pokes.push([c.zone,n]);if(pokes.length>=6&&P.pack&&P.pack.poked.length){pokes=[];bpmTo+=5;nod(c.uv,-1);show(pick(P.pack.poked));return}react(c.zone,"tap",c.uv)}
+// 手放着不动：一圈慢慢合上，合上了TA才有反应；放在心口能听见心跳
+let ring=null;
+function held(t){const d=(t-cur.t0)/1000;if(!cur.zone||cur.path>40&&!cur.held)return;if(!ring&&d>.22&&cur.path<14){ring=h("div.ring",null,svg(`<svg viewBox="0 0 104 104" fill="none" stroke-width="3" stroke-linecap="round"><circle cx="52" cy="52" r="44" stroke="#fff" opacity=".35"/><circle class="p" cx="52" cy="52" r="44" stroke="#fff" transform="rotate(-90 52 52)" stroke-dasharray="277" stroke-dashoffset="277"/></svg>`));$("#fx").append(ring);moveRing()}
+ if(ring){const k=clamp((d-.22)/.75,0,1);ring.querySelector(".p").setAttribute("stroke-dashoffset",277*(1-k));if(k>=1&&!cur.held){cur.held=true;cur.did=true;react(cur.zone,"hold",cur.uv)}if(cur.held){bpmTo=Math.min(138,bpmTo+.028);blush=Math.min(1,blush+.0012);if(Math.random()<.05)motes(...cur.xy,1)}}}
+const moveRing=()=>{ring.style.left=cur.xy[0]+"px";ring.style.top=cur.xy[1]+"px"};
+function fx(c,x,y,ms){const e=h("div."+c);e.style.left=x+"px";e.style.top=y+"px";$("#fx").append(e);setTimeout(()=>e.remove(),ms);return e}
+function motes(x,y,n){while(n--){const e=fx("mote",x+Math.random()*40-20,y+Math.random()*30-15,1500);e.style.setProperty("--x",(Math.random()*70-35)+"px");e.style.setProperty("--y",-(40+Math.random()*80)+"px")}}
+const place=(e,z)=>{const p=look().pts[z],[x,y]=GL.toScr(p[0]/100,p[1]/100);e.style.left=clamp(x,30,GL.W-30)+"px";e.style.top=y+"px"};
+function hints(){if($(".hint"))return;ZK.forEach(z=>{const e=h("div.hint",null,h("i"),Z[z]);place(e,z);$("#fx").append(e);setTimeout(()=>e.remove(),2800)})}
+function nod(uv,dir){const c=look().pts,fx=(c.cheek[0]+c.cheek2[0])/200,fy=(c.cheek[1]+c.cheek2[1])/200,dx=uv[0]-fx,dy=uv[1]-fy,m=Math.hypot(dx,dy)||1;hTo=[dx/m*.022*dir,clamp(dy/m*.016*dir,-.012,.016)];hUntil=performance.now()+(dir>0?1700:1100)}
+
+// ───── TA的反应 ─────
+const lineKey=(z,g,s,i)=>z+"."+g+"."+s+"."+i;
+function react(z,g,uv){quiet=0;uv=uv||cur.uv||[look().pts[z][0]/100,look().pts[z][1]/100];const [x,y]=GL.toScr(...uv);motes(x,y,g==="tap"?3:6);const K=P.pack;
+ P.said=(P.said||[]).concat(Z[z]+"，"+G[g]).slice(-4);if(!K){nod(uv,1);bpmTo+=2;blush+=.1;return}
+ const st=stageOf(),shy=K.shy===z,like=K.like===z;nod(uv,shy&&st<2?-1:1);bpmTo=Math.min(138,bpmTo+(g==="tap"?3:6)*(shy||like?1.8:1));blush=Math.min(1,blush+(shy?.5:like?.36:z==="cheek"||z==="ear"?.24:.13));
+ if(want&&want.zone===z){const w=want;endWant();P.near=clamp(P.near+4,0,100);mood();show(w.done);keep();return}
+ let s=st,L=K.zones[z][g][s];while(!L.length&&s>0)L=K.zones[z][g][--s];if(!L.length)return;let i=L.findIndex((_,j)=>!P.seen[lineKey(z,g,s,j)]);const fresh=i>=0;if(!fresh){i=Math.random()*L.length|0;if(L.length>1&&L[i]===shown)i=(i+1)%L.length}
+ P.seen[lineKey(z,g,s,i)]=1;P.near=clamp(P.near+(fresh?1.8:.25),0,100);if(stageOf()>st)setTimeout(()=>{motes(GL.W/2,GL.H*.4,14)},300);
+ if((shy||like)&&!P.found[z]){P.found[z]=1;setTimeout(()=>qiu.toast(shy?"原来TA最怕碰"+Z[z]:"原来TA喜欢人碰"+Z[z]),1500);qiu.log((shy?"摸出来TA最怕碰的是":"摸出来TA喜欢被碰的是")+Z[z]).catch(()=>{})}
+ mood();show(L[i]);keep();tell()}
+let tt=0;function tell(){clearTimeout(tt);tt=setTimeout(()=>P&&qiu.status(`${me.name}在这里跟${P.name}的立绘待着，碰过${ZK.filter(z=>Object.keys(P.seen).some(k=>k.startsWith(z+"."))).map(z=>Z[z]).join("、")||"还没碰过"}`+(P.pack&&P.found[P.pack.shy]?`，知道${P.name}最怕碰${Z[P.pack.shy]}`:"")).catch(()=>{}),2500)}
+function idle(){const K=P.pack;if(want){endWant();return}if(K.asks.length&&Math.random()<.5){const a=pick(K.asks);want={zone:a.zone,done:a.done,el:h("div.want")};place(want.el,a.zone);$("#fx").append(want.el);show(a.say)}else if(K.idle.length)show(pick(K.idle))}
+function endWant(){if(want){want.el.remove();want=null}}
+function closer(on){zoomOn=on;bpmTo+=on?7:0;if(on){blush+=.2;if(P.pack&&P.pack.close.length)show(pick(P.pack.close))}bar()}
+const mood=()=>{$("#mood").textContent=P&&P.pack?P.pack.mood[stageOf()]||"":""};
+let shown=null,typing=0;
+function show(L){if(!L)return;shown=L;plate(L.d,L.s);setFace(L.f)}
+function plate(d,s){clearInterval(typing);typing=0;const B=$("#talkbox"),K=P&&P.pack,j=busy&&busy.id===P.id?busy:null;$("#hear").hidden=!s;
+ if(!K&&!s){B.replaceChildren(errs.pack?h("div.err",null,errs.pack):h("p",{id:"act",style:"margin-bottom:12px"},j&&j.k==="pack"?P.name+"在想要怎么对你，写完就能碰了":"现在碰了会动，还不会说话。写一次，往后怎么碰都不再花调用。"),h("button.btn",{disabled:!!busy,tap:()=>wake()},j&&j.k==="pack"?"在写…":"让"+P.name+"有反应（一次调用）"));return}
+ const A=h("p.wrap",null,d||""),S=h("p.wrap",null);A.id="act";S.id="say";A.hidden=!d;B.replaceChildren(A,S);if(!s)return;const c=Array.from(s);if(calm||c.length>160){S.textContent=s;return}let i=0;typing=setInterval(()=>{i+=1;S.textContent=c.slice(0,i).join("");S.scrollTop=S.scrollHeight;if(i>=c.length){clearInterval(typing);typing=0}},34)}
+async function setFace(f){const l=look(),k=l.faces&&l.faces[f];if(!k){GL.mixTo=0;GL.face="";return}if(GL.face!==f){const u=await getImg(k);if(!u||look()!==l)return;if(GL.mix>.05){GL.mixTo=0;await new Promise(r=>setTimeout(r,380))}await GL.load(1,u);GL.face=f}GL.mixTo=1}
+
+// ───── 花调用的几件事：一次一件，走开了也接得回来 ─────
+async function run(job){if(busy)return qiu.toast("上一件还没好，等一下");job.key="w:"+uid();job.id=P.id;busy=job;errs[job.k]="";await qiu.save("job",job);draw();
+ try{const v=job.k==="pack"?await qiu.write(Object.assign({},job.req,{images:job.eye?[await getImg(job.eye)]:undefined,saveAs:job.key})):await qiu.draw(Object.assign({},job.req,{images:job.from?[await getImg(job.from)]:undefined,saveAs:job.key}));await land(job,v)}catch(e){fail(job,e)}finally{await clear(job)}}
+function fail(job,e){errs[job.k]=cut(e&&e.message||"没弄成",200);if(job.k==="pack")job.eye&&P&&(P.blind=true);qiu.toast(job.k==="pack"?"没写成，可以再点一次":"没画成，可以再试一次")}
+async function clear(job){busy=null;await qiu.remove("job");await qiu.remove(job.key);draw()}
+async function resume(){const job=await qiu.load("job",null);if(!job||!job.key)return;busy=job;draw();try{let v=await qiu.wait(job.key);if(!v)v=await qiu.load(job.key,null);if(v)await land(job,v);else errs[job.k]="上次弄到一半停了，再点一次就好"}catch(e){fail(job,e)}finally{await clear(job)}}
+async function land(job,v){const mine=P&&P.id===job.id,Q=mine?P:Object.assign(blank({id:job.id,name:""}),await qiu.load("p:"+job.id,null)||{}),put=async u=>{if(!isPic(u))throw new Error("没拿到图");const k=uid();imgs[k]=u;await qiu.save("img:"+k,u);return k};
+ if(job.k==="pack"){const K=clean(v);Q.pack=K;Q.seen={};Q.found={};Q.blind=false;const l=Q.looks.find(x=>x.id===job.lk);if(l&&K.pos&&!l.set)l.pts=K.pos;await qiu.save("p:"+Q.id,Q);if(mine){closeSheet();draw();hello();setTimeout(hints,900)}}
+ if(job.k==="look"){const l={id:uid(),name:job.name,img:await put(v),pts:JSON.parse(JSON.stringify(PTS)),faces:{},style:job.style};Q.looks.push(l);Q.look=l.id;await qiu.save("p:"+Q.id,Q);if(mine)await enter()}
+ if(job.k==="face"){const l=Q.looks.find(x=>x.id===job.lk);if(l){l.faces=l.faces||{};const old=l.faces[job.f];l.faces[job.f]=await put(v);if(old)qiu.remove("img:"+old);await qiu.save("p:"+Q.id,Q);if(mine&&look()===l){GL.face="";setFace(job.f)}}}}
+const mapL=x=>{if(typeof x==="string")return cut(x,1)?{d:"",s:cut(x,300),f:""}:null;if(!x||typeof x!=="object")return null;const L={d:cut(x.d,120),s:cut(x.s,300),f:cut(x.f,4)};return L.d||L.s?L:null},list=x=>(Array.isArray(x)?x:x?[x]:[]).map(mapL).filter(Boolean);
+function clean(v){if(!v||!v.zones||typeof v.zones!=="object")throw new Error("写回来的对不上，再点一次");const K={zones:{}};let n=0;
+ ZK.forEach(z=>{K.zones[z]={};GK.forEach(g=>{let a=(v.zones[z]||{})[g];a=Array.isArray(a)?a:[];if(a.length&&!Array.isArray(a[0])){const m=Math.ceil(a.length/3);a=[a.slice(0,m),a.slice(m,m*2),a.slice(m*2)]}K.zones[z][g]=[0,1,2].map(i=>{const L=list(a[i]);n+=L.length;return L})})});if(n<18)throw new Error("写得太少了，再点一次");
+ ["hello","back","close","idle","poked"].forEach(k=>K[k]=list(v[k]));K.mood=[0,1,2].map(i=>cut((v.mood||[])[i],14));K.like=Z[v.like]?v.like:"";K.shy=Z[v.shy]&&v.shy!==v.like?v.shy:"";K.bpm=clamp(Number(v.bpm)||70,50,95);
+ K.asks=(Array.isArray(v.asks)?v.asks:[]).map(a=>a&&Z[a.zone]?{zone:a.zone,say:mapL(a.say),done:mapL(a.done)}:null).filter(a=>a&&a.say&&a.done);
+ const q=v.pos||{},ok=Object.keys(PTS).every(k=>Array.isArray(q[k])&&q[k].length===2&&q[k].every(x=>Number(x)>=0&&Number(x)<=100))&&Math.max(...Object.keys(PTS).flatMap(k=>q[k].map(Number)))>1.5;K.pos=ok&&Math.hypot(q.cheek[0]-q.cheek2[0],q.cheek[1]-q.cheek2[1])>1.5?Object.fromEntries(Object.keys(PTS).map(k=>[k,q[k].map(Number)])):null;return K}
+function wake(){const l=look(),eye=l&&!P.blind?l.img:"",L='{"d":"动作神态，二十字以内，可以空","s":"说出口的话，可以空","f":"平、笑、羞、闭眼，四个里选一个"}';
+ run({k:"pack",eye,lk:l&&l.id,req:{who:[P.id,"me"],ask:`一个面对面的互动：${me.name}和${P.name}隔得很近，${me.name}伸手碰${P.name}，${P.name}有反应。把${P.name}的反应一次写全，以后${me.name}每碰一下就翻出其中一条来。\n`
+  +`能碰的地方：${ZK.map(z=>z+"＝"+Z[z]+(z==="heart"?"（隔着衣服，手心贴着听心跳）":"")).join("，")}。碰法：tap＝手指点一下，hold＝手放着不动好几秒，stroke＝来回摸。\n`
+  +`每个地方的每种碰法写三档，每档两条。第一档是刚开始、还没放松，第二档是待了一会儿，第三档是待久了。三档的差别从${P.name}这个人身上来；起点照两个人现在真实的关系，不是恋人就守现在的分寸，可以躲开、可以问干什么、可以反过来碰${me.name}。同一处的六条不能只是换个说法，要看得出碰的是哪儿、是怎么碰的。\n`
+  +`亲近只到这几处为止，衣服都穿得整齐，不往更亲密的地方写。\n`
+  +`每条里 d 是看得见的动作和神态，不写${me.name}的反应；s 是说出口的话。有的只有动作不说话，有的只说话，长短不一。\n`
+  +`hello＝${me.name}刚过来时的三条，back＝隔了好几天才来的两条，close＝${me.name}忽然凑得很近的三条，idle＝${me.name}半天没动、${P.name}先开口的五条，poked＝同一个地方被连着点了好多下的三条。\n`
+  +`asks＝${P.name}自己开口要${me.name}碰某个地方，或者做一件要碰到那儿的小事，四件，say 是开口那句，done 是${me.name}照做了以后。\n`
+  +`like 是${P.name}其实喜欢被碰的那一处，shy 是最怕被碰的那一处，两个不一样，照${P.name}的性子定。bpm 是平时一分钟心跳几下。mood 是三档时${P.name}各是什么样子，每个八个字以内。`
+  +(eye?`\n跟着的图是${P.name}现在的样子，衣服和姿势照图来。pos 是图里这几处的位置，横纵各按 0 到 100 的百分比算，左上角是 0,0：cheek 和 cheek2 是左右两边脸颊的中间，画面里看不见的那一处就填它大概该在的位置。`:""),
+  json:`{${eye?'"pos":{'+Object.keys(PTS).map(k=>`"${k}":[横,纵]`).join(",")+'},':""}"like":"地方的英文键","shy":"地方的英文键","bpm":数字,"mood":["","",""],"hello":[L,L,L],"back":[L,L],"close":[L,L,L],"idle":[L,L,L,L,L],"poked":[L,L,L],"asks":[{"zone":"地方的英文键","say":L,"done":L}],"zones":{${ZK.map(z=>`"${z}":{"tap":[[L,L],[L,L],[L,L]],"hold":[[L,L],[L,L],[L,L]],"stroke":[[L,L],[L,L],[L,L]]}`).join(",")}}}\n上面每个 L 都是一个对象：${L}`}})}
+
+// ───── 页面 ─────
+const PALM=`<svg viewBox="0 0 220 260" fill="none"><circle class="warm" cx="112" cy="160" r="78" fill="#ffd9c6" opacity=".32"/><path d="M64 150V72c0-17 24-17 24 0v52-88c0-18 25-18 25 0v84-76c0-17 24-17 24 0v84-54c0-16 23-16 23 0v92c0 46-27 78-68 78-30 0-46-13-61-37l-29-47c-9-15 11-28 22-15l20 25" fill="#f8d9c8" stroke="#fff6ef" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><g stroke="#cf4a62" stroke-width="3" stroke-linecap="round"><path class="ln" d="M72 156c22-14 52-13 78-1"/><path class="ln" style="animation-delay:.5s" d="M72 170c24-1 46 9 60 25"/><path class="ln" style="animation-delay:1s" d="M82 160c-1 26 8 50 26 68"/></g></svg>`;
+const XI='<path d="M5 5l14 14M19 5L5 19"/>';
+function draw(){const l=look(),b=busy&&P&&busy.id===P.id?busy:null;$("#stage").hidden=!l;$("#door").hidden=!!l;if(!l){door();return}
+ $("#name").textContent=P.name;const c=cast.find(x=>x.id===P.id);$("#who").replaceChildren(c&&isPic(c.avatar)?h("img",{src:c.avatar,alt:""}):P.name.slice(0,1));mood();bar();
+ $("#busy").hidden=!b;if(b)$("#busy").replaceChildren(svg(PALM),b.k==="pack"?"在写"+P.name+"的反应，可以先出去":b.k==="face"?"在画"+P.name+(b.f==="闭眼"?"闭眼":b.f==="羞"?"脸红":"笑")+"的样子":"在画新的一身，要一两分钟");
+ if(!P.pack)plate("","");if(sheet&&!typingIn())paint()}
+const typingIn=()=>{const a=document.activeElement;return a&&/^(TEXTAREA|INPUT)$/.test(a.tagName)&&$("#sheet").contains(a)};
+function bar(){const B=(d,t,f,on)=>h("button",{tap:f,"aria-pressed":on==null?null:String(on)},ic(d),t);
+ $("#bar").replaceChildren(B(zoomOn?'<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21M7.500 10.500h6"/>':'<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21M7.500 10.500h6M10.500 7.500v6"/>',zoomOn?"退开":"凑近",()=>closer(!zoomOn),zoomOn),
+  B('<path d="M4 5h16v11h-9l-5 4v-4H4z"/><path d="M8 9.500h8M8 12.500h5"/>',"说句话",()=>openSheet(talkSheet)),B('<path d="M8.500 4L4 7l2 4 2-1v10h8V10l2 1 2-4-4.500-3c-1 2-6 2-7 0z"/>',"换一身",()=>openSheet(lookSheet)),
+  B('<path d="M5 4h11l3 3v13H5z"/><path d="M8.500 9.500h7M8.500 13h7M8.500 16.500h4"/>',"听过的",()=>openSheet(bookSheet)),B('<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/>',"留下来",snap))}
+function door(){const D=$("#door"),b=busy&&P&&busy.id===P.id?busy:null;document.querySelector("meta[name=theme-color]").content="#a57177";
+ const pm=h("div.palm");pm.append(svg(PALM));if(!P){D.replaceChildren(pm,h("h1",null,"把手伸过来"),h("p",null,"给TA一张立绘，碰哪儿、怎么碰，TA都有反应"),h("div.go",null,h("button.btn",{tap:addOne},"选一个人")));return}
+ D.replaceChildren(pm,h("h1",null,b?"在画"+P.name:P.name+"还没有立绘"),h("p",null,b?"要一两分钟，可以先出去，画好了会留着":"画一张，或者从手机里选一张正面的"),h("div.go",null,errs.look?h("div.err",null,errs.look):null,h("button.btn",{disabled:!!busy,tap:()=>openSheet(drawSheet)},b?"在画…":"画一张"),h("button.btn.q",{disabled:!!busy,tap:fromPhone},"从手机里选"),h("button.lk",{style:"color:#fbe6de",tap:()=>people.length>1?openSheet(whoSheet):addOne()},"换个人")))}
+async function addOne(){try{const [p]=await qiu.pick({max:1,title:"选一个人"});if(!p)return;cast=cast.filter(x=>x.id!==p.id).concat(p);if(P)keep();await openPerson(p)}catch(e){oops(e)}}
+async function fromPhone(){try{const [u]=await qiu.photo({max:1,title:P.name+"的立绘",ask:P.name+"的半身立绘，正面看着镜头，一只手抬起来手心朝前"});if(!u)return;const k=uid();imgs[k]=u;await qiu.save("img:"+k,u);const l={id:uid(),name:"第 "+(P.looks.length+1)+" 身",img:k,pts:JSON.parse(JSON.stringify(PTS)),faces:{},style:""};P.looks.push(l);P.look=l.id;await keep();await enter();startPins()}catch(e){oops(e)}}
+function openSheet(f){sheet=f;endWant();$("#over").hidden=false;paint();$("#sheet").scrollTop=0}
+function paint(){const w=h("div",{id:"xw"},h("button",{id:"x","aria-label":"关上",tap:closeSheet},ic(XI,20)));$("#sheet").replaceChildren(w,...sheet().flat(3).filter(x=>x!=null&&x!==false))}
+function closeSheet(){sheet=null;quiet=0;$("#over").hidden=true;$("#sheet").replaceChildren()}
+$("#over").addEventListener("click",e=>e.target.id==="over"&&closeSheet());
+$("#who").addEventListener("click",()=>openSheet(whoSheet));
+const whoSheet=()=>[h("h2",null,"换个人"),h("div.chips",{style:"margin:12px 0 16px"},people.map(p=>h("button",{"aria-pressed":String(!!P&&p.id===P.id),tap:()=>{keep();openPerson(p).catch(oops)}},p.name))),h("button.btn",{tap:addOne},"再选一个人")];
+
+// 说句话
+let words="",hearing=false;
+const talkSheet=()=>[h("h2",null,"跟"+P.name+"说"),h("p.sub",null,"说一次花一次调用"),h("div.fld",null,h("textarea",{rows:3,maxlength:400,placeholder:"想说什么",value:words,type:v=>{words=v}})),h("button.btn",{style:"margin-top:14px",disabled:hearing,tap:()=>speakTo(words)},hearing?"在想…":"说给TA听"),h("button.btn.q",{disabled:hearing,tap:()=>speakTo("")},"不说话，等TA开口")];
+async function speakTo(t){t=cut(t,400);if(hearing)return;hearing=true;closeSheet();plate("……","");quiet=-999;
+ try{const s=await qiu.say({who:P.id,ask:`你和${me.name}面对面，离得很近。`+(P.said&&P.said.length?`刚才${me.name}伸手碰了你：${P.said.join("；")}。`:`${me.name}刚到你面前。`)+(shown&&shown.s?`你刚说过：「${shown.s}」。`:"")+(t?`${me.name}现在对你说：「${t}」。当面回一两句。`:`${me.name}没说话，看着你。你开口说一两句。`)});words="";bpmTo+=4;blush+=.15;show({d:"",s:cut(s,600),f:"平"});if(t)qiu.log(`面对面跟TA说了「${t.slice(0,18)}」`).catch(()=>{})}catch(e){oops(e);show(shown||{d:"（没听清）",s:"",f:""})}hearing=false;quiet=0}
+let reading=false;$("#hear").addEventListener("click",async()=>{if(reading){reading=false;return qiu.hush()}if(!shown||!shown.s)return;reading=true;try{await qiu.speak({who:P.id,text:shown.s})}catch(e){oops(e)}reading=false});
+
+// 换一身
+let wear="",where="",sty="anime",closet=[],closetOf="";
+async function peekCloset(){const id=closetOf=P.id;closet=[];try{const [c]=await qiu.closet([id]);if(closetOf===id)closet=((c&&c.sets)||[]).slice(0,24)}catch(e){}if(sheet===drawSheet&&!typingIn())paint()}
+const drawSheet=()=>{if(closetOf!==P.id)peekCloset();return[h("h2",null,"画"+P.name),h("p.sub",null,"长相照TA的外貌和参考照来，画一张花一次调用"),h("div.lab",null,"画成什么样"),h("div.chips",null,Object.keys(STYLE).map(k=>h("button",{"aria-pressed":String(sty===k),tap:()=>{sty=k;qiu.save("sty",k);paint()}},STYLE[k][0]))),
+ h("div.lab",null,"穿什么"),h("div.fld",null,h("textarea",{rows:2,maxlength:200,placeholder:"不写就照TA平时穿的",value:wear,type:v=>{wear=v}})),closet.length?h("div.chips",{style:"margin-top:8px"},closet.map(s=>h("button",{"aria-pressed":String(!!wear&&wear===cut(s.note||s.name,200)),tap:()=>{wear=cut(s.note||s.name,200);paint()}},cut(s.name||s.note,16)))):null,
+ h("div.lab",null,"在哪儿"),h("div.fld",null,h("input",{maxlength:60,placeholder:"不写就是TA的房间里",value:where,type:v=>{where=v}})),h("button.btn",{style:"margin-top:18px",disabled:!!busy,tap:()=>{const w=cut(wear,200),p=cut(where,60);closeSheet();run({k:"look",style:sty,name:w?w.slice(0,12):"第 "+(P.looks.length+1)+" 身",req:{who:[P.id],size:"tall",
+  ask:`${STYLE[sty][1]}。竖图，画面里只有一个人，腰部以上，正面朝着镜头，看着镜头。脸在画面上方三分之一的正中间，头顶留一点空，两边脸颊和一只耳朵都看得见，不被头发挡住。一只手抬到跟肩膀差不多高、在画面偏左，手心朝镜头伸过来，整只手都在画面上面三分之二里，像要让人把手放上去，五根手指画清楚；另一只手自然垂着。${w?"穿着"+w:"穿着平时常穿的衣服"}，衣服穿得整齐。背景是${p||"TA自己的房间"}，虚化，光从侧面来。`}})}},"画（一次调用）")]};
+const lookSheet=()=>{const l=look();return[h("h2",null,P.name+"的几身"),h("p.sub",null,"点一下就换上"),errs.look?h("div.err",null,errs.look):null,h("div.looks",null,P.looks.map(x=>{const im=h("img",{alt:""});getImg(x.img).then(u=>{if(u)im.src=u});return h("button",{"aria-pressed":String(x===l),tap:async()=>{P.look=x.id;keep();await enter()}},im,x.name)})),
+ h("div.two",null,h("button.btn",{disabled:!!busy,tap:()=>openSheet(drawSheet)},"画新的一身"),h("button.btn.q",{disabled:!!busy,tap:()=>{closeSheet();fromPhone()}},"从手机里选")),
+ h("div.lab",{style:"margin-top:20px"},"这一身的表情，画过的碰到了会自己换上，一张一次调用"),errs.face?h("div.err",null,errs.face):null,h("div.chips",null,Object.keys(FACES).map(f=>h("button",{disabled:!!busy,"aria-pressed":String(!!(l.faces&&l.faces[f])),tap:()=>{closeSheet();run({k:"face",f,lk:l.id,from:l.img,req:{who:[P.id],size:"tall",ask:`照着用户给的那张图重画一张：人、发型、衣服、姿势、手的位置、构图、背景、光线、画风全都一样，每样东西都在原来的位置上，只把脸上的表情改成${FACES[f]}。`}})}},(f==="羞"?"脸红":f)+(l.faces&&l.faces[f]?"，重画":"")))),
+ h("button.lk",{tap:()=>{closeSheet();startPins()}},"碰的地方对不上，挪一下"),P.looks.length>1?h("button.lk",{tap:()=>openSheet(()=>[h("h2",null,"拿掉这一身？"),h("p.sub",null,"「"+l.name+"」和它的表情一起删掉，找不回来"),h("button.btn",{tap:async()=>{[l.img,...Object.values(l.faces||{})].forEach(k=>{delete imgs[k];qiu.remove("img:"+k)});P.looks=P.looks.filter(x=>x!==l);P.look=P.looks[0].id;await keep();await enter()}},"拿掉"),h("button.btn.q",{tap:()=>openSheet(lookSheet)},"留着")])},"拿掉这一身"):null]};
+
+// 对位置
+function startPins(){pinning=true;endWant();zoomOn=false;zoom=1;$("#foot").hidden=true;const W=$("#pins"),l=look();W.hidden=false;W.replaceChildren();GL.fit(1,l.pts);const pts=JSON.parse(JSON.stringify(l.pts));
+ Object.keys(PINS).forEach(k=>{const e=h("div.pin",null,h("i"),h("span",null,PINS[k])),put=()=>{const [x,y]=GL.toScr(pts[k][0]/100,pts[k][1]/100);e.style.left=clamp(x,16,GL.W-16)+"px";e.style.top=y+"px"};put();
+  e.addEventListener("pointerdown",v=>{v.preventDefault();e.setPointerCapture(v.pointerId);e.on=1});e.addEventListener("pointermove",v=>{if(!e.on)return;const [x,y]=GL.toImg(v.clientX,v.clientY);pts[k]=[clamp(x*100,0,100),clamp(y*100,0,100)];put()});["pointerup","pointercancel"].forEach(q=>e.addEventListener(q,()=>{e.on=0}));W.append(e)});
+ const done=s=>{if(s){l.pts=pts;l.set=true;keep()}pinning=false;W.hidden=true;$("#pinbar").hidden=true;$("#foot").hidden=false;draw()};$("#pinbar").hidden=false;$("#pinbar").replaceChildren(h("p",null,"把每个点拖到图上对应的地方。画面里没有的，放在大概的位置就行。"),h("div.two",{style:"margin:0"},h("button.btn",{tap:()=>done(true)},"对好了"),h("button.btn.q",{tap:()=>done(false)},"不改了")))}
+
+// 听过的
+let openZ="";
+const bookSheet=()=>{const K=P.pack;if(!K)return[h("h2",null,"听过的"),h("p.sub",null,"先让"+P.name+"有反应，碰出来的话会一句句留在这儿")];const has=Object.keys(P.seen).length;
+ return[h("h2",null,"听过的"),h("p.sub",null,"碰出来过的都在这儿。待得越久，听到的越不一样"),ZK.map(z=>{const all=GK.reduce((n,g)=>n+K.zones[z][g].reduce((m,L)=>m+L.length,0),0),got=Object.keys(P.seen).filter(k=>k.startsWith(z+"."));
+  return h("div.zrow",null,h("button",{"aria-expanded":String(openZ===z),tap:()=>{openZ=openZ===z?"":z;paint()}},h("b",null,Z[z]),P.found[z]?h("em",null,K.shy===z?"最怕碰这儿":"喜欢碰这儿"):null,h("small",null,got.length+" / "+all)),openZ===z?h("div.zl",null,got.length?got.map(k=>{const [,g,s,i]=k.split("."),L=K.zones[z][g][s][i];return L?h("p",null,h("small",null,G[g]+(L.d?"，"+L.d:"")),L.s||null):null}):h("p",null,"还没碰过")):null)}),
+ errs.pack?h("div.err",{style:"margin-top:14px"},errs.pack):null,h("div.two",null,h("button.btn",{disabled:!has,tap:async()=>{const f=[P.found[K.shy]?"最怕被碰"+Z[K.shy]:"",P.found[K.like]?"喜欢被碰"+Z[K.like]:""].filter(Boolean).join("，"),d=now;try{if(await qiu.remember({who:P.id,text:`${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日，${me.name}和${P.name}面对面待了一会儿，${me.name}碰了${P.name}的${ZK.filter(z=>Object.keys(P.seen).some(k=>k.startsWith(z+"."))).map(z=>Z[z]).join("、")}${f?"，发现"+P.name+f:""}。`}))qiu.toast("记下了")}catch(e){oops(e)}}},"让TA记住"),h("button.btn.q",{disabled:!!busy,tap:()=>openSheet(()=>[h("h2",null,"换一批话？"),h("p.sub",null,"花一次调用重新写，听过的这些会清掉；待出来的亲近还在"),h("button.btn",{tap:()=>{closeSheet();wake()}},"换一批"),h("button.btn.q",{tap:()=>openSheet(bookSheet)},"先不换")])},"换一批话"))]};
+
+// 留下来：把这一刻连同那句话存成一张图
+function snap(){const c=document.createElement("canvas"),W=c.width=900,H=c.height=Math.round(900*GL.H/GL.W),x=c.getContext("2d");if(!GL.ok)return qiu.toast("这台手机存不了这一刻");x.drawImage(GL.cv,0,0,W,H);const L=shown||{d:"",s:""},k=W/390,wrap=(t,f,w)=>{x.font=f;const o=[];t.split("\n").forEach(p=>{let l="";for(const ch of p){if(x.measureText(l+ch).width>w&&l){o.push(l);l=ch}else l+=ch}o.push(l)});return o.slice(0,7)};
+ const f1=`${14*k}px "PingFang SC",sans-serif`,f2=`500 ${19*k}px "Songti SC","Noto Serif SC",serif`,a=L.d?wrap(L.d,f1,W-68*k):[],b=L.s?wrap(L.s,f2,W-68*k):[];
+ if(a.length||b.length){const bh=(a.length*21+b.length*30+42)*k,y0=H-bh-16*k;x.fillStyle="#fcf6f1";x.beginPath();x.roundRect?x.roundRect(12*k,y0,W-24*k,bh,[4*k,20*k,4*k,20*k]):x.rect(12*k,y0,W-24*k,bh);x.fill();x.font=`600 ${17*k}px "Songti SC","Noto Serif SC",serif`;const nw=Math.min(x.measureText(P.name).width,W*.6)+32*k;x.fillStyle="#cf4a62";x.fillRect(26*k,y0-15*k,nw,31*k);x.fillStyle="#fff";x.textBaseline="middle";x.fillText(P.name,40*k,y0+.5*k,W*.6);let y=y0+34*k;x.fillStyle="#8a7480";x.font=f1;a.forEach(t=>{x.fillText(t,34*k,y);y+=21*k});x.fillStyle="#33252e";x.font=f2;y+=4*k;b.forEach(t=>{x.fillText(t,34*k,y);y+=30*k})}
+ const u=c.toDataURL("image/jpeg",.9);openSheet(()=>[h("h2",null,"这一刻"),h("img.pic",{src:u,alt:"",style:"margin-top:10px;max-height:52vh;object-fit:contain"}),h("div.two",null,h("button.btn",{tap:()=>qiu.saveImage(u,P.name+".jpg").catch(oops)},"存到手机"),h("button.btn.q",{tap:()=>qiu.send({title:"和"+P.name,text:L.s||L.d||"",image:u,to:P.id}).catch(oops)},"发到聊天"))])}
+
+(async()=>{now=new Date(await qiu.now());[me,cast,people]=await Promise.all([qiu.me().catch(()=>me),qiu.cast().catch(()=>[]),qiu.load("people",[])]);me=Object.assign({name:"我"},me);me.name=me.name||"我";cast=cast||[];
+ sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);await resume()})().catch(oops);
+</script>
+</body>
+</html>
