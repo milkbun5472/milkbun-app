@@ -11600,7 +11600,7 @@ function MemoryLib({
             h("span", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "rgba(63,58,51,.55)" } }, d.month + "/" + d.day + " · " + audienceOf(e) + " · " + sourceLabelOf(e)),
             states.length ? h("span", { className: "shrink-0", style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: e.open ? "#a64a3c" : "rgba(63,58,51,.6)" } }, states.join(" · ")) : null),
           h("div", { "data-wk": "memtext", style: { fontFamily: F_BODY, fontSize: "calc(" + (big ? 14.5 : 13.5) + "px * var(--app-fs, 1))", lineHeight: 1.62, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
-            display: "-webkit-box", WebkitLineClamp: big ? 8 : 6, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (typeof transShow === "function" ? transShow(e.text) : e.text)),
+            display: "-webkit-box", WebkitLineClamp: big ? 8 : 6, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (() => { const tx = typeof memStripAboutLead === "function" ? memStripAboutLead(e.text) : e.text; return typeof transShow === "function" ? transShow(tx) : tx; })()),
           (tags.length || trace) ? h("div", { className: "flex flex-wrap items-center", style: { gap: "2px 7px", marginTop: 7 } },
             tags.map((tag, i) => h("span", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(63,58,51,.6)" } }, "#" + tag)),
             trace ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(63,58,51,.45)" } }, "由 " + trace + " 条旧忆收拢") : null) : null);
@@ -11764,7 +11764,7 @@ function MemWallTools({ t, entries, characters, charId, open, setOpen, onUpdate,
   };
   const missWhy = r => ({ score_floor: "分数不够，没过线", cooldown: "刚想起过，歇一会儿", main_cap: "名额满了，差一点", association_cap: "联想名额满了", relevance_gate: "跟这句关系不大" })[r] || "没挑上";
   const row = (e, extra) => h("div", { key: e.id, "data-wk": "memtoolrow", style: { padding: "9px 10px", borderBottom: "1px dashed " + t.line } },
-    h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), color: t.ink, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, typeof transShow === "function" ? transShow(String(e.text)) : e.text),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), color: t.ink, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, (() => { const tx = typeof memStripAboutLead === "function" ? memStripAboutLead(e.text) : String(e.text); return typeof transShow === "function" ? transShow(tx) : tx; })()),
     extra);
   const btn = (zh, fn, strong) => h("button", { onClick: fn, className: "active:opacity-60", style: { minHeight: 34, padding: "0 10px", marginTop: 5, marginRight: 6, borderRadius: 8, border: "1px solid " + (strong ? t.ink : t.line), background: strong ? t.ink : "transparent", color: strong ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: fz(11.5) } }, zh);
   const pickedIds = new Set(res ? res.picked.map(e => String(e.id)) : []);

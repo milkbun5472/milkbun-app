@@ -5958,6 +5958,12 @@ function explainMemEntry(entry, qTokens, now, qVec, queryText, qW) {
 // 上一轮真实召回快照（仅当前页面内存）：和 MemoryV2Shadow 的匿名统计分工不同，
 // 这里就是给主人在「上下文诊断」里核对【究竟哪几条正文真的进了模型】。
 // 不落 localStorage / 云端，刷新即清空；后台预览与诊断重建也不许覆盖真实聊天收据。
+// 抽记忆时模型照抄了提示词里的「关于角色「X」自己的，」当开头（她 2026-12-26 截图：每条都是「关于角色「江识」自己的，江识……」）：
+//   新抽的存之前剥掉；已经存着的，墙上和工具里显示时也剥掉（原文不动）
+function memStripAboutLead(t) {
+  return String(t || "").replace(/^\s*关于(?:用户|角色)?\s*[「“"]?[^」”"，,：:]{1,20}[」”"]?\s*(?:自己)?(?:之间)?的\s*[，,：:]\s*/, "");
+}
+if (typeof window !== "undefined") window.memStripAboutLead = memStripAboutLead;
 // 一条记忆还剩多少「保持率」（召回打分和记忆墙的褪色用同一个，她 2026-12-25 便签墙）：
 //   从「上次被想起」（没有就创建时）开始遗忘，半衰期 = 21天 × stability；被想起越多、情绪越强越稳；陈年老事最低留 0.25
 function memRetentionOf(entry, now) {
@@ -6378,7 +6384,7 @@ async function extractMemories(p, ctx, msgs, opts = {}) {
     : "";
   const system = "你是记忆整理助手。下面是「" + uName + "」（用户）和「" + charName + "」（角色）的对话。抽取值得长期记住的关键事实：约定、偏好、身份/背景、重要事件、情感承诺、未完成的事。\n" +
     "【每条怎么写】\n" +
-    "· 一句话、具体可复用；**每条开头必须点明这条是关于谁的**，用真名写清主语：关于用户「" + uName + "」的、关于角色「" + charName + "」自己的、还是关于「他俩之间」的。例：『" + uName + " 下周要去比赛』『" + charName + " 小时候在乡下长大』『" + uName + " 和 " + charName + " 约好周末见面』。\n" +
+    "· 一句话、具体可复用；**主语用真名写清楚**：是用户「" + uName + "」的事、角色「" + charName + "」自己的事，还是他俩之间的事，读这一句就看得出来；句子直接从这个人名开始写。例：『" + uName + " 下周要去比赛』『" + charName + " 小时候在乡下长大』『" + uName + " 和 " + charName + " 约好周末见面』。\n" +
     "· **绝对不许张冠李戴**：用户的经历/喜好/身份/计划，就记在用户「" + uName + "」名下，【不要写成角色自己的】；角色的就记在「" + charName + "」名下。分不清是谁的就别记这条。\n" +
     "· 同一件事【只记一条】，别把一件事拆成好几条重复的；忽略寒暄和没信息量的闲聊。为每条配 1~3 个中文标签。" + avoid + "\n" +
 "· **ttl_days**：这条是不是【本来就只管一阵子的状态】——生病、这几天在考试、这周出差、最近在减肥、今晚心情不好这类，过一阵多半就不是这样了，填一个大概还会成立几天（整数 1~60）；发生过的事、身份背景、喜好、约定、关系里的事一律填 null（它们不会因为时间过去就不成立）。拿不准就 null。\n" +
@@ -6392,7 +6398,7 @@ async function extractMemories(p, ctx, msgs, opts = {}) {
   const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·提取" });
   const parsed = extractJSON(raw);
   // resolveOpen 没有 text；必须保留给 RepairGate 做逐字证据核验与软闭环。
-  return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)) : [];
+  return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)).map(x => x.text ? Object.assign({}, x, { text: memStripAboutLead(x.text) }) : x) : [];
 }
 // 群线下多发言人离散抽取（v50.64）：一次调用抽出离散记忆点，每点用 who 归属到正确的发言人——
 // 避免单人视角 extractMemories 把别人的话误记到一个人头上（群线下多人同台的坑）。
@@ -6418,19 +6424,19 @@ async function extractGroupMemories(p, ctx, msgs, members, opts = {}) {
     "【输出】只输出合法 JSON 数组，无 markdown：\n[{\"text\":\"一句话事实（带主语真名）\",\"who\":[\"名字\"],\"tags\":[\"标签\"],\"v\":0,\"a\":1,\"open\":false,\"ttl_days\":null,\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"]}]\n没有值得记的、或都已记过，就输出 []。";
   const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【多人线下记录】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·群聊提取" });
   const parsed = extractJSON(raw);
-  return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)) : [];
+  return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)).map(x => x.text ? Object.assign({}, x, { text: memStripAboutLead(x.text) }) : x) : [];
 }
 // 把一整团旧「长期记忆总结」拆成一条条离散事实（导入记忆库用）——同样强制主语真名、别张冠李戴
 async function splitMemoryToEntries(p, ctx, blob) {
   const uName = (ctx.profile && ctx.profile.name) || "用户";
   const charName = ctx.char.name;
   const system = "下面是「" + charName + "」积累下来的一整段长期记忆。把它【拆成一条条独立、可长期检索的事实】。\n" +
-    "· 每条一句话、具体；**开头用真名点明主语**（关于用户「" + uName + "」的 / 关于角色「" + charName + "」自己的 / 关于他俩之间的），别把用户的事写成角色自己的。\n" +
+    "· 每条一句话、具体；**主语用真名写清楚**，句子直接从这个人名开始写（是「" + uName + "」的事、「" + charName + "」自己的事，还是他俩之间的事），别把用户的事写成角色自己的。\n" +
     "· 同一件事只留一条，别拆重复。为每条配 1~3 个中文标签。\n" +
     "【输出】只输出合法 JSON 数组：[{\"text\":\"一句话事实（带主语真名）\",\"tags\":[\"标签\"]}]，没有可拆的就 []。";
   const raw = await callAI(p, system, [{ role: "user", content: "【长期记忆】\n" + String(blob).slice(0, 8000) }], { logFrom: "记忆·拆条" });
   const parsed = extractJSON(raw);
-  return Array.isArray(parsed) ? parsed.filter(x => x && x.text) : [];
+  return Array.isArray(parsed) ? parsed.filter(x => x && x.text).map(x => Object.assign({}, x, { text: memStripAboutLead(x.text) })) : [];
 }
 // ============================================================
 // 思维链 COT（全局通用）——线下 / 同人文 / 梦境共用一套「落笔前先想」

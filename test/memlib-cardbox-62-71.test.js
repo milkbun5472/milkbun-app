@@ -56,3 +56,14 @@ test("便签墙四样工具：只读试召回（touch:false + onReceipt）、快
   assert.match(eng, /const \{ retention, idleDays \} = memRetentionOf\(entry, now\);/, "召回打分和墙上的褪色得是同一个保持率");
   assert.match(eng, /if \(typeof opts\.onReceipt === "function"\)/);
 });
+
+test("记忆开头不再是「关于角色「X」自己的，」：提示词不给这几个字，新抽的剥掉，墙上显示也剥", () => {
+  const eng = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "engine.js"), "utf8");
+  assert.ok(!eng.includes("关于角色「\" + charName + \"」自己的"));
+  const i = eng.indexOf("function memStripAboutLead"), f = new Function(eng.slice(i, eng.indexOf("\n}", i) + 2) + "; return memStripAboutLead;")();
+  assert.equal(f("关于角色「江识」自己的，江识在深夜整理词典"), "江识在深夜整理词典");
+  assert.equal(f("关于「他俩之间」的，Lisa 向江识发送"), "Lisa 向江识发送");
+  assert.equal(f("她关于工作的想法，很多"), "她关于工作的想法，很多");
+  const ALL = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "screens-ui.js"), "utf8");
+  assert.ok((ALL.match(/memStripAboutLead\(e\.text\)/g) || []).length >= 2);
+});
