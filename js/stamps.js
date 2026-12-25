@@ -1068,13 +1068,23 @@
         // 新年：几颗很淡的金色烟火点，一闪一闪
         nyr ? [h("style", { key: "nys" }, "@keyframes stSpark{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:.75;transform:scale(1.1)}}")].concat([[70, 14, 0], [86, 30, 1.2], [62, 40, 2.1], [80, 62, .6], [12, 74, 1.7], [24, 86, .9]].map((q, i) => h("svg", { key: "fw" + i, viewBox: "0 0 20 20", style: { position: "absolute", left: q[0] + "%", top: q[1] + "%", width: i % 2 ? 14 : 20, height: i % 2 ? 14 : 20, animation: "stSpark 3.2s ease-in-out " + q[2] + "s infinite", pointerEvents: "none" } },
           [0, 45, 90, 135].map(a => h("line", { key: a, x1: 10, y1: 2, x2: 10, y2: 18, stroke: "#e8d49a", strokeWidth: 1.2, strokeLinecap: "round", transform: "rotate(" + a + " 10 10)" }))))) : null,
-        // 年前：右上角一盏小红灯笼，左下一个很淡的斗方「福」
-        cny ? [h("svg", { key: "lan", viewBox: "0 0 30 50", style: { position: "absolute", right: 18, top: 0, width: 34, height: 58, pointerEvents: "none" } },
+        // 年前（她 2026-12-26「为啥不画装饰，一期一期画」）：右上一大一小两盏灯笼轻轻晃，左边半露一朵红窗花，左下一个很淡的斗方「福」
+        cny ? (() => {
+          const lantern = (k, right, top, w, delay) => h("svg", { key: k, viewBox: "0 0 30 50", style: { position: "absolute", right: right, top: top, width: w, height: w * 50 / 30, pointerEvents: "none", transformOrigin: "50% 0", animation: "stSway 3.6s ease-in-out " + delay + "s infinite" } },
             h("line", { x1: 15, y1: 0, x2: 15, y2: 10, stroke: "#f0c060", strokeWidth: 1.2 }), h("rect", { x: 10, y: 9, width: 10, height: 3, rx: 1, fill: "#f0c060" }),
-            h("ellipse", { cx: 15, cy: 24, rx: 11, ry: 12, fill: "#d8352a" }), h("path", { d: "M15 12 V36 M9 14 Q5 24 9 34 M21 14 Q25 24 21 34", stroke: "#a8221a", strokeWidth: 1, fill: "none" }),
-            h("rect", { x: 10, y: 35, width: 10, height: 3, rx: 1, fill: "#f0c060" }), h("path", { d: "M12 38 V48 M15 38 V50 M18 38 V48", stroke: "#f0c060", strokeWidth: 1 }))]
-          .concat([h("div", { key: "fu", style: { position: "absolute", left: "10%", top: "64%", width: 54, height: 54, transform: "rotate(45deg)", border: "1.5px solid #f3c766", borderRadius: 3, opacity: .16, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" } },
-            h("span", { style: { transform: "rotate(-45deg)", fontFamily: F_DISPLAY, fontSize: 30, color: "#f3c766" } }, "福"))]) : null,
+            h("ellipse", { cx: 15, cy: 24, rx: 11, ry: 12, fill: "#d8352a" }), h("ellipse", { cx: 12, cy: 20, rx: 4, ry: 6, fill: "#ff6a50", opacity: .35 }),
+            h("path", { d: "M15 12 V36 M9 14 Q5 24 9 34 M21 14 Q25 24 21 34", stroke: "#a8221a", strokeWidth: 1, fill: "none" }),
+            h("rect", { x: 10, y: 35, width: 10, height: 3, rx: 1, fill: "#f0c060" }), h("path", { d: "M12 38 V48 M15 38 V50 M18 38 V48", stroke: "#f0c060", strokeWidth: 1 }));
+          // 窗花：八瓣对称的剪纸，镂空靠底色透出来
+          const petals = [0, 45, 90, 135, 180, 225, 270, 315].map(a2 => h("path", { key: a2, d: "M30 30 C 26 20, 26 12, 30 6 C 34 12, 34 20, 30 30 Z M30 14 a2 2 0 1 0 .01 0", fill: "#d8352a", fillRule: "evenodd", transform: "rotate(" + a2 + " 30 30)" }));
+          const chuang = h("svg", { key: "chuang", viewBox: "0 0 60 60", style: { position: "absolute", left: -26, top: "34%", width: 84, height: 84, opacity: .5, pointerEvents: "none" } },
+            h("circle", { cx: 30, cy: 30, r: 28, fill: "none", stroke: "#d8352a", strokeWidth: 2 }), h("circle", { cx: 30, cy: 30, r: 24, fill: "none", stroke: "#d8352a", strokeWidth: 1, strokeDasharray: "2 2" }),
+            petals, h("circle", { cx: 30, cy: 30, r: 4, fill: "#d8352a" }));
+          return [h("style", { key: "cnys" }, "@keyframes stSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}"),
+            lantern("lan1", 16, 0, 36, 0), lantern("lan2", 58, -6, 24, .8), chuang,
+            h("div", { key: "fu", style: { position: "absolute", left: "10%", top: "64%", width: 54, height: 54, transform: "rotate(45deg)", border: "1.5px solid #f3c766", borderRadius: 3, opacity: .16, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" } },
+              h("span", { style: { transform: "rotate(-45deg)", fontFamily: F_DISPLAY, fontSize: 30, color: "#f3c766" } }, "福"))];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },

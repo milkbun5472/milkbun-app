@@ -16,3 +16,10 @@ test("她那张表的主题都在对的格子里；节日落在当年的日子",
    ["2027-10-31", "万圣夜"], ["2027-11-10", "万圣夜"], ["2027-12-25", "圣诞"]].forEach(([d, n]) => assert.equal((at(d + "T12:00:00+08:00") || {}).name, n, d));
 });
 test("少年时那期：俩人都是少年，只到少年时那种干净的程度", () => { const x = L.find(e => e.id === "youth27"); assert.ok(x.line.includes("你们俩都回到十几岁") && x.line.includes("不写身体上的暧昧") && x.look.includes("你们俩都是十几岁的少年")); });
+test("年前：文字补年味和那一身，海报上有灯笼、窗花、福", () => {
+  const x = L.find(e => e.id === "spring27");
+  assert.ok(!x.line.includes("不把常见的年货意象直接套进来") && !x.look.includes("不靠堆道具") && x.fit && x.rolls.includes("赶路回家"));
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf("cny ? (() => {"), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('lantern("lan1"') && seg.includes('lantern("lan2"') && seg.includes('key: "chuang"') && seg.includes('"福"'));
+});
