@@ -236,3 +236,9 @@ test("试写一封年末的信：存在另一格、不占真信、好呀不记�
   const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
   assert.ok(ui.includes("h(YearLetterTrySetting)"));
 });
+
+test("年度小报不再拿到信的正文，说明是拿来看的、不是第二封信", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i = app.indexOf('logFrom: "年末的信·年度小报"'); const seg = app.slice(i, i + 600);
+  assert.ok(!/instruction: gist/.test(seg) && seg.includes("不是第二封信"));
+});
