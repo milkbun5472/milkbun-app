@@ -22372,7 +22372,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const own = (o.images || []).slice(0, GROUP_SHOT_MAX - refs.length), own0 = refs.length; own.forEach(u => refs.push(u));   // 她从手机里挑的照片：排在长相参考后面
     const hung = makerLore(o.lore).map(e => (e.title ? "〔" + e.title + "〕" : "") + String(e.payload).replace(/\s+/g, " ").trim().slice(0, 500)).join("\n"), auto = typeof imgLorePart === "function" ? imgLorePart(o.ids.filter(id => id !== "me"), o.ask) : "";
     const prompt = "【画面】" + o.ask + "\n" + (look ? "【画面里的人】只有下面这几个，一个不少\n" + look + "\n" + (own0 ? "参考图只决定长相：画风、机位、姿势、表情、衣服都照【画面】来。\n" : "") : "")
-      + (own.length ? "【照着画的图】第 " + own.map((_, i) => own0 + i + 1).join("、") + " 张参考图是用户自己选的照片，里面有什么、什么样子照着来，怎么用看【画面】。\n" : "")
+      + (own.length ? "【照着画的图】第 " + own.map((_, i) => own0 + i + 1).join("、") + " 张参考图是用户自己选的照片，里面有什么、什么样子照着来，怎么用看【画面】；【画面】说要换、要改的地方以【画面】为准，不照图里原来的画。\n" : "")
       + (typeof rareLookLine === "function" && who.length && rareLookLine(who) ? rareLookLine(who) + "\n" : "") + (hung ? "【世界设定】跟这张图有关的照着画，没关系的不管\n" + hung + "\n" : "") + (auto ? auto + "\n" : "")
       + "画面铺满整张图，不加边框、签名、水印；【画面】里没说要写的字就不写。";
     const out = await generateSelfieImage(prompt, refs.length ? refs : null, { size: o.size === "wide" ? "1536x1024" : o.size === "square" ? "1024x1024" : "1024x1536", still: true });
