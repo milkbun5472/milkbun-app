@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.881";
+const APP_VERSION = "v91.882";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7717,7 +7717,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         instruction: "【你做的那页年度小报】\n" + it.report + "\n\n它在 Ta 手机上" + (note ? "报错了：" + note : "有地方点了没反应") + "。把坏的地方修好，内容和样子都不改；点击用 addEventListener 绑好，脚本在页面画完以后再跑，不用 alert、confirm、prompt。交回修好的完整一份 HTML。",
         schemaHint: "{\"html\":\"修好的完整一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("没修出来，再点一次");
-      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000) }); return true;
+      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000), reportLs: kind === "reportFix" ? it.reportLs : {} }); return true;
     }
     if (kind === "report") {
       // 试写的那封年份记的是 "try"：数的时候换回它写的那一年（她 2026-12-26 截图全是 0）
@@ -7739,7 +7739,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           + "可以写自己的脚本和样式、有动画和互动，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + paperLine + "配色、字体和整页的质感照你自己的审美和你们这一年的气氛来挑，让人一看就知道是你做的。" + design,
         schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这张小报没做出来，再点一次");
-      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000) }); return true;
+      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000), reportLs: kind === "reportFix" ? it.reportLs : {} }); return true;
     }
     // 给你造一个 app（她 2026-12-26「还是很无聊」→ 放进造物集）：先由他想好造什么，再走造物集同一条写法写出来，
     //   挂进造物集（主屏最后一页也有图标），能存东西、能在里面让他开口；信上只留一张卡片指过去
@@ -7783,6 +7783,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
     plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem,
+    // 小报／小东西页面里记下的东西存在这封信上（她 2026-12-26「存在信上吧」）；只认这两格
+    keepLs: (year, cid, key, v) => { if (key === "reportLs" || key === "zineLs") ylPut(year, cid, { [key]: v && typeof v === "object" ? v : {} }); },
     tryWrite: async cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("先挑一个人");
       ylPut("try", cid, { status: "writing" });
       try { const y = ylDate(Date.now(), cid).getFullYear(), r = await ylWrite(c, y);

@@ -16105,7 +16105,7 @@ function HtmlCard({ html, onAct, maxH }) {
 // 模型写长网页时偶尔把一个结尾标签折成两行（她 2026-12-26 的小报：</scrip 换行 t>），浏览器认不出，后面的脚本整段不跑、也不报错；
 //   放进小窗、全屏、存文件之前都先接回去
 const htmlTagMend = v => String(v == null ? "" : v).replace(/<\/([a-zA-Z]+)[ \t]*[\r\n]+[ \t]*([a-zA-Z]*)[ \t]*>/g, "</$1$2>").replace(/<([a-zA-Z]+)[ \t]*[\r\n]+[ \t]*([a-zA-Z]+)(?=[\s>])/g, (m, a, b) => /^(script|style|div|span|section|button|body|html|head)$/i.test(a + b) ? "<" + a + b : m);
-function HtmlCardBox({ html: rawHtml, bare, onError, fileName }) {
+function HtmlCardBox({ html: rawHtml, bare, onError, fileName, ls, onLs }) {
   const html = htmlTagMend(rawHtml);
   const t = useTheme();
   // bare 的小窗里报错了告诉外面（她 2026-12-26「又打不开」：页面脚本坏了，点了没反应，外面一点不知道）
@@ -16114,10 +16114,19 @@ function HtmlCardBox({ html: rawHtml, bare, onError, fileName }) {
     const mine = w => { for (let x = w, i = 0; x && i < 3; i++, x = x.parent === x ? null : x.parent) { if ((frameA.current && x === frameA.current.contentWindow) || (frameB.current && x === frameB.current.contentWindow)) return true; } return false; };
     const on = e => { const d = e.data; if (d && d.__qiu && d.fn === "__error" && mine(e.source)) onError(String((d.args && d.args[0]) || "").slice(0, 300)); };
     window.addEventListener("message", on); return () => window.removeEventListener("message", on); }, [bare, onError]);
+  useEffect(() => { if (!bare || !onLs) return;
+    const mine = w => { for (let x = w, i = 0; x && i < 3; i++, x = x.parent === x ? null : x.parent) { if ((frameA.current && x === frameA.current.contentWindow) || (frameB.current && x === frameB.current.contentWindow)) return true; } return false; };
+    const on = e => { const d = e.data; if (!d || !d.__qiu || d.fn !== "save" || !Array.isArray(d.args) || d.args[0] !== "__ls" || !mine(e.source)) return;
+      const v = d.args[1] && typeof d.args[1] === "object" ? d.args[1] : {}; if (JSON.stringify(v).length > 200000) return; lsAt.current = v; onLs(v);
+      try { e.source.postMessage({ __qiuR: 1, id: d.id, ok: true, value: true }, "*"); } catch (x) {} };
+    window.addEventListener("message", on); return () => window.removeEventListener("message", on); }, [bare, onLs]);
   // bare（年末的信里那个小东西）走造物集同一个小窗（GenFrame.appDoc）：断网、localStorage 垫好、alert 不卡死——
   //   她 2026-12-26「点不了」：原来直接塞进 iframe，脚本一碰 localStorage 就报错，整页的点击都没绑上
   const GF = typeof window !== "undefined" ? window.GenFrame : null;
-  const bareDoc = bare ? (GF && GF.appDoc ? GF.appDoc(String(html), { theme: {} }, 2) : String(html)) : "";
+  // ls/onLs：页面里 localStorage 记下的东西从外面带进去、改了交回外面存（她 2026-12-26「存在信上吧」：剪下的、盖的章关了就没了）。
+  //   只在页面本身换了时才重做小窗，存一次不让它整页重载
+  const lsAt = useRef(ls || {}); const htmlWas = useRef(html); if (htmlWas.current !== html) { htmlWas.current = html; lsAt.current = ls || {}; }
+  const bareDoc = React.useMemo(() => bare ? (GF && GF.appDoc ? GF.appDoc(String(html), { theme: {}, ls: lsAt.current }, 2) : String(html)) : "", [bare, html]);
   const bareSandbox = GF && GF.APP_SANDBOX ? GF.APP_SANDBOX : "allow-scripts";
   const [tab, setTab] = useState("view");
   const [full, setFull] = useState(false), [fullCode, setFullCode] = useState(false);
@@ -18214,12 +18223,12 @@ function YearLetterExtras({ yid, pp, fc, who }) {
           style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(11.5) } }, busy === k ? "在拍…" : zh)))) : null,
     it.zine ? h("div", { "data-wk": "yearletterzine", "data-yl-noshot": "1", style: { position: "relative", margin: "26px 30px 0", padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(1.2deg)", color: ink } },
       h("div", { style: { position: "absolute", top: -8, right: 26, width: 50, height: 16, background: "rgba(214,196,160,.55)", transform: "rotate(-4deg)", zIndex: 1 } }),
-      h(HtmlCardBox, { html: it.zine, bare: true })) : null,
+      h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "zineLs", v) })) : null,
     // 小报和小东西在小窗里跑，存图时画不出来（她 2026-12-26 存出来是一大片白）：存图跳过这两块
     it.report ? h("div", { "data-wk": "yearletterreport", "data-yl-noshot": "1", style: { position: "relative", margin: "26px 30px 0", padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(-1deg)", color: ink } },
       h("div", { style: { position: "absolute", top: -8, left: 26, width: 50, height: 16, background: "rgba(214,196,160,.55)", transform: "rotate(3deg)", zIndex: 1 } }),
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55, margin: "2px 0 6px" } }, "年度小报"),
-      h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr, fileName: "年度小报" }),
+      h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr, fileName: "年度小报", ls: it.reportLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "reportLs", v) }),
       h("div", { "data-yl-noshot": "1", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" } },
         repErr ? h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), color: "#a4442e", flex: "1 1 100%", wordBreak: "break-all" } }, "这页有地方坏了：" + repErr) : null,
         h("button", { type: "button", "data-wk": "yearletterreportfix", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
