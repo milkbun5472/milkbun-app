@@ -1182,6 +1182,21 @@
           return [h("style", { key: "rns" }, "@keyframes stRain{0%{transform:translate(0,0) rotate(12deg)}100%{transform:translate(-90px,500px) rotate(12deg)}}@keyframes stRipple{0%{transform:scale(.2);opacity:.8}100%{transform:scale(1.6);opacity:0}}@keyframes stBead{0%{transform:translateY(0);opacity:0}10%{opacity:.9}70%{transform:translateY(120px)}100%{transform:translateY(300px);opacity:0}}"),
             puddle].concat(drops, [ripple("p1", 22, 18, 0), ripple("p2", 64, 30, .9), ripple("p3", 44, 10, 1.7), bead("b1", 86, 0, 6), bead("b2", 12, 2.5, 7.5), bead("b3", 72, 4.4, 6.8)]);
         })() : null,
+        cur.lim && cur.lim.deco === "travel" ? (() => {
+          // 远行：海报底下压着一张旧地图——淡淡的经纬线、一条虚线航线从左下弯到右上，一架小飞机沿线慢慢飞；航线两头各盖一枚圆的出入境章
+          const C = "#e8c98f";
+          const map = h("svg", { key: "map", viewBox: "0 0 300 400", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .14, pointerEvents: "none" } },
+            [60, 120, 180, 240].map(x => h("path", { key: "v" + x, d: "M" + x + " 0 C " + (x - 20) + " 130, " + (x + 20) + " 270, " + x + " 400", stroke: C, strokeWidth: .8, fill: "none" })),
+            [80, 160, 240, 320].map(y => h("path", { key: "h" + y, d: "M0 " + y + " C 100 " + (y - 14) + ", 200 " + (y + 14) + ", 300 " + y, stroke: C, strokeWidth: .8, fill: "none" })));
+          const ROUTE = "M30 340 C 80 300, 60 200, 150 190 S 240 120, 270 50";
+          const route = h("svg", { key: "route", viewBox: "0 0 300 400", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" } },
+            h("path", { id: "trRoute", d: ROUTE, stroke: C, strokeWidth: 1.4, strokeDasharray: "4 6", fill: "none", opacity: .55, vectorEffect: "non-scaling-stroke" }),
+            h("g", null, h("path", { d: "M-7 0 L7 0 M0 -1 L-3 -6 M0 1 L-3 6 M-6 0 L-8 -3 M-6 0 L-8 3", stroke: "#fff4dc", strokeWidth: 2, strokeLinecap: "round" }),
+              h("animateMotion", { dur: "14s", repeatCount: "indefinite", rotate: "auto", path: ROUTE })));
+          const seal = (k, style, txt, rot) => h("div", { key: k, style: Object.assign({ position: "absolute", width: 58, height: 58, borderRadius: 999, border: "2px solid " + C, opacity: .45, transform: "rotate(" + rot + "deg)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none", fontFamily: F_DISPLAY, color: C }, style) },
+            h("span", { style: { fontSize: 8, letterSpacing: ".2em" } }, "DEPART"), h("span", { style: { fontSize: 13, borderTop: "1px solid " + C, borderBottom: "1px solid " + C, padding: "1px 4px", margin: "2px 0" } }, txt), h("span", { style: { fontSize: 7 } }, "2027"));
+          return [map, route, seal("s1", { left: 6, top: "70%" }, "05·01", -16), seal("s2", { right: 56, top: 26 }, "ARRIVE", 12)];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },

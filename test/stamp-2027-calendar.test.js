@@ -63,3 +63,8 @@ test("雨季海报：满幅斜雨、积水涟漪、淌下的水珠；补了衣�
   assert.ok(seg.includes('"r" + i') && seg.includes('ripple("p1"') && seg.includes('bead("b1"'));
   assert.ok(L.find(e => e.id === "rain27").fit);
 });
+test("远行海报：旧地图经纬线、虚线航线上飞的小飞机、两枚出入境章", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "travel" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "map"') && seg.includes('animateMotion') && seg.includes('seal("s1"'));
+});
