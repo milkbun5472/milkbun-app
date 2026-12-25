@@ -1324,6 +1324,20 @@
           return [h("style", { key: "mgs" }, "@keyframes stSpin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}@keyframes stOrb{0%{transform:translate(0,0);opacity:0}15%{opacity:.9}50%{transform:translate(18px,-230px)}100%{transform:translate(-14px,-460px);opacity:0}}"),
             circle, book, orb("o1", 16, 0, 9, 12), orb("o2", 44, 2.6, 10, 9), orb("o3", 72, 1.2, 11, 14), orb("o4", 86, 5, 9.5, 8), orb("o5", 30, 6.4, 10.5, 10)];
         })() : null,
+        cur.lim && cur.lim.deco === "cyber" ? (() => {
+          // 赛博朋克：整张压一层很淡的扫描线；右上一块竖排的霓虹招牌（青、品红两色，偶尔闪一下像接触不良）；画面偶尔横着错一下位，像信号故障；下沿一排细细的城市楼影
+          const C1 = "#3ff0e0", C2 = "#ff3fa4";
+          const scan = h("div", { key: "scan", style: { position: "absolute", inset: 0, backgroundImage: "repeating-linear-gradient(0deg, rgba(63,240,224,.05) 0 1px, transparent 1px 3px)", pointerEvents: "none" } });
+          const sign = h("div", { key: "sign", style: { position: "absolute", right: 16, top: 14, padding: "6px 4px", border: "1.5px solid " + C2, borderRadius: 4, display: "flex", flexDirection: "column", alignItems: "center", gap: 1, pointerEvents: "none",
+            boxShadow: "0 0 10px " + C2 + ", inset 0 0 8px " + C2 + "66", animation: "stNeon 6s steps(1) infinite" } },
+            ["夜", "城", "2", "0", "7", "7"].map((ch, i) => h("span", { key: i, style: { fontFamily: F_DISPLAY, fontSize: 13, lineHeight: 1.05, color: i < 2 ? C1 : C2, textShadow: "0 0 6px " + (i < 2 ? C1 : C2) } }, ch)));
+          const glitch = h("div", { key: "glitch", style: { position: "absolute", left: 0, right: 0, top: "30%", height: 10, background: "linear-gradient(90deg, transparent, " + C1 + "55, " + C2 + "55, transparent)", mixBlendMode: "screen", opacity: 0, pointerEvents: "none", animation: "stGlitch 4.5s steps(1) infinite" } });
+          const skyline = h("svg", { key: "sky", viewBox: "0 0 300 50", preserveAspectRatio: "none", style: { position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: 54, opacity: .55, pointerEvents: "none" } },
+            h("path", { d: "M0 50 L0 30 L14 30 L14 18 L24 18 L24 34 L38 34 L38 10 L46 10 L46 6 L50 6 L50 10 L58 10 L58 28 L74 28 L74 22 L90 22 L90 36 L104 36 L104 14 L118 14 L118 30 L134 30 L134 4 L142 4 L142 30 L160 30 L160 20 L176 20 L176 38 L192 38 L192 12 L206 12 L206 26 L222 26 L222 16 L236 16 L236 34 L252 34 L252 8 L262 8 L262 30 L280 30 L280 22 L300 22 L300 50 Z", fill: "#0a0818", stroke: C1, strokeWidth: .6, vectorEffect: "non-scaling-stroke" }),
+            [[42, 14], [108, 20], [138, 10], [196, 18], [256, 14], [20, 24], [164, 26]].map((q, i) => h("rect", { key: i, x: q[0], y: q[1], width: 2, height: 2, fill: i % 2 ? C2 : C1 })));
+          return [h("style", { key: "cys" }, "@keyframes stNeon{0%,100%{opacity:1}46%{opacity:1}47%{opacity:.25}48%{opacity:1}49%{opacity:.4}50%{opacity:1}}@keyframes stGlitch{0%,100%{opacity:0;transform:translate(0,0)}61%{opacity:.9;transform:translate(-8px,40px)}62%{opacity:0}83%{opacity:.7;transform:translate(10px,160px)}84%{opacity:0}}"),
+            scan, skyline, sign, glitch];
+        })() : null,
         fall ? [leaf("72%", 10, 26, -20, "#d9a25a", "l1"), leaf("86%", 52, 18, 30, "#c06a3a", "l2", 1), leaf("60%", 86, 14, 60, "#e3c06a", "l3"), leaf(8, "70%", 22, -40, "#c06a3a", "l4", 1), leaf("80%", "78%", 20, 15, "#d9a25a", "l5")] : null,
         // 生日：边上一层淡金光，底下藏两道很淡的丝带
         bd ? h("svg", { key: "rib", viewBox: "0 0 100 160", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: .16, pointerEvents: "none" } },
