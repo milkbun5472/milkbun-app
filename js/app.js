@@ -7681,10 +7681,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     }
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
     if (kind === "zine") {
-      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·年度小报",
+      const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·小东西",
         // 不再把信塞给它（她 2026-12-26「那个小报直接抄了一遍信再加了点东西」）：给了信，它就照着信再写一封；
         //   只告诉它信已经写过了，这一页是拿来看的，不是第二封信
-        instruction: "你已经给 Ta 写过一封年末的信了，信里的话已经说过。现在再做一页只给 Ta 看的小网页，关于你们这一年：它是拿来看的，不是第二封信，信里写过的不用再写一遍。里面放什么、长什么样，都照你这个人来；只放真发生过的，不编。内联样式，不用外部资源和脚本，在手机上竖着看。",
+        instruction: "你已经给 Ta 写过一封年末的信了，信里的话已经说过。现在再给 Ta 做一个小东西：一页只给 Ta 的小网页。它不是第二封信，信里写过的不用再写一遍；也不是这一年的汇总。整页围绕你想到的一个点子来做，形式跟着这个点子走，像一件只给 Ta 的小作品；可以有动画和互动，让 Ta 点一点、翻一翻会发现东西。做成什么、长什么样，都照你这个人来；里面用到的事是真发生过的，不编。可以写自己的脚本和样式，不用外部资源（图片、字体、库都不引外链），在手机上竖着看。",
         schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这页没做出来");
       ylPut(year, cid, { zine: html.slice(0, 60000) }); return true;   // 不叫 paper：paper 是信纸颜色
