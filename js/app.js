@@ -7668,6 +7668,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           // 第二版（她 2026-12-26「这个合照也很敷衍啊」：拍成了沙发上的随手自拍，他自己穿着平常的开衫）
           instruction: gist + "\n\n新年刚开头，你想和 " + uN0 + " 拍一张新年合照。这是你们想好好留下来的一张，是认真拍的照片，不是随手自拍；画面要一眼看得出是新年刚开头的那一刻，怎么拍你自己想。"
             + "照这封信、你们俩的关系和你自己的样子，写这张照片给出图的人看：在哪、什么光、周围有什么、你们俩在做什么、离得多近、什么表情。"
+            // 不一定冲着镜头（她 2026-12-26「不一定要面向镜头啊…」）：认真拍不等于摆好姿势看镜头
+            + "认真拍不等于两个人摆好姿势看镜头：你们俩看不看镜头、在互相做什么、是安静的还是闹的，都照你们俩平时的样子和这一刻的心情来。"
             + "再替你们俩各挑一身新年穿的衣服：两个人都是为这一天郑重打扮过的，不是平常那身，你自己那身也一样用心；款式、颜色、料子写清楚，照你的审美和你们的关系来。不写镜头参数和画质词。",
           schemaHint: "{\"scene\":\"画面，一段话，150 字以内\",\"his\":\"你穿的那一身\",\"mine\":\"Ta 穿的那一身\"}" });
         const tidy = v => String(v || "").trim().replace(/、/g, "，").slice(0, 120);
@@ -7675,7 +7677,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         if (!shot.scene) throw new Error("这张没想好怎么拍，再点一次");
         ylPut(year, cid, { photoPlan: shot });
       }
-      const row = await studioShoot(c, { scene: "新年刚开头，一张认真拍的新年合照，不是自拍：" + shot.scene + "。" + stampFrameLine(null), theirs: shot.his, mine: shot.mine });
+      const row = await studioShoot(c, { scene: "新年刚开头，一张认真拍的新年合照，不是自拍，两个人照下面写的那样互动，不一定看镜头：" + shot.scene + "。" + stampFrameLine(null), theirs: shot.his, mine: shot.mine });
       if (!row || !(row.imgKey || row.imgUrl)) throw new Error("这张没拍成");
       ylPut(year, cid, { photo: { imgKey: row.imgKey || "", imgUrl: row.imgUrl || "" } }); return true;
     }

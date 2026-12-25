@@ -261,3 +261,8 @@ test("合照底下他的想法默认收着，点「他是怎么想这张的」�
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('[planOpen, setPlanOpen] = useState(false)') && cp.includes('it.photoPlan.scene && planOpen ?'));
 });
+
+test("新年合照不一定冲着镜头：互动照两个人平时的样子来", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("认真拍不等于两个人摆好姿势看镜头") && app.includes("不一定看镜头："));
+});
