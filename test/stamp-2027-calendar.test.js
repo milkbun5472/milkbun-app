@@ -121,3 +121,8 @@ test("魔法大陆海报：转着的魔法阵、螺旋飘的光团、翻开的�
   const seg = src.slice(src.indexOf('cur.lim.deco === "magic" ?'), src.indexOf("fall ? [leaf("));
   assert.ok(seg.includes('key: "circle"') && seg.includes('orb("o1"') && seg.includes('key: "book"'));
 });
+test("赛博朋克海报：扫描线、霓虹竖招牌、信号故障、城市楼影", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "js", "stamps.js"), "utf8");
+  const seg = src.slice(src.indexOf('cur.lim.deco === "cyber" ?'), src.indexOf("fall ? [leaf("));
+  assert.ok(seg.includes('key: "scan"') && seg.includes('key: "sign"') && seg.includes('key: "glitch"') && seg.includes('key: "sky"'));
+});
