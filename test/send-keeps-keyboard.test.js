@@ -17,6 +17,6 @@ test("安卓上发完先失焦再聚焦，让输入法重新开一段（安卓 E
   // 2026-11-06 起只在安卓上重开（iPhone 拼字下划线也算 composing，失焦再聚焦键盘会跳）
   assert.match(body, /const reset = keep && ANDROID;/);
   assert.doesNotMatch(body, /const reset = keep && \(ANDROID \|\| composing\.current\)/);
-  assert.match(body, /if \(reset\) \{ try \{ el\.blur\(\); \} catch \(e\) \{\} setTimeout\(\(\) => \{ try \{ el\.focus\(\{ preventScroll: true \}\); \} catch \(e\) \{\} \}, 0\); \}/);
+  assert.match(body, /if \(reset\) \{ try \{ el\.blur\(\); el\.focus\(\{ preventScroll: true \}\); \} catch \(e\) \{\} setTimeout\(/);   // 当场失焦再聚焦，隔一拍没聚上再补一次
   assert.match(body, /onCompositionStart: \(\) => \{ composing\.current = true; \}/);
 });

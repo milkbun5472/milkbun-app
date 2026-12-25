@@ -595,6 +595,7 @@
         if (d.fn === "__error") { setErr(oops(app.id, S(d.args && d.args[0]).slice(0, 300))); return; }
         const back = m => { if (live.current) try { w.postMessage(Object.assign({ __qiuR: 1, id: d.id }, m), "*"); } catch (x) {} };
         const fn = Object.prototype.hasOwnProperty.call(api.current, d.fn) ? api.current[d.fn] : null;
+        if (d.fn === "__kb") { kbLater.current(); return; }
         if (d.fn === "photo" || d.fn === "file") soon.current = covered.current ? null : g.MakerHands.pickNow(d.fn === "photo" && Array.isArray(d.args) && d.args[0] && d.args[0].max > 1);
         Promise.resolve().then(() => { if (!fn) throw new Error("没有这个能力：" + S(d.fn)); return fn(Array.isArray(d.args) ? d.args : [], text => back({ part: text })); })
           .then(v => back({ ok: true, value: v }), x => back({ ok: false, err: S(x && x.message || x).slice(0, 400) })); };
@@ -603,7 +604,17 @@
       return () => { live.current = false; g.removeEventListener("message", on); clearTimeout(tm); }; }, [doc]);
     // 顶栏用 app 自己最上边的颜色，记在名片上，下次一打开就是对的；字和箭头照深浅挑黑白
     const bar = Array.isArray(app.bar) ? app.bar : null, barBg = bar ? "rgb(" + bar.join(",") + ")" : t.bg || c.bg, barInk = bar ? (bar[0] * .299 + bar[1] * .587 + bar[2] * .114 < 150 ? "#ffffff" : "#1c1c1e") : undefined;
-    return h("div", { "data-wk": "makerrun", className: "h-full flex flex-col", style: { position: "relative", background: barBg } },
+    // 小窗里打字时键盘盖住底下的输入框（她 2026-12-25 截图「说话键盘不会顶出来对话框」）：焦点在小窗里，外面这层不知道有人在打字，
+    //   苹果顶上来的那一下还会被 index.html 的 snapBack 按回去。这里自己量：键盘压住多少，这一页底下就垫多少，小窗跟着缩到键盘上面。
+    //   第三方输入法报的高度慢半拍，小窗里一点输入框（__kb）就隔几拍再量
+    const runRef = useRef(null), kbLater = useRef(() => {});
+    useEffect(() => { const vv = g.visualViewport; if (!vv) return; let ts = [];
+      const put = () => { const el = runRef.current; if (!el) return; const on = !!ref.current && document.activeElement === ref.current && g.innerHeight - vv.height > 120;
+        const over = on ? Math.round(el.getBoundingClientRect().bottom - (parseFloat(vv.offsetTop) || 0) - vv.height) : 0, want = over > 0 ? over + "px" : ""; if (el.style.paddingBottom !== want) el.style.paddingBottom = want; };
+      kbLater.current = () => { ts.forEach(clearTimeout); ts = [60, 200, 450, 850, 1400].map(ms => setTimeout(put, ms)); };
+      vv.addEventListener("resize", put); vv.addEventListener("scroll", put);
+      return () => { ts.forEach(clearTimeout); vv.removeEventListener("resize", put); vv.removeEventListener("scroll", put); kbLater.current = () => {}; }; }, []);
+    return h("div", { ref: runRef, "data-wk": "makerrun", className: "h-full flex flex-col", style: { position: "relative", background: barBg } },
       inDesk ? null : h(Head, { zh: app.name, sub: busy ? "在忙…" : used ? "这次用了 " + used + " 次" : "", bg: barBg, ink: barInk, noLine: !!bar, onBack,
         right: h("button", { "data-wk": "makerbtn", "data-part": "reload", "aria-label": "重新打开这个 app", onClick: () => { setErr(oops(app.id, "")); boot(); }, style: { minWidth: 44, minHeight: 44, background: "transparent", border: "none", color: barInk || t.ink || c.ink, display: "flex", alignItems: "center", justifyContent: "center" } },
           h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M20 11a8 8 0 10-2.3 6.2M20 5v6h-6" }))) }),
