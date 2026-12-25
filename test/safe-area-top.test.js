@@ -15,7 +15,13 @@ test("100vh 那一套原封不动——这是底部白边的最终解法", () =>
   assert.match(app, /height: "100vh"/, "app 外壳的 100vh 没了");
   assert.match(comp, /height: "100vh", \/\/ 保持 100vh（底部白边最终解法，勿改成 100%\/dvh）/, "Home 的 100vh 没了");
   // 只看真赋值：注释里那句「不用 100dvh」是说明，不是用法
-  [html, app, comp].forEach(s => assert.doesNotMatch(s, /[:=]\s*["']?\d+dvh/, "不许真的用上 dvh"));
+  [app, comp].forEach(s => assert.doesNotMatch(s, /[:=]\s*["']?\d+dvh/, "不许真的用上 dvh"));
+  // index.html 里唯一许可的一处 dvh：设置里那个默认关的「跟着地址栏走」，
+  // 挂在 html.vp-follow 上、且被 display-mode: standalone 的媒体查询排掉（test/viewport-follow.test.js 守它的细节）。
+  // 默认那几行照旧是 100vh——上面四条断言管着，这一条只管「别有第二处 dvh 溜进来」。
+  const dvhLines = html.split("\n").filter(l => /[:=]\s*["']?\d+dvh/.test(l));
+  assert.equal(dvhLines.length, 1, "index.html 里的 dvh 不止许可的那一处");
+  assert.match(dvhLines[0], /html\.vp-follow/, "那处 dvh 没挂在开关的类名上");
 });
 
 test("主屏仍旧留着根节点那条空带，壁纸照旧铺在根节点上", () => {

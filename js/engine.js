@@ -10518,6 +10518,18 @@ function setComposerLift(px) {
   return _composerManual;
 }
 function setComposerAuto(on) { _composerAuto = on !== false; applyComposerLift(); return _composerAuto; }
+// 「跟着地址栏走」开关（她 2026-12-24，群友的安卓浏览器里整页上下跳）：
+//   根节点默认 100vh＝large viewport，按地址栏【收起后】的高度算，所以浏览器里页面比看得见的区域高一截，
+//   手指一滑浏览器就把整页顶上去——看着就是整页在跳。开着时换成 100dvh，页面始终贴着可视区。
+//   ⚠️只在浏览器里生效：装成桌面应用时 CSS 那条媒体查询不匹配，100vh 原样保留
+//   （dvh 只撑到 WebKit 可视区，iOS 装成桌面应用会露白边，见 施工规则/home-screen-layout.md）。
+//   类名写在 <html> 上，真正的高度规则只有 index.html 里那一处（施工规则/one-public-mechanism.md）。
+const VIEWPORT_FOLLOW_CLASS = "vp-follow";
+function setViewportFollow(on) {
+  const v = on === true;
+  try { document.documentElement.classList.toggle(VIEWPORT_FOLLOW_CLASS, v); } catch (e) {}
+  return v;
+}
 // 每轮再提醒一次（v56.77）：一条规则只在系统提示里声明一次，模型隔几轮就忘。
 // 做法：翻译规则发两遍：系统里一段硬性规则，每轮末尾再补一句短的。
 // 短句只负责【提醒】，格式和边界仍以上面那段 bilingualRule 为准，别在这儿重写一遍。
