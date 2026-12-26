@@ -15,3 +15,4 @@ test("戳哪儿说哪儿的；连着戳会烦；今天的日子和钟点会说�
   for (let i = 0; i < 20; i++) assert.equal(F.answer(p, 1, 1, new Date(2026, 5, 1, 12), ""), "脚");
 });
 test("挂在 App 最外层，通话时不出；删 app 小人一起走", () => { const A = R("js/app.js"); assert.match(A, /h\(window\.MakerFloatLayer, \{[^}]*hidden: !!\(call \|\| ringing \|\| watching\)/); assert.match(R("js/maker.js"), /function delApp\(id\) \{ if \(g\.MakerFloats\) g\.MakerFloats\.dropApp\(id\)/); assert.match(R("index.html"), /<script src="js\/maker-float\.js\?v=/); });
+test("放哪儿停哪儿，不往边上吸；打字时变淡、点得穿", () => { const s = R("js/maker-float.js"); assert.doesNotMatch(s, /edge\(/); assert.match(s, /opacity: shy \? \.2 : 1, pointerEvents: shy \? "none" : "auto"/); });

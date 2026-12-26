@@ -8,7 +8,7 @@
   const list = () => { const v = loadJSON(LIST, []); return (Array.isArray(v) ? v : []).filter(x => x && x.id); };
   const save = l => { saveJSON(LIST, l); tell(); };
   const idOf = (app, key) => app + "_" + S(key).replace(/[^\w-]/g, "").slice(0, 60);
-  // 新来的从右边往下错开摆，别叠在一起
+  // 新来的错开摆，别叠在一起
   function put(app, key, poke, update) {
     const id = idOf(app, key), l = list(), had = l.find(x => x.id === id);
     if (!had && update) return false;
@@ -54,9 +54,10 @@
     const poke = React.useMemo(() => loadJSON(FK(f.id), null), [f.id, f.v]), el = useRef(null), img = useRef(null), dr = useRef(null), mem = useRef({ n: 0, t: 0, say: "", hide: 0 });
     const [pos, setPos] = useState({ x: f.x, y: f.y }), [say, setSay] = useState(""), [menu, setMenu] = useState(false), [ar, setAr] = useState(.6);
     const H = SIZES[f.s] || SIZES[1], W = poke && poke.stand ? Math.round(H * ar) : Math.round(H * .8), hh = poke && poke.stand ? H : W;
-    const clear = typeof useFloatKeepClear === "function" ? useFloatKeepClear() : 0, fit = p => ({ x: Math.max(2, Math.min(g.innerWidth - W - 2, p.x)), y: Math.max(48, Math.min(g.innerHeight - hh - 10 - Math.min(clear, g.innerHeight - 200), p.y)) });
-    const side = pos.x + W / 2 < g.innerWidth / 2 ? "l" : "r", edge = p => fit({ x: p.x + W / 2 < g.innerWidth / 2 ? 2 : g.innerWidth - W - 2, y: p.y });
-    useEffect(() => { const on = () => setPos(p => edge(p)); on(); g.addEventListener("resize", on); return () => g.removeEventListener("resize", on); }, [W, hh, clear]);
+    const clear = typeof useFloatKeepClear === "function" ? useFloatKeepClear() : 0, fit = p => ({ x: Math.max(0, Math.min(g.innerWidth - W, p.x)), y: Math.max(48, Math.min(g.innerHeight - hh - 10 - Math.min(clear, g.innerHeight - 200), p.y)) });
+    // 放哪儿就停哪儿，不往边上吸（她 2026-12-26「能不能不靠边啊，跟小世界那个一样可以屏幕自由动」）
+    const side = pos.x + W / 2 < g.innerWidth / 2 ? "l" : "r";
+    useEffect(() => { const on = () => setPos(p => fit(p)); on(); g.addEventListener("resize", on); return () => g.removeEventListener("resize", on); }, [W, hh, clear]);
     useEffect(() => () => clearTimeout(mem.current.hide), []);
     useEffect(() => { if (!menu) return; const off = e => { if (el.current && !el.current.contains(e.target)) setMenu(false); }; document.addEventListener("pointerdown", off, true); return () => document.removeEventListener("pointerdown", off, true); }, [menu]);
     const talk = t => { if (!t) return; const m = mem.current; m.say = t; setSay(t); clearTimeout(m.hide); m.hide = setTimeout(() => setSay(""), 2800 + t.length * 95); };
@@ -71,19 +72,22 @@
     };
     const down = e => { if (e.target.closest && e.target.closest("[data-wk=mkfloatmenu]")) return; const p = { sx: e.clientX, sy: e.clientY, ox: pos.x, oy: pos.y, move: false, long: 0 }; dr.current = p; try { el.current.setPointerCapture(e.pointerId); } catch (x) {} p.long = setTimeout(() => { if (dr.current === p && !p.move) { dr.current = null; setSay(""); setMenu(true); } }, 480); };
     const move = e => { const p = dr.current; if (!p) return; const dx = e.clientX - p.sx, dy = e.clientY - p.sy; if (!p.move && Math.abs(dx) + Math.abs(dy) < 8) return; p.move = true; clearTimeout(p.long); p.at = fit({ x: p.ox + dx, y: p.oy + dy }); setPos(p.at); };
-    const up = e => { const p = dr.current; if (!p) return; dr.current = null; clearTimeout(p.long); if (e.type === "pointercancel") { setPos(q => edge(q)); return; } if (p.move) { const q = edge(p.at || pos); setPos(q); patch(f.id, q); return; } if (menu) { setMenu(false); return; } hit(e); };
+    const up = e => { const p = dr.current; if (!p) return; dr.current = null; clearTimeout(p.long); if (e.type === "pointercancel") return; if (p.move) { const q = fit(p.at || pos); setPos(q); patch(f.id, q); return; } if (menu) { setMenu(false); return; } hit(e); };
     const item = (part, zh, fn) => h("button", { key: part, "data-wk": "mkfloatbtn", "data-part": part, onClick: fn, className: "active:opacity-60", style: { display: "block", width: "100%", minHeight: 42, padding: "0 14px", border: "none", borderTop: part === "open" ? "none" : "1px solid rgba(90,60,70,.12)", background: "transparent", textAlign: "left", color: "#3f2b33", fontFamily: F_BODY, fontSize: fs(14), whiteSpace: "nowrap" } }, zh);
-    const beside = side === "l" ? { left: "100%", marginLeft: 6 } : { right: "100%", marginRight: 6 }, zoom = poke.stand ? null : 1.55;
+    const beside = side === "l" ? { left: "100%", marginLeft: 6 } : { right: "100%", marginRight: 6 }, zoom = poke.stand ? null : 1.55, mid = (pos.x + W / 2) / g.innerWidth;
     return h("div", { ref: el, "data-wk": "mkfloat", "data-side": side, role: "button", "aria-label": "戳一下" + S(f.name), onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onContextMenu: e => e.preventDefault(),
-      style: { position: "fixed", left: pos.x, top: pos.y, width: W, height: hh, zIndex: menu ? 47 : 45, touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", cursor: "pointer", transition: dr.current && dr.current.move ? "none" : "left .22s, top .22s, transform .25s, opacity .25s", transform: shy ? "translateX(" + (side === "l" ? "-58%" : "58%") + ")" : "none", opacity: shy ? .7 : 1 } },
+      style: { position: "fixed", left: pos.x, top: pos.y, width: W, height: hh, zIndex: menu ? 47 : 45, touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", cursor: "pointer", transition: "opacity .18s", opacity: shy ? .2 : 1, pointerEvents: shy ? "none" : "auto" } },
       h("div", { style: poke.stand ? { width: "100%", height: "100%" } : { width: "100%", height: "100%", borderRadius: "50%", overflow: "hidden", border: "3px solid #fff", boxSizing: "border-box", boxShadow: "0 4px 14px rgba(60,30,40,.28)", background: "#f3d9d6" } },
-        h("img", { ref: img, src: poke.image, alt: "", draggable: false, onLoad: e => { const i = e.target; if (i.naturalHeight) setAr(Math.max(.35, Math.min(1.3, i.naturalWidth / i.naturalHeight))); }, style: { display: "block", width: "100%", height: "100%", pointerEvents: "none", objectFit: poke.stand ? "contain" : "cover", objectPosition: poke.stand ? "50% 100%" : (poke.focus[0] * 100) + "% " + (poke.focus[1] * 100) + "%", transformOrigin: poke.stand ? "50% 100%" : (poke.focus[0] * 100) + "% " + (poke.focus[1] * 100) + "%", scale: zoom, translate: poke.stand ? "none" : "0 13%", filter: poke.stand ? "drop-shadow(0 3px 5px rgba(50,25,35,.3))" : "none" } })),
-      say && !shy && !menu ? h("div", { "data-wk": "mkfloatsay", style: Object.assign({ position: "absolute", top: poke.stand ? "8%" : 4, width: "max-content", maxWidth: Math.min(210, g.innerWidth - W - 26), padding: "8px 12px", borderRadius: side === "l" ? "5px 16px 16px 16px" : "16px 5px 16px 16px", background: "rgba(255,252,250,.97)", color: "#3a2730", boxShadow: "0 4px 16px rgba(60,30,40,.2)", fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.5, overflowWrap: "anywhere", pointerEvents: "none" }, beside) }, typeof transShow === "function" ? transShow(say) : say) : null,
+        h("img", { ref: img, src: poke.image, alt: "", draggable: false, onLoad: e => { const i = e.target; if (i.naturalHeight) setAr(Math.max(.35, Math.min(1.3, i.naturalWidth / i.naturalHeight))); }, style: { display: "block", width: "100%", height: "100%", pointerEvents: "none", objectFit: poke.stand ? "contain" : "cover", objectPosition: poke.stand ? "50% 100%" : (poke.focus[0] * 100) + "% " + (poke.focus[1] * 100) + "%", transformOrigin: poke.stand ? "50% 100%" : (poke.focus[0] * 100) + "% " + (poke.focus[1] * 100) + "%", scale: zoom, translate: poke.stand ? "none" : "0 " + Math.max(0, Math.min(13, Math.floor(poke.focus[1] * 55) - 1)) + "%", filter: poke.stand ? "drop-shadow(0 3px 5px rgba(50,25,35,.3))" : "none" } })),
+      // 话在头顶；太靠上就放脚下。靠着哪边就从哪边对齐，不伸出屏幕
+      say && !shy && !menu ? h("div", { style: Object.assign({ position: "absolute", left: 8 - pos.x, width: g.innerWidth - 16, display: "flex", pointerEvents: "none", boxSizing: "border-box" }, pos.y < 150 ? { top: "100%", marginTop: 6 } : { bottom: "100%", marginBottom: 6 },
+        mid < .36 ? { justifyContent: "flex-start", paddingLeft: Math.max(0, pos.x - 8) } : mid > .64 ? { justifyContent: "flex-end", paddingRight: Math.max(0, g.innerWidth - pos.x - W - 8) } : { justifyContent: "center", transform: "translateX(" + Math.round(pos.x + W / 2 - g.innerWidth / 2) + "px)" }) },
+        h("div", { "data-wk": "mkfloatsay", style: { maxWidth: 210, padding: "8px 13px", borderRadius: 16, background: "rgba(255,252,250,.97)", color: "#3a2730", boxShadow: "0 4px 16px rgba(60,30,40,.2)", fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.5, overflowWrap: "anywhere" } }, typeof transShow === "function" ? transShow(say) : say)) : null,
       menu ? h("div", { "data-wk": "mkfloatmenu", onPointerDown: e => e.stopPropagation(), onPointerUp: e => e.stopPropagation(), style: Object.assign({ position: "absolute", borderRadius: 16, overflow: "hidden", background: "#fffaf8", boxShadow: "0 8px 28px rgba(60,30,40,.26)", minWidth: 148 }, pos.y > g.innerHeight - 290 ? { bottom: 0 } : { top: 0 }, beside) },
         item("open", "打开" + S((((loadJSON("x_makerApps", []) || []).find(a => a && a.id === f.app)) || {}).name || "它"), () => { setMenu(false); onOpen(f.app); }), f.s < SIZES.length - 1 ? item("big", "大一点", () => patch(f.id, { s: f.s + 1 })) : null, f.s > 0 ? item("small", "小一点", () => patch(f.id, { s: f.s - 1 })) : null,
         item("talk", f.talk ? "别自己说话" : "偶尔自己说句话", () => { patch(f.id, { talk: !f.talk }); setMenu(false); }), item("away", "收起来", () => drop(f.id))) : null);
   }
-  // 挂在 App 最外层：打字时缩到边上，正开着的那个 app 自己的小人先让开
+  // 挂在 App 最外层：打字时变淡、点得穿，正开着的那个 app 自己的小人先让开
   function MakerFloatLayer({ now, hidden, screen, onOpen }) {
     const [, bump] = useState(0), [typing, setTyping] = useState(false), [turn, setTurn] = useState(null);
     useEffect(() => { const on = () => bump(n => n + 1); g.addEventListener("makerfloats", on); return () => g.removeEventListener("makerfloats", on); }, []);
