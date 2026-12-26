@@ -92,13 +92,25 @@
   const APP_SANDBOX = "allow-scripts allow-forms";
   // depth 2＝两层（平时）；1＝只有一层（万一哪个浏览器连里面那层也不让开，退回这个，照样断网）
   // 手机开了「减弱动态效果」：app 里常把动画时长一律压成 0.01 秒，一直循环的灯、雪就成了狂闪（2026-12-24 群友的圣诞树）；这儿统一只放一遍
+  // 秋秋机自带的字体（她 2026-12-26「小窝不收字体咋办」）：app 里写一句 <meta name="qiu-font" content="kuaile">，打开时这边替它装上，
+  //   字体不用塞进 app 自己那份代码——一份中文字体近百万字，小窝不收、改起来也贵。以后加别的字，往这张表里添一行就行
+  const FONTS = { kuaile: { family: "qiu-kuaile", files: [["vendor/fonts/zcool-kuaile.woff2?v=1", ""], ["vendor/fonts/zcool-kuaile-latin.woff2?v=1", "unicode-range:U+20-7E;"]] } }, fontMem = {};
+  const fontWant = html => { const m = /<meta[^>]+name=["']?qiu-font["']?[^>]*content=["']?([a-z]+)/i.exec(String(html || "").slice(0, 6000)); return m && Object.prototype.hasOwnProperty.call(FONTS, m[1].toLowerCase()) ? m[1].toLowerCase() : ""; };
+  const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+  // 小窗里没有网，字体得在外面取好、写成 data: 一起递进去；取一次就记着，没取到下次再试
+  function fontCss(k) {
+    if (!FONTS[k]) return Promise.resolve("");
+    if (!fontMem[k]) { fontMem[k] = Promise.all(FONTS[k].files.map(async ([src, range]) => { const r = await fetch(src); if (!r.ok || /text\/html/i.test(r.headers.get("content-type") || "")) throw new Error("字体没取到"); return "@font-face{font-family:\"" + FONTS[k].family + "\";font-display:swap;" + range + "src:url(data:font/woff2;base64," + await b64(await r.blob()) + ") format(\"woff2\")}"; })).then(l => l.join(""));
+      fontMem[k].catch(() => { delete fontMem[k]; }); }
+    return fontMem[k];
+  }
   function appDoc(html, init, depth) {
     const t = (init && init.theme) || {}, d = depth === 1 ? 1 : 2;
     const ins = safeInsets(), bottom = ins.bottom || "0px";
     // 铺满整屏的 app（写了 <meta name="qiu-full">）：顶上浮着的两颗钮占到哪儿，用 --qiu-top 告诉它；别的 app 这个数是 0
     const topPx = init && init.full ? "calc(" + (ins.top || "0px") + " + 50px)" : "0px";
     const head = "<meta charset=\"utf-8\">" + CSP_TAG + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-      + "<style>:root{--qiu-top:" + topPx + ";" + Object.keys(t).filter(k => /^[a-z]+$/.test(k) && typeof t[k] === "string" && !/[;{}<]/.test(t[k])).map(k => "--qiu-" + k + ":" + t[k]).join(";") + "}*,*::before,*::after{box-sizing:border-box}html,body{margin:0;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}img,svg,canvas,video{max-width:100%}button,input,textarea,select{font:inherit}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}</style>" + qiuBoot(d, init);
+      + "<style>:root{--qiu-top:" + topPx + ";" + Object.keys(t).filter(k => /^[a-z]+$/.test(k) && typeof t[k] === "string" && !/[;{}<]/.test(t[k])).map(k => "--qiu-" + k + ":" + t[k]).join(";") + "}*,*::before,*::after{box-sizing:border-box}html,body{margin:0;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}img,svg,canvas,video{max-width:100%}button,input,textarea,select{font:inherit}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-iteration-count:1!important}}" + String((init && init.fontCss) || "") + "</style>" + qiuBoot(d, Object.assign({}, init, { fontCss: undefined }));
     // 上面有秋秋机的顶栏，刘海那一段不用它让；底下照实数让
     let body = String(html || "").replace(/<meta[^>]+http-equiv=["']?(content-security-policy|refresh)[^>]*>/gi, "")
       .replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^)]*)?\)/g, (m, k) => k === "bottom" ? bottom : "0px");
@@ -115,5 +127,5 @@
     "窄屏排版": "\n【窄屏排版】先按 360px 宽排一遍。标题自己占一行；标签、价钱、状态、时间放到标题下面一行，不跟标题挤在同一行。标签、价钱、按钮上的字不折行（white-space: nowrap），名字、介绍、用户填的和模型写的字长短说不准，一律让它能折行；一行放不下就把字写短，或者让整个标签换到下一行（flex-wrap: wrap）；并排的按钮放不下就上下排。分列的格子写 minmax(0, 1fr)，不写光秃秃的 1fr；横排里会变长的那一块写 min-width: 0。不把字缩到 12px 以下来硬塞。底下固定的栏给内容留出它的高度，不盖住最后一行。",
     "写法": "\n【写法】点击用 addEventListener 绑，不写 onclick=\"\"；用户写的、模型写的字放进页面用 textContent，不拼进 innerHTML；按钮高度不小于 44px，输入框字号不小于 16px；没有内容时说一句能做什么；不用 alert、confirm、prompt；最外层的变量不叫 top、location、window、document，浏览器占着。"
   };
-  g.GenFrame = { bridge, pickHtml, withBridge, safeInsets, withSafe, uiRules, appDoc, APP_CSP, APP_SANDBOX, design };
+  g.GenFrame = { fontWant, fontCss, bridge, pickHtml, withBridge, safeInsets, withSafe, uiRules, appDoc, APP_CSP, APP_SANDBOX, design };
 })(typeof window !== "undefined" ? window : globalThis);

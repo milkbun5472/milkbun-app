@@ -119,6 +119,8 @@
   // ───────── 一份 .html ↔ 一个 app ─────────
   const unesc = s => S(s).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   // 导出时名字、介绍、图标写在文件最前面一行注释里；别处写的 html 没有这一行，就认 <title> 和 description
+  // 传小窝的那一份：小窝不收字体文件，塞在里面的字体先摘掉，打开时用手机自己的字；要圆圆字的写 qiu-font，字由秋秋机装
+  const nestFile = (app, html) => packFile(app, S(html).replace(/@font-face\s*\{[^{}]*data:(?:font|application\/(?:x-)?font)[^{}]*\}/gi, ""));
   function packFile(app, html) { return "<!--qiu-app " + JSON.stringify({ name: app.name, desc: app.desc || "", icon: app.icon || "" }).replace(/</g, "\\u003c").replace(/>/g, "\\u003e") + "-->\n" + html; }
   function readFileText(text, fileName) {
     let raw = S(text).replace(/^\uFEFF/, ""), meta = {};
@@ -184,6 +186,7 @@
     + g.GenFrame.design["窄屏排版"]
     + g.GenFrame.design["动起来"]
     + "\n【标题栏】外面那条标题栏会用页面最上边的颜色，看起来跟页面是一整块：在 <meta name=\"theme-color\" content=\"\"> 里写上页面最顶端那一行的颜色（六位色号）；页面顶端从这个颜色起头，不在最上面压一条别的颜色。中途整页换色时把它的 content 一起改掉。画面本身就是主角、要铺满整个屏幕的（看图、摄影、游戏、立绘），在 <head> 里加 <meta name=\"qiu-full\" content=\"1\">：标题栏撤掉，只在左上右上各浮一颗小圆钮；页面从屏幕最顶端画起，自己的字和按钮放在 var(--qiu-top) 以下。"
+    + "\n【字体】想要圆圆胖胖、活泼一点的字：<head> 里写 <meta name=\"qiu-font\" content=\"kuaile\">，CSS 里用 font-family: \"qiu-kuaile\", \"PingFang SC\", sans-serif，字由秋秋机装好；它只有一种粗细，别写加粗。不把字体文件塞进代码里。"
     + "\n【配色】秋秋机现在的颜色在 CSS 变量里：--qiu-bg 底、--qiu-card 卡片、--qiu-ink 字、--qiu-sub 次要的字、--qiu-line 线、--qiu-accent 强调色；想跟着机子就用它们，想有自己的样子就自己定，字和底要看得清。"
     + "\n【页面上的字】按钮、标题、提示、说明、预先写好的条目和事件，都照真东西上印的、平常人说的话来写：短、具体，按钮写点了会怎么样，说明写怎么用。不写抒情的副标题、不写口号，不堆形容词和四字词，不用「不是……而是……」「仿佛」「悄悄」「温柔」这类现成的文艺腔。交给 qiu.write、qiu.say、qiu.draw 的 ask 也一样，只把事情说清楚：谁、在哪、发生了什么、要写成什么、多长；不在里面替角色规定性格和口气，不塞现成的句子让模型照抄。角色说的话，上面只标是谁，不给它起一个带性格的标题。"
     + g.GenFrame.design["写法"]
@@ -482,7 +485,11 @@
     const t = typeof useTheme === "function" ? useTheme() : {};
     // 画面要铺满整屏的 app（她 2026-12-25「顶栏也好大一块，能不能让实际画面多一点」）：顶栏撤掉，返回和重开变成两颗浮着的钮
     const wantFull = React.useMemo(() => /<meta[^>]+name=["']?qiu-full/i.test(S(htmlOf(app.id)).slice(0, 6000)), [app.id, round]), full = wantFull && !inDesk;
-    const doc = React.useMemo(() => { hello.current = false; return !ls ? "" : g.GenFrame.appDoc(htmlOf(app.id), { ls, full, off: (() => { try { return Number(props.now()) - Date.now() || 0; } catch (e) { return 0; } })(), theme: { bg: t.bg, card: t.bg2, ink: t.ink, sub: t.sub, line: t.line, accent: t.tint || t.accent } }, depth); }, [app.id, depth, round, ls]);
+    // 要了秋秋机自带字体的：先把字体备好再开（最多等四秒，没等到就先用手机的字，下次打开就有了）
+    const wantFont = React.useMemo(() => g.GenFrame.fontWant(htmlOf(app.id)), [app.id, round]), [font, setFont] = useState(null);
+    useEffect(() => { if (!wantFont) return; let on = true; const done = x => { if (on) { on = false; setFont({ k: wantFont, css: x }); } }; g.GenFrame.fontCss(wantFont).then(done, () => done("")); const w = setTimeout(() => done(""), 4000); return () => { on = false; clearTimeout(w); }; }, [wantFont, round]);
+    const fontOk = !wantFont || !!(font && font.k === wantFont);
+    const doc = React.useMemo(() => { hello.current = false; return !ls || !fontOk ? "" : g.GenFrame.appDoc(htmlOf(app.id), { ls, full, fontCss: wantFont ? font.css : "", off: (() => { try { return Number(props.now()) - Date.now() || 0; } catch (e) { return 0; } })(), theme: { bg: t.bg, card: t.bg2, ink: t.ink, sub: t.sub, line: t.line, accent: t.tint || t.accent } }, depth); }, [app.id, depth, round, ls, fontOk]);
     // 花调用的两样都先过这里：别人做的头一次要点头，点过就记着，下次打开不再问（她 2026-12-24「每次退出重进都要问」）；
     //   点过以后不限次数、不再中途问（同一天「调用上限去掉吧」），用了几次顶栏一直写着
     const gate = () => { if (granted.current) { count.current++; setUsed(count.current); return Promise.resolve(); }
@@ -827,7 +834,7 @@
           mate ? row("mate", "换个人一起改", () => requestAppConfirm("换个人一起改？", "和" + (mate.remark || mate.name) + "在这儿聊的话会收掉，app 不动。", () => { keep(); onDesk(false); }, "换人", undefined, { danger: false })) : null,
           onDup ? row("dup", "复制一份", () => { keep(); try { const b = dupApp(app.id); say("复制好了，叫「" + b.name + "」，主屏最后一页也有它"); onDup(b.id); } catch (e) { say(S(e && e.message || e)); } }, "代码、图标、挂的世界书和线路一样；里面存的东西不带，新的那份从空的开始。名字在这一页最上面改。") : null,
           row("export", "导出成文件", out, "它只存在这台手机上，云存档不带它：换手机、删 app 之前先导出一份。也能发给别人，对方在造物集里导入就能用；不带你存的东西和你选过的人。"),
-          nestOn ? row("nest", "传到小窝", () => { keep(); const a = appOf(app.id) || app; g.__nestPending = { kind: "maker", title: a.name, intro: a.desc || "", file: { payload: packFile(a, htmlOf(a.id)), title: a.name, note: "「" + a.name + "」", name: a.name + ".html" } }; g.__goScreen("nest"); }, "大家都能导进去玩、照着改；不带你存的东西和你选过的人。") : null,
+          nestOn ? row("nest", "传到小窝", () => { keep(); const a = appOf(app.id) || app; g.__nestPending = { kind: "maker", title: a.name, intro: a.desc || "", file: { payload: nestFile(a, htmlOf(a.id)), title: a.name, note: "「" + a.name + "」", name: a.name + ".html" } }; g.__goScreen("nest"); }, "大家都能导进去玩、照着改；不带你存的东西和你选过的人。") : null,
           picsIn(dataOf(app.id)).length ? row("pics", "它里面的图（" + picsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "它画的和你放进去的。一张张存到手机，或者转发到聊天。") : null,
           pingsOf(app.id).length ? row("pings", "排着让TA来找你的（" + pingsOf(app.id).length + "）", () => requestAppConfirm("全清掉？", "排着的 " + pingsOf(app.id).length + " 条都不发了。app 下次打开可能会再排。", () => { dropPings(app.id); patchApp(app.id, { pingOk: false }); say("清掉了"); }, "清掉"), "点一下全清掉，下次它要排会再问你。") : null,
           ((app.chatOk || []).length) ? row("chatok", "能看聊天：" + app.chatOk.map(id => { const p = props.allChars.find(x => x.id === id); return p ? p.remark || p.name : ""; }).filter(Boolean).join("、"), () => { patchApp(app.id, { chatOk: [] }); say("收回了，它下次要看会再问你"); }, "点一下收回。") : null,
@@ -1105,5 +1112,5 @@
   }
   g.MakerBits = { Top, css, Face };
   window.MakerApp = MakerApp;
-  g.Maker = { slim, fatten, arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
+  g.Maker = { nestFile, slim, fatten, arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
 })(window);

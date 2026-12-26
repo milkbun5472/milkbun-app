@@ -235,7 +235,7 @@
       }
       return { payload: t, title: base || ((d.presets || [])[0] || {}).name || "", note: (d.presets || []).length + " 份预设" + ((d.modules || []).length ? "、" + d.modules.length + " 个模块" : "") };
     }
-    if (kind === "maker") { const r = makerKit().readFileText(t, name); return { payload: makerKit().packFile(r, r.html), title: r.name, note: "「" + r.name + "」" }; }
+    if (kind === "maker") { const r = makerKit().readFileText(t, name); return { payload: makerKit().nestFile(r, r.html), title: r.name, note: "「" + r.name + "」" }; }
     if (kind === "doc") return { payload: t, title: base, note: t.length + " 字的文档" };
     if (kind === "widget") {
       if (!/<[a-z!]/i.test(t)) throw new Error("这不像 HTML：要主屏「自己写」那件点「导出成 .html」存的文件");
@@ -1540,7 +1540,7 @@
       if (!chosen.length) throw new Error("先选一份文件，或者从下面挑一样");
       if (kind === "lore") return packLore(lore.filter(e => pick[e.id]));
       if (kind === "style") return packStyle(styles.find(s => s.key === chosen[0]));
-      if (kind === "maker") return makerKit().packFile(mades.find(a => a.id === chosen[0]), makerKit().htmlOf(chosen[0]));
+      if (kind === "maker") return makerKit().nestFile(mades.find(a => a.id === chosen[0]), makerKit().htmlOf(chosen[0]));
       if (kind === "preset") return packPreset(presets.find(p => p.id === chosen[0]));
       const who = chars.find(c => c.id === chosen[0]);
       // 长期记忆、记忆种子是 TA 的私事，照旧不带；带走的只有世界书设定本身
