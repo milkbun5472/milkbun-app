@@ -549,6 +549,8 @@
         const poke = MH.cleanPoke(o.poke), had = F.list().some(x => x.id === F.idOf(app.id, key)); if (!had && o.update) return false;
         if (!had && app.src !== "mine" && !(appOf(app.id) || {}).floatOk) { const yes = await new Promise(ok => requestAppConfirm("让「" + (poke.name || app.name) + "」浮在上面？", "「" + app.name + "」想放一个小人，哪一页都看得见，戳了会说话。长按它随时能收起来。", () => ok(true), "可以", () => ok(false), { danger: false })); if (!yes) return false; patchApp(app.id, { floatOk: 1 }); }
         F.put(app.id, key, poke); if (!had) say("放出来了，长按能调大小、收起来"); return true; },
+      // 早先存下来、只剩半句的字，能接回来的接回来
+      mend: async ([l]) => (Array.isArray(l) ? l : []).slice(0, 3000).map(x => g.MakerZh.mend(x)),
       // 浮着的小人互相聊：who 是二到四个 key，list 是一段一段备好的对话；整份换掉，空的就是删掉
       floatChat: async ([o]) => { o = o || {}; if (!g.MakerFloats) throw new Error("先把秋秋机更新到最新"); return g.MakerFloats.setChats(app.id, Array.isArray(o.who) ? o.who : [], o.list); },
       floats: async () => g.MakerFloats ? g.MakerFloats.list().filter(x => x.app === app.id).map(x => ({ key: x.key, name: x.name })) : [],

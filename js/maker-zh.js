@@ -20,7 +20,7 @@
   }
   // 中文里夹外语词的人（她 2026-12-27 截图：一整句只剩「Hark」）：模型给那个词单独标了翻译，写成「Hark | 听着，又放这首…」，
   //   竖线后面是词的意思连着正话，照整句劈就把正话当译文收走了。一两个词配一大截中文＝正话在里头：摘掉词的意思，正话接回去
-  function mixed(x) {
+  function mixed(x, keep) {
     if (!/[|｜│︱┃]/.test(x)) return null; const segs = x.split(/[|｜│︱┃]+/), W = /[A-Za-z\u00c0-\u024f][A-Za-z\u00c0-\u024f'’-]*/g, han = s => (s.match(/[\u4e00-\u9fff]/g) || []).length; if (segs.length > 9 || !segs[segs.length - 1].trim()) return null;
     const tail = s => { const m = s.match(/(?:^|[^A-Za-z\u00c0-\u024f'’-])([A-Za-z\u00c0-\u024f][A-Za-z\u00c0-\u024f'’ -]*[,.!?…~]*)\s*$/); return m ? m[1].trim() : ""; };
     let out = segs[0].trim(), fo = tail(segs[0]), hit = false;
@@ -28,7 +28,7 @@
       const next = i < segs.length - 1 ? tail(segs[i]) : "", z = (next ? segs[i].slice(0, segs[i].lastIndexOf(next)) : segs[i]).trim(), n = (fo.match(W) || []).length; if (!n || n > 4 || !han(z)) return null;
       const own = han(out.slice(0, out.length - fo.length)) > 0, sp = z.match(/^([^，,。.！!？?…、；;：:~～]{1,8})([，,。.！!？?…、；;：:~～]+)\s*([\s\S]*[\u4e00-\u9fff][\s\S]*)$/);
       const long = han(z) > n * 3 + 5 || (own && !!sp), m = long ? sp : null;
-      if (long || own) hit = true; if (!long) put(fo, z.replace(/[，,、；;。.]+$/, "")); else if (m) put(fo, m[1]);
+      if (long || own) hit = true; if (keep) {} else if (!long) put(fo, z.replace(/[，,、；;。.]+$/, "")); else if (m) put(fo, m[1]);
       const rest = long ? (m ? m[2] + m[3] : (/[,.!?…~]$/.test(out) ? "" : "，") + z) : (z.match(/[，,。！!？?…、；;~～]+$/) || [""])[0]; out += rest;
       if (next) out += (/[\u4e00-\u9fff]$/.test(out) ? " " : "") + next; fo = next;
     }
@@ -63,5 +63,11 @@
       return { lang }; }) };
   }
   async function tr(s) { const k = bare(s), r = await translateLongToZh(k, translatableLangLong(k)); const z = S(r && r.zh).trim(); if (!z) throw new Error("没翻出来"); return typeof toSimplified === "function" ? toSimplified(z) : z; }
-  g.MakerZh = { text, deep, note, live, ask, tr };
+  // 以前被收走过后半截的：正话还躺在译文缓存里，接回去；认不准的原样还回来
+  function mend(k) {
+    k = S(k); if (!k.trim() || k.length > 300 || HAN.test(k) || !/[A-Za-z]/.test(k)) return k; const c = transCacheGet(k.trim()); if (!c || !c.zh) return k;
+    const a = k.trim().split("\n"), z = S(c.zh).split("\n"); if (a.length > 1 && a.length !== z.length) return k;
+    return mixed(a.length > 1 ? a.map((x, i) => x + " | " + z[i]).join(" ") : a[0] + " | " + z.join(" "), true) || k;   // 不改译文缓存：同一个词在别处还等着接
+  }
+  g.MakerZh = { mend, text, deep, note, live, ask, tr };
 })(typeof window !== "undefined" ? window : globalThis);

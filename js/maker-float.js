@@ -82,6 +82,8 @@
   if (typeof React === "undefined" || !React.useState) return;
   const { useState, useEffect, useRef } = React, h = React.createElement, fs = n => "calc(" + n + "px * var(--app-fs, 1))";
 
+  // 气泡点不了，挂不了「译」：备话时带着译文的，直接摆在下面一行
+  const zhOf = t => { try { if (localStorage.getItem("x_noTranslate") === "1") return ""; const c = typeof transCacheGet === "function" ? transCacheGet(t) : null; return c && c.zh && c.zh !== t ? (typeof toSimplified === "function" ? toSimplified(c.zh) : c.zh) : ""; } catch (e) { return ""; } };
   function Float({ f, now, onOpen, shy, chatty, wide, live, onBreak, onDrop, onVoice, lifeOf }) {
     const poke = React.useMemo(() => loadJSON(FK(f.id), null), [f.id, f.v]), el = useRef(null), img = useRef(null), dr = useRef(null), mem = useRef({ n: 0, t: 0, say: "", hide: 0 });
     const [pos, setPos] = useState({ x: f.x, y: f.y }), [say, setSay] = useState(""), [menu, setMenu] = useState(false), [ar, setAr] = useState(.6);
@@ -149,7 +151,7 @@
       // 话在头顶；太靠上就放脚下。靠着哪边就从哪边对齐，不伸出屏幕
       say && !shy && !menu ? h("div", { style: Object.assign({ position: "absolute", left: 8 - pos.x, width: g.innerWidth - 16, display: "flex", pointerEvents: "none", boxSizing: "border-box" }, pos.y < 150 ? { top: "100%", marginTop: 6 } : { bottom: "100%", marginBottom: 6 },
         mid < .36 ? { justifyContent: "flex-start", paddingLeft: Math.max(0, pos.x - 8) } : mid > .64 ? { justifyContent: "flex-end", paddingRight: Math.max(0, g.innerWidth - pos.x - W - 8) } : { justifyContent: "center", transform: "translateX(" + Math.round(pos.x + W / 2 - g.innerWidth / 2) + "px)" }) },
-        h("div", { "data-wk": "mkfloatsay", style: { maxWidth: 210, padding: "8px 13px", borderRadius: 16, background: "rgba(255,252,250,.97)", color: "#3a2730", boxShadow: "0 4px 16px rgba(60,30,40,.2)", fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.5, overflowWrap: "anywhere" } }, typeof transShow === "function" ? transShow(say) : say)) : null,
+        h("div", { "data-wk": "mkfloatsay", style: { maxWidth: 210, padding: "8px 13px", borderRadius: 16, background: "rgba(255,252,250,.97)", color: "#3a2730", boxShadow: "0 4px 16px rgba(60,30,40,.2)", fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.5, overflowWrap: "anywhere" } }, say, zhOf(say) ? h("div", { "data-wk": "mkfloatzh", style: { marginTop: 3, fontSize: fs(12), opacity: .68 } }, zhOf(say)) : null)) : null,
       menu ? h("div", { "data-wk": "mkfloatmenu", onPointerDown: e => e.stopPropagation(), onPointerUp: e => e.stopPropagation(), style: Object.assign({ position: "absolute", borderRadius: 16, overflow: "hidden", background: "#fffaf8", boxShadow: "0 8px 28px rgba(60,30,40,.26)", minWidth: 148 }, pos.y > g.innerHeight - 330 ? { bottom: 0 } : { top: 0 }, beside) },
         item("open", "打开" + S((((loadJSON("x_makerApps", []) || []).find(a => a && a.id === f.app)) || {}).name || "它"), () => { setMenu(false); onOpen(f.app); }), f.s < SIZES.length - 1 ? item("big", "大一点", () => patch(f.id, { s: f.s + 1 })) : null, f.s > 0 ? item("small", "小一点", () => patch(f.id, { s: f.s - 1 })) : null,
         item("walk", walk ? "站着别动" : "自己溜达", () => { patch(f.id, { walk: !walk }); setMenu(false); }), item("talk", f.talk ? "别自己说话" : "偶尔自己说句话", () => { patch(f.id, { talk: !f.talk }); setMenu(false); }), item("voice", f.voice ? "别出声" : "说话出声", () => { setMenu(false); onVoice(f, f.voice ? null : ""); }), item("away", "收起来", () => drop(f.id))) : null);

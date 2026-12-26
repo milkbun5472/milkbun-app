@@ -73,3 +73,7 @@ test("中文里夹外语词：词单独标了意思，后面的正话不许当�
   assert.equal(T("Goodnight | 晚安，做个好梦"), "Goodnight"); assert.equal(T("You came back late again. | 你又这么晚才回来，饭都凉了，我给你热一下。"), "You came back late again."); assert.equal(T("Oh wow | 哇，真的假的"), "Oh wow");
   assert.equal(T("看来某人今天也是这个 mood | 心情，那就开摆"), "看来某人今天也是这个 mood，那就开摆");
 });
+test("早先只剩半句的，从译文缓存里接回来；正经外语句和没存过的不动", () => {
+  const { Z, cache } = load(); cache.set("Hark", "听着，又放这首{歌}，今天是想谁了"); cache.set("By my troth\nlol", "说真的，这首歌我能单曲循环到天亮\n笑死"); cache.set("Goodnight", "晚安，做个好梦");
+  for (let i = 0; i < 2; i++) assert.equal(Z.mend("Hark"), "Hark，又放这首{歌}，今天是想谁了"); assert.equal(Z.mend("By my troth\nlol"), "By my troth，这首歌我能单曲循环到天亮 lol"); ["Goodnight", "Prithee", "你好 mood", ""].forEach(x => assert.equal(Z.mend(x), x));
+});
