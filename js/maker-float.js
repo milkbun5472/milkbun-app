@@ -46,11 +46,17 @@
   }
   const aside = (poke, now, last) => { const t = timely(poke, now); return one(t.days.length && Math.random() < .5 ? t.days : (poke.idle || []).concat(t.times), last); };
 
-  g.MakerFloats = { FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
+  // 溜达到哪儿（她 2026-12-26「要！可以溜达」）：主屏上满屏走，别的页只在她放的那块附近转，不走到正看的字上去
+  function stroll(from, home, W, H, wide, rnd) {
+    const r = rnd || Math.random, rx = wide ? W : 90, ry = wide ? 150 : 46; let x = from.x, y = from.y;
+    for (let i = 0; i < 8; i++) { const d = 50 + r() * (wide ? 150 : 70); x = Math.max(home.x - rx, Math.min(home.x + rx, from.x + (r() < .5 ? -d : d))); y = Math.max(home.y - ry, Math.min(home.y + ry, from.y + (r() - .5) * (wide ? 90 : 40))); x = Math.max(0, Math.min(W, x)); y = Math.max(48, Math.min(H, y)); if (Math.abs(x - from.x) > 34) break; }
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+  g.MakerFloats = { stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
   if (typeof React === "undefined" || !React.useState) return;
   const { useState, useEffect, useRef } = React, h = React.createElement, fs = n => "calc(" + n + "px * var(--app-fs, 1))";
 
-  function Float({ f, now, onOpen, shy, chatty }) {
+  function Float({ f, now, onOpen, shy, chatty, wide }) {
     const poke = React.useMemo(() => loadJSON(FK(f.id), null), [f.id, f.v]), el = useRef(null), img = useRef(null), dr = useRef(null), mem = useRef({ n: 0, t: 0, say: "", hide: 0 });
     const [pos, setPos] = useState({ x: f.x, y: f.y }), [say, setSay] = useState(""), [menu, setMenu] = useState(false), [ar, setAr] = useState(.6);
     const H = SIZES[f.s] || SIZES[1], W = poke && poke.stand ? Math.round(H * ar) : Math.round(H * .8), hh = poke && poke.stand ? H : W;
@@ -59,6 +65,22 @@
     const side = pos.x + W / 2 < g.innerWidth / 2 ? "l" : "r";
     useEffect(() => { const on = () => setPos(p => fit(p)); on(); g.addEventListener("resize", on); return () => g.removeEventListener("resize", on); }, [W, hh, clear]);
     useEffect(() => () => clearTimeout(mem.current.hide), []);
+    // 自己走走：一摇一摆挪过去；一碰就停在当场。只在内存里挪，她亲手放的那个地方不改
+    const at = useRef(pos), run = useRef(null), still = useRef({}); at.current = pos; still.current = { say, shy, menu };
+    const walk = f.walk == null ? !!(poke && poke.stand) : !!f.walk;
+    const halt = () => { const a = run.current; if (!a || !el.current) return; run.current = null; const r = el.current.getBoundingClientRect(), q = { x: r.left, y: r.top }; el.current.style.left = q.x + "px"; el.current.style.top = q.y + "px"; a.go.onfinish = null; a.go.cancel(); if (a.sway) a.sway.cancel(); at.current = q; setPos(q); };
+    useEffect(() => {
+      if (!walk || shy || menu || !poke || (g.matchMedia && g.matchMedia("(prefers-reduced-motion:reduce)").matches)) { halt(); return; }
+      let tm = 0; const later = ms => { tm = setTimeout(step, ms); };
+      const step = () => {
+        const e = el.current; if (!e || !e.animate || document.hidden || dr.current || run.current || still.current.say) { later(5000); return; }
+        const from = at.current, to = fit(stroll(from, { x: f.x, y: f.y }, g.innerWidth - W, g.innerHeight - hh - 10, wide)), dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy); if (len < 20) { later(6000); return; }
+        const ms = len / 34 * 1000, lean = dx > 0 ? 3 : -3, go = e.animate([{ transform: "none" }, { transform: "translate(" + dx + "px," + dy + "px)" }], { duration: ms, easing: "linear", fill: "forwards" });
+        const sway = img.current && img.current.animate([{ transform: "rotate(" + (lean - 4) + "deg)" }, { transform: "translateY(-4px) rotate(" + lean + "deg)" }, { transform: "rotate(" + (lean + 4) + "deg)" }, { transform: "translateY(-4px) rotate(" + lean + "deg)" }, { transform: "rotate(" + (lean - 4) + "deg)" }], { duration: 620, iterations: Infinity });
+        run.current = { go, sway }; go.onfinish = () => { halt(); later(9000 + Math.random() * 24000); };
+      };
+      later(3500 + Math.random() * 7000); return () => { clearTimeout(tm); halt(); };
+    }, [walk, shy, menu, wide, f.x, f.y, W, hh]);
     useEffect(() => { if (!menu) return; const off = e => { if (el.current && !el.current.contains(e.target)) setMenu(false); }; document.addEventListener("pointerdown", off, true); return () => document.removeEventListener("pointerdown", off, true); }, [menu]);
     const talk = t => { if (!t) return; const m = mem.current; m.say = t; setSay(t); clearTimeout(m.hide); m.hide = setTimeout(() => setSay(""), 2800 + t.length * 95); };
     useEffect(() => { if (chatty && poke) talk(aside(poke, now(), mem.current.say)); }, [chatty]);
@@ -70,7 +92,7 @@
       talk(answer(poke, spotAt(poke, u, v, ar), m.n, now(), m.say)); if (m.n >= 6) m.n = 0; jump(e.clientX - r.left < r.width / 2 ? 1 : -1);
       const c = loadJSON(PK(f.app), null) || {}; c[f.key] = (c[f.key] || 0) + 1; saveJSON(PK(f.app), c);
     };
-    const down = e => { if (e.target.closest && e.target.closest("[data-wk=mkfloatmenu]")) return; const p = { sx: e.clientX, sy: e.clientY, ox: pos.x, oy: pos.y, move: false, long: 0 }; dr.current = p; try { el.current.setPointerCapture(e.pointerId); } catch (x) {} p.long = setTimeout(() => { if (dr.current === p && !p.move) { dr.current = null; setSay(""); setMenu(true); } }, 480); };
+    const down = e => { if (e.target.closest && e.target.closest("[data-wk=mkfloatmenu]")) return; halt(); const p = { sx: e.clientX, sy: e.clientY, ox: at.current.x, oy: at.current.y, move: false, long: 0 }; dr.current = p; try { el.current.setPointerCapture(e.pointerId); } catch (x) {} p.long = setTimeout(() => { if (dr.current === p && !p.move) { dr.current = null; setSay(""); setMenu(true); } }, 480); };
     const move = e => { const p = dr.current; if (!p) return; const dx = e.clientX - p.sx, dy = e.clientY - p.sy; if (!p.move && Math.abs(dx) + Math.abs(dy) < 8) return; p.move = true; clearTimeout(p.long); p.at = fit({ x: p.ox + dx, y: p.oy + dy }); setPos(p.at); };
     const up = e => { const p = dr.current; if (!p) return; dr.current = null; clearTimeout(p.long); if (e.type === "pointercancel") return; if (p.move) { const q = fit(p.at || pos); setPos(q); patch(f.id, q); return; } if (menu) { setMenu(false); return; } hit(e); };
     const item = (part, zh, fn) => h("button", { key: part, "data-wk": "mkfloatbtn", "data-part": part, onClick: fn, className: "active:opacity-60", style: { display: "block", width: "100%", minHeight: 42, padding: "0 14px", border: "none", borderTop: part === "open" ? "none" : "1px solid rgba(90,60,70,.12)", background: "transparent", textAlign: "left", color: "#3f2b33", fontFamily: F_BODY, fontSize: fs(14), whiteSpace: "nowrap" } }, zh);
@@ -83,9 +105,9 @@
       say && !shy && !menu ? h("div", { style: Object.assign({ position: "absolute", left: 8 - pos.x, width: g.innerWidth - 16, display: "flex", pointerEvents: "none", boxSizing: "border-box" }, pos.y < 150 ? { top: "100%", marginTop: 6 } : { bottom: "100%", marginBottom: 6 },
         mid < .36 ? { justifyContent: "flex-start", paddingLeft: Math.max(0, pos.x - 8) } : mid > .64 ? { justifyContent: "flex-end", paddingRight: Math.max(0, g.innerWidth - pos.x - W - 8) } : { justifyContent: "center", transform: "translateX(" + Math.round(pos.x + W / 2 - g.innerWidth / 2) + "px)" }) },
         h("div", { "data-wk": "mkfloatsay", style: { maxWidth: 210, padding: "8px 13px", borderRadius: 16, background: "rgba(255,252,250,.97)", color: "#3a2730", boxShadow: "0 4px 16px rgba(60,30,40,.2)", fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.5, overflowWrap: "anywhere" } }, typeof transShow === "function" ? transShow(say) : say)) : null,
-      menu ? h("div", { "data-wk": "mkfloatmenu", onPointerDown: e => e.stopPropagation(), onPointerUp: e => e.stopPropagation(), style: Object.assign({ position: "absolute", borderRadius: 16, overflow: "hidden", background: "#fffaf8", boxShadow: "0 8px 28px rgba(60,30,40,.26)", minWidth: 148 }, pos.y > g.innerHeight - 290 ? { bottom: 0 } : { top: 0 }, beside) },
+      menu ? h("div", { "data-wk": "mkfloatmenu", onPointerDown: e => e.stopPropagation(), onPointerUp: e => e.stopPropagation(), style: Object.assign({ position: "absolute", borderRadius: 16, overflow: "hidden", background: "#fffaf8", boxShadow: "0 8px 28px rgba(60,30,40,.26)", minWidth: 148 }, pos.y > g.innerHeight - 330 ? { bottom: 0 } : { top: 0 }, beside) },
         item("open", "打开" + S((((loadJSON("x_makerApps", []) || []).find(a => a && a.id === f.app)) || {}).name || "它"), () => { setMenu(false); onOpen(f.app); }), f.s < SIZES.length - 1 ? item("big", "大一点", () => patch(f.id, { s: f.s + 1 })) : null, f.s > 0 ? item("small", "小一点", () => patch(f.id, { s: f.s - 1 })) : null,
-        item("talk", f.talk ? "别自己说话" : "偶尔自己说句话", () => { patch(f.id, { talk: !f.talk }); setMenu(false); }), item("away", "收起来", () => drop(f.id))) : null);
+        item("walk", walk ? "站着别动" : "自己溜达", () => { patch(f.id, { walk: !walk }); setMenu(false); }), item("talk", f.talk ? "别自己说话" : "偶尔自己说句话", () => { patch(f.id, { talk: !f.talk }); setMenu(false); }), item("away", "收起来", () => drop(f.id))) : null);
   }
   // 挂在 App 最外层：打字时变淡、点得穿，正开着的那个 app 自己的小人先让开
   function MakerFloatLayer({ now, hidden, screen, onOpen }) {
@@ -98,7 +120,7 @@
     useEffect(() => { if (!some) return; let tm = 0; const go = () => { tm = setTimeout(() => { const c = list().filter(x => x.talk); if (c.length && !document.hidden && !st.current.typing && !st.current.hidden) setTurn({ id: c[Math.floor(Math.random() * c.length)].id, t: Date.now() }); go(); }, 150000 + Math.random() * 270000); }; go(); return () => clearTimeout(tm); }, [some]);
     if (hidden || !l.length) return null;
     const open = screen === "maker" ? S(g.__makerOpen) : "";
-    return h(React.Fragment, null, l.filter(x => x.app !== open).map(x => h(Float, { key: x.id, f: x, now, onOpen, shy: typing, chatty: turn && turn.id === x.id ? turn.t : 0 })));
+    return h(React.Fragment, null, l.filter(x => x.app !== open).map(x => h(Float, { key: x.id, f: x, now, onOpen, wide: screen === "home", shy: typing, chatty: turn && turn.id === x.id ? turn.t : 0 })));
   }
   g.MakerFloatLayer = MakerFloatLayer;
 })(typeof window !== "undefined" ? window : globalThis);

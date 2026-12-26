@@ -16,3 +16,6 @@ test("戳哪儿说哪儿的；连着戳会烦；今天的日子和钟点会说�
 });
 test("挂在 App 最外层，通话时不出；删 app 小人一起走", () => { const A = R("js/app.js"); assert.match(A, /h\(window\.MakerFloatLayer, \{[^}]*hidden: !!\(call \|\| ringing \|\| watching\)/); assert.match(R("js/maker.js"), /function delApp\(id\) \{ if \(g\.MakerFloats\) g\.MakerFloats\.dropApp\(id\)/); assert.match(R("index.html"), /<script src="js\/maker-float\.js\?v=/); });
 test("放哪儿停哪儿，不往边上吸；打字时变淡、点得穿", () => { const s = R("js/maker-float.js"); assert.doesNotMatch(s, /edge\(/); assert.match(s, /opacity: shy \? \.2 : 1, pointerEvents: shy \? "none" : "auto"/); });
+test("溜达：不出屏；不在主屏时只在她放的那块附近转；每次真挪动一段", () => {
+  const { F } = boot(); for (let i = 0; i < 300; i++) { let p = { x: 150, y: 400 }; const home = { x: 150, y: 400 }; for (let k = 0; k < 5; k++) { const q = F.stroll(p, home, 330, 700, false); assert.ok(Math.abs(q.x - 150) <= 90 && Math.abs(q.y - 400) <= 46); p = q; } let w = { x: 0, y: 48 }; const q = F.stroll(w, w, 330, 700, true); assert.ok(q.x >= 0 && q.x <= 330 && q.y >= 48 && q.y <= 700); }
+});
