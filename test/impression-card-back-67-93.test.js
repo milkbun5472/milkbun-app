@@ -49,7 +49,7 @@ test("翻的是【哪一张】，不是一个裸 boolean", () => {
 test("背面三段：第一张写「在这之前」，之后写「变了哪儿」", () => {
   assert.match(card, /\[e\.firstShift \? "在这之前" : "变了哪儿", e\.shift\]/);
   assert.match(card, /\["那天", e\.moment\]/);
-  assert.match(card, /\["他自己", e\.him\]/);
+  assert.match(card, /\[typeof characterText === "function" \? characterText\(c, "他自己"\) : "他自己", e\.him\]/);
   // 空的那段不占位（有的月份他就是没话说）
   assert.match(card, /\.filter\(x => String\(x\[1\] \|\| ""\)\.trim\(\)\)/);
 });

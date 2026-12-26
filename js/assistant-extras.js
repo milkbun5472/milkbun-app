@@ -53,7 +53,7 @@
     { key: "timeSec", zh: "时间精确到秒", where: "窗 · 气泡显示", type: "bool", def: false, what: "开了时间戳以后，要不要精确到秒。" },
     { key: "showRead", zh: "显示已读", where: "窗 · 气泡显示", type: "bool", def: true, what: "气泡底下显示「已读」。" },
     { key: "splitBubbles", zh: "长消息自动拆成短句", where: "窗 · 气泡显示", type: "bool", def: true,
-      what: "他一句话写长了，按句号问号拆成几个气泡，像微信一句一句发。关了就整段一个气泡。" },
+      what: "他一句话写长了，按句号问号拆成几个气泡，一句一条连着发。关了就整段一个气泡。" },
     { key: "autoTts", zh: "新消息自动念", where: "窗 · 气泡显示", type: "bool", def: false,
       what: "他新回的每条自动合成语音按顺序念，你一发消息就停。要先给他选了音色；每条都花一次语音额度。" },
     { key: "showReasoning", zh: "显示模型思考链", where: "听 · 思考链／译文／通话", type: "bool", def: false,
