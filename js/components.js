@@ -17984,6 +17984,9 @@ function ylFestiveCss() {
   st.textContent = "@keyframes ylsnow{0%{transform:translateY(-10vh) translateX(0)}100%{transform:translateY(110vh) translateX(var(--yl-drift,20px))}}"
     + "@keyframes ylburst{0%{transform:scale(.15) translateY(0);opacity:0}8%{opacity:1}40%{transform:scale(1) translateY(0);opacity:.95}75%{transform:scale(1.08) translateY(8px);opacity:0}100%{transform:scale(1.08) translateY(8px);opacity:0}}"
     + "@keyframes ylshine{0%{background-position:-160% 0}60%,100%{background-position:260% 0}}"
+    + "@keyframes ylink{0%{width:0;opacity:.9}70%{width:70%;opacity:.9}100%{width:70%;opacity:0}}"
+    + "@keyframes ylunfold{0%{transform:perspective(900px) rotateX(78deg) scaleY(.34);opacity:.2}55%{transform:perspective(900px) rotateX(-6deg) scaleY(1.02);opacity:1}100%{transform:none;opacity:1}}"
+    + "@keyframes ylfold{0%{transform:none;opacity:1}100%{transform:perspective(900px) rotateX(80deg) scaleY(.3) translateY(80px);opacity:0}}"
     + "@media (prefers-reduced-motion: reduce){[data-yl-anim]{animation:none!important}}";
   document.head.appendChild(st);
 }
@@ -18013,6 +18016,148 @@ function YlNightSky() {
     flakes.map((f, i) => h("span", { key: i, "data-yl-anim": "1", style: { position: "absolute", top: 0, left: f.l + "%", width: f.s, height: f.s, borderRadius: 999, background: "rgba(255,255,255,.85)",
       "--yl-drift": f.dr, animation: "ylsnow " + f.d + "s linear " + f.del + "s infinite" } })));
 }
+// ── 新年仪式（她 2026-12-26「收信拆信能不能做点和新年有关的高级感动画」）──────────────
+//   一份公共的：零点倒数→烟花→火星落成信封（信箱第一次弹出）；点引线→烧过封口→砰→等他落笔时放小烟花→信纸滑出；
+//   信纸一折一折展开、后面飘金色彩纸；收起时折回去。烟花彩纸都是手机自己画的（canvas），不用图片、不花钱。
+//   手机开了「减弱动态效果」就全跳过。
+const ylReduced = () => { try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } };
+function ylFx(canvas) {
+  const ctx = canvas.getContext("2d"), P = [];
+  let raf = 0, alive = true, W = 0, H = 0;
+  const fit = () => { const r = window.devicePixelRatio || 1; W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * r; canvas.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); };
+  fit();
+  const COLORS = ["#f2c879", "#ffe9b8", "#f08a7e", "#e9d9b0", "#fff4dc", "#d9a441"];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const api = {
+    get W() { return W; }, get H() { return H; },
+    burst(x, y, o) { o = o || {}; const n = o.n || 70, col = o.color || pick(COLORS), sp = o.speed || 3.4;
+      for (let i = 0; i < n; i++) { const a = Math.PI * 2 * i / n + Math.random() * .08, v = sp * (.6 + Math.random() * .55);
+        P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .011 + Math.random() * .008, c: Math.random() < .25 ? "#fff8e6" : col, r: 1.4 + Math.random(), px: x, py: y }); }
+      P.push({ k: "flash", x, y, life: 1, dec: .06, r: (o.n || 70) * .9 }); },
+    rocket(x0, y1, o) { P.push({ k: "rk", x: x0, y: H + 10, ty: y1, vy: -(6 + Math.random() * 2), o: o || {}, life: 1 }); },
+    spark(x, y, n) { for (let i = 0; i < (n || 4); i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, v = 1 + Math.random() * 2.2;
+      P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .04 + Math.random() * .03, c: pick(["#fff4dc", "#ffd27a", "#ff9f5a"]), r: 1 + Math.random() * .8, px: x, py: y }); } },
+    confetti(n) { for (let i = 0; i < (n || 90); i++) P.push({ k: "cf", x: Math.random() * W, y: -20 - Math.random() * H * .5, vx: (Math.random() - .5) * .8, vy: 1.2 + Math.random() * 1.6,
+      rot: Math.random() * 6, vr: (Math.random() - .5) * .25, w: 5 + Math.random() * 5, hh: 3 + Math.random() * 4, c: pick(["#d9a441", "#f2c879", "#fff1c9", "#c8424a", "#e9d9b0"]), life: 1 }); },
+    envelopes(x, y, n, cb) { for (let i = 0; i < n; i++) P.push({ k: "env", x: x + (Math.random() - .5) * 30, y, vx: (i - (n - 1) / 2) * 1.1 + (Math.random() - .5) * .6, vy: -1.5 - Math.random(), life: 1, rot: (Math.random() - .5) * .6, vr: (Math.random() - .5) * .02, s: 0 }); if (cb) setTimeout(cb, 2100); },
+    stop() { alive = false; cancelAnimationFrame(raf); }
+  };
+  const tick = () => {
+    if (!alive) return;
+    ctx.clearRect(0, 0, W, H);
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i];
+      if (p.k === "rk") { p.y += p.vy; p.vy *= .985; ctx.fillStyle = "#ffe9b8"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, 7); ctx.fill(); api.spark(p.x, p.y + 4, 1);
+        if (p.y <= p.ty) { P.splice(i, 1); api.burst(p.x, p.y, p.o); } continue; }
+      if (p.k === "flash") { p.life -= p.dec; if (p.life <= 0) { P.splice(i, 1); continue; } const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, "rgba(255,240,200," + (.55 * p.life) + ")"); g.addColorStop(1, "rgba(255,240,200,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); continue; }
+      if (p.k === "s") { p.px = p.x; p.py = p.y; p.x += p.vx; p.y += p.vy; p.vx *= .97; p.vy = p.vy * .97 + .045; p.life -= p.dec; if (p.life <= 0) { P.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life); ctx.strokeStyle = p.c; ctx.lineWidth = p.r; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p.px - p.vx * 2, p.py - p.vy * 2); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1; continue; }
+      if (p.k === "cf") { p.x += p.vx + Math.sin(p.y / 30) * .4; p.y += p.vy; p.rot += p.vr; if (p.y > H + 20) { P.splice(i, 1); continue; }
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.abs(Math.cos(p.rot * 2))); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.hh / 2, p.w, p.hh); ctx.restore(); continue; }
+      if (p.k === "env") { p.x += p.vx; p.y += p.vy; p.vy += .06; p.vx *= .99; p.rot += p.vr; p.s = Math.min(1, p.s + .05); if (p.y > H * .62) p.life -= .04; if (p.life <= 0) { P.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = p.life; ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.s, p.s); ctx.fillStyle = "#f7efe0"; ctx.shadowColor = "rgba(255,220,150,.6)"; ctx.shadowBlur = 10; ctx.fillRect(-15, -10, 30, 20); ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(120,90,50,.45)"; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-15, -10); ctx.lineTo(0, 1); ctx.lineTo(15, -10); ctx.stroke(); ctx.fillStyle = "#b3262d"; ctx.beginPath(); ctx.arc(0, 1, 3, 0, 7); ctx.fill(); ctx.restore(); }
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+  return api;
+}
+function YlFxLayer({ onReady, z }) {
+  const ref = useRef(null);
+  useEffect(() => { const fx = ylFx(ref.current); onReady && onReady(fx); return () => fx.stop(); }, []);
+  return h("canvas", { ref, "aria-hidden": "true", style: { position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: z || 1 } });
+}
+// 零点：23:59:57 倒数到 00:00:00，年份翻页，炸开，火星落成信封。done 后整层淡掉
+function YlMidnight({ year, count, onDone }) {
+  const [sec, setSec] = useState(57), [flip, setFlip] = useState(false), [out, setOut] = useState(false);
+  const fx = useRef(null);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  useEffect(() => {
+    if (ylReduced()) { onDone && onDone(); return; }
+    const T = [];
+    T.push(setTimeout(() => setSec(58), 800), setTimeout(() => setSec(59), 1600), setTimeout(() => { setSec(60); setFlip(true); }, 2400));
+    T.push(setTimeout(() => { const f = fx.current; if (!f) return; f.burst(f.W / 2, f.H * .34, { n: 110, speed: 4.2, color: "#f2c879" });
+      setTimeout(() => f.burst(f.W * .22, f.H * .22, { n: 60, color: "#f08a7e" }), 380); setTimeout(() => f.burst(f.W * .8, f.H * .26, { n: 60, color: "#e9d9b0" }), 620);
+      setTimeout(() => f.envelopes(f.W / 2, f.H * .36, Math.max(1, Math.min(6, count || 1))), 700); }, 2550));
+    T.push(setTimeout(() => setOut(true), 4700), setTimeout(() => onDone && onDone(), 5300));
+    return () => T.forEach(clearTimeout);
+  }, []);
+  const clock = sec >= 60 ? "00:00:00" : "23:59:" + sec;
+  const y0 = String(year), y1 = String(year + 1);
+  const digit = (a, b, i) => h("span", { key: i, style: { position: "relative", display: "inline-block", width: "0.62em", height: "1.15em", perspective: 400 } },
+    h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(#1d1f27,#15161c)", borderRadius: 6, boxShadow: "0 4px 12px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.05)" } }, a === b || !flip ? a : b),
+    a !== b ? h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(#22242d,#191a21)", borderRadius: 6, transformOrigin: "50% 50%", backfaceVisibility: "hidden",
+      transform: flip ? "rotateX(-180deg)" : "none", transition: "transform .55s cubic-bezier(.5,0,.3,1)" } }, a) : null,
+    h("span", { style: { position: "absolute", left: 0, right: 0, top: "50%", height: 1, background: "rgba(0,0,0,.5)" } }));
+  return ReactDOM.createPortal(h("div", { "data-wk": "yearlettermidnight", style: { position: "fixed", inset: 0, zIndex: 99990, background: "radial-gradient(120% 80% at 50% 10%, #1b1d26 0%, #0b0c10 60%, #050506 100%)",
+      opacity: out ? 0 : 1, transition: "opacity .6s ease", pointerEvents: out ? "none" : "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-start", paddingTop: "24vh" } },
+    h(YlFxLayer, { onReady: f => { fx.current = f; }, z: 2 }),
+    h("div", { style: { position: "relative", zIndex: 3, fontFamily: F_DISPLAY, color: "#f3e3bd", fontSize: fz(56), letterSpacing: ".04em", display: "flex", gap: 6 } }, y0.split("").map((d, i) => digit(d, y1[i] || d, i))),
+    h("div", { style: { position: "relative", zIndex: 3, marginTop: 18, fontFamily: "ui-monospace, Menlo, monospace", color: sec >= 60 ? "#ffd98a" : "rgba(243,227,189,.6)", fontSize: fz(18), letterSpacing: ".25em", transition: "color .3s" } }, clock),
+    h("div", { style: { position: "relative", zIndex: 3, marginTop: 10, fontFamily: F_DISPLAY, color: "#f6e2b4", fontSize: fz(15), letterSpacing: ".3em", opacity: flip ? 1 : 0, transition: "opacity .8s .3s" } }, "新年快乐")), document.body);
+}
+// 拆封：信封浮到正中 → 一串火花沿封口烧过去 → 砰 → 封口翻开，等他写的时候天上一朵朵小烟花 → 写好了信纸滑出来、彩纸落下
+//   start：点下去就调用的那件事（拆信要他现写）；拿到结果才放最后一段
+function YlOpening({ c, start, onDone, onFail }) {
+  const [stage, setStage] = useState("lift"), [fuse, setFuse] = useState(0), [err, setErr] = useState("");
+  const fx = useRef(null), env = useRef(null), ready = useRef(false), wait = useRef(0);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const who = c ? (c.remark || c.name) : "TA";
+  useEffect(() => {
+    let dead = false; const T = [];
+    const p = Promise.resolve().then(start).then(() => { ready.current = true; }, e => { if (!dead) { setErr(String((e && e.message) || e).slice(0, 60)); setStage("fail"); } });
+    if (ylReduced()) { p.then(() => { if (!dead && ready.current) onDone && onDone(); }); return () => { dead = true; }; }
+    T.push(setTimeout(() => setStage("fuse"), 500));
+    // 火花沿封口走：从封蜡往两边，按帧挪
+    const t0 = Date.now() + 500; let rf = 0;
+    const run = () => { if (dead) return; const k = Math.min(1, Math.max(0, (Date.now() - t0) / 1300)); setFuse(k);
+      const f = fx.current, b = env.current && env.current.getBoundingClientRect();
+      if (f && b && k > 0 && k < 1) { const cy = b.top + b.height * .565, half = b.width / 2 * k; f.spark(b.left + b.width / 2 - half, cy, 3); f.spark(b.left + b.width / 2 + half, cy, 3); }
+      if (k < 1) rf = requestAnimationFrame(run);
+      else { if (f && b) f.burst(b.left + b.width / 2, b.top + b.height * .565, { n: 90, speed: 3.8, color: "#ffd27a" }); setStage("open");
+        // 等他落笔：天上不时开一朵小烟花，写好了就收
+        const loop = () => { if (dead) return; if (ready.current) { setStage("slide"); T.push(setTimeout(() => { const g = fx.current; if (g) g.confetti(110); }, 380), setTimeout(() => { if (!dead) onDone && onDone(); }, 1250)); return; }
+          const g = fx.current; if (g) g.rocket(g.W * (.2 + Math.random() * .6), g.H * (.12 + Math.random() * .16), { n: 50, speed: 2.6 }); wait.current = setTimeout(loop, 900); };
+        T.push(setTimeout(loop, 700)); } };
+    rf = requestAnimationFrame(run);
+    return () => { dead = true; cancelAnimationFrame(rf); T.forEach(clearTimeout); clearTimeout(wait.current); };
+  }, []);
+  const lifted = stage !== "lift";
+  return ReactDOM.createPortal(h("div", { "data-wk": "yearletteropening", "data-stage": stage, style: { position: "fixed", inset: 0, zIndex: 99990, background: "rgba(6,6,9,.78)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column" } },
+    h(YlFxLayer, { onReady: f => { fx.current = f; }, z: 3 }),
+    h("div", { ref: env, style: { position: "relative", zIndex: 2, width: 270, height: 170, transform: lifted ? "scale(1)" : "scale(.7) translateY(30px)", opacity: lifted ? 1 : .4, transition: "transform .5s cubic-bezier(.2,1.2,.4,1), opacity .4s", perspective: 700 } },
+      // 信纸：在信封里，写好了往上滑出
+      h("div", { style: { position: "absolute", left: 16, right: 16, top: 10, height: 150, background: "#fbf6ec", borderRadius: 3, boxShadow: "0 2px 6px rgba(0,0,0,.15)",
+          transform: stage === "slide" ? "translateY(-190px) scale(1.15)" : stage === "open" ? "translateY(-26px)" : "translateY(0)", opacity: stage === "slide" ? 0 : 1, transition: stage === "slide" ? "transform .9s cubic-bezier(.3,.8,.3,1), opacity .5s .55s" : "transform .6s ease", overflow: "hidden" } },
+        [0, 1, 2, 3].map(i => h("div", { key: i, style: { position: "absolute", left: 16, right: 16, top: 22 + i * 16, height: 1, background: "rgba(120,90,50,.15)" } })),
+        // 等他写：信纸上一行墨迹慢慢往前爬
+        stage === "open" ? h("div", { style: { position: "absolute", left: 16, top: 16, height: 2, background: "#5b4636", borderRadius: 2, animation: "ylink 2.4s ease-in-out infinite" } }) : null),
+      // 信封身
+      h("div", { style: { position: "absolute", inset: 0, top: 30, background: "linear-gradient(160deg,#fbf6ec,#efe4d0)", borderRadius: 6, boxShadow: "0 14px 34px rgba(0,0,0,.45)" } },
+        h("svg", { viewBox: "0 0 100 60", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%" } },
+          h("path", { d: "M0 60 L50 26 L100 60", fill: "none", stroke: "rgba(120,90,50,.2)", strokeWidth: .6, vectorEffect: "non-scaling-stroke" }))),
+      // 封盖：拆开时往后翻
+      h("div", { style: { position: "absolute", left: 0, right: 0, top: 30, height: 80, transformOrigin: "50% 0", transform: stage === "open" || stage === "slide" ? "rotateX(180deg)" : "none", transition: "transform .6s cubic-bezier(.5,0,.3,1)", zIndex: stage === "open" || stage === "slide" ? 0 : 3 } },
+        h("svg", { viewBox: "0 0 100 40", preserveAspectRatio: "none", style: { width: "100%", height: "100%", display: "block", filter: "drop-shadow(0 2px 2px rgba(0,0,0,.12))" } },
+          h("path", { d: "M0 0 L100 0 L50 38 Z", fill: "#f4ead8", stroke: "rgba(120,90,50,.25)", strokeWidth: .5, vectorEffect: "non-scaling-stroke" }))),
+      // 引线：封口那一道，烧过的部分变暗
+      h("div", { style: { position: "absolute", top: 30 + 66, left: "50%", width: (100 * fuse) + "%", maxWidth: "100%", height: 2, transform: "translateX(-50%)", background: "linear-gradient(90deg,rgba(60,30,20,.7),rgba(255,200,120,.9) 50%,rgba(60,30,20,.7))", zIndex: 4, opacity: stage === "fuse" ? 1 : 0, transition: "opacity .2s" } }),
+      // 封蜡：火花烧到头就裂开
+      h("div", { style: { position: "absolute", left: "50%", top: 30 + 66, width: 40, height: 40, marginLeft: -20, marginTop: -20, zIndex: 5, borderRadius: "48% 52% 50% 46%",
+          background: "radial-gradient(circle at 35% 30%, #d8545a, #a3242a 55%, #6f1418)", boxShadow: "0 3px 8px rgba(0,0,0,.35)", display: "flex", alignItems: "center", justifyContent: "center",
+          transform: stage === "open" || stage === "slide" ? "scale(1.4)" : "none", opacity: stage === "open" || stage === "slide" ? 0 : 1, transition: "transform .35s, opacity .35s" } },
+        c ? h(Avatar, { character: c, size: 28, radius: 999 }) : null)),
+    h("div", { style: { position: "relative", zIndex: 4, marginTop: 34, fontFamily: F_DISPLAY, color: "#f6e2b4", fontSize: fz(14), letterSpacing: ".2em", minHeight: 22, opacity: stage === "open" ? 1 : 0, transition: "opacity .5s" } }, who + " 正在落笔"),
+    stage === "fail" ? h("div", { style: { position: "relative", zIndex: 4, marginTop: 14, textAlign: "center" } },
+      h("div", { style: { fontFamily: F_BODY, color: "#ffd2c4", fontSize: fz(12.5) } }, "没写出来：" + err),
+      h("button", { type: "button", onClick: () => onFail && onFail(err), style: { marginTop: 12, padding: "8px 20px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, "知道了")) : null), document.body);
+}
+// 信纸展开时后面落一阵金色彩纸（不挡字、几秒就停）
+function YlConfettiOnce() {
+  const [on, setOn] = useState(!ylReduced());
+  useEffect(() => { if (!on) return; const t = setTimeout(() => setOn(false), 4200); return () => clearTimeout(t); }, []);
+  return on ? ReactDOM.createPortal(h(YlFxLayer, { onReady: f => setTimeout(() => f.confetti(60), 250), z: 99991 }), document.body) : null;
+}
 function useYearLetters() {
   const [, setN] = useState(0);
   useEffect(() => { const on = () => setN(x => x + 1); window.addEventListener("yearletter-changed", on); return () => window.removeEventListener("yearletter-changed", on); }, []);
@@ -18023,6 +18168,9 @@ function useYearLetters() {
 //   信里自己落了款就不再补一行
 function YearLetterSheet({ title, body, who, year, onClose, font, paper, character, postYear, yid }) {
   useEffect(() => { ylFestiveCss(); }, []);
+  // 收起：信纸先折回去再关（她 2026-12-26 新年动画）
+  const [folding, setFolding] = useState(false);
+  const fold = () => { if (folding) return; if (ylReduced()) { onClose && onClose(); return; } setFolding(true); setTimeout(() => onClose && onClose(), 430); };
   // 存图（她 2026-12-26「这个信能弄个保存吗」）：跟情侣空间情书右上角那颗同一套（loadShotLib + saveImgOriginal），整张信纸一张长图；按钮自己不画进去
   const sheetRef = useRef(null);
   const [shotBusy, setShotBusy] = useState(false);
@@ -18090,8 +18238,9 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
   const signed = (!!who && txt.split("\n").slice(-3).some(l => l.indexOf(who) >= 0 || (character && character.name && l.indexOf(character.name) >= 0)))
     || (txt.indexOf("\n\n") >= 0 && lastPara.length > 0 && lastPara.length <= 3 && lastPara.every(l => l.trim().length <= 14 && !/[。！？!?]$/.test(l.trim())));
   return h("div", { ref: sheetRef, "data-wk": "yearlettersheet", onClick: e => e.stopPropagation(), style: { position: "relative", width: "100%", maxWidth: 360, maxHeight: "80vh", overflowY: "auto", background: pp.bg, color: pp.ink,
-      borderRadius: 4, padding: 0, boxShadow: "0 24px 60px rgba(0,0,0,.38), inset 0 0 0 1px rgba(0,0,0,.04)", animation: "wkpop .45s cubic-bezier(.2,1.3,.4,1) both",
+      borderRadius: 4, padding: 0, boxShadow: "0 24px 60px rgba(0,0,0,.38), inset 0 0 0 1px rgba(0,0,0,.04)", transformOrigin: "50% 0", animation: folding ? "ylfold .45s ease-in both" : "ylunfold .85s cubic-bezier(.25,.9,.3,1) both",
       backgroundImage: "radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.55), transparent 60%), radial-gradient(90% 60% at 100% 100%, rgba(0,0,0,.05), transparent 70%)" } },
+    h(YlConfettiOnce),
     // 边框和梅枝跟着整封信的高度走（原来只有一屏高，信一长就停在半中间）：外层负责滚，这一层撑满内容
     h("div", { style: { position: "relative", paddingBottom: 78 } },
     // 内框：一道细线压在纸边里面，像信笺印好的边
@@ -18116,27 +18265,29 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, charact
         backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent " + (LH - 1) + "px, " + pp.line + " " + (LH - 1) + "px, " + pp.line + " " + LH + "px)", backgroundAttachment: "local" } }, transShow(txt, txtZh || undefined)),
     signed ? null : h("div", { style: { position: "relative", margin: "10px 26px 0", fontFamily: fc, fontSize: fz(15.5), textAlign: "right" } }, (who || "TA")),
     yid ? h(YearLetterExtras, { yid, pp, fc, who: who || "TA" }) : null,
-    onClose ? h("div", { "data-yl-noshot": "1", style: { position: "relative", textAlign: "center", marginTop: 20 } }, h("button", { type: "button", "data-wk": "yearletterclose", onClick: onClose, className: "active:opacity-70",
+    onClose ? h("div", { "data-yl-noshot": "1", style: { position: "relative", textAlign: "center", marginTop: 20 } }, h("button", { type: "button", "data-wk": "yearletterclose", onClick: fold, className: "active:opacity-70",
       style: { padding: "8px 26px", borderRadius: 999, border: "1px solid " + pp.line, background: "rgba(255,255,255,.35)", color: pp.ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".2em" } }, "收好")) : null));
 }
 // 一个信封：封着的点了才写；写着的转圈；写好的点开看
-function YearLetterEnvelope({ c, it, year, onRead, small }) {
+function YearLetterEnvelope({ c, it, year, onRead, small, openWith }) {
   const YL = useYearLetters();
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(""), [opening, setOpening] = useState(false);
   useEffect(() => { ylFestiveCss(); }, []);
   const st = (it && it.status) || "sealed", done = st === "done";
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const go = async () => {
     if (done) { onRead && onRead(); return; }
-    if (st === "writing" || !YL) return;
+    if (st === "writing" || (!YL && !openWith) || opening) return;
     setErr("");
-    try { await YL.open(c.id, year); onRead && onRead(); } catch (e) { setErr(String((e && e.message) || e).slice(0, 40)); }
+    // 点引线拆封（她 2026-12-26 新年动画）：仪式那一层自己去调 YL.open，写好了才放信纸出来
+    setOpening(true);
   };
   const H = small ? 136 : 124;
   const who = c.remark || c.name;
   // 过年寄来的一封信（她 2026-12-24「好土啊这是啥红包吗」）：米白纸信封、一根红绳、红火漆压着 TA、一角梅枝、生肖小邮票
   const zodiac = "猴鸡狗猪鼠牛虎兔龙蛇马羊"[((year + 1) % 12 + 12) % 12];
-  return h("button", { type: "button", "data-wk": "yearletterenv", "data-state": st, onClick: go, className: "active:opacity-85",
+  const ceremony = opening ? h(YlOpening, { c, start: openWith || (() => YL.open(c.id, year)), onDone: () => { setOpening(false); onRead && onRead(); }, onFail: e => { setOpening(false); setErr(String(e || "").slice(0, 40)); } }) : null;
+  return h(React.Fragment, null, ceremony, h("button", { type: "button", "data-wk": "yearletterenv", "data-state": st, onClick: go, className: "active:opacity-85",
       style: { position: "relative", display: "block", width: small ? 210 : "100%", height: H, border: "none", borderRadius: 6, padding: 0, cursor: "pointer", overflow: "hidden",
         background: done ? "linear-gradient(160deg,#ece4d6,#ddd2c0)" : "linear-gradient(160deg,#fbf6ec 0%,#f3eadb 60%,#e8dcc6 100%)",
         boxShadow: "0 8px 20px rgba(0,0,0,.35)" } },
@@ -18162,7 +18313,7 @@ function YearLetterEnvelope({ c, it, year, onRead, small }) {
         boxShadow: done ? "none" : "0 3px 8px rgba(0,0,0,.3), inset 0 -2px 3px rgba(0,0,0,.25)", display: "flex", alignItems: "center", justifyContent: "center" } },
       h(Avatar, { character: c, size: small ? 32 : 30, radius: 999 })),
     h("div", { style: { position: "absolute", right: 12, bottom: 9, textAlign: "right", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: "#5b4636", letterSpacing: ".06em" } },
-      st === "writing" ? who + " 正在落笔…" : err ? "没写出来：" + err : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who));
+      st === "writing" ? who + " 正在落笔…" : err ? "没写出来：" + err : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who)));
 }
 // 信封里夹着的那几样 ＋ 拆开以后另外再要的三样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：
 //   一个字（印章）、夹进去的小东西（点一下翻到背面）、明年想一起做的事（点「好呀」存成约定）、新年签；
@@ -18275,10 +18426,10 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       it.sung ? h("div", { "data-wk": "yearlettersung", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + line, color: ink } }, lab("他唱给你听"), h(SungAudio, { k: it.sung, title: it.song.title }))
         : (typeof window.__singReady === "function" && window.__singReady() ? h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "sing", disabled: !!busy, onClick: () => go("sing"), className: "active:opacity-60 disabled:opacity-40",
           style: { marginTop: 10, marginLeft: 8, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "sing" ? "在唱，要等一两分钟…" : "让他唱出来") : null)) : null,
-    typeof YL.missing === "function" && YL.missing(it).length ? h("div", { "data-yl-noshot": "1", style: { textAlign: "center", margin: "14px 22px 0" } },
+    yid.cid !== "__yldemo" && typeof YL.missing === "function" && YL.missing(it).length ? h("div", { "data-yl-noshot": "1", style: { textAlign: "center", margin: "14px 22px 0" } },
       h("button", { type: "button", "data-wk": "yearletterfill", disabled: !!busy, onClick: async () => { if (busy) return; setBusy("fill"); setErr(""); try { await YL.fill(yid.year, yid.cid); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } }, className: "active:opacity-60 disabled:opacity-40",
         style: { minHeight: 36, padding: "0 16px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "fill" ? "在补…" : "信封里好像还漏了几样，补上")) : null,
-    h("div", { "data-yl-noshot": "1", className: "flex flex-wrap justify-center", style: { gap: 8, margin: "18px 22px 0" } },
+    yid.cid === "__yldemo" ? null : h("div", { "data-yl-noshot": "1", className: "flex flex-wrap justify-center", style: { gap: 8, margin: "18px 22px 0" } },
       [["photo", "拍一张新年合照", it.photo], ["report", "做一张年度小报", it.report], ["app", "给我造个 app", it.gift], ["song", "给我写一首歌", it.song]].map(([k, zh, has]) => has ? null :
         h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",
           style: { minHeight: 36, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === k ? (k === "app" ? "在造，要等一会儿…" : k === "report" ? "在排版…" : "在做…") : zh))),
@@ -18619,6 +18770,39 @@ function YearLetterTrySetting() {
     open && done ? appDialogPortal(h(YearLetterSheet, { yid: { year: "try", cid: c.id }, postYear: it.yr ? it.yr + 1 : 0, title: it.title, body: it.body, who: c.remark || c.name, character: c, font: it.font, paper: it.paper, year: it.label || "试写", onClose: () => setOpen(false) }),
       () => setOpen(false), "yearletter") : null);
 }
+// 设置·动 里「看新年动画（假的信）」（她 2026-12-26「给一个开口给我看动画，塞一个假数据的信进来看完整的」）：
+//   零点倒数 → 信箱里一封假信 → 点引线拆封（假装他写三秒）→ 展开一封写好的假信；全程不花调用、不碰真信
+const YL_DEMO_CHAR = { id: "__yldemo", name: "示例", remark: "示例" };
+function ylDemoItem() {
+  return { status: "done", yr: 2026, label: "2026年", paper: "cream", title: "给你",
+    body: "新年快乐。\n\n这是一封假的信，只是让你看看拆信的样子：零点的钟、引线、烟花、信纸一折一折展开。真的信要等一月一号他自己来写。\n\n这一年谢谢你。明年也请多指教。\n\n——示例",
+    word: "暖", keepsake: { name: "一张褪色的电影票根", back: "那场烂片我其实一直在看你。" },
+    plans: ["开春去湖边走一走", "一起学会做一道菜", "找个周末什么都不干"], plansOk: [],
+    fortune: { level: "上吉", poem: "雪落无声处\n灯火有人等\n来年春水暖\n同舟不问程", read: "意思就是，明年也得我陪着你。" },
+    song: { title: "余温", style: "慢板抒情，木吉他", lyrics: "锅里的余温还没散\n窗外落了一层白\n你靠过来的时候\n整个冬天都慢下来" } };
+}
+function YlDemoSetting() {
+  const t = useTheme();
+  const [stage, setStage] = useState("");   // mid | box | read
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const go = () => { const v = loadJSON("x_yearLetterTry", null) || {}; saveJSON("x_yearLetterTry", { items: { ...(v.items || {}), [YL_DEMO_CHAR.id]: ylDemoItem() } }); setStage("mid"); };
+  const it = stage === "read" ? ((loadJSON("x_yearLetterTry", {}) || {}).items || {})[YL_DEMO_CHAR.id] : null;
+  return h("div", { "data-wk": "yearletterdemo", style: { margin: "14px 0", padding: 14, borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), color: t.ink } }, "看新年动画（测试）"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginTop: 3, lineHeight: 1.5 } }, "放一遍收信、拆信的整套动画，里面是一封写好的假信，不花调用，也不碰真的信。"),
+    h("button", { type: "button", "data-wk": "yearletterdemogo", onClick: go, className: "active:opacity-70",
+      style: { marginTop: 10, padding: "8px 16px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(13) } }, "放一遍"),
+    stage === "mid" ? h(YlMidnight, { year: 2026, count: 1, onDone: () => setStage("box") }) : null,
+    stage === "box" ? appDialogPortal(h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", alignItems: "center" } },
+        h(YlNightSky),
+        h("div", { style: { position: "relative", zIndex: 1, color: "#f6e2b4", fontFamily: F_DISPLAY, fontSize: fz(17), marginBottom: 14 } }, "有 1 封信寄到了"),
+        h("div", { style: { position: "relative", zIndex: 1, width: "100%" } },
+          h(YearLetterEnvelope, { c: YL_DEMO_CHAR, it: { status: "sealed" }, year: 2026, openWith: () => new Promise(r => setTimeout(r, 3500)), onRead: () => setStage("read") }))),
+      () => setStage(""), "yearletter") : null,
+    stage === "read" && it ? appDialogPortal(h(YearLetterSheet, { yid: { year: "try", cid: YL_DEMO_CHAR.id }, postYear: 2027, title: it.title, body: it.body, who: "示例", character: YL_DEMO_CHAR, font: "", paper: it.paper, year: "2026年", onClose: () => setStage("") }),
+      () => setStage(""), "yearletter") : null);
+}
+if (typeof window !== "undefined") window.YlDemoSetting = YlDemoSetting;
 // 情侣空间「我们的情书」里那一排：这个人写过的每年那封，读年末的信那一份（不另存）；开空间之前写的也在
 function YearLetterShelf({ c }) {
   const t = useTheme();
@@ -18653,6 +18837,7 @@ function YearLetterCard({ m, character }) {
 function YearLetterBox({ characters }) {
   const YL = useYearLetters();
   const [reading, setReading] = useState(null);   // { year, id }
+  const [midSeen, setMidSeen] = useState(() => loadJSON("x_ylMidnight", {}) || {});
   if (!YL) return null;
   // 各人跟着各人的钟过年（她 2026-12-24）：同一时候可能有好几年的信，按年分组摆
   const all = YL.load(), byId = id => (characters || []).find(c => c && c.id === id);
@@ -18675,7 +18860,10 @@ function YearLetterBox({ characters }) {
   const total = open.reduce((n, g) => n + g.ids.length, 0);
   const dismissAll = () => open.forEach(g => YL.dismiss(g.v.year));
   const labelOf = g => { const one = g.v.items[g.ids[0]] || {}; const same = g.ids.every(id => (g.v.items[id] || {}).label === one.label); return same && one.label ? one.label : g.v.year + "年"; };
-  return appDialogPortal(h("div", { "data-wk": "yearletterbox", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 380, maxHeight: "86vh", display: "flex", flexDirection: "column", alignItems: "stretch" } },
+  // 零点那一段：每一年的信箱第一次弹出来时放一遍（她 2026-12-26 新年动画），放过就记下
+  const midYear = open.map(g => g.v.year).find(y => !midSeen[y]);
+  const midnight = midYear != null ? h(YlMidnight, { year: midYear, count: total, onDone: () => { const n = { ...midSeen }; open.forEach(g => { n[g.v.year] = 1; }); saveJSON("x_ylMidnight", n); setMidSeen(n); } }) : null;
+  return h(React.Fragment, null, midnight, appDialogPortal(h("div", { "data-wk": "yearletterbox", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 380, maxHeight: "86vh", display: "flex", flexDirection: "column", alignItems: "stretch" } },
       h(YlNightSky),
       rd && rd.status === "done" ? h(YearLetterSheet, { yid: { year: reading.year, cid: reading.id }, postYear: reading.year + 1, title: rd.title, body: rd.body, who: (byId(reading.id) || {}).remark || (byId(reading.id) || {}).name, character: byId(reading.id), font: rd.font, paper: rd.paper, year: rd.label || reading.year, onClose: () => setReading(null) })
       : h(React.Fragment, null,
@@ -18696,7 +18884,7 @@ function YearLetterBox({ characters }) {
                   h(YearLetterEnvelope, { c: byId(id), it: g.v.items[id], year: g.v.year, onRead: () => setReading({ year: g.v.year, id }) })); }))))),
         h("button", { type: "button", "data-wk": "yearletterlater", onClick: dismissAll, className: "active:opacity-70",
           style: { position: "relative", zIndex: 1, alignSelf: "center", marginTop: 6, padding: "9px 22px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, open.some(leftOf) ? "稍后再看" : "都看完了"))),
-    () => (rd ? setReading(null) : dismissAll()), "yearletter");
+    () => (rd ? setReading(null) : dismissAll()), "yearletter"));
 }
 // 生日前几天 Ta 偷偷准备的那份：封着的信封，生日当天才能拆，拆开进线下
 function BdayPlanCard({ m, character, onOpen }) {
