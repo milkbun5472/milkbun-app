@@ -169,3 +169,9 @@ test("新年海报的翻页日历：31 那页时写 DEC，翻到 1 才是 JAN", 
   const s = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "stamps.js"), "utf8");
   assert.ok(s.includes('animation: "stCalA 6s ease-in-out infinite" } }, "DEC")') && s.includes("@keyframes stCalB{"));
 });
+
+test("新年池：生图那句点明公历跨年、春节那套不出现；故事有过节气氛；衣服是精心打扮的", () => {
+  const C = require("../js/stamps-core.js"); const p = (C.LIMITED || (C.StampsCore || {}).LIMITED || []).find(x => x.id === "newyear27") || null;
+  const s = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "stamps-core.js"), "utf8");
+  assert.ok(s.includes("春节的灯笼、春联、福字、窗花不出现") && s.includes("写的是带着新年气氛的那一刻") && s.includes("不是平时出门保暖的大衣、毛衣、卫衣"));
+});
