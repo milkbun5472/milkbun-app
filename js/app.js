@@ -22632,7 +22632,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const now = !o.state ? "" : (() => { const x = ctxFor(c); return ["（下面这几行里的「你」指" + c.name + "）", x.personaGrown ? "【长出来的自我】" + x.personaGrown : "", ...herStableLines(x, o.meName).filter(l => l.indexOf("【和你交谈的人") !== 0), ...coupleStatusLines(x, o.meName),
       typeof x.affinity === "number" ? "【对" + o.meName + "的好感】" + x.affinity + " / 100" : "", x.moodLabel ? "【此刻的心情】" + x.moodLabel + (x.moodNote || "") : x.moodNote ? "【心情】" + x.moodNote : "", x.aMood ? "【情绪底色】" + x.aMood : "", x.schedNow ? "【今天的行程】" + x.schedNow : ""].filter(Boolean).join("\n"); })();
     const dirs = proseRules(c.id);
-    return "【" + c.name + "】\n" + String(c.persona || "（没写人设）") + (dirs.length ? "\n" + o.meName + "给" + c.name + "立的长期准则（最高优先级，写到TA的地方每一条都照做）：\n" + dirs.map((x, i) => (i + 1) + ". " + x.trim()).join("\n") : "") + (now ? "\n" + now : "") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
+    // 性别写在最前面（她 2026-12-26：造物集里两个人一起写的时候一个都没带，模型自己猜）
+    const sexLine = window.CharacterPronoun && window.CharacterPronoun.selfLine ? window.CharacterPronoun.selfLine(c) : "";
+    return "【" + c.name + "】\n" + (sexLine ? sexLine + "\n" : "") + String(c.persona || "（没写人设）") + (dirs.length ? "\n" + o.meName + "给" + c.name + "立的长期准则（最高优先级，写到TA的地方每一条都照做）：\n" + dirs.map((x, i) => (i + 1) + ". " + x.trim()).join("\n") : "") + (now ? "\n" + now : "") + (lt ? "\n长期记忆：" + lt : "") + (pick.length ? "\n" + formatMemLib(pick) : "")
       + (tail ? "\n最近和" + o.meName + "的聊天" + (o.chatNote ? "（" + o.chatNote + "）" : "") + "：\n" + tail : "");
   }).join("\n\n");
   // 相机·让TA画（群友 2026-12-23 许愿，她 2026-12-24「可以加但是只画人」）：挑谁动笔、画里是谁、用什么画法；画功照动笔那个人的人设。
@@ -22674,7 +22676,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const lead = o.ids.find(id => id !== "me") || null, refs = [], meN = userName((lead && profileFor(lead)) || profile);
     const who = o.ids.map(id => id === "me" ? (m => ({ id: "me", name: m.name || meN, appearance: m.appearance || "", refPhoto: m.refPhoto || null }))(photoMe(meN, lead)) : (characters || []).find(c => c && c.id === id)).filter(Boolean);
     who.forEach(x => { if (x.refPhoto && refs.length < GROUP_SHOT_MAX - Math.min(6, (o.images || []).length) && refs.indexOf(x.refPhoto) < 0) refs.push(x.refPhoto); });
-    const look = who.map(x => "「" + x.name + "」" + (refs.indexOf(x.refPhoto) >= 0 ? "：长相照第 " + (refs.indexOf(x.refPhoto) + 1) + " 张参考图" : "") + (x.appearance ? "；" + String(x.appearance).replace(/\s+/g, " ").slice(0, 240) : "")).join("\n");
+    const look = who.map(x => "「" + x.name + "」" + (window.CharacterPronoun && window.CharacterPronoun.genderNote ? window.CharacterPronoun.genderNote(x) : "") + (refs.indexOf(x.refPhoto) >= 0 ? "：长相照第 " + (refs.indexOf(x.refPhoto) + 1) + " 张参考图" : "") + (x.appearance ? "；" + String(x.appearance).replace(/\s+/g, " ").slice(0, 240) : "")).join("\n");
     const own = (o.images || []).slice(0, GROUP_SHOT_MAX - refs.length), own0 = refs.length; own.forEach(u => refs.push(u));   // 她从手机里挑的照片：排在长相参考后面
     const hung = makerLore(o.lore).map(e => (e.title ? "〔" + e.title + "〕" : "") + String(e.payload).replace(/\s+/g, " ").trim().slice(0, 500)).join("\n"), auto = typeof imgLorePart === "function" ? imgLorePart(o.ids.filter(id => id !== "me"), o.ask) : "";
     const prompt = "【画面】" + o.ask + "\n" + (look ? "【画面里的人】只有下面这几个，一个不少\n" + look + "\n" + (own0 ? "参考图只决定长相：画风、机位、姿势、表情、衣服都照【画面】来。\n" : "") : "")
@@ -22711,7 +22713,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const sys = "你在替手机里一个叫「" + o.app + "」的 app 写内容。你写的就是用户在这个 app 里看到的东西，照最后那段要求来写。\n\n"
       + (!solo && typeof ANTI_CLICHE === "string" ? ANTI_CLICHE + "\n\n" : "")
       + (solo ? "【" + lead.name + "】下面是TA的一切，里面的「你」都指" + lead.name + "：\n" + solo + "\n\n" : ppl.length ? "【带上的人】（照他们本人的样子写，别写成谁都一样）\n" + castSheet(ppl, { withChat: o.chat !== false, meName: uName, state: true }) + "\n\n" : "")
-      + (ppl.length > 1 || o.ids.includes("me") ? "【" + uName + "】（用户自己）\n" + String((mine && mine.persona) || "（没写人设）") + "\n\n" : "")
+      + (ppl.length > 1 || o.ids.includes("me") ? "【" + uName + "】（用户自己。人设里没写明性别就是女生，说到" + uName + "用「她」）\n" + String((mine && mine.persona) || "（没写人设）") + "\n\n" : "")
       + (ppl.length > 1 ? (() => { const L = loreForContext("creative", ppl.map(c => c.id), o.ask); const t = typeof L === "string" ? L : ""; return t ? "【世界书】\n" + t + "\n\n" : ""; })() : "")
       + makerLoreText(o.lore, solo)
       // app 让它写的多半是一篇东西（日报、番外、一夜的事）：描写那份反八股一起带上，跟别册番外同一份（她 2026-12-24「有带那一堆防八股吗」）
