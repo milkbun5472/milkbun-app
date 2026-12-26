@@ -175,3 +175,8 @@ test("新年池：生图那句点明公历跨年、春节那套不出现；故�
   const s = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "stamps-core.js"), "utf8");
   assert.ok(s.includes("春节的灯笼、春联、福字、窗花不出现") && s.includes("写的是带着新年气氛的那一刻") && s.includes("一眼看得出是过节才穿的，不是平常那几件") && s.includes("每张都在有新年气氛的地方或时刻"));
 });
+
+test("新年池衣服：给生图几样画得出的过节感（颜色、质感、小配饰）", () => {
+  const s = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "stamps-core.js"), "utf8");
+  assert.ok(s.includes("颜色比平时亮或深一档") && s.includes("衣料有一点质感") && s.includes("挑一两样合他的就行"));
+});
