@@ -28,7 +28,7 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 #beat{position:absolute;left:14px;top:calc(var(--qiu-top,0px) + 8px);display:flex;align-items:center;gap:8px;color:#fff;filter:drop-shadow(0 1px 3px rgba(40,15,30,.65));pointer-events:none}
 #beat svg{width:92px;height:32px;overflow:visible}
 #beat b{font:600 25px/1 var(--hei);font-variant-numeric:tabular-nums}
-#beat small{display:block;font-size:12px;line-height:1.3;max-width:42vw}
+#beat small{display:block;font-size:12px;line-height:1.35;max-width:52vw}#beat small span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #who{position:absolute;right:10px;top:calc(var(--qiu-top,0px) + 4px);width:50px;height:50px;min-height:0;border-radius:50%;border:2.5px solid #fff;overflow:hidden;background:#d9b7ae;color:#fff;font:600 19px/1 var(--song);box-shadow:0 2px 8px rgba(40,15,30,.4)}
 #who img{width:100%;height:100%;object-fit:cover;display:block}
 
@@ -174,6 +174,8 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 #pinbar{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;background:var(--paper);border-radius:4px 20px 4px 20px;padding:14px 16px}
 #pinbar p{margin:0 0 10px;font-size:15px;line-height:1.5}
 #busy{position:absolute;left:50%;top:calc(var(--qiu-top,0px) + 66px);transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:9px;padding:7px 16px 7px 10px;background:var(--paper);border-radius:3px 14px 3px 14px;font-size:14px;line-height:1.4;box-shadow:0 4px 12px rgba(50,20,35,.35);width:max-content;max-width:82%}
+/* 在画、在写的提示：放在TA说话那块上面，不压脸 */
+.fh #busy{top:auto;bottom:calc(var(--fh) + 34px)}
 #busy svg{width:26px;height:26px;flex:none;animation:want 1.500s infinite}
 /* 剧情 */
 .tale #foot,.tale #who,.tale #untuck,.tale #game,.tale #mood{display:none!important}
@@ -422,14 +424,16 @@ const today={id:"",auto:"",face:"",doing:"",sky:""},ymd=()=>now.getFullYear()+"-
 const lightNow=()=>P?(set.daily&&P.lightDay!==ymd()?(today.id===P.id&&today.auto)||"day":P.light||"day"):"day";
 async function dayOf(){const id=P.id;now=new Date(await qiu.now());nowAt=performance.now();const H=now.getHours(),T={id,auto:H>=22||H<6?"late":H<9?"morning":H>=17&&H<20?"dusk":"day",face:H<8||H>=23?"困":"",doing:"",sky:""};Object.assign(today,T);mood();air();
  const [w,q,d]=await Promise.all([qiu.weather({who:id}).catch(()=>null),qiu.schedule(id).catch(()=>[]),qiu.load("day:"+id,null).catch(()=>null)]);if(!P||P.id!==id)return;
- if(w){today.sky=[w.desc,w.temp!=null?w.temp+"度":""].filter(Boolean).join("，");if(/雪/.test(w.desc))today.auto="snow";else if(/雨|雷/.test(w.desc))today.auto="rain"}const s=q&&q[0];if(s&&s.now>=0&&s.list[s.now])today.doing=cut(s.list[s.now].title,8);
+ if(w){today.sky=[w.desc,w.temp!=null?w.temp+"度":""].filter(Boolean).join("，");if(/雪/.test(w.desc))today.auto="snow";else if(/雨|雷/.test(w.desc))today.auto="rain"}const s=q&&q[0];if(s&&s.now>=0&&s.list[s.now])today.doing=cut(s.list[s.now].title,60);
  if(d&&d.date===ymd()&&(!P.day||P.day.date!==d.date)){const L=list(d.value&&d.value.lines);if(L.length){P.day={date:d.date,L};keep()}}mood();air()}
 const dayLines=()=>P.day&&P.day.date===ymd()?P.day.L:[];
 const dayReq=()=>({who:[P.id,"me"],ask:`${me.name}今天会打开一个跟${P.name}面对面的小 app。写${P.name}今天当面会说的六句：前两句是${me.name}刚过来时说的，后四句是待着的时候随口说的。要跟今天对得上：今天是什么日子、${P.name}今天的行程、天气、最近聊过的事。每句说一件具体的，六句说六件事，不问好、不报天气预报。d 是看得见的动作神态，二十字以内，可以空；s 是说出口的话。`,json:'{"lines":[{"d":"","s":"","f":"'+FSPEC+'"}]}'});
 async function dayAuto(){try{if(set.dayWho===P.id){await qiu.daily(null);set.dayWho=""}else if(await qiu.daily(Object.assign(dayReq(),{title:"今天的话",weather:true,saveAs:"day:"+P.id})))set.dayWho=P.id;qiu.save("set",set);paint()}catch(e){oops(e)}}
 // 不在的时候在主屏上戳了几下，进来算进亲近里
 async function poked(){try{const v=await qiu.pokes();if(v&&v.floats)for(const k in v.floats){const n=Number(v.floats[k])||0,q=P&&P.id===k?P:await qiu.load("p:"+k,null);if(!n||!q)continue;q.near=clamp((q.near||0)+Math.min(12,n*.35),0,100);await qiu.save("p:"+k,q);if(q===P)mood();if(n>=5){qiu.toast("你在外面戳了"+q.name+" "+n+" 下");note(`在外面戳了${q.name}的小人 ${n} 下`).catch(()=>{})}}if(!v||!v.total)return;let Q=P&&P.onDesk?P:null;if(!Q)for(const q of people){const x=await qiu.load("p:"+q.id,null);if(x&&x.onDesk){Q=x;break}}if(!Q)return;Q.near=clamp((Q.near||0)+Math.min(12,v.total*.35),0,100);await qiu.save("p:"+Q.id,Q);if(Q===P)mood();qiu.toast("你在主屏上戳了"+Q.name+" "+v.total+" 下");if(v.total>=5)note(`在主屏上戳了TA的摆件 ${v.total} 下`).catch(()=>{})}catch(e){}}
-const mood=()=>{$("#mood").textContent=[P&&P.pack?mdNow()?MD[P.md.k][0]:P.pack.mood[stageOf()]||"":"",today.doing].filter(Boolean).join("，")};
+// 心跳下面：一行是TA现在的样子，一行是TA这会儿在忙什么。行程写得长的只取头一小句，还长就明着省略，不从半截切断
+const doingShort=()=>{const x=cut(today.doing.split(/[，。；,;（(]/)[0],60);return x.length>14?x.slice(0,13)+"…":x};
+const mood=()=>{const a=P&&P.pack?mdNow()?MD[P.md.k][0]:P.pack.mood[stageOf()]||"":"",b=doingShort();$("#mood").replaceChildren(...[a,b?"在忙："+b:""].filter(Boolean).map(x=>h("span",null,x)))};
 let shown=null,typing=0;
 let gt=0;function tuck(){const on=!!(set.clean&&P&&P.pack&&look());$("#stage").classList.toggle("clean",on);clearTimeout(gt);$("#plate").classList.remove("gone");if(on)gt=setTimeout(()=>$("#plate").classList.add("gone"),2600+((shown&&(shown.s||shown.d))||"").length*110)}
 for(const [q,v] of [["#tuck",true],["#untuck",false]])$(q).addEventListener("click",()=>{set.clean=v;qiu.save("set",set);tuck()});
@@ -1061,7 +1065,7 @@ async function cutOut(u,big=460){const i=await loadIm(u),r=Math.min(1,900/i.natu
  const w=x1-x0+1,hh=y1-y0+1,k=Math.min(1,big/hh,big*1.4/w),o=document.createElement("canvas");o.width=Math.round(w*k);o.height=Math.round(hh*k);const y=o.getContext("2d");y.imageSmoothingQuality="high";y.drawImage(c,x0,y0,w,hh,0,0,o.width,o.height);return o.toDataURL("image/png")}
 
 (async()=>{now=new Date(await qiu.now());[me,cast,people]=await Promise.all([qiu.me().catch(()=>me),qiu.cast().catch(()=>[]),qiu.load("people",[])]);me=Object.assign({name:"我"},me);me.name=me.name||"我";cast=cast||[];
- set=Object.assign(set,await qiu.load("set",{})||{});myG=await qiu.load("games",[])||[];snds=await qiu.load("snds",[])||[];mine=await qiu.load("mine",[])||[];mine.forEach(reg);sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);poked();await resume()})().catch(oops);
+ set=Object.assign(set,await qiu.load("set",{})||{});myG=await qiu.load("games",[])||[];snds=await qiu.load("snds",[])||[];mine=await qiu.load("mine",[])||[];mine.forEach(reg);sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);if(window.ResizeObserver)new ResizeObserver(()=>{const n=$('#foot').offsetHeight;document.body.classList.toggle('fh',n>0);document.body.style.setProperty('--fh',n+'px')}).observe($('#foot'));poked();await resume()})().catch(oops);
 </script>
 </body>
 </html>
