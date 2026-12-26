@@ -220,7 +220,7 @@ function h(tag,o,...kids){const [t,...c]=tag.split("."),e=document.createElement
 const svg=(s)=>{const d=document.createElement("div");d.innerHTML=s;return d.firstElementChild};
 const ic=(d,s=24)=>svg(`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`);
 // 两个开关：TA说的话自动念；做成了什么让TA聊天时知道
-let set={voice:false,log:true,clean:false,daily:true,touch:true,whole:true,bg:"",vol:60};const note=t=>set.log?qiu.log(t):Promise.resolve(false);
+let set={voice:false,log:true,clean:false,daily:true,touch:true,roam:true,whole:true,bg:"",vol:60};const note=t=>set.log?qiu.log(t):Promise.resolve(false);
 let vt=0,vn=0;function autoSay(t){clearTimeout(vt);if(!set.voice||!t||!P)return;const id=P.id,n=++vn;vt=setTimeout(()=>{duck(true);qiu.speak({who:id,text:t,quiet:true}).catch(e=>{if(n!==vn)return;set.voice=false;qiu.save("set",set);qiu.toast("念不出来，先关掉了："+cut(e&&e.message,60))}).then(()=>{if(n===vn)duck(false)})},350)}
 const oops=e=>qiu.toast(cut(e&&e.message||"没成",90));
 
@@ -288,7 +288,14 @@ async function openPerson(p){if(P&&P.id!==p.id){set.lastWho={id:P.id,at:Date.now
 // 每一句自己记着有没有听过（v）；旧存档那种「第几句听过」换过来，戴东西那句也从一句变成一串
 function fresh(){const K=P.pack;if(!K||K.vv)return;for(const k in P.seen||{}){const[z,g,s,i]=k.split("."),L=K.zones[z]&&K.zones[z][g]&&K.zones[z][g][s]&&K.zones[z][g][s][i];if(L)L.v=1}for(const k in K.props||{})if(!Array.isArray(K.props[k]))K.props[k]=[K.props[k]];K.vv=1}
 const zoneL=z=>P.pack?GK.flatMap(g=>P.pack.zones[z][g].flat()):[],touched=()=>ZK.filter(z=>zoneL(z).some(L=>L.v));
-async function enter(){if(today.id!==P.id)await Promise.race([dayOf().catch(()=>{}),new Promise(k=>setTimeout(k,900))]);closeSheet();stopGame();cur={};zoomOn=false;blush=0;endWant();air();const l=look();if(!l){draw();return}
+// TA自己挑：每次打开从画过的里换一身、换个姿势和神情，不跟上回一样，不花调用。没认过位置的不挑（碰哪儿会对不上），除非一张都没认过
+let restF="",poseAt=0;const MF={good:["笑","坏笑"],sulk:["不高兴","委屈"],jealous:["不高兴","委屈"],sleepy:["困","闭眼"],cling:["委屈","羞"]};
+function roam(){restF="";poseAt=Date.now();if(!set.roam||!P||!look()||busy)return;const ok=P.looks.filter(x=>x.box||x.set),L=ok.length?ok:P.looks,was=look();
+ if(L.length>1){const gs=[...new Set(L.map(gOf))],og=gs.filter(g=>g!==gOf(was)),mates=g=>L.filter(x=>gOf(x)===g&&x!==was);const g=og.length&&(!mates(gOf(was)).length||Math.random()<.7)?pick(og):gOf(was),x=pick(mates(g));if(x){P.look=x.id;keep()}}
+ const F=Object.keys(FACES).filter(f=>f!=="闭眼"&&faceSrc(look(),f));if(F.length&&Math.random()<.65)restF=pick(F)}
+// 待着的时候偶尔自己换个姿势，衣服不换
+function shift(){if(!set.roam||busy||dressing||Date.now()-poseAt<9e4||Math.random()>.35)return false;const l=look(),L=sameG(l).filter(x=>x!==l&&(x.box||x.set));if(!L.length)return false;poseAt=Date.now();const x=pick(L);P.look=x.id;keep();dressTo(x,"pose");return true}
+async function enter(){if(today.id!==P.id)await Promise.race([dayOf().catch(()=>{}),new Promise(k=>setTimeout(k,900))]);closeSheet();stopGame();cur={};zoomOn=false;blush=0;endWant();roam();air();const l=look();if(!l){draw();return}
  await showLook(l);draw();if(P.pack)hello();else plate("","")}
 async function showLook(l){const u=await getImg(l.img);if(!u)return;await GL.load(0,u,l.props);GL.mix=GL.mixTo=0;GL.face="";setTop()}
 function hello(){const D=dayLines().filter(x=>!x.v);if(D.length){show(D[0]);P.last=now.getTime();keep();return}const gap=(now.getTime()-(P.last||0))/864e5;const L=P.last&&gap>2&&P.pack.back.length?P.pack.back:P.pack.hello;const X=whHello(gap);if(X)show(X);else if(L.length)show(pick(L));P.last=now.getTime();mood();keep()}
@@ -405,7 +412,7 @@ function react(z,g,uv){quiet=0;if(game)return game.on&&game.on(z,g,uv||cur.uv);i
  if((shy||like)&&!P.found[z]){P.found[z]=1;setTimeout(()=>qiu.toast(shy?"原来TA最怕碰"+Z[z]:"原来TA喜欢人碰"+Z[z]),1500);note((shy?"摸出来TA最怕碰的是":"摸出来TA喜欢被碰的是")+Z[z]).catch(()=>{})}
  const X=coax(z,g)||whTouch(z);mood();show(X||L[i],SOUR(mdNow())?"不高兴":shy?"惊讶":like?"笑":"");keep();tell()}
 let tt=0;function tell(){clearTimeout(tt);tt=setTimeout(()=>P&&set.log&&qiu.status(`${me.name}在这里跟${P.name}的立绘待着，碰过${touched().map(z=>Z[z]).join("、")||"还没碰过"}`+(P.pack&&P.found[taste().shy]?`，知道${P.name}最怕碰${Z[taste().shy]}`:"")).catch(()=>{}),2500)}
-function idle(){const K=P.pack;if(want){endWant();return}if(set.touch&&(K.hit||[]).length&&stageOf()>0&&Math.random()<.2)return taTouch();const as=K.asks.filter(a=>seenZ(look()).includes(a.zone));if(as.length&&Math.random()<.5){const a=pick(as);want={zone:a.zone,done:a.done,el:h("div.want")};place(want.el,a.zone);$("#fx").append(want.el);show(a.say)}else if(whIdle());else if(dayLines().some(x=>!x.v)&&Math.random()<.6)show(dayLines().find(x=>!x.v));else if(K.idle.length)show(pick(K.idle),pick(["困","看别处"]))}
+function idle(){const K=P.pack;if(want){endWant();return}if(shift())return;if(set.touch&&(K.hit||[]).length&&stageOf()>0&&Math.random()<.2)return taTouch();const as=K.asks.filter(a=>seenZ(look()).includes(a.zone));if(as.length&&Math.random()<.5){const a=pick(as);want={zone:a.zone,done:a.done,el:h("div.want")};place(want.el,a.zone);$("#fx").append(want.el);show(a.say)}else if(whIdle());else if(dayLines().some(x=>!x.v)&&Math.random()<.6)show(dayLines().find(x=>!x.v));else if(K.idle.length)show(pick(K.idle),pick(["困","看别处"]))}
 // 你待着没动：待久了、天在下雨、TA正闹着，先说这些
 function whIdle(){const W=P.wh;if(!W||Math.random()<.4)return false;const long=Date.now()-cameAt>24e4;if(long&&stageOf()===2&&!mdNow()&&W.mood.cling.in.length){setMd("cling");show(nextL(W.mood.cling.in),"委屈");return true}const k=mdNow(),L=k&&W.mood[k].in.some(x=>!x.v)?W.mood[k].in:long&&W.stay.some(x=>!x.v)?W.stay:[];if(!L.length)return false;show(nextL(L),SOUR(k)?"不高兴":k==="sleepy"?"困":"");return true}
 function endWant(){if(want){want.el.remove();want=null}}
@@ -432,7 +439,7 @@ function said(q,a){P.talk=[{q:cut(q,200),s:cut(a,900),at:Date.now()}].concat(P.t
 function plate(d,s){clearInterval(typing);typing=0;const B=$("#talkbox"),K=P&&P.pack,j=busy&&busy.id===P.id?busy:null;$("#hear").hidden=!s;
  if(!K&&!s){B.replaceChildren(errs.pack?h("div.err",null,errs.pack):h("p",{id:"act",style:"margin-bottom:12px"},j&&j.k==="pack"?P.name+"在想要怎么对你，写完就能碰了":"现在碰了会动，还不会说话。写一次，往后怎么碰都不再花调用。"),h("button.btn",{disabled:!!busy,tap:()=>wake()},j&&j.k==="pack"?"在写…":"让"+P.name+"有反应（一次调用）"));return}
  const A=h("p.wrap",null,d||""),S=h("p.wrap",null);A.id="act";S.id="say";A.hidden=!d;B.replaceChildren(A,S);if(!s)return;const c=Array.from(s);if(calm||c.length>160){S.textContent=s;return}let i=0;typing=setInterval(()=>{i+=1;S.textContent=c.slice(0,i).join("");S.scrollTop=S.scrollHeight;if(i>=c.length){clearInterval(typing);typing=0}},34)}
-async function setFace(f,alt){const l=look();f=[f&&f!=="平"?f:alt,...(NEARF[f]||[]),l.hold,set.daily&&today.face].find(q=>q&&faceSrc(l,q))||"";if(!f){GL.mixTo=0;GL.face="";return}if(GL.face!==f){const u=await faceImg(l,f);if(!u||look()!==l)return;if(GL.mix>.05){GL.mixTo=0;await new Promise(r=>setTimeout(r,380))}await GL.load(1,u,l.props);GL.face=f}GL.mixTo=1}
+async function setFace(f,alt){const l=look();f=[f&&f!=="平"?f:alt,...(NEARF[f]||[]),l.hold,...(set.roam&&MF[mdNow()]||[]),set.daily&&today.face,set.roam&&restF].find(q=>q&&faceSrc(l,q))||"";if(!f){GL.mixTo=0;GL.face="";return}if(GL.face!==f){const u=await faceImg(l,f);if(!u||look()!==l)return;if(GL.mix>.05){GL.mixTo=0;await new Promise(r=>setTimeout(r,380))}await GL.load(1,u,l.props);GL.face=f}GL.mixTo=1}
 
 // ───── 看时候说的话：几点来的、几点碰的、什么天气、TA这会儿什么心情 ─────
 // P.wh＝写好的那一份；P.md＝{k 心情, at 从什么时候起, n 哄到哪儿了}，心情自己来自己走，不花调用
@@ -451,7 +458,7 @@ function whHello(gap){const W=P.wh;if(!W)return null;const m=mdNow();if(!m&&P.la
 function whTouch(z){const W=P.wh;if(!W)return null;const k=mdNow(),A=k?W.mood[k].touch:[];if(A.length&&Math.random()<(SOUR(k)?.75:.4))return nextL(A);const L=(W.touch[slot()]||[]).filter(x=>!x.z||x.z===z);return L.length&&Math.random()<(L.some(x=>!x.v)?.6:.18)?nextL(L):null}
 // 闹别扭、吃醋是哄得好的：碰TA喜欢的地方快，手放着、来回摸比点一下管用，碰最怕的那处不算
 function coax(z,g){const k=mdNow();if(!SOUR(k))return null;const t=taste(),m=P.md;m.n+=t.shy===z?0:(t.like===z?2:1)+(g==="tap"?0:1);if(m.n<5)return null;const L=nextL(P.wh.mood[k].out);P.near=clamp(P.near+4,0,100);setMd("good");motes(GL.W/2,GL.H*.4,14);setTimeout(()=>qiu.toast("哄好了"),900);note(P.name+(k==="sulk"?"闹别扭":"吃醋")+"，哄好了").catch(()=>{});return L||null}
-document.addEventListener("visibilitychange",()=>{if(document.hidden){hidAt=Date.now();return}if(hidAt&&Date.now()-hidAt>12e5&&P&&P.pack&&look()&&!sheet&&!game&&!inTale()&&!busy)dayOf().catch(()=>{}).then(()=>{cameAt=Date.now();if(P&&P.pack&&!sheet&&!game&&!inTale())hello()});hidAt=0});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){hidAt=Date.now();return}if(hidAt&&Date.now()-hidAt>12e5&&P&&P.pack&&look()&&!sheet&&!game&&!inTale()&&!busy)dayOf().catch(()=>{}).then(()=>{cameAt=Date.now();if(P&&P.pack&&!sheet&&!game&&!inTale()){const w=look();roam();if(look()!==w)dressTo(look());else hello()}});hidAt=0});
 function askWh(){const old=whL().map(x=>cut(x.s||x.d,26)).filter(Boolean).sort(()=>Math.random()-.5).slice(0,70);closeSheet();run({k:"wh",req:{who:[P.id,"me"],ask:`一个面对面的互动：${me.name}和${P.name}隔得很近，${me.name}会在一天里不同的时候打开来看看${P.name}、伸手碰${P.name}。写${P.name}看时候说的话。\n`
  +`hi＝${me.name}在这个钟点过来，${P.name}开口的头一句，每个钟点两条。touch＝在这个钟点碰${P.name}，${P.name}的反应，每个钟点三条，三条碰的是三个不同的地方，z 填碰的是哪儿的英文键：${ZK.map(z=>z+"＝"+Z[z]).join("，")}。钟点：${SK.map(k=>k+"＝"+SLOT[k][1]).join("，")}。每个钟点写的是${P.name}那时候真会在做什么、身上是什么状态、对${me.name}这时候过来怎么想，换个钟点就说不通；不报时，不拿早安晚安当一句。\n`
  +`rain＝外面在下雨，snow＝外面在下雪，again＝${me.name}刚走没几分钟又来了，stay＝${me.name}已经待了好一阵没走，每样两条，都是${P.name}先开口。\n`
@@ -592,7 +599,7 @@ function repose(name,how,k){const l=look();closeSheet();run({k:"look",pose:name,
 const tossAsk=L=>{if(L.length>=P.looks.length)return qiu.toast("这是最后一张了，先画一张新的再删");openSheet(()=>[h("h2",null,"删掉「"+L[0].name+"」"+(L.length===sameG(L[0]).length?"这一身？":"的这个姿势？")),h("p.sub",null,(L.length>1?L.length+" 个姿势":"「"+poseOf(L[0])+"」")+"和画好的表情一起删掉，找不回来"),h("button.btn",{tap:()=>{tossing=false;toss(L).catch(oops)}},"删掉"),h("button.btn.q",{tap:()=>{tossing=false;openSheet(lookSheet)}},"留着")])};
 async function toss(L){closeSheet();const was=look();for(const l of L){for(const d of P.looks.filter(x=>x.src===l.id)){if(!L.includes(d)){d.faces=d.faces||{};for(const f of Object.keys(l.faces||{}))if(!d.faces[f]){const u=await faceImg(d,f).catch(()=>"");if(u){const k=uid();imgs[k]=u;await qiu.save("img:"+k,u);d.faces[f]=k}}}d.src=""}}
  L.forEach(l=>[l.img,...Object.values(l.faces||{})].forEach(k=>{delete imgs[k];qiru(k)}));P.looks=P.looks.filter(x=>!L.includes(x));if(L.includes(was)){P.look=(P.looks.find(x=>gOf(x)===gOf(was))||P.looks[0]).id;await keep();await enter()}else{await keep();draw()}openSheet(lookSheet);qiu.toast("删掉了")}
-const wearTab=l=>{return[errs.look?h("div.err",null,errs.look):null,...rackTab(l),
+const wearTab=l=>{return[P.looks.length>1||Object.keys(l.faces||{}).length?swRow("roam","TA自己挑今天的样子","每次打开随机换一身、换姿势和表情，待久了也会自己换姿势。只用画过的，不花调用"):null,errs.look?h("div.err",null,errs.look):null,...rackTab(l),
  h("div.lab",{style:"margin-top:20px"},"换一件新的，脸不变，照现在这个姿势画"),h("div.fld",null,h("textarea",{rows:2,maxlength:200,placeholder:"比如：黑色高领毛衣，外面搭灰大衣",value:fit,type:v=>{fit=v}})),closetBox(fit,v=>{fit=v}),
  h("div.two",null,h("button.btn",{disabled:!!busy,tap:()=>change(cut(fit,200))},"换上",h("small",null,"一次调用")),h("button.btn.q",{disabled:!!busy,tap:()=>change("")},"让TA自己挑",h("small",null,"一次调用"))),
  h("div.two",{style:"margin-top:22px"},h("button.btn.q",{disabled:!!busy,tap:()=>openSheet(drawSheet)},"重画立绘"),h("button.btn.q",{disabled:!!busy,tap:()=>{closeSheet();fromPhone()}},"从手机里选")),picBtns(l)]};
