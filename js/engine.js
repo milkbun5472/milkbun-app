@@ -10626,6 +10626,10 @@ function splitBilingual(text, hanLang) {
   // 原文抄了两遍（她 2026-12-15 截图：「韩文 | 同一句韩文 | 中文」）：挨着的两截一模一样就只留一截，再照常劈
   if (i !== t.lastIndexOf("|")) { const segs = t.split("|"), key = x => x.replace(/[\s.。…,，!！?？~～"“”'‘’]/g, ""), kept = segs.filter((x, k) => !k || !key(x) || key(x) !== key(segs[k - 1]));
     if (kept.length < segs.length) return splitBilingualRaw(kept.join(" | "), hanLang); }
+  // 原文写了两遍、第二遍改了几个词（群友 2026-12-27 截图：语音转文字「韩文 | 差不多的韩文 | 中文」，上面那道只认一字不差的，整段原样摆了出来）：
+  //   前面几截都是不带汉字的外语、只有最后一截是中文＝同一句的几个写法 + 译文。留第一截当原文，最后一截当译文
+  if (i !== t.lastIndexOf("|")) { const segs = t.split("|").map(x => x.trim()).filter(Boolean), HAN = /[\u4e00-\u9fff]/, FOREIGN = /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/;
+    if (segs.length >= 3 && !/[\u3040-\u30ff]/.test(t) && HAN.test(segs[segs.length - 1]) && segs.slice(0, -1).every(x => !HAN.test(x) && FOREIGN.test(x))) return splitBilingualRaw(segs[0] + " | " + segs[segs.length - 1], hanLang); }
   if (i !== t.lastIndexOf("|")) return splitBilingualMany(t);
   const orig = t.slice(0, i).trim(), zh = t.slice(i + 1).trim();
   // 只写了竖线、译文没写：外语那句照留，竖线摘掉，底下「译」现翻
