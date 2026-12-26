@@ -71,12 +71,18 @@
   }
   // 碰上什么事说什么（她 2026-12-27「小人知道你在干嘛」）：{歌}{人} 换成正在放的那首
   const fill = (t, v) => S(t).replace(/[{｛]歌[}｝]/g, (v && v.title) || "这首").replace(/[{｛]人[}｝]/g, (v && v.artist) || "这个人");
-  const asleep = (poke, d) => !!(poke && poke.poses && poke.poses.sleep) && d.getHours() < 6;
-  g.MakerFloats = { fill, asleep, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
+  // 睡没睡：TA今天的行程写着就照行程，没写才照平时的作息（TA那边的钟点）；没定过作息的不睡
+  function asleep(poke, life) {
+    if (!poke || !poke.poses || !poke.poses.sleep || !poke.tm) return false; if (life && life.asleep != null) return !!life.asleep;
+    const H = life ? life.hour : 12; return poke.tm.sleep.some(([a, b]) => a < b ? H >= a && H < b : H >= a || H < b);
+  }
+  // 戳到第几下会烦：TA自己的耐心，再按这会儿的关系和心情松一点紧一点；0 是怎么戳都不恼
+  const patience = (poke, life) => { const n = poke && poke.tm ? poke.tm.mad : 0; return n ? Math.max(2, Math.round(n * Math.max(.6, Math.min(1.5, (life && life.ease) || 1)))) : 0; };
+  g.MakerFloats = { fill, asleep, patience, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
   if (typeof React === "undefined" || !React.useState) return;
   const { useState, useEffect, useRef } = React, h = React.createElement, fs = n => "calc(" + n + "px * var(--app-fs, 1))";
 
-  function Float({ f, now, onOpen, shy, chatty, wide, live, onBreak, onDrop, onVoice }) {
+  function Float({ f, now, onOpen, shy, chatty, wide, live, onBreak, onDrop, onVoice, lifeOf }) {
     const poke = React.useMemo(() => loadJSON(FK(f.id), null), [f.id, f.v]), el = useRef(null), img = useRef(null), dr = useRef(null), mem = useRef({ n: 0, t: 0, say: "", hide: 0 });
     const [pos, setPos] = useState({ x: f.x, y: f.y }), [say, setSay] = useState(""), [menu, setMenu] = useState(false), [ar, setAr] = useState(.6);
     const H = SIZES[f.s] || SIZES[1], W = poke && poke.stand ? Math.round(H * ar) : Math.round(H * .8), hh = poke && poke.stand ? H : W;
@@ -90,9 +96,10 @@
     const walk = f.walk == null ? !!(poke && poke.stand) : !!f.walk;
     const stay = useRef(0), goTo = useRef(null);
     // 换样子：戳烦了生气，半夜没人碰就睡着，走累了坐一会儿
-    const [pose, setPose] = useState(""), pt = useRef(0), woke = useRef(0), nap = asleep(poke, now()), has = k => !!(poke && poke.poses && poke.poses[k]);
+    const [pose, setPose] = useState(""), pt = useRef(0), woke = useRef(0), heat = useRef({ n: 0, t: 0 }), has = k => !!(poke && poke.poses && poke.poses[k]);
     const act = (k, ms) => { clearTimeout(pt.current); setPose(has(k) ? k : ""); if (has(k) && ms) pt.current = setTimeout(() => setPose(""), ms); };
-    useEffect(() => { if (!nap) { setPose(p => p === "sleep" ? "" : p); return; } const go = () => { if (Date.now() - woke.current > 45000 && !still.current.say && !dr.current) act("sleep"); }; const a = setTimeout(go, 6000), t = setInterval(go, 15000); return () => { clearTimeout(a); clearInterval(t); }; }, [nap, f.v]);
+    const react = (ev, ms, p) => { const l = ((poke && poke.tm && poke.tm.react[ev]) || []).filter(has); if (l.length && Math.random() < (p == null ? 1 : p)) act(l[Math.floor(Math.random() * l.length)], ms); };
+    useEffect(() => { const go = () => { if (!asleep(poke, lifeOf(f.key))) { setPose(p => p === "sleep" ? "" : p); return; } if (Date.now() > woke.current && !still.current.say && !dr.current) act("sleep"); }; const a = setTimeout(go, 6000), t = setInterval(go, 15000); return () => { clearTimeout(a); clearInterval(t); }; }, [f.v]);
     useEffect(() => () => clearTimeout(pt.current), []);
     const halt = () => { const a = run.current; if (!a || !el.current) return; run.current = null; const r = el.current.getBoundingClientRect(), q = { x: r.left, y: r.top }; el.current.style.left = q.x + "px"; el.current.style.top = q.y + "px"; a.go.onfinish = null; a.go.cancel(); if (a.sway) a.sway.cancel(); at.current = q; setPos(q); };
     useEffect(() => {
@@ -100,7 +107,7 @@
       let tm = 0; const later = ms => { tm = setTimeout(step, ms); };
       const step = () => {
         const e = el.current; if (!e || !e.animate || document.hidden || dr.current || run.current || still.current.say || still.current.sleep || Date.now() < stay.current) { later(5000); return; }
-        go2(fit(stroll(at.current, { x: f.x, y: f.y }, g.innerWidth - W, g.innerHeight - hh - 10, wide)), () => { if (Math.random() < .45) act("sit"); later(9000 + Math.random() * 24000); }) || later(6000);
+        go2(fit(stroll(at.current, { x: f.x, y: f.y }, g.innerWidth - W, g.innerHeight - hh - 10, wide)), () => { if (poke.tm && Math.random() < poke.tm.sit) act("sit"); else react("rest", 9000, .35); later(9000 + Math.random() * 24000); }) || later(6000);
       };
       const go2 = (to, then) => {
         const e = el.current, from = at.current, dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy); if (len < 20 || !e || !e.animate) return false; act("");
@@ -116,14 +123,18 @@
     useEffect(() => { if (chatty && poke && !still.current.sleep) talk(aside(poke, now(), mem.current.say)); }, [chatty]);
     // 交给外面那层：在哪儿、让TA说一句、叫TA过去、先别走
     still.current.sleep = pose === "sleep";
-    live.current[f.id] = { poke, act, wake: () => { woke.current = Date.now(); if (still.current.sleep) act(""); }, sleep: () => still.current.sleep, f, box: () => { const r = el.current && el.current.getBoundingClientRect(); return r && r.width ? { x: r.left, y: r.top, w: W, h: hh } : null; }, say: (t, ms) => { if (!t) { clearTimeout(mem.current.hide); setSay(""); return; } if (run.current) halt(); setSay(t); clearTimeout(mem.current.hide); mem.current.hide = setTimeout(() => setSay(""), ms); jump(Math.random() < .5 ? 1 : -1); }, stay: ms => { stay.current = Date.now() + ms; }, go: to => goTo.current && goTo.current(to), can: () => !!goTo.current && !still.current.sleep, busy: () => !!(dr.current || still.current.menu), ms: t => 1500 + t.length * 105 };
+    live.current[f.id] = { poke, react, sleep: () => still.current.sleep, f, box: () => { const r = el.current && el.current.getBoundingClientRect(); return r && r.width ? { x: r.left, y: r.top, w: W, h: hh } : null; }, say: (t, ms) => { if (!t) { clearTimeout(mem.current.hide); setSay(""); return; } if (run.current) halt(); setSay(t); clearTimeout(mem.current.hide); mem.current.hide = setTimeout(() => setSay(""), ms); jump(Math.random() < .5 ? 1 : -1); }, stay: ms => { stay.current = Date.now() + ms; }, go: to => goTo.current && goTo.current(to), can: () => !!goTo.current && !still.current.sleep, busy: () => !!(dr.current || still.current.menu), ms: t => 1500 + t.length * 105 };
     useEffect(() => () => { delete live.current[f.id]; onBreak(f.id); }, []);
     if (!poke || !poke.image) return null;
     function jump(dir) { const i = img.current; if (i && i.animate) i.animate([{ transform: "none" }, { transform: "scale(1.08,.9) rotate(" + 3 * dir + "deg)" }, { transform: "scale(.95,1.06) rotate(" + -4 * dir + "deg)" }, { transform: "scale(1.02,.98) rotate(" + 1.5 * dir + "deg)" }, { transform: "none" }], { duration: 560, easing: "ease-out" }); }
     const hit = e => { onBreak(f.id);
       const r = img.current.getBoundingClientRect(), k = poke.stand ? { x: 0, y: 0, w: 1, h: 1 } : (() => { const nw = img.current.naturalWidth || 1, nh = img.current.naturalHeight || 1, q = Math.max(r.width / nw, r.height / nh), w = r.width / (nw * q), v = r.height / (nh * q); return { x: (1 - w) * poke.focus[0], y: (1 - v) * poke.focus[1], w, h: v }; })();
       const u = k.x + (e.clientX - r.left) / r.width * k.w, v = k.y + (e.clientY - r.top) / r.height * k.h, m = mem.current, t = Date.now(); m.n = t - m.t < 1300 ? m.n + 1 : 1; m.t = t;
-      woke.current = t; const line = answer(poke, spotAt(poke, u, v, ar), m.n, now(), m.say); talk(line); if (f.voice) onVoice(f, line); if (m.n >= 6) { m.n = 0; act("mad", 9000); } else if (pose === "sleep" || pose === "sit") act(""); else if (!pose && m.n === 1 && Math.random() < .22) act("happy", 4500); jump(e.clientX - r.left < r.width / 2 ? 1 : -1);
+      const sp = spotAt(poke, u, v, ar), q = heat.current, tm = poke.tm; let cross = m.n >= 6;
+      // 定过脾气的照TA的耐心算：碰最碰不得的那处一下顶三下，隔几秒不戳就消了
+      if (tm) { q.n = (t - q.t < 2600 ? q.n : 0) + (sp >= 0 && poke.spots[sp].sore ? 3 : 1); q.t = t; const cap = patience(poke, lifeOf(f.key)); cross = pose === "mad" || (cap > 0 && q.n >= cap); }
+      const line = answer(poke, sp, cross ? 6 : 1, now(), m.say); talk(line); if (f.voice) onVoice(f, line); if (m.n >= 6) m.n = 0;
+      if (pose === "sleep") { const w = tm ? tm.wake : "clear"; woke.current = t + (w === "doze" ? 7000 : 180000); act(""); if (w === "grumpy") act("mad", 7000); } else { if (!(tm && tm.wake === "doze")) woke.current = Math.max(woke.current, t + 60000); if (cross && tm) { if (pose !== "mad") act("mad", tm.madFor * 1000); } else if (pose === "sit") act(""); else if (!pose) react("poke", 5000, .3); } jump(e.clientX - r.left < r.width / 2 ? 1 : -1);
       const c = loadJSON(PK(f.app), null) || {}; c[f.key] = (c[f.key] || 0) + 1; saveJSON(PK(f.app), c);
     };
     const down = e => { if (e.target.closest && e.target.closest("[data-wk=mkfloatmenu]")) return; halt(); const p = { sx: e.clientX, sy: e.clientY, ox: at.current.x, oy: at.current.y, move: false, long: 0 }; dr.current = p; try { el.current.setPointerCapture(e.pointerId); } catch (x) {} p.long = setTimeout(() => { if (dr.current === p && !p.move) { dr.current = null; onBreak(f.id); setSay(""); setMenu(true); } }, 480); };
@@ -144,12 +155,12 @@
         item("walk", walk ? "站着别动" : "自己溜达", () => { patch(f.id, { walk: !walk }); setMenu(false); }), item("talk", f.talk ? "别自己说话" : "偶尔自己说句话", () => { patch(f.id, { talk: !f.talk }); setMenu(false); }), item("voice", f.voice ? "别出声" : "说话出声", () => { setMenu(false); onVoice(f, f.voice ? null : ""); }), item("away", "收起来", () => drop(f.id))) : null);
   }
   // 挂在 App 最外层：打字时变淡、点得穿，正开着的那个 app 自己的小人先让开
-  function MakerFloatLayer({ now, hidden, screen, onOpen, chars, song }) {
+  function MakerFloatLayer({ now, hidden, screen, onOpen, chars, song, life }) {
     const [, bump] = useState(0), [typing, setTyping] = useState(false), [turn, setTurn] = useState(null);
     useEffect(() => { const on = () => bump(n => n + 1); g.addEventListener("makerfloats", on); return () => g.removeEventListener("makerfloats", on); }, []);
     useEffect(() => { const is = () => { const a = document.activeElement; setTyping(!!a && (/^(TEXTAREA|IFRAME)$/.test(a.tagName) || a.isContentEditable || (a.tagName === "INPUT" && !/^(range|checkbox|radio|button|submit|color|file)$/.test(a.type)))); }, later = () => setTimeout(is, 60); document.addEventListener("focusin", later); document.addEventListener("focusout", later); return () => { document.removeEventListener("focusin", later); document.removeEventListener("focusout", later); }; }, []);
     // 出声：戳了才念，念过的存着，再听不花钱。text：null 关掉，"" 打开
-    const aud = useRef(null), vn = useRef(0);
+    const aud = useRef(null), vn = useRef(0), lf = useRef(null); lf.current = life; const lifeOf = id => { try { return lf.current ? lf.current(id) : null; } catch (e) { return null; } };
     const voice = (f, text) => {
       const say = t => { if (window.__toast) window.__toast(t); }; if (text === null) { vn.current++; if (aud.current) aud.current.pause(); patch(f.id, { voice: false }); return; }
       const c = (chars || []).find(x => x && x.id === f.key), vid = S(c && c.voiceId).trim(), bad = typeof ttsReady !== "function" || !ttsReady() ? "还没配语音：去 设置 · 语音 TTS 配一家" : !vid ? S(f.name) + "还没有声音：去 TA 的角色档案里填声音 ID" : "";
@@ -169,7 +180,7 @@
     const start = gr => {
       const rows = nextChat(gr.app, gr.k); if (!rows) return; const idBy = {}; gr.fs.forEach(x => { idBy[x.key] = x.id; });
       const c = { ids: gr.fs.map(x => x.id), tm: 0 }; talkNow.current = c; cool.current[gr.app + gr.k] = Date.now(); let i = 0;
-      const next = () => { if (talkNow.current !== c) return; if (i >= rows.length) { talkNow.current = null; cool.current[gr.app + gr.k] = Date.now(); return; } const [k, t] = rows[i++], o = live.current[idBy[k]]; if (!o) { stop(); return; } const ms = o.ms(t); c.ids.forEach(q => { const p = live.current[q]; if (p) { p.stay(ms + 4000); if (q !== idBy[k]) p.say(""); } }); o.say(t, ms); c.tm = setTimeout(next, ms + 260); };
+      const next = () => { if (talkNow.current !== c) return; if (i >= rows.length) { talkNow.current = null; cool.current[gr.app + gr.k] = Date.now(); return; } const [k, t] = rows[i++], o = live.current[idBy[k]]; if (!o) { stop(); return; } const ms = o.ms(t); c.ids.forEach(q => { const p = live.current[q]; if (p) { p.stay(ms + 4000); if (q !== idBy[k]) p.say(""); } }); o.say(t, ms); o.react("chat", ms, .3); c.tm = setTimeout(next, ms + 260); };
       next();
     };
     // must：她刚放下的那个，跟TA有关的才算，不管隔没隔够
@@ -185,7 +196,7 @@
     useEffect(() => () => stop(), []);
     // 知道你在干嘛：碰上事了，浮着的里面挑一个备过这种话的说一句。每种事隔够了才再说
     const said = useRef({}), hear = useRef(null);
-    hear.current = (k, gapMs, v) => { if (hidden || document.hidden || st.current.typing || talkNow.current || Date.now() - (said.current[k] || 0) < gapMs) return false; const c = list().filter(x => { const o = live.current[x.id]; return x.talk && o && !o.sleep() && !o.busy() && o.poke && o.poke.on && (o.poke.on[k] || []).length; }); if (!c.length) return false; const o = live.current[c[Math.floor(Math.random() * c.length)].id], L = o.poke.on[k], t = fill(one(L, said.current["_" + k]), v); said.current[k] = Date.now(); said.current["_" + k] = t; o.stay(9000); o.say(t, 2800 + t.length * 110); if (k === "song" || k === "back") o.act("happy", 6000); return true; };
+    hear.current = (k, gapMs, v) => { if (hidden || document.hidden || st.current.typing || talkNow.current || Date.now() - (said.current[k] || 0) < gapMs) return false; const c = list().filter(x => { const o = live.current[x.id]; return x.talk && o && !o.sleep() && !o.busy() && o.poke && o.poke.on && (o.poke.on[k] || []).length; }); if (!c.length) return false; const o = live.current[c[Math.floor(Math.random() * c.length)].id], L = o.poke.on[k], t = fill(one(L, said.current["_" + k]), v); said.current[k] = Date.now(); said.current["_" + k] = t; o.stay(9000); o.say(t, 2800 + t.length * 110); o.react(k, 9000); return true; };
     const sid = song && song.id;
     useEffect(() => { if (!sid) return; const t = setTimeout(() => hear.current("song", 600000, song), 7000); return () => clearTimeout(t); }, [sid]);
     useEffect(() => { const t = setTimeout(() => hear.current(screen, 7200000), 8000); return () => clearTimeout(t); }, [screen]);
@@ -199,7 +210,7 @@
     }, []);
     if (hidden || !l.length) return null;
     const open = screen === "maker" ? S(g.__makerOpen) : "";
-    return h(React.Fragment, null, l.filter(x => x.app !== open).map(x => h(Float, { key: x.id, f: x, live, onVoice: voice, onBreak: stop, onDrop: id => setTimeout(() => tick.current(id), 120), now, onOpen, wide: screen === "home", shy: typing, chatty: turn && turn.id === x.id ? turn.t : 0 })));
+    return h(React.Fragment, null, l.filter(x => x.app !== open).map(x => h(Float, { key: x.id, f: x, live, lifeOf, onVoice: voice, onBreak: stop, onDrop: id => setTimeout(() => tick.current(id), 120), now, onOpen, wide: screen === "home", shy: typing, chatty: turn && turn.id === x.id ? turn.t : 0 })));
   }
   g.MakerFloatLayer = MakerFloatLayer;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -29,6 +29,9 @@ test("聊天：二到四个人各存各的；放得最少的先放；凑齐了�
 });
 test("歌名填进话里；半夜才睡；没画过睡着的不睡；样子和碰上事说的话过一遍门", () => {
   const { F } = boot(); assert.equal(F.fill("{歌}？{人}唱的", { title: "晴天", artist: "某人" }), "晴天？某人唱的"); assert.equal(F.fill("{歌}好听", null), "这首好听");
-  const p = { poses: { sleep: "x" } }; assert.equal(F.asleep(p, new Date(2026, 1, 1, 3)), true); assert.equal(F.asleep(p, new Date(2026, 1, 1, 9)), false); assert.equal(F.asleep({}, new Date(2026, 1, 1, 3)), false);
-  const H = R("js/maker-hands.js"), S = R("js/maker-float.js"); assert.match(H, /\["sleep", "mad", "happy", "sit"\]/); assert.match(S, /if \(f\.voice\) onVoice\(f, line\)/); assert.match(R("js/app.js"), /chars: characters, song: player\.playing/);
+  // 作息每个人自己定（她 2026-12-27）：行程写了照行程，没写照TA平时的，没定过的不睡
+  const p = { poses: { sleep: "x" }, tm: { sleep: [[23.5, 7], [13, 14]], mad: 10 } }, at = (hour, asleep = null, ease = 1) => ({ hour, asleep, ease });
+  assert.deepEqual([23.6, 3, 7, 13.5, 20].map(x => F.asleep(p, at(x))), [true, true, false, true, false]); assert.equal(F.asleep(p, at(3, false)), false); assert.equal(F.asleep(p, at(15, true)), true); assert.equal(F.asleep({ poses: { sleep: "x" } }, at(3)), false); assert.equal(F.asleep({ tm: p.tm }, at(3)), false);
+  assert.deepEqual([F.patience(p, at(1)), F.patience(p, at(1, null, 1.3)), F.patience(p, at(1, null, .1)), F.patience({ tm: { mad: 0 } }, at(1)), F.patience({}, null)], [10, 13, 6, 0, 0]);
+  const H = R("js/maker-hands.js"), S = R("js/maker-float.js"); assert.match(H, /"own1", "own2", "own3", "own4"/); assert.match(S, /if \(f\.voice\) onVoice\(f, line\)/); assert.match(R("js/app.js"), /chars: characters, life: id =>/);
 });

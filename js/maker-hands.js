@@ -43,10 +43,14 @@
     if (Array.isArray(o.days)) more.days = o.days.slice(0, 120).map(x => ({ y: num(x && x.y, 0, 9999), m: num(x && x.m, 1, 12), d: num(x && x.d, 1, 31), lines: lines(x && x.lines) })).filter(x => x.lines.length);
     if (o.idle) more.idle = lines(o.idle);
     // 别的样子（睡着、生气、开心、坐着）和碰上什么事说什么（开始听歌、隔了好久回来、在哪一页）
-    if (o.poses && typeof o.poses === "object") { const p = {}; ["sleep", "mad", "happy", "sit"].forEach(k => { const u = o.poses[k] && pics([o.poses[k]])[0]; if (u && u.length <= POKE_MAX) p[k] = u; }); if (Object.keys(p).length) more.poses = p; }
+    if (o.poses && typeof o.poses === "object") { const p = {}; ["sleep", "mad", "happy", "sit", "own1", "own2", "own3", "own4"].forEach(k => { const u = o.poses[k] && pics([o.poses[k]])[0]; if (u && u.length <= POKE_MAX) p[k] = u; }); if (Object.keys(p).length) more.poses = p; }
     if (o.on && typeof o.on === "object") { const p = {}; ["song", "back", "low", "long", "read", "study", "ledger", "forum", "takeout", "shop", "camera"].forEach(k => { const l = lines(o.on[k]); if (l.length) p[k] = l; }); if (Object.keys(p).length) more.on = p; }
+    // 脾气和作息（她 2026-12-27「每个角色性格作息不一样的吧」）：全由 app 照这个人写，没给就不睡也不生气
+    if (o.tm && typeof o.tm === "object") { const m = o.tm, ok = /^(sleep|mad|happy|sit|own[1-4])$/, re = {}; Object.keys(m.react && typeof m.react === "object" ? m.react : {}).slice(0, 24).forEach(k => { const l = (Array.isArray(m.react[k]) ? m.react[k] : []).map(S).filter(x => ok.test(x)); if (/^[a-z]{2,10}$/.test(k) && l.length) re[k] = l.slice(0, 6); });
+      const hr = v => Math.max(0, Math.min(24, Number(v) || 0));
+      more.tm = { sleep: (Array.isArray(m.sleep) ? m.sleep : []).slice(0, 3).map(x => [hr(x && x[0]), hr(x && x[1])]).filter(x => x[0] !== x[1]), wake: /^(clear|doze|grumpy)$/.test(m.wake) ? m.wake : "clear", mad: num(m.mad, 0, 60), madFor: num(m.madFor || 9, 4, 180), sit: Math.max(0, Math.min(1, Number(m.sit) || 0)), react: re }; }
     return { ...more, image, stand: o.fit === "stand", name: S(o.name).trim().slice(0, 20), focus: Array.isArray(o.focus) ? [n(o.focus[0]), n(o.focus[1])] : [.5, .3], lines: lines(o.lines),
-      spots: (Array.isArray(o.spots) ? o.spots : []).slice(0, 24).map(x => ({ x: n(x && x.x), y: n(x && x.y), ...(x && x.w && x.h ? { w: n(x.w), h: n(x.h) } : {}), lines: lines(x && x.lines) })) };
+      spots: (Array.isArray(o.spots) ? o.spots : []).slice(0, 24).map(x => ({ x: n(x && x.x), y: n(x && x.y), ...(x && x.w && x.h ? { w: n(x.w), h: n(x.h) } : {}), ...(x && x.sore ? { sore: true } : {}), lines: lines(x && x.lines) })) };
   }
   const LIFE = { calendar: ["日历", "这个月日历上的安排和备忘录里的提醒：日期、时间、叫什么"], weather: ["天气", "今天的天气，不说你在哪儿"], ledger: ["账本", "这个月记账每一类花了多少，不给每一笔"], closet: ["衣柜", "你衣柜里每一身叫什么、什么样"] };
   const lifeKinds = v => { const l = (Array.isArray(v) ? v : v ? [v] : Object.keys(LIFE)).map(S).filter(x => LIFE[x] && x !== "closet"); return [...new Set(l)]; };
