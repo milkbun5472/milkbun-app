@@ -63,6 +63,15 @@
   }
   const aside = (poke, now, last) => { const t = timely(poke, now); return one(t.days.length && Math.random() < .5 ? t.days : (poke.idle || []).concat(t.times), last); };
 
+  // 别叠在一起（她 2026-12-27 截图：一个站在另一个身上，话也被挡住）：两块盖住了多少，照小的那块算
+  const cover = (a, b) => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h2 = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); return w > 0 && h2 > 0 ? w * h2 / Math.min(a.w * a.h, b.w * b.h) : 0; };
+  const worst = (b, others) => others.reduce((n, o) => Math.max(n, cover(b, o)), 0);
+  // 离现在最近的空地；挤得没有空地就挑盖得最少的
+  function clearSpot(b, others, W, H) {
+    let best = null, top = 48; const xs = [b.x], ys = [b.y]; others.forEach(o => { xs.push(o.x - b.w - 4, o.x + o.w + 4); ys.push(o.y - b.h - 4, o.y + o.h + 4); });
+    xs.forEach(x => ys.forEach(y => { const p = { x: Math.max(0, Math.min(W - b.w, x)), y: Math.max(top, Math.min(H - b.h, y)), w: b.w, h: b.h }, bad = worst(p, others), score = (bad < .04 ? 0 : bad * 10000) + Math.hypot(p.x - b.x, p.y - b.y); if (!best || score < best.score) best = { score, x: Math.round(p.x), y: Math.round(p.y) }; }));
+    return { x: best.x, y: best.y };
+  }
   // 溜达到哪儿（她 2026-12-26「要！可以溜达」）：主屏上满屏走，别的页只在她放的那块附近转，不走到正看的字上去
   function stroll(from, home, W, H, wide, rnd) {
     const r = rnd || Math.random, rx = wide ? W : 90, ry = wide ? 150 : 46; let x = from.x, y = from.y;
@@ -78,13 +87,13 @@
   }
   // 戳到第几下会烦：TA自己的耐心，再按这会儿的关系和心情松一点紧一点；0 是怎么戳都不恼
   const patience = (poke, life) => { const n = poke && poke.tm ? poke.tm.mad : 0; return n ? Math.max(2, Math.round(n * Math.max(.6, Math.min(1.5, (life && life.ease) || 1)))) : 0; };
-  g.MakerFloats = { fill, asleep, patience, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
+  g.MakerFloats = { cover, clearSpot, fill, asleep, patience, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
   if (typeof React === "undefined" || !React.useState) return;
   const { useState, useEffect, useRef } = React, h = React.createElement, fs = n => "calc(" + n + "px * var(--app-fs, 1))";
 
   // 气泡点不了，挂不了「译」：备话时带着译文的，直接摆在下面一行
   const zhOf = t => { try { if (localStorage.getItem("x_noTranslate") === "1") return ""; const c = typeof transCacheGet === "function" ? transCacheGet(t) : null; return c && c.zh && c.zh !== t ? (typeof toSimplified === "function" ? toSimplified(c.zh) : c.zh) : ""; } catch (e) { return ""; } };
-  function Float({ f, now, onOpen, shy, chatty, wide, live, onBreak, onDrop, onVoice, lifeOf }) {
+  function Float({ f, now, onOpen, shy, chatty, wide, live, onBreak, onDrop, onVoice, lifeOf, others }) {
     const poke = React.useMemo(() => loadJSON(FK(f.id), null), [f.id, f.v]), el = useRef(null), img = useRef(null), dr = useRef(null), mem = useRef({ n: 0, t: 0, say: "", hide: 0 });
     const [pos, setPos] = useState({ x: f.x, y: f.y }), [say, setSay] = useState(""), [menu, setMenu] = useState(false), [ar, setAr] = useState(.6);
     const H = SIZES[f.s] || SIZES[1], W = poke && poke.stand ? Math.round(H * ar) : Math.round(H * .8), hh = poke && poke.stand ? H : W;
@@ -109,13 +118,16 @@
       let tm = 0; const later = ms => { tm = setTimeout(step, ms); };
       const step = () => {
         const e = el.current; if (!e || !e.animate || document.hidden || dr.current || run.current || still.current.say || still.current.sleep || Date.now() < stay.current) { later(5000); return; }
-        go2(fit(stroll(at.current, { x: f.x, y: f.y }, g.innerWidth - W, g.innerHeight - hh - 10, wide)), () => { if (poke.tm && Math.random() < poke.tm.sit) act("sit"); else react("rest", 9000, .35); later(9000 + Math.random() * 24000); }) || later(6000);
+        // 先看好落脚的地方和路上有没有人：试几个，挑不盖着别人、也不从别人身上穿过去的
+        const ob = others(f.id); let spot = null, bad = 9; for (let i = 0; i < 9 && bad > .04; i++) { const q = fit(stroll(at.current, { x: f.x, y: f.y }, g.innerWidth - W, g.innerHeight - hh - 10, wide)), n = Math.max(worst({ x: q.x, y: q.y, w: W, h: hh }, ob), ...[.25, .5, .75].map(k => .6 * worst({ x: at.current.x + (q.x - at.current.x) * k, y: at.current.y + (q.y - at.current.y) * k, w: W, h: hh }, ob))); if (n < bad) { bad = n; spot = q; } }
+        if (bad > .3) { later(7000); return; }
+        go2(spot, () => { if (poke.tm && Math.random() < poke.tm.sit) act("sit"); else react("rest", 9000, .35); later(9000 + Math.random() * 24000); }) || later(6000);
       };
       const go2 = (to, then) => {
         const e = el.current, from = at.current, dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy); if (len < 20 || !e || !e.animate) return false; act("");
         const ms = len / 34 * 1000, lean = dx > 0 ? 3 : -3, go = e.animate([{ transform: "none" }, { transform: "translate(" + dx + "px," + dy + "px)" }], { duration: ms, easing: "linear", fill: "forwards" });
         const sway = img.current && img.current.animate([{ transform: "rotate(" + (lean - 4) + "deg)" }, { transform: "translateY(-4px) rotate(" + lean + "deg)" }, { transform: "rotate(" + (lean + 4) + "deg)" }, { transform: "translateY(-4px) rotate(" + lean + "deg)" }, { transform: "rotate(" + (lean - 4) + "deg)" }], { duration: 620, iterations: Infinity });
-        run.current = { go, sway }; go.onfinish = () => { halt(); if (then) then(); }; return true;
+        run.current = { go, sway, to }; go.onfinish = () => { halt(); if (then) then(); }; return true;
       };
       goTo.current = to => { if (dr.current) return; halt(); clearTimeout(tm); if (!go2(fit(to), () => later(15000))) later(15000); };
       later(3500 + Math.random() * 7000); return () => { clearTimeout(tm); goTo.current = null; halt(); };
@@ -124,8 +136,8 @@
     const talk = t => { if (!t) return; const m = mem.current; m.say = t; setSay(t); clearTimeout(m.hide); m.hide = setTimeout(() => setSay(""), 2800 + t.length * 95); };
     useEffect(() => { if (chatty && poke && !still.current.sleep) talk(aside(poke, now(), mem.current.say)); }, [chatty]);
     // 交给外面那层：在哪儿、让TA说一句、叫TA过去、先别走
-    still.current.sleep = pose === "sleep";
-    live.current[f.id] = { poke, react, sleep: () => still.current.sleep, f, box: () => { const r = el.current && el.current.getBoundingClientRect(); return r && r.width ? { x: r.left, y: r.top, w: W, h: hh } : null; }, say: (t, ms) => { if (!t) { clearTimeout(mem.current.hide); setSay(""); return; } if (run.current) halt(); setSay(t); clearTimeout(mem.current.hide); mem.current.hide = setTimeout(() => setSay(""), ms); jump(Math.random() < .5 ? 1 : -1); }, stay: ms => { stay.current = Date.now() + ms; }, go: to => goTo.current && goTo.current(to), can: () => !!goTo.current && !still.current.sleep, busy: () => !!(dr.current || still.current.menu), ms: t => 1500 + t.length * 105 };
+    still.current.sleep = pose === "sleep"; still.current.pose = pose;
+    live.current[f.id] = { poke, react, sleep: () => still.current.sleep, f, box: () => { const r = el.current && el.current.getBoundingClientRect(); if (!r || !r.width) return null; const p = still.current.pose && img.current ? img.current.getBoundingClientRect() : null, w = p && p.width > W ? p.width : W; return { x: r.left - (w - W) / 2, y: r.top, w, h: hh }; }, goal: () => run.current && run.current.to, say: (t, ms) => { if (!t) { clearTimeout(mem.current.hide); setSay(""); return; } if (run.current) halt(); setSay(t); clearTimeout(mem.current.hide); mem.current.hide = setTimeout(() => setSay(""), ms); jump(Math.random() < .5 ? 1 : -1); }, talking: () => !!still.current.say, stay: ms => { stay.current = Date.now() + ms; }, go: to => { if (!goTo.current) return; const p = still.current.pose && img.current ? img.current.getBoundingClientRect().width : 0; goTo.current({ x: to.x + (p > W ? (p - W) / 2 : 0), y: to.y }); }, walks: () => !!goTo.current, can: () => !!goTo.current && !still.current.sleep, busy: () => !!(dr.current || still.current.menu), ms: t => 1500 + t.length * 105 };
     useEffect(() => () => { delete live.current[f.id]; onBreak(f.id); }, []);
     if (!poke || !poke.image) return null;
     function jump(dir) { const i = img.current; if (i && i.animate) i.animate([{ transform: "none" }, { transform: "scale(1.08,.9) rotate(" + 3 * dir + "deg)" }, { transform: "scale(.95,1.06) rotate(" + -4 * dir + "deg)" }, { transform: "scale(1.02,.98) rotate(" + 1.5 * dir + "deg)" }, { transform: "none" }], { duration: 560, easing: "ease-out" }); }
@@ -145,7 +157,7 @@
     const item = (part, zh, fn) => h("button", { key: part, "data-wk": "mkfloatbtn", "data-part": part, onClick: fn, className: "active:opacity-60", style: { display: "block", width: "100%", minHeight: 42, padding: "0 14px", border: "none", borderTop: part === "open" ? "none" : "1px solid rgba(90,60,70,.12)", background: "transparent", textAlign: "left", color: "#3f2b33", fontFamily: F_BODY, fontSize: fs(14), whiteSpace: "nowrap" } }, zh);
     const beside = side === "l" ? { left: "100%", marginLeft: 6 } : { right: "100%", marginRight: 6 }, zoom = poke.stand ? null : 1.55, mid = (pos.x + W / 2) / g.innerWidth;
     return h("div", { ref: el, "data-wk": "mkfloat", "data-side": side, role: "button", "aria-label": "戳一下" + S(f.name), onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onContextMenu: e => e.preventDefault(),
-      style: { position: "fixed", left: pos.x, top: pos.y, width: W, height: hh, zIndex: menu ? 47 : 45, touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", cursor: "pointer", transition: "opacity .18s", opacity: shy ? .2 : 1, pointerEvents: shy ? "none" : "auto" } },
+      style: { position: "fixed", left: pos.x, top: pos.y, width: W, height: hh, zIndex: menu ? 47 : say && !shy ? 46 : 45, touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", cursor: "pointer", transition: "opacity .18s", opacity: shy ? .2 : 1, pointerEvents: shy ? "none" : "auto" } },
       h("div", { style: poke.stand ? { width: "100%", height: "100%" } : { width: "100%", height: "100%", borderRadius: "50%", overflow: "hidden", border: "3px solid #fff", boxSizing: "border-box", boxShadow: "0 4px 14px rgba(60,30,40,.28)", background: "#f3d9d6" } },
         pose && has(pose) ? h("img", { key: "pose", "data-pose": pose, ref: img, src: poke.poses[pose], alt: "", draggable: false, style: { position: "absolute", left: "50%", bottom: 0, height: "100%", width: "auto", maxWidth: "none", translate: "-50% 0", pointerEvents: "none", transformOrigin: "50% 100%", filter: "drop-shadow(0 3px 5px rgba(50,25,35,.3))" } }) : h("img", { key: "base", ref: img, src: poke.image, alt: "", draggable: false, onLoad: e => { const i = e.target; if (i.naturalHeight) setAr(Math.max(.35, Math.min(1.3, i.naturalWidth / i.naturalHeight))); }, style: { display: "block", width: "100%", height: "100%", pointerEvents: "none", objectFit: poke.stand ? "contain" : "cover", objectPosition: poke.stand ? "50% 100%" : (poke.focus[0] * 100) + "% " + (poke.focus[1] * 100) + "%", transformOrigin: poke.stand ? "50% 100%" : (poke.focus[0] * 100) + "% " + (poke.focus[1] * 100) + "%", scale: zoom, translate: poke.stand ? "none" : "0 " + Math.max(0, Math.min(13, Math.floor(poke.focus[1] * 55) - 1)) + "%", filter: poke.stand ? "drop-shadow(0 3px 5px rgba(50,25,35,.3))" : "none" } })),
       // 话在头顶；太靠上就放脚下。靠着哪边就从哪边对齐，不伸出屏幕
@@ -179,6 +191,10 @@
     const live = useRef({}), talkNow = useRef(null), cool = useRef({}), tick = useRef(null);
     const stop = id => { const c = talkNow.current; if (!c || (id && !c.ids.includes(id))) return; talkNow.current = null; clearTimeout(c.tm); c.ids.forEach(i => { const o = live.current[i]; if (o) { o.stay(1500); if (i !== id) o.say(""); } }); };
     const groupsNow = () => { const by = {}; list().forEach(x => { if (live.current[x.id]) (by[x.app] = by[x.app] || {})[x.key] = x; }); return Object.keys(by).flatMap(app => { const all = loadJSON(CK(app), null) || {}; return Object.keys(all).filter(k => (all[k] || []).length && k.split("|").every(q => by[app][q])).map(k => ({ app, k, ks: k.split("|"), fs: k.split("|").map(q => by[app][q]) })); }).sort((a, b) => b.ks.length - a.ks.length); };
+    // 别人这会儿在哪儿，正走着的按要去的地方算
+    const others = id => list().filter(x => x.id !== id && live.current[x.id]).map(x => { const o = live.current[x.id], b = o.box(), t = o.goal(); return b && t ? { ...b, x: t.x, y: t.y } : b; }).filter(Boolean);
+    // 站在别人身上了就挪开：让肯走的、没在说话的那个走；两个都不肯走（她让站着别动的）就不动
+    const apart = () => { if (talkNow.current) return; const l2 = list().map(x => live.current[x.id]).filter(o => o && !o.busy() && !o.goal()); for (let i = 0; i < l2.length; i++) for (let j = i + 1; j < l2.length; j++) { const a = l2[i].box(), b = l2[j].box(); if (!a || !b || cover(a, b) < .12) continue; const m = [l2[j], l2[i]].filter(o => o.walks() && !o.talking()).sort((p, q) => p.sleep() - q.sleep())[0]; if (!m) continue; m.go(clearSpot(m.box(), others(m.f.id), g.innerWidth, g.innerHeight - 10)); return; } };
     const start = gr => {
       const rows = nextChat(gr.app, gr.k); if (!rows) return; const idBy = {}; gr.fs.forEach(x => { idBy[x.key] = x.id; });
       const c = { ids: gr.fs.map(x => x.id), tm: 0 }; talkNow.current = c; cool.current[gr.app + gr.k] = Date.now(); let i = 0;
@@ -191,7 +207,7 @@
       for (const gr of gs) { const bx = {}; if (gr.fs.some(x => live.current[x.id].busy())) continue; gr.fs.forEach(x => { bx[x.key] = live.current[x.id].box(); }); if ((must || (gr.fs.every(x => x.talk) && Date.now() - (cool.current[gr.app + gr.k] || 0) > 240000)) && together(gr.ks, bx, 56)) { start(gr); return; } }
     };
     useEffect(() => { if (l.length < 2 || hidden || typing) { stop(); return; }
-      let born = Date.now() + 25000 + Math.random() * 40000; const t = setInterval(() => { tick.current(""); if (Date.now() < born || talkNow.current || screen !== "home" || document.hidden) return; born = Date.now() + 200000 + Math.random() * 240000;
+      let born = Date.now() + 25000 + Math.random() * 40000; const t = setInterval(() => { tick.current(""); if (!document.hidden) apart(); if (Date.now() < born || talkNow.current || screen !== "home" || document.hidden) return; born = Date.now() + 200000 + Math.random() * 240000;
         const gs = groupsNow().filter(x => x.fs.every(q => q.talk && live.current[q.id].can() && !live.current[q.id].busy()) && Date.now() - (cool.current[x.app + x.k] || 0) > 200000); if (!gs.length) return; const gr = gs[Math.floor(Math.random() * gs.length)], os = gr.fs.map(x => live.current[x.id]), bs = os.map(o => o.box()); if (bs.some(b => !b)) return;
         const r = bs.map((b, i) => [b, os[i]]).sort((a, b) => a[0].x - b[0].x), to = lineUp(r.map(x => x[0]), g.innerWidth); r.forEach((x, i) => { x[1].stay(30000); x[1].go(to[i]); }); }, 1500);
       return () => { clearInterval(t); }; }, [l.length, hidden, typing, screen]);
@@ -212,7 +228,7 @@
     }, []);
     if (hidden || !l.length) return null;
     const open = screen === "maker" ? S(g.__makerOpen) : "";
-    return h(React.Fragment, null, l.filter(x => x.app !== open).map(x => h(Float, { key: x.id, f: x, live, lifeOf, onVoice: voice, onBreak: stop, onDrop: id => setTimeout(() => tick.current(id), 120), now, onOpen, wide: screen === "home", shy: typing, chatty: turn && turn.id === x.id ? turn.t : 0 })));
+    return h(React.Fragment, null, l.filter(x => x.app !== open).map(x => h(Float, { key: x.id, f: x, live, lifeOf, onVoice: voice, others, onBreak: stop, onDrop: id => setTimeout(() => tick.current(id), 120), now, onOpen, wide: screen === "home", shy: typing, chatty: turn && turn.id === x.id ? turn.t : 0 })));
   }
   g.MakerFloatLayer = MakerFloatLayer;
 })(typeof window !== "undefined" ? window : globalThis);

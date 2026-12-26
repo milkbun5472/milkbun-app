@@ -35,3 +35,8 @@ test("歌名填进话里；半夜才睡；没画过睡着的不睡；样子和�
   assert.deepEqual([F.patience(p, at(1)), F.patience(p, at(1, null, 1.3)), F.patience(p, at(1, null, .1)), F.patience({ tm: { mad: 0 } }, at(1)), F.patience({}, null)], [10, 13, 6, 0, 0]);
   const H = R("js/maker-hands.js"), S = R("js/maker-float.js"); assert.match(H, /length: 12 \}, \(_, i\) => "own" \+/); assert.match(S, /if \(f\.voice\) onVoice\(f, line\)/); assert.match(R("js/app.js"), /chars: characters, life: makerHere/);
 });
+test("不叠在一起：站到别人身上就挪到最近的空地，不出屏；说话的那个在最上面", () => {
+  const { F } = boot(), b = (x, y) => ({ x, y, w: 80, h: 100 }); assert.equal(F.cover(b(0, 100), b(200, 100)), 0); assert.ok(F.cover(b(0, 100), b(40, 100)) > .4);
+  for (const [me, ob] of [[b(100, 300), [b(120, 310)]], [b(0, 60), [b(10, 60), b(90, 60)]], [b(300, 690), [b(290, 680), b(200, 690)]]]) { const p = F.clearSpot(me, ob, 390, 800), q = { ...me, ...p }; assert.ok(p.x >= 0 && p.x <= 310 && p.y >= 48 && p.y <= 700); ob.forEach(o => assert.ok(F.cover(q, o) < .04)); }
+  assert.match(R("js/maker-float.js"), /zIndex: menu \? 47 : say && !shy \? 46 : 45/);
+});
