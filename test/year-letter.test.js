@@ -383,3 +383,13 @@ test("那个字的印章是圆形朱文印：两道圈、年份沿上沿", () =>
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('h("path", { id: "ylsealarc-" + yid.cid') && cp.includes("String(it.word).slice(0, 2)"));
 });
+
+test("新年动画：零点倒数只放一次、拆封点引线（仪式自己调 open）、信纸展开收起、减弱动态全跳过、设置里能看假信", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function YlMidnight(") && cp.includes("function YlOpening(") && cp.includes("function ylFx(canvas)"));
+  assert.ok(cp.includes('saveJSON("x_ylMidnight", n)') && cp.includes("start: openWith || (() => YL.open(c.id, year))"));
+  assert.ok(cp.includes('animation: folding ? "ylfold .45s ease-in both" : "ylunfold') && cp.includes("prefers-reduced-motion: reduce"));
+  assert.ok(cp.includes("function YlDemoSetting()") && cp.includes('yid.cid !== "__yldemo"'));
+  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
+  assert.ok(ui.includes("h(YlDemoSetting)"));
+});
