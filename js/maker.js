@@ -960,6 +960,56 @@
           h("button", { "data-wk": "makerbtn", "data-part": "plango", disabled: task.busy, onClick: cur.parts.length ? go : plan, style: Object.assign(css.btn(c, true), { flex: 1, minHeight: 48, opacity: task.busy ? .5 : 1 }) }, task.busy ? (cur.parts.length ? "在写第 " + ((now < 0 ? at : now) + 1) + " 块" : "在列步骤") : !cur.parts.length ? "列步骤" : at ? "接着写" : "开工"))));
   }
 
+  // ───────── 整理 ─────────
+  // 挂着的多了怎么找（她 2026-12-26「挂着的多了有没有办法排序分类一下」）：分类名记在 app 自己身上（cat）、钉住（pin）也是；
+  //   有哪几类、照什么排、最近用的时刻另放一格。「自己排」就是名单本身的先后，新挂的照旧在最前面
+  const SHELF = "x_makerShelf", BYS = [["use", "最近用的"], ["new", "新挂上的"], ["name", "名字"], ["own", "自己排"]];
+  const shelfOf = () => { const v = loadJSON(SHELF, null) || {}; return { cats: (Array.isArray(v.cats) ? v.cats : []).map(S).filter(Boolean), by: BYS.some(x => x[0] === v.by) ? v.by : "new", used: v.used && typeof v.used === "object" ? v.used : {} }; };
+  const saveShelf = p => { saveJSON(SHELF, Object.assign(shelfOf(), p)); try { g.dispatchEvent(new CustomEvent("makerapps")); } catch (e) {} };
+  const usedNow = id => { const s = shelfOf(), ids = listAll().map(a => a.id), used = {}; ids.forEach(k => { if (s.used[k]) used[k] = s.used[k]; }); used[id] = Date.now(); saveJSON(SHELF, Object.assign(s, { used })); };
+  const catOf = (a, s) => s.cats.indexOf(S(a.cat)) >= 0 ? S(a.cat) : "";
+  // cat：null＝全部，""＝没分的；钉住的不管怎么排都在最前面
+  function arrange(apps, s, cat) {
+    const l = apps.map((a, i) => ({ a, i })).filter(x => cat == null || catOf(x.a, s) === cat), born = a => parseInt(S(a.id).slice(0, -4), 36) || 0;
+    const cmp = { use: (x, y) => (s.used[y.a.id] || 0) - (s.used[x.a.id] || 0) || x.i - y.i, new: (x, y) => born(y.a) - born(x.a) || x.i - y.i, name: (x, y) => S(x.a.name).localeCompare(S(y.a.name), "zh") || x.i - y.i, own: (x, y) => x.i - y.i }[s.by];
+    return l.sort((x, y) => (y.a.pin ? 1 : 0) - (x.a.pin ? 1 : 0) || cmp(x, y)).map(x => x.a);
+  }
+  const putCat = (ids, cat) => saveList(listAll().map(a => ids.indexOf(a.id) >= 0 ? Object.assign({}, a, { cat }) : a));
+  // 自己排：在眼前这一串里跟上一个（下一个）换位置，别的类里的先后不动
+  function moveApp(id, dir, shown) { const i = shown.indexOf(id), to = shown[i + dir]; if (i < 0 || !to) return; const l = listAll(), a = l.findIndex(x => x.id === id), b = l.findIndex(x => x.id === to); if (a < 0 || b < 0) return; const [x] = l.splice(a, 1); l.splice(b, 0, x); saveList(l); }
+  const askCat = done => requestAppPrompt("新的一类叫什么？", "八个字以内", "", v => { const n = S(v).trim().slice(0, 8), s = shelfOf(); if (!n) return; if (s.cats.indexOf(n) < 0) saveShelf({ cats: s.cats.concat([n]) }); if (done) done(n); }, "好");
+  const chip = (c, on, part) => ({ "data-wk": "makershelfbtn", "data-part": part, "data-on": on ? "1" : "0", "aria-pressed": !!on, className: "active:opacity-70 shrink-0", style: { minHeight: 36, padding: "0 13px", border: "1px solid " + (on ? c.dye : c.line), background: on ? c.dye : c.card, color: on ? c.onDye : c.ink, fontFamily: F_BODY, fontSize: fs(13), whiteSpace: "nowrap" } });
+  const ByRow = ({ c, s }) => h("div", { "data-wk": "makershelfby", className: "flex flex-wrap", style: { gap: "0 14px" } }, BYS.map(([k, zh]) => h("button", { key: k, "data-wk": "makershelfbtn", "data-part": "by", "data-on": s.by === k ? "1" : "0", "aria-pressed": s.by === k, onClick: () => saveShelf({ by: k }), className: "active:opacity-60",
+    style: { minHeight: 40, padding: "0 1px", border: "none", background: "transparent", color: s.by === k ? c.dye : c.sub, fontFamily: F_BODY, fontSize: fs(13), textDecoration: s.by === k ? "underline" : "none", textUnderlineOffset: 5 } }, zh)));
+  function ShelfPage({ c, onBack }) {
+    const [on, setOn] = useState([]), [cat, setCat] = useState(null);
+    const s = shelfOf(), at = cat && s.cats.indexOf(cat) < 0 ? null : cat, l = arrange(listAll(), s, at), ids = l.map(a => a.id), sel = on.filter(id => ids.indexOf(id) >= 0), own = s.by === "own";
+    const into = n => { putCat(sel, n); say(n ? "放进「" + n + "」了" : "拿出来了"); setOn([]); };
+    const rename = () => requestAppPrompt("「" + at + "」改叫什么？", "八个字以内", at, v => { const n = S(v).trim().slice(0, 8), z = shelfOf(); if (!n || n === at) return; if (z.cats.indexOf(n) >= 0) { say("已经有「" + n + "」了"); return; } saveList(listAll().map(a => S(a.cat) === at ? Object.assign({}, a, { cat: n }) : a)); saveShelf({ cats: z.cats.map(x => x === at ? n : x) }); setCat(n); }, "改好");
+    const kill = () => requestAppConfirm("不要「" + at + "」这一类了？", "只是不分这一类，里面的 app 都还在。", () => { putCat(listAll().filter(a => S(a.cat) === at).map(a => a.id), ""); saveShelf({ cats: shelfOf().cats.filter(x => x !== at) }); setCat(null); }, "不要了");
+    const arrow = (a, dir, zh, off) => h("button", { "data-wk": "makershelfbtn", "data-part": dir < 0 ? "up" : "down", "aria-label": zh, disabled: off, onClick: () => moveApp(a.id, dir, ids), className: "active:opacity-60 shrink-0", style: { width: 40, height: 44, border: "none", background: "transparent", color: c.dye, opacity: off ? .25 : 1 } },
+      h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", style: { display: "block", margin: "auto" } }, h("path", { d: dir < 0 ? "M5 15l7-7 7 7" : "M5 9l7 7 7-7" })));
+    return h("div", { "data-wk": "makershelf", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
+      h(Top, { c, zh: "整理", onBack }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "14px 16px 24px" } },
+        h("div", { className: "flex flex-wrap", style: { gap: 7 } }, h("button", Object.assign({ key: "_all", onClick: () => setCat(null) }, chip(c, at == null, "cat")), "全部"), s.cats.map(n => h("button", Object.assign({ key: n, onClick: () => setCat(n) }, chip(c, at === n, "cat")), n)), h("button", Object.assign({ key: "_add", onClick: () => askCat(setCat) }, chip(c, false, "catadd")), "加一类")),
+        at ? h("div", { className: "flex", style: { gap: 16 } }, h("button", { "data-wk": "makerbtn", "data-part": "catname", onClick: rename, style: css.link(c) }, "改名"), h("button", { "data-wk": "makerbtn", "data-part": "catdel", onClick: kill, style: css.link(c) }, "不要这一类")) : null,
+        h(ByRow, { c, s }),
+        own ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, margin: "2px 0 8px" } }, "点箭头挪先后") : null,
+        l.length ? l.map((a, i) => { const y = sel.indexOf(a.id) >= 0; return h("div", { key: a.id, "data-wk": "makershelfrow", "data-on": y ? "1" : "0", className: "flex items-center", style: { background: c.card, borderBottom: "1px solid " + c.line, paddingRight: 4 } },
+          h("button", { onClick: () => setOn(y ? on.filter(k => k !== a.id) : on.concat([a.id])), "aria-pressed": y, className: "flex items-center flex-1 min-w-0 active:opacity-70", style: { gap: 11, minHeight: 62, padding: "7px 10px", border: "none", background: "transparent", color: c.ink, textAlign: "left" } },
+            h("span", { "aria-hidden": "true", style: { width: 18, height: 18, flexShrink: 0, boxSizing: "border-box", borderRadius: 4, border: "1.5px solid " + c.dye, background: y ? c.dye : "transparent", boxShadow: y ? "inset 0 0 0 3px " + c.card : "none" } }),
+            h("span", { "aria-hidden": "true", className: "shrink-0 flex items-center justify-center", style: { width: 44, height: 44, background: toneOf(a).bg } }, h(Mark, { app: a, size: 30, tone: toneOf(a) })),
+            h("span", { className: "min-w-0 flex-1" }, h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: fs(15.5), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, a.name), h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(12), color: c.sub } }, catOf(a, s) || "没分类"))),
+          h("button", { "data-wk": "makershelfbtn", "data-part": "pin", "data-on": a.pin ? "1" : "0", "aria-pressed": !!a.pin, onClick: () => patchApp(a.id, { pin: !a.pin }), className: "active:opacity-60 shrink-0", style: { minWidth: 48, height: 44, border: "none", background: "transparent", color: a.pin ? c.dye : c.sub, fontFamily: F_BODY, fontSize: fs(12.5) } }, a.pin ? "钉着" : "钉住"),
+          own ? [h(React.Fragment, { key: "u" }, arrow(a, -1, "往前挪", !i || !!l[i - 1].pin !== !!a.pin)), h(React.Fragment, { key: "d" }, arrow(a, 1, "往后挪", i === l.length - 1 || !!l[i + 1].pin !== !!a.pin))] : null); })
+          : h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, padding: "26px 0", lineHeight: 1.7 } }, "这一类还是空的。回「全部」里勾几个，放进来。")),
+      sel.length ? h("div", { "data-wk": "makershelfbar", style: { flexShrink: 0, borderTop: "1px solid " + c.line, background: c.card, padding: "10px 16px", paddingBottom: "calc(10px + " + COMPOSER_PAD_BOTTOM + ")" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, marginBottom: 8 } }, "勾了 " + sel.length + " 个，放进"),
+        h("div", { className: "flex flex-wrap", style: { gap: 7, maxHeight: 130, overflowY: "auto" } }, s.cats.map(n => h("button", Object.assign({ key: n, onClick: () => into(n) }, chip(c, false, "into")), n)), h("button", Object.assign({ key: "_new", onClick: () => askCat(into) }, chip(c, false, "intonew")), "新的一类"),
+          l.some(a => sel.indexOf(a.id) >= 0 && catOf(a, s)) ? h("button", Object.assign({ key: "_out", onClick: () => into("") }, chip(c, false, "out")), "拿出来") : null)) : null);
+  }
+
   // ───────── 摊位 ─────────
   function MakerApp(props) {
     const c = useColors();
@@ -969,6 +1019,10 @@
     const [v, setV] = useState(() => { const o = takeSub(), s = o ? S(o.sub) : ""; if (o && o.want) return landed(o); if (o && o.carry) return { p: "carry", item: o.carry, from: "home" }; return s && appOf(s) ? { p: "run", id: s, from: "home" } : { p: "list" }; });
     const [, bump] = useState(0), [want, setWant] = useState(() => S(loadJSON("x_makerDraft", ""))), [err, setErr] = useState(""), [pics, setPics] = useState([]);
     const fileRef = useRef(null), scRef = useRef(null), scTop = useRef(0);
+    const [cat, setCat] = useState(null), nApps = useRef(-1);
+    // 开过哪个记一下，「最近用的」照它排；新挂了一个就回到「全部」，不然它藏在别的类后面看不见
+    useEffect(() => { if (v.p === "run" && v.id) usedNow(v.id); }, [v.p, v.id]);
+    useEffect(() => { const n = listAll().length; if (nApps.current >= 0 && n > nApps.current) setCat(null); nApps.current = n; });
     useEffect(() => { const on = () => bump(n => n + 1); g.addEventListener("makerapps", on); return () => g.removeEventListener("makerapps", on); }, []);
     useEffect(() => { const on = () => { const o = takeSub(); if (o && o.carry) { setV(x => ({ p: "carry", item: o.carry, back: x })); return; } if (!o || !o.want) return; setV(landed(o)); if (!o.fix) setWant(S(o.want)); }; g.addEventListener("makergo", on); return () => g.removeEventListener("makergo", on); }, []);
     useEffect(() => { g.__makerOpen = v.id || ""; return () => { g.__makerOpen = ""; }; }, [v.id]);
@@ -991,7 +1045,9 @@
     if (v.p === "mate") return h("div", { className: "h-full", style: { position: "relative" } }, h(PickPage, { c, req: { max: 1, title: "和谁一起造", note: "TA 会照自己的性格出主意。你说一轮、TA 回一轮，花一次调用；你点了「动手」才写代码。" }, characters: props.allChars, me: props.me, onDone: ids => { if (!ids.length) { v.id ? setV({ p: "detail", id: v.id }) : list(); return; }
       const d = newDesk(ids[0], v.id); const w = v.id ? "" : want.trim(); if (w) { saveJSON(TK(d), Object.assign(deskOf(d), { draft: w })); setWant(""); saveJSON("x_makerDraft", ""); } setV({ p: "desk", d }); } }));
     if (v.p === "plan" && planOf(v.k)) return h(PlanPage, { key: v.k, id: v.k, props, c, onBack: list, onRun: (id, all) => setV({ p: "run", id, back: all ? null : { p: "plan", k: v.k } }) });
+    if (v.p === "shelf") return h(ShelfPage, { c, onBack: list });
     if (v.p === "paste") return h(CodePage, { c, title: "贴代码", saveZh: "挂上", onBack: list, onSave: x => add(x, "", "other") });
+    const shelf = shelfOf(), catNow = cat && shelf.cats.indexOf(cat) < 0 ? null : cat, hung = arrange(apps, shelf, catNow);
     const mateOf = a => a.mate ? props.allChars.find(x => x.id === a.mate) : null;
     const words = a => [h("div", { key: "n", style: { fontFamily: F_DISPLAY, fontSize: fs(16.5), lineHeight: 1.3, overflowWrap: "anywhere" } }, a.name),
       h("div", { key: "d", style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, lineHeight: 1.5, marginTop: 4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, a.desc ? transShow(a.desc) : "没写介绍"),
@@ -1017,8 +1073,14 @@
             h("button", { onClick: () => to({ p: "desk", d: id }), style: { flex: 1, minWidth: 0, minHeight: 60, display: "flex", alignItems: "center", gap: 10, border: "none", background: "transparent", textAlign: "left", color: c.ink, padding: 0 } }, p ? h(Avatar, { character: p, size: 36 }) : null,
               h("div", { style: { minWidth: 0, fontFamily: F_BODY } }, h("div", { style: { fontSize: fs(14.5) } }, "和" + (p ? p.remark || p.name : "TA") + "在商量"), h("div", { style: { fontSize: fs(12), color: c.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, l ? transShow(S(l.content)) : "还没开始聊"))),
             h("button", { "data-wk": "makerbtn", "data-part": "deskdrop", onClick: () => requestAppConfirm("不做这个了？", "在这儿聊的话会一起收掉，找不回来。", () => dropDesk(id), "收掉"), style: css.link(c) }, "收掉")); })) : null,
-        apps.length ? [h(Label, { key: "l", c, zh: "我挂着的", sub: "只存在这台手机上，不跟云存档走；换手机前在「改一改」里导出" }), h("div", { key: "g", style: grid }, apps.map((a, i) => h(Tag, { key: a.id, c, app: a, i, tone: toneOf(a), part: "app", onClick: () => to({ p: "run", id: a.id }),
-          foot: h("button", { "data-wk": "makerbtn", "data-part": "manage", onClick: () => to({ p: "detail", id: a.id }), style: { width: "100%", minHeight: 44, border: "none", borderTop: "1.5px dashed " + c.line, background: "transparent", color: c.dye, fontFamily: F_BODY, fontSize: fs(13) } }, "改一改") }, words(a))))] : null,
+        apps.length ? [h(Label, { key: "l", c, zh: "我挂着的", sub: "只存在这台手机上，不跟云存档走；换手机前在「改一改」里导出" }),
+          apps.length > 1 ? h("div", { key: "s", "data-wk": "makershelfhead", style: { background: c.bg, margin: "-4px 0 10px", padding: "2px 0" } },
+            shelf.cats.length ? h("div", { className: "flex overflow-x-auto", style: { gap: 7, paddingBottom: 4 } }, h("button", Object.assign({ key: "_all", onClick: () => setCat(null) }, chip(c, catNow == null, "cat")), "全部 " + apps.length), shelf.cats.map(n => h("button", Object.assign({ key: n, onClick: () => setCat(n) }, chip(c, catNow === n, "cat")), n + " " + apps.filter(a => catOf(a, shelf) === n).length)),
+              apps.some(a => !catOf(a, shelf)) ? h("button", Object.assign({ key: "_no", onClick: () => setCat("") }, chip(c, catNow === "", "cat")), "没分的") : null) : null,
+            h("div", { className: "flex items-center justify-between", style: { gap: 10 } }, h(ByRow, { c, s: shelf }), h("button", { "data-wk": "makerbtn", "data-part": "shelf", onClick: () => to({ p: "shelf" }), className: "shrink-0", style: css.link(c) }, shelf.cats.length ? "整理" : "分类、整理"))) : null,
+          hung.length ? null : h("div", { key: "e", style: { fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, background: c.bg, padding: "14px 0", lineHeight: 1.7 } }, "这一类还是空的，点「整理」往里放。"),
+          h("div", { key: "g", style: grid }, hung.map((a, i) => h(Tag, { key: a.id, c, app: a, i, tone: toneOf(a), part: "app", onClick: () => to({ p: "run", id: a.id }),
+          foot: h("button", { "data-wk": "makerbtn", "data-part": "manage", onClick: () => to({ p: "detail", id: a.id }), style: { width: "100%", minHeight: 44, border: "none", borderTop: "1.5px dashed " + c.line, background: "transparent", color: c.dye, fontFamily: F_BODY, fontSize: fs(13) } }, "改一改") }, [a.pin ? h("div", { key: "p", style: { fontFamily: F_BODY, fontSize: fs(11), color: c.dye, marginBottom: 2 } }, "钉着") : null].concat(words(a)))))] : null,
         h(Label, { c, zh: "样板", sub: "点一下就挂到你这边，照着改" }),
         h("div", { style: grid }, (g.MakerSamples || []).map((x, i) => { const r = readFileText(x); r.hue = hueOf(r.name); return h(Tag, { key: r.name, c, app: r, i: i + 1, tone: toneOf(r, x), part: "sample", onClick: () => { const a = newApp(Object.assign({}, r, { src: "mine" })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); to({ p: "run", id: a.id }); } }, words(r)); })),
         h(Label, { c, zh: "从别处拿来" }),
@@ -1027,5 +1089,5 @@
   }
   g.MakerBits = { Top, css, Face };
   window.MakerApp = MakerApp;
-  g.Maker = { patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
+  g.Maker = { arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
 })(window);
