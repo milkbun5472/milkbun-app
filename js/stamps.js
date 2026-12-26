@@ -1070,7 +1070,10 @@
         nyr ? (() => {
           const G = "#e8d49a";
           const cal = h("div", { key: "cal", style: { position: "absolute", right: 16, top: 14, width: 50, height: 58, borderRadius: 5, background: "#f6f1e6", boxShadow: "0 4px 10px rgba(0,0,0,.4)", overflow: "hidden", pointerEvents: "none", perspective: 200 } },
-            h("div", { style: { height: 14, background: "#b8403a", color: "#fff", fontSize: 8, textAlign: "center", lineHeight: "14px", letterSpacing: ".1em" } }, "JAN"),
+            // 月份跟着那一页走（她 2026-12-26「31 显示是 JAN」）：31 那页还在时是 DEC，翻过去露出 1 才是 JAN
+            h("div", { style: { position: "relative", height: 14, background: "#b8403a", color: "#fff", fontSize: 8, textAlign: "center", lineHeight: "14px", letterSpacing: ".1em" } },
+              h("span", { style: { position: "absolute", left: 0, right: 0, animation: "stCalA 6s ease-in-out infinite" } }, "DEC"),
+              h("span", { style: { position: "absolute", left: 0, right: 0, opacity: 0, animation: "stCalB 6s ease-in-out infinite" } }, "JAN")),
             h("div", { style: { position: "absolute", left: 0, right: 0, top: 14, bottom: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 26, color: "#2a2a3a" } }, "1"),
             h("div", { style: { position: "absolute", left: 0, right: 0, top: 14, bottom: 0, background: "#f6f1e6", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: 26, color: "#8a8a98", transformOrigin: "50% 0", animation: "stFlip 6s ease-in-out infinite", backfaceVisibility: "hidden" } }, "31"));
           const years = h("div", { key: "years", style: { position: "absolute", left: 16, top: "76%", fontFamily: F_DISPLAY, fontSize: 24, letterSpacing: ".08em", pointerEvents: "none", lineHeight: 1 } },
@@ -1078,7 +1081,7 @@
             h("span", { style: { position: "absolute", left: 0, top: 0, color: G, textShadow: "0 0 12px " + G, animation: "stIn 6s ease-in-out infinite" } }, "2027"));
           const fw = (k, l, t, d, r) => h("svg", { key: k, viewBox: "-30 -30 60 60", style: { position: "absolute", left: l + "%", top: t + "%", width: r * 2, height: r * 2, marginLeft: -r, marginTop: -r, opacity: 0, pointerEvents: "none", animation: "stFw 3.6s ease-out " + d + "s infinite" } },
             Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return h("line", { key: i, x1: Math.cos(a) * 6, y1: Math.sin(a) * 6, x2: Math.cos(a) * 26, y2: Math.sin(a) * 26, stroke: G, strokeWidth: 1, strokeLinecap: "round" }); }));
-          return [h("style", { key: "nys" }, "@keyframes stFlip{0%,35%{transform:rotateX(0)}55%,100%{transform:rotateX(-100deg);opacity:0}}@keyframes stOut{0%,40%{opacity:.5}60%,100%{opacity:0}}@keyframes stIn{0%,45%{opacity:0}65%,100%{opacity:1}}@keyframes stFw{0%{transform:scale(.2);opacity:0}15%{opacity:.9}70%{transform:scale(1);opacity:.6}100%{transform:scale(1.1);opacity:0}}"),
+          return [h("style", { key: "nys" }, "@keyframes stFlip{0%,35%{transform:rotateX(0)}55%,100%{transform:rotateX(-100deg);opacity:0}}@keyframes stCalA{0%,44%{opacity:1}52%,100%{opacity:0}}@keyframes stCalB{0%,44%{opacity:0}52%,100%{opacity:1}}@keyframes stOut{0%,40%{opacity:.5}60%,100%{opacity:0}}@keyframes stIn{0%,45%{opacity:0}65%,100%{opacity:1}}@keyframes stFw{0%{transform:scale(.2);opacity:0}15%{opacity:.9}70%{transform:scale(1);opacity:.6}100%{transform:scale(1.1);opacity:0}}"),
             cal, years, fw("f1", 84, 36, .4, 30), fw("f2", 12, 62, 1.8, 24), fw("f3", 62, 7, 2.9, 20)];
         })() : null,
         // 年前（她 2026-12-26「为啥不画装饰，一期一期画」）：右上一大一小两盏灯笼轻轻晃，左边半露一朵红窗花，左下一个很淡的斗方「福」

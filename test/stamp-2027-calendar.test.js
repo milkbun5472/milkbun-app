@@ -164,3 +164,8 @@ test("新年海报：翻页日历 31→1、2026 淡出 2027 亮起、细线金�
   const seg = src.slice(src.indexOf("nyr ? (() => {"), src.indexOf("// 年前（她 2026-12-26"));
   assert.ok(seg.includes('key: "cal"') && seg.includes('key: "years"') && seg.includes('fw("f1"'));
 });
+
+test("新年海报的翻页日历：31 那页时写 DEC，翻到 1 才是 JAN", () => {
+  const s = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "stamps.js"), "utf8");
+  assert.ok(s.includes('animation: "stCalA 6s ease-in-out infinite" } }, "DEC")') && s.includes("@keyframes stCalB{"));
+});
