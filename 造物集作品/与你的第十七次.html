@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>好感未满</title>
+<title>与你的第十七次</title>
 <meta name="description" content="反过来的乙游：TA在攻略你。你看得见TA头顶的选项和心里那行小字，好感由你给，还能偷偷动手脚。攒到一百就通关，通关TA就得走">
 <meta name="theme-color" content="#b9a2da">
 <meta name="qiu-full" content="1">
@@ -99,7 +99,7 @@ textarea{display:block;font:inherit;font-size:16px;line-height:1.5;color:inherit
 #door .in{min-height:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column}
 #door .top{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 0 20px;text-align:center}
 #door .vial{--w:min(46vw,190px)}#door .vial b{display:none}
-#door h1{margin:20px 0 6px;font:600 38px/1.3 var(--game);letter-spacing:.2em;text-indent:.2em;color:#6a4580}
+#door h1{margin:20px 0 6px;font:600 34px/1.35 var(--game);letter-spacing:.1em;text-indent:.1em;color:#6a4580}
 #door .top p{margin:0;font-size:14.500px;line-height:1.9;color:#7d5f8d}
 #door .bot{position:relative;padding:18px;border-radius:26px;background:rgba(255,252,253,.86);box-shadow:0 10px 30px rgba(140,85,140,.22)}#door .bot:before{content:"";position:absolute;inset:6px;border:1px solid #ead6ea;border-radius:21px;pointer-events:none}#door .bot>*{position:relative}
 .who{display:flex;align-items:center;gap:13px;margin-bottom:10px}.who img,.who span{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#eadff3;box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--gold);display:grid;place-items:center;font:600 21px/1 var(--game);color:var(--lil2)}.who b{flex:1;min-width:0;font:600 20px/1.4 var(--game);overflow-wrap:anywhere}.who button{font-size:14px;color:var(--soft);padding:0 4px}
@@ -131,7 +131,7 @@ body[data-sp=a] #pic .b,body[data-sp=b] #pic .a{filter:brightness(.55) saturate(
 .stys{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.stys button{min-height:40px;padding:0 15px;border-radius:20px;background:#fff;box-shadow:inset 0 0 0 1px var(--lil);font:15px/1.4 var(--game)}.stys button[aria-pressed=true]{background:linear-gradient(95deg,#e2668b,#cf83c4);box-shadow:none;color:#fff}
 /* 有立绘了：开头这页就是TA */
 #door.has{background:#c9b4dd center 10%/cover no-repeat}#door.has:before{content:"";position:fixed;inset:0;background:linear-gradient(rgba(94,62,120,.3),transparent 22%,transparent 42%,rgba(150,92,150,.72) 74%,rgba(224,160,190,.85));pointer-events:none}
-#door.has .in{position:relative}#door.has .top{justify-content:flex-end;min-height:52vh;padding-bottom:14px}#door.has .vial{--w:58px}#door.has h1{margin:6px 0 2px;font-size:32px;color:#fff;text-shadow:0 2px 12px rgba(94,40,100,.75)}#door.has .top p{color:#fff;font-size:13.500px;line-height:1.7;text-shadow:0 1px 6px rgba(94,40,100,.85)}
+#door.has .in{position:relative}#door.has .top{justify-content:flex-end;min-height:52vh;padding-bottom:14px}#door.has .vial{--w:58px}#door.has h1{margin:6px 0 2px;font-size:30px;color:#fff;text-shadow:0 2px 12px rgba(94,40,100,.75)}#door.has .top p{color:#fff;font-size:13.500px;line-height:1.7;text-shadow:0 1px 6px rgba(94,40,100,.85)}
 .whole{display:block;clear:both;max-width:100%;max-height:56vh;margin:4px auto 14px;border-radius:18px;box-shadow:0 0 0 3px #fff,0 0 0 4px var(--gold),0 8px 22px rgba(120,70,130,.28)}
 
 /* 拉上来的一页 */
@@ -175,7 +175,7 @@ let face="",th={};async function pic(){picsOf(D,P.id);const u=D.img?await qiu.lo
 
 // ───── 写给模型的 ─────
 // 三种玩法：base 好感未满；cold 不许心动（好感自己涨，你往下按，按多了TA委屈）；two 两个人抢着攻略你（一次调用两个人一起写）
-const MODES={base:["好感未满","TA攻略你，好感由你给"],two:["左右为你","两个人同时攻略你，还会互相拆台"],cold:["心如止水","好感自己往上涨，你得按住，不许心动"],long:["来日方长","没有终点。满一百点亮一颗心，接着往下过"]};
+const MODES={base:["心动存档中","TA攻略你，好感由你给"],two:["修罗场限定","两个人同时攻略你，还会互相拆台"],cold:["禁止心动区","好感自己往上涨，你得按住，不许心动"],long:["恋爱无限期","没有终点。满一百点亮一颗心，接着往下过"]};
 const md=()=>T()?T().mode||"base":D&&MODES[D.mode]?D.mode:"base",P2=()=>T()?T().p2:D&&D.p2,NM=w=>w==="b"&&P2()?P2().name:P.name,idsOf=()=>md()==="two"?[P.id,P2().id,"me"]:[P.id,"me"],WHO=()=>md()==="two"?P.name+"和"+P2().name:P.name;
 const LOSE=60,isFin=t=>t.mode==="long"?false:t.mode==="cold"?t.score>=LOSE||t.hurt>=100:t.mode==="two"?t.score>=100||t.score2>=100||(t.score<=0&&t.score2<=0):t.score>=100||t.score<=0;
 const RULE=()=>{const k=T()&&T().knows,m=md();if(m==="two")return`【这个故事】${P.name}和${P2().name}困在同一个攻略游戏里，要攻略的是同一个人：${me.name}。每到要开口，两个人眼前各跳出两个选项，只能从自己那两句里挑一句说。${me.name}对两个人的好感分开算，两个人都看得见自己的和对方的，谁先满一百谁通关，通关的那个就要离开，另一个留在原地；归零的那个就出局，出局了也还在场，只是没了指望。两个人互相知道对方在做什么，会拆台、抢话、使坏，也会有一瞬间心软。这已经是第 ${RUN} 次，前面每一次两个人都记得。\n${me.name}看得见两边的选项、看得见两个人心里那行小字，好感给谁给多少也由${me.name}定，还能在选项上动手脚。${k?`${me.name}已经把这些告诉两个人了。`:"两个人都不知道"+me.name+"看得见。"}\n`;
@@ -280,7 +280,7 @@ function paintMe0(){const t=T(),n=B();$("#me").classList.remove("my");if(!t||!n)
   sel?h("button.sel",{disabled:st,tap:()=>{ui.re="";ui.mute=ui.own=ui.tell=0;paintMe()}},h("i",null,me.name),ui.mute?"（不说话）":ui.re,st?null:h("small",null,"点一下换一句")):[ui.own?null:two?[o.re[0]?op(o.re[0],0,"a"):null,o2.re[0]?op(o2.re[0],0,"b"):null]:o.re.map((x,k)=>op(x,k)),t.knows||ui.own?null:ui.more||!o.re.length?op(TELL):null,ui.own?[h("div.fld",null,tx),h("button.go.wd",{tap:()=>tx.blur()},"写好了，去给分"),h("button.lk",{style:"margin:0 auto",tap:()=>{ui.own=0;paintMe()}},"不写了，挑一句")]:h("div.acts",null,h("button",{tap:()=>{ui.own=1;ui.re="";ui.mute=ui.tell=0;paintMe();$("#me textarea").focus()}},G('<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>',"自己写")),h("button",{tap:()=>{ui.mute=1;ui.own=ui.tell=0;ui.re="";paintMe()}},G('<path d="M4 5h16v11h-9l-5 4v-4H4z"/><path d="M9 10.500h.01M12 10.500h.01M15 10.500h.01"/>',"不说话")),!t.knows&&!ui.more&&o.re.length?h("button",{tap:()=>{ui.more=1;paintMe()}},G('<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',"摊牌")):null)],
   sel||ui.own?h("div.gv",null,ptsRow(t),two?ptsRow(t,1):null,
   h("button.go",{tap:()=>{ui.tell=!ui.own&&ui.re===TELL;done()}},"就这样",h("small",null,"一次调用"))):null);if(ui.own){fit();if(foc)$("#me textarea").focus()}}
-function door(){const j=busy&&P&&busy.id===P.id?busy:null,L=D?D.done||[]:[]; $("#door").classList.toggle("has",!!face);$("#door").style.backgroundImage=face?`url(${face})`:"";fill("#door",h("div.in",null,h("div.top",null,vial(88),h("h1",null,"好感未满"),h("p",null,...({two:["两个人都在攻略你。",h("br"),"谁先满一百谁通关，也就得走。"],cold:["TA在攻略你，好感自己往上涨。",h("br"),"撑过五次见面，别心动。"],long:["TA在攻略你，这一次没有散场。",h("br"),"满一百就点亮一颗心，接着过。"]}[P?md():""]||["TA在攻略你，好感给多少由你定。",h("br"),"满一百就通关，通关TA就得走。"]))),h("div.bot",null,!P?h("button.go",{style:"margin:0",tap:who},"选谁来攻略你"):[h("div.who",null,isPic(P.avatar)?h("img",{src:P.avatar,alt:""}):h("span",null,P.name.slice(0,1)),h("b",null,P.name),h("button",{disabled:!!busy,tap:who},"换个人")),
+function door(){const j=busy&&P&&busy.id===P.id?busy:null,L=D?D.done||[]:[]; $("#door").classList.toggle("has",!!face);$("#door").style.backgroundImage=face?`url(${face})`:"";fill("#door",h("div.in",null,h("div.top",null,vial(88),h("h1",null,"与你的第十七次"),h("p",null,...({two:["两个人都在攻略你。",h("br"),"谁先满一百谁通关，也就得走。"],cold:["TA在攻略你，好感自己往上涨。",h("br"),"撑过五次见面，别心动。"],long:["TA在攻略你，这一次没有散场。",h("br"),"满一百就点亮一颗心，接着过。"]}[P?md():""]||["TA在攻略你，好感给多少由你定。",h("br"),"满一百就通关，通关TA就得走。"]))),h("div.bot",null,!P?h("button.go",{style:"margin:0",tap:who},"选谁来攻略你"):[h("div.who",null,isPic(P.avatar)?h("img",{src:P.avatar,alt:""}):h("span",null,P.name.slice(0,1)),h("b",null,P.name),h("button",{disabled:!!busy,tap:who},"换个人")),
   h("div.mds",{role:"group","aria-label":"玩法"},Object.keys(MODES).map(k=>h("button",{"aria-pressed":String(md()===k),disabled:!!busy,tap:()=>{D.mode=k;keep();door();if(k==="two"&&!D.p2)pick2()}},MODES[k][0]))),h("p.mdt",null,MODES[md()][1]),md()==="two"?h("button.pick",{style:"margin:0 0 8px",disabled:!!busy,tap:pick2},D.p2?"跟"+P.name+"抢的是"+D.p2.name:"再选一个人来抢",h("small.to",null,D.p2?"点一下换人。TA的立绘，换到TA那边画了就有":"")):null,h("div.fld",null,h("textarea",{rows:2,maxlength:600,placeholder:"想要什么样的，可以空着。比如：TA其实很不会追人；古代；结局可以不好",value:want,type:v=>{want=v}})),err&&!busy?h("div.err",null,err):null,
   h("button.go",{disabled:!!busy,tap:start},j&&j.k==="new"?"在写故事，可以先出去":"开始",j?null:h("small",null,"一次调用")),h("button.lk",{disabled:!!busy,tap:()=>openSheet(picSheet)},j&&j.k==="pic"?"在画立绘，要一两分钟":D.img?"看整张、存图、换一张":"给TA一张立绘，不给就用头像"),
   h("button.lk",{style:"margin-top:0",tap:()=>album().catch(oops)},"回忆册"+(L.length?`，${P.name}有 ${L.length} 个结局`:"，翻以前的故事"))])))}
