@@ -1094,7 +1094,7 @@ function askKn(){const old=P.kn?KK.flatMap(k=>P.kn[k]||[]).map(x=>cut(x,24)).sli
  +`在不在意、想不想搭话、是问是管还是只说自己的，都照${P.name}的性子和两个人现在的关系来。每句一件不同的事，换一个时候说就不通；不知道的不装知道：不说看见了书里写什么、买了什么、花了多少。一句三十字以内，只有说出口的话，不写动作，不加括号。${old.length?"\n下面这些已经有了，别撞：\n"+old.join(" / "):""}`,
  json:`{${KK.map(k=>`"${k}":["一句话"]`).join(",")}}\n每个键后面是一组，照上面写的句数来`}})}
 async function landKn(job,Q,mine,v){const K=Object.assign({},Q.kn);let n=0;KK.forEach(k=>{const L=(Array.isArray(v&&v[k])?v[k]:[]).map(x=>cut(x&&typeof x==="object"?x.s:x,110)).filter(Boolean);n+=L.length;K[k]=[...new Set((K[k]||[]).concat(L))].slice(-16)});if(n<6)throw new Error("写得太少了，再点一次");Q.kn=K;await qiu.save("p:"+Q.id,Q);qiu.toast("备好了 "+n+" 句");if(mine)deskOn()}
-const knSheet=()=>[h("h2",null,P.name+"知道你在干嘛"),h("p.sub",null,"浮在外面的时候，碰上这些事会自己说一句，不再花调用。快没电那几句苹果手机用不上，它不让看电量"),errs.kn?h("div.err",null,errs.kn):null,h("button.btn",{style:"margin-top:14px",disabled:!!busy,tap:askKn},busy&&busy.k==="kn"?"在写…":knN()?"再写一批（一次调用）":"写一批（一次调用）"),
+const knSheet=()=>[h("h2",null,P.name+"知道你在干嘛"),h("p.sub",null,"浮在外面的时候，碰上这些事会自己说一句，不再花调用。快没电那几句，苹果手机的网页看不到电量，用不上"),errs.kn?h("div.err",null,errs.kn):null,h("button.btn",{style:"margin-top:14px",disabled:!!busy,tap:askKn},busy&&busy.k==="kn"?"在写…":knN()?"再写一批（一次调用）":"写一批（一次调用）"),
  KK.filter(k=>P.kn&&(P.kn[k]||[]).length).map(k=>[h("div.lab",{style:"margin:18px 0 4px"},KN[k][0]),P.kn[k].map(x=>h("div.kn",null,h("p.wrap",null,x),h("button.lk",{tap:()=>{P.kn[k]=P.kn[k].filter(y=>y!==x);keep();paint();deskOn()}},"删")))]),h("button.lk",{tap:openFig},"回去")];
 const QHINT={meme:"大头豆豆眼，粗描边",desk:"光滑，有点立体",plush:"短绒毛，纽扣眼",clay:"圆钝，有指印",flat:"平涂，深色边",doodle:"彩笔随手画的",pixel:"一格一格的",otome:"大眼睛，上色细",jelly:"半透明，圆滚滚",own:"写你想要的"};
 // ───── 让TA们聊聊：提前写好一批，浮着的几个人凑到一起就放一段 ─────
