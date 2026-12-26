@@ -210,7 +210,18 @@
   const halfOf = k => { const x = loadJSON(HF(k), null); return x && x.ins && S(x.text).length >= HALF_MIN ? x : null; };
   const dropHalf = k => drop(HF(k));
   // slot：{ key, resume 接上回的, base 照着哪份代码写的, more 跟着一起存的 }
+  // 代码里塞着的图、字体、声音（她 2026-12-26「塞 做吧」：一份字体就近百万字）：发给模型、摆进「看代码」之前换成一个小记号，写完再原样放回去。
+  //   box 按出现的先后排，同一坨只占一个号；同一份代码每次换出来都一样，接着写的时候对得上
+  const FAT_RE = /data:[\w.+-]+\/[\w.+-]+(?:;[\w=.+-]+)*;base64,[A-Za-z0-9+\/=]{2000,}/g, SLIM_RE = /data:qiu-keep\/(\d+);base64,KEEP/g;
+  const slim = (html, box) => S(html).replace(FAT_RE, m => { let i = box.indexOf(m); if (i < 0) i = box.push(m) - 1; return "data:qiu-keep/" + (i + 1) + ";base64,KEEP"; });
+  const fatten = (html, box) => S(html).replace(SLIM_RE, (m, i) => box[i - 1] || m);
   async function writeCode(props, instruction, cur, update, images, slot) {
+    const box = [], whole = cur || (slot && slot.base) || "", thin = whole ? slim(whole, box) : "";
+    if (box.length) { instruction = instruction.split(whole).join(thin) + "\n\n代码里写着 data:qiu-keep/数字;base64,KEEP 的，是放在里面的图和字体，太长先收起来了：原样留着，别删别改。"; if (cur) cur = thin; if (slot && slot.base) slot = Object.assign({}, slot, { base: thin }); }
+    const r = await writeThin(props, instruction, cur, update, images, slot);
+    return box.length ? Object.assign({}, r, { html: fatten(r.html, box) }) : r;
+  }
+  async function writeThin(props, instruction, cur, update, images, slot) {
     const half = slot && slot.resume ? halfOf(slot.key) : null, base = cur || (slot && slot.base) || "";
     if (slot && slot.resume && !half) throw new Error("上次写的那半份已经不在了，从头写一遍吧");
     if (half) { instruction = half.ins; if (base && instruction.indexOf(base) < 0) { dropHalf(slot.key); throw new Error("那半份是照改之前的代码写的，接不上了，从头写一遍吧"); } } else if (slot) dropHalf(slot.key);
@@ -901,8 +912,9 @@
         routes.map(r => opt(r.id, r.name, ""))));
   }
   function CodePage({ c, title, init, onBack, onSave, saveZh }) {
-    const [v, setV] = useState(init || ""), fr = useRef(null);
-    const pull = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { if (f.size > HTML_MAX) throw new Error("这份太大了（超过 3 MB）"); setV(await f.text()); say("读进来了，看一眼再点「" + saveZh + "」"); } catch (x) { say(S(x && x.message || x)); } };
+    // 塞着的图和字体收成记号再摆出来：一百万字的框手机会卡住，「复制给 AI」也不该带着它们
+    const boxR = useRef([]), [v, setV] = useState(() => slim(init || "", boxR.current)), fr = useRef(null);
+    const pull = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { if (f.size > HTML_MAX) throw new Error("这份太大了（超过 3 MB）"); setV(slim(await f.text(), boxR.current)); say("读进来了，看一眼再点「" + saveZh + "」"); } catch (x) { say(S(x && x.message || x)); } };
     const give = () => { copyText(SPEC + "\n\n照上面这份说明，改下面这个 app，改完交回完整的一份 HTML：\n（要改什么写在这里）\n\n" + v); say("连说明书一起复制好了，贴给别的 AI，把要改的写上"); };
     const none = !v.trim(), lines = v ? v.split("\n").length : 0;
     const tool = (part, zh, fn, off) => h("button", { "data-wk": "makerbtn", "data-part": part, disabled: off, onClick: fn, className: "active:opacity-60", style: { minHeight: 40, padding: "0 10px", border: "none", background: "transparent", color: off ? c.sub : c.dye, opacity: off ? .45 : 1, fontFamily: F_BODY, fontSize: fs(13.5), fontWeight: 600, whiteSpace: "nowrap" } }, zh);
@@ -917,7 +929,7 @@
           tool("codeclear", "清空", () => { setV(""); say("清空了，没点「" + saveZh + "」之前原来那份都还在"); }, none),
           h("input", { ref: fr, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: pull })),
         h("textarea", { "data-wk": "input", "aria-label": "代码", value: v, onChange: e => setV(e.target.value), spellCheck: false, autoCapitalize: "none", autoCorrect: "off", placeholder: "把整份 HTML 贴在这儿，或者点右上角「读文件」", className: "flex-1 min-h-0", style: { width: "100%", boxSizing: "border-box", padding: "12px 14px", border: "none", background: "transparent", color: c.ink, outline: "none", resize: "none", fontFamily: "ui-monospace,Menlo,monospace", fontSize: fs(12.5), lineHeight: 1.55 } })),
-      h("div", { style: { flexShrink: 0, padding: "0 16px 12px", paddingBottom: "calc(12px + " + COMPOSER_PAD_BOTTOM + ")" } }, h("button", { "data-wk": "makerbtn", "data-part": "codesave", onClick: () => { try { onSave(v); } catch (e) { say(S(e && e.message || e)); } }, style: Object.assign(css.btn(c, true), { width: "100%" }) }, saveZh)));
+      h("div", { style: { flexShrink: 0, padding: "0 16px 12px", paddingBottom: "calc(12px + " + COMPOSER_PAD_BOTTOM + ")" } }, h("button", { "data-wk": "makerbtn", "data-part": "codesave", onClick: () => { try { onSave(fatten(v, boxR.current)); } catch (e) { say(S(e && e.message || e)); } }, style: Object.assign(css.btn(c, true), { width: "100%" }) }, saveZh)));
   }
 
   // ───────── 单子：一根线上串着几块牌，写好一块系一个结 ─────────
@@ -1089,5 +1101,5 @@
   }
   g.MakerBits = { Top, css, Face };
   window.MakerApp = MakerApp;
-  g.Maker = { arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
+  g.Maker = { slim, fatten, arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
 })(window);
