@@ -45070,7 +45070,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 浮窗歌词（群友 2026-10-26）：跟悬浮屏一样是 fixed 的兄弟节点、点得穿；通话和看TA玩时不出
     if (!window.FloatLyric || call || ringing || watching || !player.songId || !player.playing) return null;
     return h(window.FloatLyric, { player: player, song: resolveSong(player.songId), read: musicRequest, ready: musicReady });
-  })(), window.MakerFloatLayer ? h(window.MakerFloatLayer, { now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()), hidden: !!(call || ringing || watching), screen: screen, onOpen: id => { window.__makerFrom = screen === "maker" || screen === "home" ? "" : "@" + screen; window.__openSub = { screen: "maker", sub: id }; if (screen === "maker") { setScreen("home"); setTimeout(() => setScreen("maker"), 0); } else setScreen("maker"); } }) : null, (function () {
+  })(), window.MakerFloatLayer ? h(window.MakerFloatLayer, { now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()), hidden: !!(call || ringing || watching), screen: screen, chars: characters, song: player.playing && player.songId && player.songId !== KEEPALIVE_ID ? resolveSong(player.songId) : null, onOpen: id => { window.__makerFrom = screen === "maker" || screen === "home" ? "" : "@" + screen; window.__openSub = { screen: "maker", sub: id }; if (screen === "maker") { setScreen("home"); setTimeout(() => setScreen("maker"), 0); } else setScreen("maker"); } }) : null, (function () {
     // 帮手的小悬浮屏（她 2026-09-03：「做个小悬浮屏可以拖动，边和它聊边改动或者研究功能」）。
     // ⚠️挂在这儿是照上面配件浮层那一层的做法：一个 position:fixed 的兄弟节点，
     //   不碰根节点的 background/height，也不碰那条 safe-area 空带

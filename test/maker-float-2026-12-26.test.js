@@ -27,3 +27,8 @@ test("聊天：二到四个人各存各的；放得最少的先放；凑齐了�
   const L = F.lineUp([b(300), b(310), b(320), b(330)], 390); L.forEach((p, i) => { assert.ok(p.x >= 0 && p.x + 60 <= 390); if (i) assert.ok(p.x > L[i - 1].x); }); const T = F.lineUp([b(0), b(1), b(2), b(3)].map(x => ({ ...x, w: 130 })), 390); assert.ok(T[3].x + 130 <= 391);
   F.dropApp("a"); assert.ok(!("x_mkChat_a" in db));
 });
+test("歌名填进话里；半夜才睡；没画过睡着的不睡；样子和碰上事说的话过一遍门", () => {
+  const { F } = boot(); assert.equal(F.fill("{歌}？{人}唱的", { title: "晴天", artist: "某人" }), "晴天？某人唱的"); assert.equal(F.fill("{歌}好听", null), "这首好听");
+  const p = { poses: { sleep: "x" } }; assert.equal(F.asleep(p, new Date(2026, 1, 1, 3)), true); assert.equal(F.asleep(p, new Date(2026, 1, 1, 9)), false); assert.equal(F.asleep({}, new Date(2026, 1, 1, 3)), false);
+  const H = R("js/maker-hands.js"), S = R("js/maker-float.js"); assert.match(H, /\["sleep", "mad", "happy", "sit"\]/); assert.match(S, /if \(f\.voice\) onVoice\(f, line\)/); assert.match(R("js/app.js"), /chars: characters, song: player\.playing/);
+});
