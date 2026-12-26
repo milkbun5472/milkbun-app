@@ -393,3 +393,9 @@ test("新年动画：零点倒数只放一次、拆封点引线（仪式自己�
   const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
   assert.ok(ui.includes("h(YlDemoSetting)"));
 });
+
+test("新年动画：信纸夹在封盖和口袋之间；收起落回信封；烟花声能关、点按那一下先认领声音", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function ylEnvArt(o)") && cp.includes("function YlClosing(") && cp.includes("closing ? h(YlClosing"));
+  assert.ok(cp.includes("function ylBoom(vol)") && cp.includes('saveJSON("x_ylSound", v)') && cp.includes("function ylAudioUnlock()"));
+});
