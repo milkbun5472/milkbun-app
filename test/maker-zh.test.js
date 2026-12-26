@@ -64,3 +64,12 @@ test("人数不限：选人页没写 max 就不卡人数，说明书和真放行
   assert.match(m, /最多 100 个点/); assert.match(m, /o\.points : \[\]\)\.slice\(0, 100\)/);
   assert.match(m, /最多 300）/); assert.match(m, /Math\.min\(300, Number\(o\.n\)/); assert.match(R("js/app.js"), /Math\.min\(300, Number\(o\.n\)/);
 });
+test("中文里夹外语词：词单独标了意思，后面的正话不许当译文收走（她 2026-12-27 截图）", () => {
+  const { Z, cache } = load(), T = Z.text;
+  assert.equal(T("Hark | 听着，又放这首《{歌}》，今天是想谁了"), "Hark，又放这首《{歌}》，今天是想谁了"); assert.equal(cache.get("Hark"), "听着");
+  assert.equal(T("By my troth | 说真的，这首歌我能单曲循环到天亮 lol | 笑死"), "By my troth，这首歌我能单曲循环到天亮 lol");
+  assert.equal(T("Methinks | 我觉得你今天心情不错所以才放这首歌"), "Methinks，我觉得你今天心情不错所以才放这首歌");
+  // 正经一句外语配一句中文的照旧劈
+  assert.equal(T("Goodnight | 晚安，做个好梦"), "Goodnight"); assert.equal(T("You came back late again. | 你又这么晚才回来，饭都凉了，我给你热一下。"), "You came back late again."); assert.equal(T("Oh wow | 哇，真的假的"), "Oh wow");
+  assert.equal(T("看来某人今天也是这个 mood | 心情，那就开摆"), "看来某人今天也是这个 mood，那就开摆");
+});

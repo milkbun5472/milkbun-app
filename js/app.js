@@ -22725,7 +22725,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + (rules.length ? "\n\n【长期准则·这一篇照样要守】\n" + rules.map(x => "写" + x[0] + "时：" + x[1].map(t => "「" + t.trim() + "」").join("")).join("\n") + "\n照这些话的意思守，换个说法也算犯。" : "");
     // 双语（她 2026-12-24「咋没翻译」）：开着的人写的字带中文，交给 app 之前在 js/maker-zh.js 那一处劈开
     const biWho = ppl.filter(c => probeBiLine(c)), MZ = window.MakerZh, han = ppl.some(c => hanLangOf(c));
-    const biSys = biWho.length ? probeBiLine(biWho[0]) + (ppl.length > 1 ? "（只对" + biWho.map(c => "「" + c.name + "」").join("") + "说的、写的字这样写，别人照常）" : "") + (o.json ? "从给定的几个值里选的、颜色、数字照要求填，不加竖线。" : "分几段的，每一段自己占一行，各写各的「原文 | 中文」。") : "";
+    const biSys = biWho.length ? probeBiLine(biWho[0]) + "中文为主、只夹了几个外语词的一句算中文，整句照常写，里头的外语词不要单独加竖线和意思。" + (ppl.length > 1 ? "（只对" + biWho.map(c => "「" + c.name + "」").join("") + "说的、写的字这样写，别人照常）" : "") + (o.json ? "从给定的几个值里选的、颜色、数字照要求填，不加竖线。" : "分几段的，每一段自己占一行，各写各的「原文 | 中文」。") : "";
     const raw = await callAI(api, sys + biSys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? undefined : biWho.length && o.onText ? (d, full) => o.onText(d, MZ.live(full)) : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
     if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return biWho.length ? MZ.text(t, han) : MZ.note(t); }
     let d = null; try { d = extractJSON(raw); } catch (e) {} if (!d) { try { d = looseJSONWalk(raw); } catch (e) {} }

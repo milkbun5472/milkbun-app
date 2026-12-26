@@ -18,8 +18,25 @@
     const bi = splitBilingual(x.trim(), han); if (!bi || !bi.text) return { t: x, zh: "" };
     if (bi.zh) put(bi.text, bi.zh); return { t: bi.text, zh: S(bi.zh) };
   }
+  // 中文里夹外语词的人（她 2026-12-27 截图：一整句只剩「Hark」）：模型给那个词单独标了翻译，写成「Hark | 听着，又放这首…」，
+  //   竖线后面是词的意思连着正话，照整句劈就把正话当译文收走了。一两个词配一大截中文＝正话在里头：摘掉词的意思，正话接回去
+  function mixed(x) {
+    if (!/[|｜│︱┃]/.test(x)) return null; const segs = x.split(/[|｜│︱┃]+/), W = /[A-Za-z\u00c0-\u024f][A-Za-z\u00c0-\u024f'’-]*/g, han = s => (s.match(/[\u4e00-\u9fff]/g) || []).length; if (segs.length > 9 || !segs[segs.length - 1].trim()) return null;
+    const tail = s => { const m = s.match(/(?:^|[^A-Za-z\u00c0-\u024f'’-])([A-Za-z\u00c0-\u024f][A-Za-z\u00c0-\u024f'’ -]*[,.!?…~]*)\s*$/); return m ? m[1].trim() : ""; };
+    let out = segs[0].trim(), fo = tail(segs[0]), hit = false;
+    for (let i = 1; i < segs.length; i++) {
+      const next = i < segs.length - 1 ? tail(segs[i]) : "", z = (next ? segs[i].slice(0, segs[i].lastIndexOf(next)) : segs[i]).trim(), n = (fo.match(W) || []).length; if (!n || n > 4 || !han(z)) return null;
+      const own = han(out.slice(0, out.length - fo.length)) > 0, sp = z.match(/^([^，,。.！!？?…、；;：:~～]{1,8})([，,。.！!？?…、；;：:~～]+)\s*([\s\S]*[\u4e00-\u9fff][\s\S]*)$/);
+      const long = han(z) > n * 3 + 5 || (own && !!sp), m = long ? sp : null;
+      if (long || own) hit = true; if (!long) put(fo, z.replace(/[，,、；;。.]+$/, "")); else if (m) put(fo, m[1]);
+      const rest = long ? (m ? m[2] + m[3] : (/[,.!?…~]$/.test(out) ? "" : "，") + z) : (z.match(/[，,。！!？?…、；;~～]+$/) || [""])[0]; out += rest;
+      if (next) out += (/[\u4e00-\u9fff]$/.test(out) ? " " : "") + next; fo = next;
+    }
+    return hit ? out.trim() : null;
+  }
   function text(v, han) {
     const s = S(v); if (!/[|｜│︱┃】]/.test(s)) { heard(s); return s; }
+    if (!han && s.indexOf("\n") < 0 && !/[\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff「『“"]/.test(s)) { const q = mixed(s); if (q) { heard(q); return q; } }
     // 好几段外语写完，末尾才跟一份中文（一整封信常这样）：整段劈，不能一行一行劈，不然后半份中文会留在原文里
     const bars = s.match(/[|｜│︱┃]/g) || [];
     if (bars.length === 1 && s.split(/[|｜│︱┃]/)[0].trim().indexOf("\n") >= 0) { const [a, z] = s.split(/[|｜│︱┃]/).map(x => x.trim());
