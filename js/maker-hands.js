@@ -44,7 +44,7 @@
     if (o.idle) more.idle = lines(o.idle);
     // 别的样子（睡着、生气、开心、坐着）和碰上什么事说什么（开始听歌、隔了好久回来、在哪一页）
     if (o.poses && typeof o.poses === "object") { const p = {}; ["sleep", "mad", "happy", "sit", "own1", "own2", "own3", "own4"].forEach(k => { const u = o.poses[k] && pics([o.poses[k]])[0]; if (u && u.length <= POKE_MAX) p[k] = u; }); if (Object.keys(p).length) more.poses = p; }
-    if (o.on && typeof o.on === "object") { const p = {}; ["song", "back", "low", "long", "read", "study", "ledger", "forum", "takeout", "shop", "camera"].forEach(k => { const l = lines(o.on[k]); if (l.length) p[k] = l; }); if (Object.keys(p).length) more.on = p; }
+    if (o.on && typeof o.on === "object") { const p = {}; ["song", "back", "low", "long", "read", "study", "ledger", "forum", "takeout", "shop", "camera", "wake"].forEach(k => { const l = lines(o.on[k]); if (l.length) p[k] = l; }); if (Object.keys(p).length) more.on = p; }
     // 脾气和作息（她 2026-12-27「每个角色性格作息不一样的吧」）：全由 app 照这个人写，没给就不睡也不生气
     if (o.tm && typeof o.tm === "object") { const m = o.tm, ok = /^(sleep|mad|happy|sit|own[1-4])$/, re = {}; Object.keys(m.react && typeof m.react === "object" ? m.react : {}).slice(0, 24).forEach(k => { const l = (Array.isArray(m.react[k]) ? m.react[k] : []).map(S).filter(x => ok.test(x)); if (/^[a-z]{2,10}$/.test(k) && l.length) re[k] = l.slice(0, 6); });
       const hr = v => Math.max(0, Math.min(24, Number(v) || 0));

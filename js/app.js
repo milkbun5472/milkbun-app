@@ -22755,8 +22755,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 再放开的几样（她 2026-12-24「都做了吧」）：衣柜和行程只给文字；表情包把图取成 data 地址，小窗断着网自己取不到
   const makerCloset = async ids => ids.map(id => ({ id, sets: closetGroups(id === "me" ? myBoxOf("") : ((carryRef.current || {})[id] || {}).outfit).reduce((l, gp) => l.concat(gp.sets.map(x => ({ name: String(x.name || "").trim(), note: String(x.note || "").trim().slice(0, 200), occasion: gp.occasion || "" }))), []) }));
+  // 造物集里的人此刻：行程写没写着在睡（没行程＝null）、TA那边几点、这会儿耐心松一点还是紧一点（好感和心情）
+  const makerHere = id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const seg = schedNowSegFor(c), d = schedNowDate(c), m = decayMood((moodsRef.current || {})[id]), v = m && !m.faded && Number.isFinite(Number(m.valence)) ? Math.max(-1, Math.min(1, Number(m.valence))) : 0;
+    return { asleep: seg && seg.cur ? String(seg.cur.type || "") === "sleep" : null, hour: d.getHours() + d.getMinutes() / 60, ease: 1 + v * .3 + ((Number(affOf(id)) || 50) - 50) / 200 }; };
   const makerSchedule = async ids => ids.map(id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const s = schedNowSegFor(c);
-    return { id, name: c.remark || c.name, now: s ? s.idx : -1, list: s ? s.disp.map(x => ({ time: x._charTime || x.time || "", title: String(x.title || ""), place: String(x.location || "") })) : [] }; }).filter(Boolean);
+    return { id, name: c.remark || c.name, life: makerHere(id), now: s ? s.idx : -1, list: s ? s.disp.map(x => ({ time: x._charTime || x.time || "", title: String(x.title || ""), place: String(x.location || "") })) : [] }; }).filter(Boolean);
   const makerEmoteUrl = async e => { try { const u = resolveImg(e.url); if (!u) return ""; const b = await (await fetch(u)).blob(); if (!/^image\//.test(b.type)) return ""; if (b.size > 400000) return await resizeImageFile(b, 240, .85);
     return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ok(""); r.readAsDataURL(b); }); } catch (x) { return ""; } };
   const makerEmoteList = ids => { const m = new Map(); (ids.length ? ids : [""]).forEach(id => emotesForChar(id).forEach(e => { if (e && e.keyword && e.url && !m.has(e.keyword)) m.set(e.keyword, e); })); return [...m.values()]; };
@@ -45070,8 +45073,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 浮窗歌词（群友 2026-10-26）：跟悬浮屏一样是 fixed 的兄弟节点、点得穿；通话和看TA玩时不出
     if (!window.FloatLyric || call || ringing || watching || !player.songId || !player.playing) return null;
     return h(window.FloatLyric, { player: player, song: resolveSong(player.songId), read: musicRequest, ready: musicReady });
-  })(), window.MakerFloatLayer ? h(window.MakerFloatLayer, { now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()), hidden: !!(call || ringing || watching), screen: screen, chars: characters, life: id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const seg = schedNowSegFor(c), d = schedNowDate(c), m = decayMood((moodsRef.current || {})[id]), v = m && !m.faded && Number.isFinite(Number(m.valence)) ? Math.max(-1, Math.min(1, Number(m.valence))) : 0;
-      return { asleep: seg && seg.cur ? String(seg.cur.type || "") === "sleep" : null, hour: d.getHours() + d.getMinutes() / 60, ease: 1 + v * .3 + ((Number(affOf(id)) || 50) - 50) / 200 }; }, song: player.playing && player.songId && player.songId !== KEEPALIVE_ID ? resolveSong(player.songId) : null, onOpen: id => { window.__makerFrom = screen === "maker" || screen === "home" ? "" : "@" + screen; window.__openSub = { screen: "maker", sub: id }; if (screen === "maker") { setScreen("home"); setTimeout(() => setScreen("maker"), 0); } else setScreen("maker"); } }) : null, (function () {
+  })(), window.MakerFloatLayer ? h(window.MakerFloatLayer, { now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()), hidden: !!(call || ringing || watching), screen: screen, chars: characters, life: makerHere, song: player.playing && player.songId && player.songId !== KEEPALIVE_ID ? resolveSong(player.songId) : null, onOpen: id => { window.__makerFrom = screen === "maker" || screen === "home" ? "" : "@" + screen; window.__openSub = { screen: "maker", sub: id }; if (screen === "maker") { setScreen("home"); setTimeout(() => setScreen("maker"), 0); } else setScreen("maker"); } }) : null, (function () {
     // 帮手的小悬浮屏（她 2026-09-03：「做个小悬浮屏可以拖动，边和它聊边改动或者研究功能」）。
     // ⚠️挂在这儿是照上面配件浮层那一层的做法：一个 position:fixed 的兄弟节点，
     //   不碰根节点的 background/height，也不碰那条 safe-area 空带

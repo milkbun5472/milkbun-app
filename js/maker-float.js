@@ -133,7 +133,7 @@
       const sp = spotAt(poke, u, v, ar), q = heat.current, tm = poke.tm; let cross = m.n >= 6;
       // 定过脾气的照TA的耐心算：碰最碰不得的那处一下顶三下，隔几秒不戳就消了
       if (tm) { q.n = (t - q.t < 2600 ? q.n : 0) + (sp >= 0 && poke.spots[sp].sore ? 3 : 1); q.t = t; const cap = patience(poke, lifeOf(f.key)); cross = pose === "mad" || (cap > 0 && q.n >= cap); }
-      const line = answer(poke, sp, cross ? 6 : 1, now(), m.say); talk(line); if (f.voice) onVoice(f, line); if (m.n >= 6) m.n = 0;
+      const line = pose === "sleep" && poke.on && (poke.on.wake || []).length ? one(poke.on.wake, m.say) : answer(poke, sp, cross ? 6 : 1, now(), m.say); talk(line); if (f.voice) onVoice(f, line); if (m.n >= 6) m.n = 0;
       if (pose === "sleep") { const w = tm ? tm.wake : "clear"; woke.current = t + (w === "doze" ? 7000 : 180000); act(""); if (w === "grumpy") act("mad", 7000); } else { if (!(tm && tm.wake === "doze")) woke.current = Math.max(woke.current, t + 60000); if (cross && tm) { if (pose !== "mad") act("mad", tm.madFor * 1000); } else if (pose === "sit") act(""); else if (!pose) react("poke", 5000, .3); } jump(e.clientX - r.left < r.width / 2 ? 1 : -1);
       const c = loadJSON(PK(f.app), null) || {}; c[f.key] = (c[f.key] || 0) + 1; saveJSON(PK(f.app), c);
     };

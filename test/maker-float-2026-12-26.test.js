@@ -33,5 +33,5 @@ test("歌名填进话里；半夜才睡；没画过睡着的不睡；样子和�
   const p = { poses: { sleep: "x" }, tm: { sleep: [[23.5, 7], [13, 14]], mad: 10 } }, at = (hour, asleep = null, ease = 1) => ({ hour, asleep, ease });
   assert.deepEqual([23.6, 3, 7, 13.5, 20].map(x => F.asleep(p, at(x))), [true, true, false, true, false]); assert.equal(F.asleep(p, at(3, false)), false); assert.equal(F.asleep(p, at(15, true)), true); assert.equal(F.asleep({ poses: { sleep: "x" } }, at(3)), false); assert.equal(F.asleep({ tm: p.tm }, at(3)), false);
   assert.deepEqual([F.patience(p, at(1)), F.patience(p, at(1, null, 1.3)), F.patience(p, at(1, null, .1)), F.patience({ tm: { mad: 0 } }, at(1)), F.patience({}, null)], [10, 13, 6, 0, 0]);
-  const H = R("js/maker-hands.js"), S = R("js/maker-float.js"); assert.match(H, /"own1", "own2", "own3", "own4"/); assert.match(S, /if \(f\.voice\) onVoice\(f, line\)/); assert.match(R("js/app.js"), /chars: characters, life: id =>/);
+  const H = R("js/maker-hands.js"), S = R("js/maker-float.js"); assert.match(H, /"own1", "own2", "own3", "own4"/); assert.match(S, /if \(f\.voice\) onVoice\(f, line\)/); assert.match(R("js/app.js"), /chars: characters, life: makerHere/);
 });
