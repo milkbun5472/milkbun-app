@@ -404,3 +404,9 @@ test("烟花声：低闷响拖长、炸开声慢慢暗下去、长混响、噼�
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes("ac.createConvolver()") && cp.includes("dur = 4.6") && cp.includes("for (let k = 0; k < 70; k++)"));
 });
+
+test("新年动画：没拆封时信纸整张藏在信封里；零点火星落完，信箱里的信封接着从上面落进来", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes('transform: o.letter || "translateY(24px)"') && cp.includes("top: 10, height: 134, zIndex: 1"));
+  assert.ok(cp.includes("@keyframes yldrop{") && cp.includes("onLand: () => setLanded(true)") && cp.includes('onLand: () => setStage("box")'));
+});
