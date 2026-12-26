@@ -19,3 +19,11 @@ test("放哪儿停哪儿，不往边上吸；打字时变淡、点得穿", () =>
 test("溜达：不出屏；不在主屏时只在她放的那块附近转；每次真挪动一段", () => {
   const { F } = boot(); for (let i = 0; i < 300; i++) { let p = { x: 150, y: 400 }; const home = { x: 150, y: 400 }; for (let k = 0; k < 5; k++) { const q = F.stroll(p, home, 330, 700, false); assert.ok(Math.abs(q.x - 150) <= 90 && Math.abs(q.y - 400) <= 46); p = q; } let w = { x: 0, y: 48 }; const q = F.stroll(w, w, 330, 700, true); assert.ok(q.x >= 0 && q.x <= 330 && q.y >= 48 && q.y <= 700); }
 });
+test("聊天：二到四个人各存各的；放得最少的先放；凑齐了才算；站成一排不出屏", () => {
+  const { F, db } = boot(), row = (a, b, t) => [{ k: a, s: t }, { k: b, s: "嗯" }];
+  assert.equal(F.setChats("a", ["q", "p"], [row("p", "q", "一"), row("q", "p", "二"), [{ k: "p", s: "自言自语" }], row("p", "外人", "三")]), 2); assert.throws(() => F.setChats("a", ["p"], []), /两到四个/); assert.throws(() => F.setChats("a", ["1", "2", "3", "4", "5"], []));
+  const got = [0, 1].map(() => F.nextChat("a", "p|q")[0][1]).sort(); assert.deepEqual(got, ["一", "二"]); F.setChats("a", ["p", "q"], [row("p", "q", "一"), row("p", "q", "新")]); assert.equal(F.nextChat("a", "p|q")[0][1], "新"); F.setChats("a", ["p", "q"], []); assert.equal(F.nextChat("a", "p|q"), null);
+  const b = x => ({ x, y: 100, w: 60, h: 100 }); assert.equal(F.together(["p", "q", "r"], { p: b(0), q: b(80), r: b(160) }, 56), true); assert.equal(F.together(["p", "q", "r"], { p: b(0), q: b(80), r: b(300) }, 56), false); assert.equal(F.together(["p", "q"], { p: b(0) }, 56), false);
+  const L = F.lineUp([b(300), b(310), b(320), b(330)], 390); L.forEach((p, i) => { assert.ok(p.x >= 0 && p.x + 60 <= 390); if (i) assert.ok(p.x > L[i - 1].x); }); const T = F.lineUp([b(0), b(1), b(2), b(3)].map(x => ({ ...x, w: 130 })), 390); assert.ok(T[3].x + 130 <= 391);
+  F.dropApp("a"); assert.ok(!("x_mkChat_a" in db));
+});

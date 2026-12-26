@@ -20,7 +20,24 @@
   }
   const drop = id => { save(list().filter(x => x.id !== id)); try { dropStored(FK(id)); } catch (e) {} };
   const patch = (id, p) => save(list().map(x => x.id === id ? Object.assign({}, x, p) : x));
-  const dropApp = app => { list().filter(x => x.app === app).forEach(x => drop(x.id)); try { dropStored(PK(app)); } catch (e) {} };
+  // 让他们聊天（她 2026-12-26「怎么让他们聊天啊」「三个人之类的呢」）：对话由 app 提前备好交过来，凑到一起就放一段，不花调用
+  //   x_mkChat_<app>：{ "甲的key|乙的key"（排过序，二到四个人）: [{ n 放过几遍, l: [[谁的key, 说什么]] }] }
+  const CK = app => "x_mkChat_" + app, CHAT_MAX = 120, chatKey = ks => [...new Set((ks || []).map(S).filter(Boolean))].sort().join("|");
+  function setChats(app, who, rows) {
+    const k = chatKey(who), ks = k.split("|"), all = loadJSON(CK(app), null) || {}; if (ks.length < 2 || ks.length > 4) throw new Error("聊天要两到四个人");
+    const old = new Map((all[k] || []).map(x => [JSON.stringify(x.l), x.n || 0]));
+    const l = (Array.isArray(rows) ? rows : []).map(r => (Array.isArray(r) ? r : []).map(x => x && [S(x.k), S(x.s).replace(/\s+/g, " ").trim().slice(0, 160)]).filter(x => x && ks.includes(x[0]) && x[1]).slice(0, 12)).filter(r => r.length > 1 && new Set(r.map(x => x[0])).size > 1).slice(-CHAT_MAX).map(x => ({ n: old.get(JSON.stringify(x)) || 0, l: x }));
+    if (l.length) all[k] = l; else delete all[k];
+    if (saveJSON(CK(app), all) === false) throw new Error("存不下了"); return l.length;
+  }
+  // 放得最少的先放；一样少就随便挑
+  function nextChat(app, key, rnd) { const all = loadJSON(CK(app), null) || {}, l = all[key] || []; if (!l.length) return null; const m = Math.min(...l.map(x => x.n || 0)), c = l.filter(x => (x.n || 0) === m), x = c[Math.floor((rnd || Math.random)() * c.length)]; x.n = m + 1; saveJSON(CK(app), all); return x.l; }
+  const gap = (a, b) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
+  // 凑没凑齐：里头每个人都挨着另一个，连成一堆。boxes：{ key: {x,y,w,h} }
+  function together(ks, boxes, near) { if (ks.some(k => !boxes[k])) return false; const seen = new Set([ks[0]]), q = [ks[0]]; while (q.length) { const a = q.pop(); ks.forEach(b => { if (!seen.has(b) && gap(boxes[a], boxes[b]) <= near) { seen.add(b); q.push(b); } }); } return seen.size === ks.length; }
+  // 往一块儿走：站成一排，不出屏；人多站不下就挨紧一点
+  function lineUp(bs, W) { const w = bs.reduce((n, b) => n + b.w + 6, -6), x0 = Math.max(0, Math.min(W - Math.min(w, W), bs[0].x)), k = w > W ? (W - bs[bs.length - 1].w) / (w - bs[bs.length - 1].w) : 1, foot = bs[0].y + bs[0].h; let x = 0; return bs.map(b => { const o = { x: Math.round(x0 + x * k), y: Math.round(foot - b.h) }; x += b.w + 6; return o; }); }
+  const dropApp = app => { try { dropStored(CK(app)); } catch (e) {} list().filter(x => x.app === app).forEach(x => drop(x.id)); try { dropStored(PK(app)); } catch (e) {} };
   const takePokes = app => { const v = loadJSON(PK(app), null); if (v) try { dropStored(PK(app)); } catch (e) {} return v && typeof v === "object" ? v : {}; };
 
   // 这会儿该说的：今天有日子的先说，再是这个钟点的
@@ -52,11 +69,11 @@
     for (let i = 0; i < 8; i++) { const d = 50 + r() * (wide ? 150 : 70); x = Math.max(home.x - rx, Math.min(home.x + rx, from.x + (r() < .5 ? -d : d))); y = Math.max(home.y - ry, Math.min(home.y + ry, from.y + (r() - .5) * (wide ? 90 : 40))); x = Math.max(0, Math.min(W, x)); y = Math.max(48, Math.min(H, y)); if (Math.abs(x - from.x) > 34) break; }
     return { x: Math.round(x), y: Math.round(y) };
   }
-  g.MakerFloats = { stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
+  g.MakerFloats = { setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
   if (typeof React === "undefined" || !React.useState) return;
   const { useState, useEffect, useRef } = React, h = React.createElement, fs = n => "calc(" + n + "px * var(--app-fs, 1))";
 
-  function Float({ f, now, onOpen, shy, chatty, wide }) {
+  function Float({ f, now, onOpen, shy, chatty, wide, live, onBreak, onDrop }) {
     const poke = React.useMemo(() => loadJSON(FK(f.id), null), [f.id, f.v]), el = useRef(null), img = useRef(null), dr = useRef(null), mem = useRef({ n: 0, t: 0, say: "", hide: 0 });
     const [pos, setPos] = useState({ x: f.x, y: f.y }), [say, setSay] = useState(""), [menu, setMenu] = useState(false), [ar, setAr] = useState(.6);
     const H = SIZES[f.s] || SIZES[1], W = poke && poke.stand ? Math.round(H * ar) : Math.round(H * .8), hh = poke && poke.stand ? H : W;
@@ -68,33 +85,41 @@
     // 自己走走：一摇一摆挪过去；一碰就停在当场。只在内存里挪，她亲手放的那个地方不改
     const at = useRef(pos), run = useRef(null), still = useRef({}); at.current = pos; still.current = { say, shy, menu };
     const walk = f.walk == null ? !!(poke && poke.stand) : !!f.walk;
+    const stay = useRef(0), goTo = useRef(null);
     const halt = () => { const a = run.current; if (!a || !el.current) return; run.current = null; const r = el.current.getBoundingClientRect(), q = { x: r.left, y: r.top }; el.current.style.left = q.x + "px"; el.current.style.top = q.y + "px"; a.go.onfinish = null; a.go.cancel(); if (a.sway) a.sway.cancel(); at.current = q; setPos(q); };
     useEffect(() => {
       if (!walk || shy || menu || !poke || (g.matchMedia && g.matchMedia("(prefers-reduced-motion:reduce)").matches)) { halt(); return; }
       let tm = 0; const later = ms => { tm = setTimeout(step, ms); };
       const step = () => {
-        const e = el.current; if (!e || !e.animate || document.hidden || dr.current || run.current || still.current.say) { later(5000); return; }
-        const from = at.current, to = fit(stroll(from, { x: f.x, y: f.y }, g.innerWidth - W, g.innerHeight - hh - 10, wide)), dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy); if (len < 20) { later(6000); return; }
+        const e = el.current; if (!e || !e.animate || document.hidden || dr.current || run.current || still.current.say || Date.now() < stay.current) { later(5000); return; }
+        go2(fit(stroll(at.current, { x: f.x, y: f.y }, g.innerWidth - W, g.innerHeight - hh - 10, wide)), () => later(9000 + Math.random() * 24000)) || later(6000);
+      };
+      const go2 = (to, then) => {
+        const e = el.current, from = at.current, dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy); if (len < 20 || !e || !e.animate) return false;
         const ms = len / 34 * 1000, lean = dx > 0 ? 3 : -3, go = e.animate([{ transform: "none" }, { transform: "translate(" + dx + "px," + dy + "px)" }], { duration: ms, easing: "linear", fill: "forwards" });
         const sway = img.current && img.current.animate([{ transform: "rotate(" + (lean - 4) + "deg)" }, { transform: "translateY(-4px) rotate(" + lean + "deg)" }, { transform: "rotate(" + (lean + 4) + "deg)" }, { transform: "translateY(-4px) rotate(" + lean + "deg)" }, { transform: "rotate(" + (lean - 4) + "deg)" }], { duration: 620, iterations: Infinity });
-        run.current = { go, sway }; go.onfinish = () => { halt(); later(9000 + Math.random() * 24000); };
+        run.current = { go, sway }; go.onfinish = () => { halt(); if (then) then(); }; return true;
       };
-      later(3500 + Math.random() * 7000); return () => { clearTimeout(tm); halt(); };
+      goTo.current = to => { if (dr.current) return; halt(); clearTimeout(tm); if (!go2(fit(to), () => later(15000))) later(15000); };
+      later(3500 + Math.random() * 7000); return () => { clearTimeout(tm); goTo.current = null; halt(); };
     }, [walk, shy, menu, wide, f.x, f.y, W, hh]);
     useEffect(() => { if (!menu) return; const off = e => { if (el.current && !el.current.contains(e.target)) setMenu(false); }; document.addEventListener("pointerdown", off, true); return () => document.removeEventListener("pointerdown", off, true); }, [menu]);
     const talk = t => { if (!t) return; const m = mem.current; m.say = t; setSay(t); clearTimeout(m.hide); m.hide = setTimeout(() => setSay(""), 2800 + t.length * 95); };
     useEffect(() => { if (chatty && poke) talk(aside(poke, now(), mem.current.say)); }, [chatty]);
+    // 交给外面那层：在哪儿、让TA说一句、叫TA过去、先别走
+    live.current[f.id] = { f, box: () => { const r = el.current && el.current.getBoundingClientRect(); return r && r.width ? { x: r.left, y: r.top, w: W, h: hh } : null; }, say: (t, ms) => { if (!t) { clearTimeout(mem.current.hide); setSay(""); return; } if (run.current) halt(); setSay(t); clearTimeout(mem.current.hide); mem.current.hide = setTimeout(() => setSay(""), ms); jump(Math.random() < .5 ? 1 : -1); }, stay: ms => { stay.current = Date.now() + ms; }, go: to => goTo.current && goTo.current(to), can: () => !!goTo.current, busy: () => !!(dr.current || still.current.menu), ms: t => 1500 + t.length * 105 };
+    useEffect(() => () => { delete live.current[f.id]; onBreak(f.id); }, []);
     if (!poke || !poke.image) return null;
-    const jump = dir => { const i = img.current; if (i && i.animate) i.animate([{ transform: "none" }, { transform: "scale(1.08,.9) rotate(" + 3 * dir + "deg)" }, { transform: "scale(.95,1.06) rotate(" + -4 * dir + "deg)" }, { transform: "scale(1.02,.98) rotate(" + 1.5 * dir + "deg)" }, { transform: "none" }], { duration: 560, easing: "ease-out" }); };
-    const hit = e => {
+    function jump(dir) { const i = img.current; if (i && i.animate) i.animate([{ transform: "none" }, { transform: "scale(1.08,.9) rotate(" + 3 * dir + "deg)" }, { transform: "scale(.95,1.06) rotate(" + -4 * dir + "deg)" }, { transform: "scale(1.02,.98) rotate(" + 1.5 * dir + "deg)" }, { transform: "none" }], { duration: 560, easing: "ease-out" }); }
+    const hit = e => { onBreak(f.id);
       const r = img.current.getBoundingClientRect(), k = poke.stand ? { x: 0, y: 0, w: 1, h: 1 } : (() => { const nw = img.current.naturalWidth || 1, nh = img.current.naturalHeight || 1, q = Math.max(r.width / nw, r.height / nh), w = r.width / (nw * q), v = r.height / (nh * q); return { x: (1 - w) * poke.focus[0], y: (1 - v) * poke.focus[1], w, h: v }; })();
       const u = k.x + (e.clientX - r.left) / r.width * k.w, v = k.y + (e.clientY - r.top) / r.height * k.h, m = mem.current, t = Date.now(); m.n = t - m.t < 1300 ? m.n + 1 : 1; m.t = t;
       talk(answer(poke, spotAt(poke, u, v, ar), m.n, now(), m.say)); if (m.n >= 6) m.n = 0; jump(e.clientX - r.left < r.width / 2 ? 1 : -1);
       const c = loadJSON(PK(f.app), null) || {}; c[f.key] = (c[f.key] || 0) + 1; saveJSON(PK(f.app), c);
     };
-    const down = e => { if (e.target.closest && e.target.closest("[data-wk=mkfloatmenu]")) return; halt(); const p = { sx: e.clientX, sy: e.clientY, ox: at.current.x, oy: at.current.y, move: false, long: 0 }; dr.current = p; try { el.current.setPointerCapture(e.pointerId); } catch (x) {} p.long = setTimeout(() => { if (dr.current === p && !p.move) { dr.current = null; setSay(""); setMenu(true); } }, 480); };
-    const move = e => { const p = dr.current; if (!p) return; const dx = e.clientX - p.sx, dy = e.clientY - p.sy; if (!p.move && Math.abs(dx) + Math.abs(dy) < 8) return; p.move = true; clearTimeout(p.long); p.at = fit({ x: p.ox + dx, y: p.oy + dy }); setPos(p.at); };
-    const up = e => { const p = dr.current; if (!p) return; dr.current = null; clearTimeout(p.long); if (e.type === "pointercancel") return; if (p.move) { const q = fit(p.at || pos); setPos(q); patch(f.id, q); return; } if (menu) { setMenu(false); return; } hit(e); };
+    const down = e => { if (e.target.closest && e.target.closest("[data-wk=mkfloatmenu]")) return; halt(); const p = { sx: e.clientX, sy: e.clientY, ox: at.current.x, oy: at.current.y, move: false, long: 0 }; dr.current = p; try { el.current.setPointerCapture(e.pointerId); } catch (x) {} p.long = setTimeout(() => { if (dr.current === p && !p.move) { dr.current = null; onBreak(f.id); setSay(""); setMenu(true); } }, 480); };
+    const move = e => { const p = dr.current; if (!p) return; const dx = e.clientX - p.sx, dy = e.clientY - p.sy; if (!p.move && Math.abs(dx) + Math.abs(dy) < 8) return; if (!p.move) onBreak(f.id); p.move = true; clearTimeout(p.long); p.at = fit({ x: p.ox + dx, y: p.oy + dy }); setPos(p.at); };
+    const up = e => { const p = dr.current; if (!p) return; dr.current = null; clearTimeout(p.long); if (e.type === "pointercancel") return; if (p.move) { const q = fit(p.at || pos); setPos(q); patch(f.id, q); onDrop(f.id); return; } if (menu) { setMenu(false); return; } hit(e); };
     const item = (part, zh, fn) => h("button", { key: part, "data-wk": "mkfloatbtn", "data-part": part, onClick: fn, className: "active:opacity-60", style: { display: "block", width: "100%", minHeight: 42, padding: "0 14px", border: "none", borderTop: part === "open" ? "none" : "1px solid rgba(90,60,70,.12)", background: "transparent", textAlign: "left", color: "#3f2b33", fontFamily: F_BODY, fontSize: fs(14), whiteSpace: "nowrap" } }, zh);
     const beside = side === "l" ? { left: "100%", marginLeft: 6 } : { right: "100%", marginRight: 6 }, zoom = poke.stand ? null : 1.55, mid = (pos.x + W / 2) / g.innerWidth;
     return h("div", { ref: el, "data-wk": "mkfloat", "data-side": side, role: "button", "aria-label": "戳一下" + S(f.name), onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onContextMenu: e => e.preventDefault(),
@@ -117,10 +142,31 @@
     const l = list(), some = l.some(x => x.talk);
     // 隔几分钟随便哪个冒一句；切到后台、打字、藏着的时候不说
     const st = useRef({}); st.current = { typing, hidden };
-    useEffect(() => { if (!some) return; let tm = 0; const go = () => { tm = setTimeout(() => { const c = list().filter(x => x.talk); if (c.length && !document.hidden && !st.current.typing && !st.current.hidden) setTurn({ id: c[Math.floor(Math.random() * c.length)].id, t: Date.now() }); go(); }, 150000 + Math.random() * 270000); }; go(); return () => clearTimeout(tm); }, [some]);
+    useEffect(() => { if (!some) return; let tm = 0; const go = () => { tm = setTimeout(() => { const c = list().filter(x => x.talk); if (c.length && !talkNow.current && !document.hidden && !st.current.typing && !st.current.hidden) setTurn({ id: c[Math.floor(Math.random() * c.length)].id, t: Date.now() }); go(); }, 150000 + Math.random() * 270000); }; go(); return () => clearTimeout(tm); }, [some]);
+    // 聊天：凑到一起就放一段。她亲手拖到一起的马上聊；自己碰上的，同一堆人隔几分钟才再聊；主屏上隔一阵会互相走过去
+    const live = useRef({}), talkNow = useRef(null), cool = useRef({}), tick = useRef(null);
+    const stop = id => { const c = talkNow.current; if (!c || (id && !c.ids.includes(id))) return; talkNow.current = null; clearTimeout(c.tm); c.ids.forEach(i => { const o = live.current[i]; if (o) { o.stay(1500); if (i !== id) o.say(""); } }); };
+    const groupsNow = () => { const by = {}; list().forEach(x => { if (live.current[x.id]) (by[x.app] = by[x.app] || {})[x.key] = x; }); return Object.keys(by).flatMap(app => { const all = loadJSON(CK(app), null) || {}; return Object.keys(all).filter(k => (all[k] || []).length && k.split("|").every(q => by[app][q])).map(k => ({ app, k, ks: k.split("|"), fs: k.split("|").map(q => by[app][q]) })); }).sort((a, b) => b.ks.length - a.ks.length); };
+    const start = gr => {
+      const rows = nextChat(gr.app, gr.k); if (!rows) return; const idBy = {}; gr.fs.forEach(x => { idBy[x.key] = x.id; });
+      const c = { ids: gr.fs.map(x => x.id), tm: 0 }; talkNow.current = c; cool.current[gr.app + gr.k] = Date.now(); let i = 0;
+      const next = () => { if (talkNow.current !== c) return; if (i >= rows.length) { talkNow.current = null; cool.current[gr.app + gr.k] = Date.now(); return; } const [k, t] = rows[i++], o = live.current[idBy[k]]; if (!o) { stop(); return; } const ms = o.ms(t); c.ids.forEach(q => { const p = live.current[q]; if (p) { p.stay(ms + 4000); if (q !== idBy[k]) p.say(""); } }); o.say(t, ms); c.tm = setTimeout(next, ms + 260); };
+      next();
+    };
+    // must：她刚放下的那个，跟TA有关的才算，不管隔没隔够
+    tick.current = must => {
+      if (talkNow.current || document.hidden || st.current.typing || st.current.hidden) return; const gs = groupsNow().filter(x => !must || x.fs.some(q => q.id === must)); if (!gs.length) return;
+      for (const gr of gs) { const bx = {}; if (gr.fs.some(x => live.current[x.id].busy())) continue; gr.fs.forEach(x => { bx[x.key] = live.current[x.id].box(); }); if ((must || (gr.fs.every(x => x.talk) && Date.now() - (cool.current[gr.app + gr.k] || 0) > 240000)) && together(gr.ks, bx, 56)) { start(gr); return; } }
+    };
+    useEffect(() => { if (l.length < 2 || hidden || typing) { stop(); return; }
+      let born = Date.now() + 25000 + Math.random() * 40000; const t = setInterval(() => { tick.current(""); if (Date.now() < born || talkNow.current || screen !== "home" || document.hidden) return; born = Date.now() + 200000 + Math.random() * 240000;
+        const gs = groupsNow().filter(x => x.fs.every(q => q.talk && live.current[q.id].can() && !live.current[q.id].busy()) && Date.now() - (cool.current[x.app + x.k] || 0) > 200000); if (!gs.length) return; const gr = gs[Math.floor(Math.random() * gs.length)], os = gr.fs.map(x => live.current[x.id]), bs = os.map(o => o.box()); if (bs.some(b => !b)) return;
+        const r = bs.map((b, i) => [b, os[i]]).sort((a, b) => a[0].x - b[0].x), to = lineUp(r.map(x => x[0]), g.innerWidth); r.forEach((x, i) => { x[1].stay(30000); x[1].go(to[i]); }); }, 1500);
+      return () => { clearInterval(t); }; }, [l.length, hidden, typing, screen]);
+    useEffect(() => () => stop(), []);
     if (hidden || !l.length) return null;
     const open = screen === "maker" ? S(g.__makerOpen) : "";
-    return h(React.Fragment, null, l.filter(x => x.app !== open).map(x => h(Float, { key: x.id, f: x, now, onOpen, wide: screen === "home", shy: typing, chatty: turn && turn.id === x.id ? turn.t : 0 })));
+    return h(React.Fragment, null, l.filter(x => x.app !== open).map(x => h(Float, { key: x.id, f: x, live, onBreak: stop, onDrop: id => setTimeout(() => tick.current(id), 120), now, onOpen, wide: screen === "home", shy: typing, chatty: turn && turn.id === x.id ? turn.t : 0 })));
   }
   g.MakerFloatLayer = MakerFloatLayer;
 })(typeof window !== "undefined" ? window : globalThis);
