@@ -38,7 +38,7 @@ body[data-sp=a] #pic .b,body[data-sp=b] #pic .a{filter:brightness(.62) saturate(
 #bar p{flex:1;min-width:0;margin:0;font:18.500px/1.2 var(--f);overflow-wrap:anywhere}#bar p small{display:block;font:13px/1.4 var(--f);white-space:nowrap}
 #bar button{width:38px;flex:none;text-align:center;font-size:13px;line-height:1.2}#bar button svg{margin:0 auto 2px}#bar button>svg{display:block;filter:drop-shadow(0 1px 3px rgba(35,14,24,.8))}#bar .goal{width:auto;min-height:0}
 .hurt{display:flex;align-items:center;gap:6px;font:13.500px/1.4 var(--f);font-style:normal}.hurt u{flex:1;max-width:84px;height:5px;border-radius:3px;background:rgba(255,250,248,.45);overflow:hidden}.hurt s{display:block;height:100%;border-radius:3px;background:#8fb4dc}.rk s{background:#ffe08a}
-.pop{position:absolute;left:6px;top:12px;font:36px/1 var(--f);color:#fff;text-shadow:0 0 10px #ec4f68,0 0 4px #ec4f68,0 0 2px #ec4f68;animation:pop 1.700s forwards;pointer-events:none}.pop.no{text-shadow:0 0 10px #5b7fae,0 0 4px #5b7fae,0 0 2px #5b7fae}.pop.b{left:76px}.roomy .pop{top:auto;bottom:66px;left:10px}.roomy .pop.b{left:auto;right:10px}
+.pop{position:absolute;left:6px;top:12px;font:36px/1 var(--f);color:#fff;text-shadow:0 0 10px #ec4f68,0 0 4px #ec4f68,0 0 2px #ec4f68;animation:pop 1.700s forwards;pointer-events:none}.pop.no{text-shadow:0 0 10px #5b7fae,0 0 4px #5b7fae,0 0 2px #5b7fae}.pop.b{left:76px}.roomy .pop{top:auto;bottom:92px;left:10px}.roomy .pop.b{left:auto;right:10px}
 @keyframes pop{0%{opacity:0;transform:translateY(18px) scale(.8)}18%{opacity:1;transform:scale(1.1)}28%{transform:none}74%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
 
 /* TA头顶的小心思 */
@@ -97,7 +97,11 @@ body[data-sp=a] #pic .b,body[data-sp=b] #pic .a{filter:brightness(.62) saturate(
 .tw{display:flex;align-items:center;gap:10px}.tw+.tw{margin-top:2px}.tw .hb{flex:none;width:64px;flex-direction:column;gap:0}.tw .hb .vial{--w:48px}.tw .hb small{max-width:64px;font-size:13px;color:#7d3a45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rt{flex:1;min-width:0}.rt .lab{margin:0 4px -4px}.rt b{font:18px/1.2 var(--f)}
 .my .txt{max-height:24vh}
 /* 两个人：地方够的时候，心从顶上那排拿下来，各站各那边 */
-.roomy #bar{position:relative}.roomy #bar .goal{position:absolute;top:calc(100% + var(--mb,120px) - 60px);left:0;display:flex;align-items:center;gap:8px;width:auto}.roomy #bar .goal+.goal{left:auto;right:0;flex-direction:row-reverse}.roomy.duo #bar .goal small{max-width:84px;font-size:15px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;text-align:left}.roomy.duo #bar p{font-size:18.500px}
+.roomy #bar{position:relative;z-index:2;height:0;display:block}.roomy #bar>*{position:absolute}
+.roomy.duo #bar .goal{top:calc(var(--mb,120px) - 84px);left:0;width:74px;text-align:center}.roomy.duo #bar .goal+.goal{left:auto;right:0}.roomy.duo #bar .goal .vial{--w:52px;margin:0 auto}.roomy.duo #bar .goal small{max-width:74px;font-size:14px}
+.roomy.duo #bar p{left:78px;right:78px;top:calc(var(--mb,120px) - 72px);text-align:center;font-size:19px}
+.roomy #bar p~button{top:calc(var(--mb,120px) - 6px);right:88px;height:44px;font-size:0}.roomy #bar p~button:last-child{right:46px}.roomy #bar p~button svg{width:24px;height:24px;margin:auto;stroke:#7d3a45;filter:none}.roomy #name{max-width:calc(100% - 140px)}
+.duo:not(.roomy):not(.dimmed):not(.typing):not(.low) #pic{transform:translateY(76px);-webkit-mask:linear-gradient(transparent,#000 56px);mask:linear-gradient(transparent,#000 56px)}
 .duo #bar{gap:7px}.duo #bar .vial{--w:46px;margin:0 auto}.duo #bar .goal small{display:block;max-width:60px;font:12.500px/1.4 var(--f);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.duo #bar p{font-size:17px}.duo .op{padding:7px 15px;font-size:16px}.duo .say{font-size:19px}.duo .bub{padding:10px 17px;margin-top:4px}.duo .my .bub:before,.duo .bub+.ow+.bub:before{display:none}
 #hide{position:absolute;right:-6px;top:-10px;width:44px;height:44px;color:#fff}#hide svg{display:block;margin:auto;padding:4px;width:30px;height:30px;border-radius:50%;background:rgba(214,72,92,.82)}
 .low #box{display:none}.low #me:not(.my)>:not(.txt):not(#name):not(#hide){display:none}.low #me.my>:not(.ta):not(#hide){display:none}
