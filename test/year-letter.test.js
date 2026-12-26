@@ -128,8 +128,7 @@ test("编曲：composeScore 出谱、本机合成、年末的信和设置里的�
   assert.ok(app.includes("window.__composeScore") && app.includes("scoreNormalize"));
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes("function scorePlay") && cp.includes("function MusicScorePlayer") && cp.includes('"data-wk": "yearletterscore"'));
-  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
-  assert.ok(ui.includes("h(ComposeTrySetting") || ui.includes("ComposeTrySetting"));
+
 });
 
 test("唱出来：MiniMax 写歌接口、复用已有密钥、年末的信和试听里都有", () => {
@@ -233,8 +232,7 @@ test("试写一封年末的信：存在另一格、不占真信、好呀不记�
   assert.ok(app.includes('"x_yearLetterTry"') && app.includes('if (year !== "try") addPact(') && app.includes("tryWrite: async cid =>"));
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes("function YearLetterTrySetting()") && cp.includes('yid: { year: "try", cid: c.id }'));
-  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
-  assert.ok(ui.includes("h(YearLetterTrySetting)"));
+
 });
 
 
@@ -390,8 +388,7 @@ test("新年动画：零点倒数只放一次、拆封点引线（仪式自己�
   assert.ok(cp.includes('saveJSON("x_ylMidnight", n)') && cp.includes("start: openWith || (() => YL.open(c.id, year))"));
   assert.ok(cp.includes('animation: folding ? "ylfold .45s ease-in both" : "ylunfold') && cp.includes("prefers-reduced-motion: reduce"));
   assert.ok(cp.includes("function YlDemoSetting()") && cp.includes('yid.cid !== "__yldemo"'));
-  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
-  assert.ok(ui.includes("h(YlDemoSetting)"));
+
 });
 
 test("新年动画：信纸夹在封盖和口袋之间；收起落回信封；烟花声能关、点按那一下先认领声音", () => {
@@ -409,4 +406,9 @@ test("新年动画：没拆封时信纸整张藏在信封里；零点火星落�
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('transform: o.letter || "translateY(24px)"') && cp.includes("top: 10, height: 134, zIndex: 1"));
   assert.ok(cp.includes("@keyframes yldrop{") && cp.includes("onLand: () => setLanded(true)") && cp.includes('onLand: () => setStage("box")'));
+});
+
+test("设置·动 里三块测试撤了：编曲试听、试写一封年末的信、看新年动画", () => {
+  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
+  assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && !ui.includes("h(YlDemoSetting)"));
 });
