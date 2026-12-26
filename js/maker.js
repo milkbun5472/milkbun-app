@@ -459,7 +459,7 @@
   // ───────── 跑一个 app ─────────
   function Runner({ app, props, c, onBack, onFix, inDesk, onJump }) {
     const ref = useRef(null), live = useRef(true), count = useRef(0), granted = useRef(app.src === "mine" || !!(appOf(app.id) || app).callOk), hello = useRef(false), asking = useRef(null);
-    const [used, setUsed] = useState(0), [busy, setBusy] = useState(0), [err, setErr] = useState(""), [pick, setPick] = useState(null), [depth, setDepth] = useState(2), [round, setRound] = useState(0);
+    const [used, setUsed] = useState(0), [busy, setBusy] = useState(0), [err, setErr] = useState(""), [blank, setBlank] = useState(""), [pick, setPick] = useState(null), [depth, setDepth] = useState(2), [round, setRound] = useState(0);
     const pr = useRef(props); pr.current = props;
     const known = useRef(new Map()), line = useRef(Promise.resolve()), [lorePick, setLorePick] = useState(null), [out, setOut] = useState(null), [mapAsk, setMapAsk] = useState(null), [filePick, setFilePick] = useState(null), [hand, setHand] = useState(null), no = useRef({}), MH = g.MakerHands, voice = MH.useVoice();
     // 地点：city 现查；who 是选过的人就用TA住的地方；"me" 或什么都不填就是她自己填的真实位置
@@ -475,7 +475,7 @@
       return all.filter(x => x && x.id && x.source !== "keepalive" && !seen.has(x.id) && seen.add(x.id)); };
     // 它用 localStorage 存的那一份在打开前就要备好；里面有图的话先把图取回来
     const lsRaw = () => dataOf(app.id).__ls || {}, [ls, setLs] = useState(() => { const x = lsRaw(); return refsIn(x).length ? null : x; });
-    const boot = async () => { await line.current; const x = lsRaw(); if (refsIn(x).length) { setLs(null); setLs(await unstow(x, known.current)); } else setLs(x); setRound(n => n + 1); };
+    const boot = async () => { setBlank(""); line.current = Promise.race([line.current, new Promise(ok => setTimeout(ok, 3000))]); await line.current; const x = lsRaw(); if (refsIn(x).length) { setLs(null); setLs(await unstow(x, known.current).catch(() => x)); } else setLs(x); setRound(n => n + 1); };
     useEffect(() => { if (!ls) boot(); patchApp(app.id, { opened: Date.now() }); g.MakerMore.addLog(appOf(app.id) || app, "", true); }, []);
     // 存取排队：带图的那次存得慢，不排队的话后面存的新内容会被它盖回去
     const inLine = fn => { const p = line.current.then(fn); line.current = p.catch(() => {}); return p; };
@@ -608,7 +608,8 @@
       const on = e => { const w = inner(), d = e.data; if (!w || e.source !== w || !d || d.__qiu !== 1) return;
         if (d.fn === "__hello") { hello.current = true; return; }
         if (d.fn === "__bar") { const v = (Array.isArray(d.args) ? d.args : []).map(Number), b = v.length === 3 && v.every(n => n >= 0 && n <= 255) ? v.map(Math.round) : null; if (S(b) !== S((appOf(app.id) || {}).bar)) patchApp(app.id, { bar: b }); return; }
-        if (d.fn === "__ready") { if (!d.args[0] && !d.args[1]) setErr(oops(app.id, "页面是空的，什么都没画出来")); return; }
+        if (d.fn === "__blank") { if (htmlOf(app.id).trim()) setBlank(d.args && d.args[0] ? "画面还没出来，可能卡在读东西上。" : ""); return; }
+        if (d.fn === "__ready") { if (!d.args[0] && !d.args[1] && htmlOf(app.id).trim()) setErr(oops(app.id, "页面是空的，什么都没画出来")); return; }
         if (d.fn === "__error") { setErr(oops(app.id, S(d.args && d.args[0]).slice(0, 300))); return; }
         const back = m => { if (live.current) try { w.postMessage(Object.assign({ __qiuR: 1, id: d.id }, m), "*"); } catch (x) {} };
         const fn = Object.prototype.hasOwnProperty.call(api.current, d.fn) ? api.current[d.fn] : null;
@@ -617,6 +618,7 @@
         Promise.resolve().then(() => { if (!fn) throw new Error("没有这个能力：" + S(d.fn)); return fn(Array.isArray(d.args) ? d.args : [], text => back({ part: text })); })
           .then(v => back({ ok: true, value: v }), x => back({ ok: false, err: S(x && x.message || x).slice(0, 400) })); };
       g.addEventListener("message", on);
+      if (doc && !htmlOf(app.id).trim()) setBlank("这个 app 的代码没读出来。先划掉秋秋机重新打开；还是这样就去「改一改」里的「以前的版本」退一份，它存的东西不会动。");
       const tm = setTimeout(() => { if (hello.current || !doc) return; if (depth === 2) setDepth(1); else setErr(oops(app.id, "这个 app 打不开")); }, 6000);
       return () => { live.current = false; g.removeEventListener("message", on); clearTimeout(tm); }; }, [doc]);
     // 顶栏用 app 自己最上边的颜色，记在名片上，下次一打开就是对的；字和箭头照深浅挑黑白
@@ -643,6 +645,8 @@
       h("div", { className: "flex-1 min-h-0", style: { position: "relative" } },
         !doc ? null : h("iframe", { key: depth + ":" + round, ref, "data-wk": "makerframe", title: app.name, sandbox: g.GenFrame.APP_SANDBOX, referrerPolicy: "no-referrer", srcDoc: doc, style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", background: barBg } })),
       h(MH.VoiceBar, { c, st: voice.st, onStop: () => voice.stop(false), low: !inDesk && !err }),
+      blank && !err ? h("div", { "data-wk": "makererr", "data-part": "blank", style: { flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", paddingBottom: inDesk ? 8 : "calc(8px + " + COMPOSER_PAD_BOTTOM + ")", background: c.card, borderTop: "1px solid " + c.line, color: c.ink, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.5 } },
+        h("div", { style: { flex: 1, minWidth: 0 } }, blank), h("button", { "data-wk": "makerbtn", "data-part": "reopen", onClick: boot, style: Object.assign(css.btn(c, true), { whiteSpace: "nowrap" }) }, "重新打开")) : null,
       err ? h("div", { "data-wk": "makererr", style: { flexShrink: 0, padding: "10px 14px", paddingBottom: inDesk ? 10 : "calc(10px + " + COMPOSER_PAD_BOTTOM + ")", background: c.card, borderTop: "1px solid " + c.line, color: c.ink, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.5 } },
         h("div", { style: { maxHeight: 66, overflowY: "auto", wordBreak: "break-word" } }, "这个 app 出错了：" + err),
         h("div", { style: { display: "flex", gap: 10, marginTop: 8 } }, h("button", { "data-wk": "makerbtn", "data-part": "fix", onClick: () => onFix(err), style: css.btn(c, true) }, "让它修"), h("button", { "data-wk": "makerbtn", "data-part": "askqiu", onClick: () => askQiu("造物集里的「" + app.name + "」打开报错，帮我看看坏在哪、怎么改"), style: css.btn(c) }, "问秋秋"), h("button", { "data-wk": "makerbtn", "data-part": "errhide", onClick: () => setErr(""), style: css.btn(c) }, "先不管"))) : null,

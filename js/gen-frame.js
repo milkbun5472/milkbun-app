@@ -83,7 +83,10 @@
       + "if(had||k.length<2||!p||!zR.test(k)||zK[k]===0||p.namespaceURI!=='http://www.w3.org/1999/xhtml'||p.closest('[data-qiu-zh],script,style,textarea,input,select,option,noscript,[contenteditable],[data-no-zh]')||!p.getClientRects().length)continue;L.push([n,k]);if(ask.indexOf(k)<0)ask.push(k)}"
       + "if(!ask.length)return;zB=1;call('__zh',[ask]).then(function(r){zB=0;ask.forEach(function(k,i){zK[k]=r.list[i]||0});L.forEach(function(x){if(zK[x[1]]&&x[0].isConnected&&x[0].nodeValue.trim()===x[1]&&!zM.get(x[0]))zPut(x[0],x[1],zK[x[1]],r.auto)});setTimeout(function(){zK={}},4000)},function(){zB=0})};"
       + "var zLater=function(){clearTimeout(zT);zT=setTimeout(zScan,220)};window.addEventListener('DOMContentLoaded',function(){try{new MutationObserver(function(l){for(var i=0;i<l.length;i++){var t=l[i].target;t=t.nodeType===1?t:t.parentElement;if(t&&!t.closest('[data-qiu-zh]')){zLater();return}}}).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class','hidden','open']})}catch(e){}zLater()});"
-      + "window.addEventListener('DOMContentLoaded',function(){setTimeout(function(){send({fn:'__ready',args:[(document.body.innerText||'').trim().length,document.body.children.length]})},60)});send({fn:'__hello'})"
+      + "window.addEventListener('DOMContentLoaded',function(){setTimeout(function(){send({fn:'__ready',args:[(document.body.innerText||'').trim().length,document.body.children.length]})},60)});"
+      // 打开好几秒了还什么都看不见（在等的东西一直没回来）：报一声，外面摆一行「重新打开」；后来画出来了再撤
+      + "var seenOn=0,seen=function(){if(!document.body)return false;if((document.body.innerText||'').trim())return true;return [].some.call(document.body.querySelectorAll('canvas,img,svg,video,input,button'),function(e){var r=e.getBoundingClientRect();return r.width>8&&r.height>8&&getComputedStyle(e).visibility!=='hidden'})},look=function(n){setTimeout(function(){var ok=seen();if(!ok&&!seenOn){seenOn=1;send({fn:'__blank',args:[1]})}else if(ok&&seenOn){seenOn=0;send({fn:'__blank',args:[0]})}if(!ok&&n<30)look(n+1)},n?1500:5000)};window.addEventListener('DOMContentLoaded',function(){look(0)});"
+      + "send({fn:'__hello'})"
       + "})(" + jsLit(init || {}) + ");<\/script>";
   }
   const APP_SANDBOX = "allow-scripts allow-forms";

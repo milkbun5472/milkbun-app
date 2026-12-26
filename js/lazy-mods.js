@@ -53,9 +53,15 @@
     if (/\bimport\s*(?:\(|\/[/*])/.test(text)) return addScript(src);
     const s = document.createElement("script");
     s.text = text + "\n//# sourceURL=" + src.split("?")[0];
-    document.head.appendChild(s);   // 内联脚本挂上就同步执行完
+    // ⚠️内联脚本里炸的错【不会】从 appendChild 抛出来，只会走 window 的 error 事件（2026-12-26 群友：造物集和别的页白屏）。
+    //   原来以为外面那个 try 接得住，其实一次都没接到过：这一组照样记成「装好了」，页面是空的，点多少次都白。
+    let bad = null; const on = e => { if (!bad) bad = (e && (e.message || (e.error && e.error.message))) || "跑到一半出错了"; };
+    try { g.addEventListener("error", on, true); } catch (e) {}
+    try { document.head.appendChild(s); }   // 内联脚本挂上就同步执行完
+    finally { try { g.removeEventListener("error", on, true); } catch (e) {} }
+    return bad ? String(bad).slice(0, 160) : "";
   };
-  const broken = {};
+  const broken = {}, hurt = {};   // hurt：装的时候有一份炸过。页面还画得出来就照画，画不出来才拿它说明白（见 components.js 的 lazyScreen）
   const staleErr = group => {
     const e = new Error("这一页的代码跟正在开着的秋秋机对不上（多半是开着的时候更新过了），刷新一下就好。" + (broken[group] ? "\n" + broken[group] : ""));
     e.needReload = true;
@@ -81,7 +87,7 @@
           //   只管【内联执行】那一种：走原 src 的（含动态导入）没下载下来是网的事，照旧下次重试。
           const src = todo[i].getAttribute("data-src");
           if (/\bimport\s*(?:\(|\/[/*])/.test(text)) await runText(src, text);
-          else try { runText(src, text); }
+          else try { const w = runText(src, text); if (w && !hurt[group]) { hurt[group] = w; try { if (g.errLog) g.errLog("lazy", group + " " + src.split("?")[0], w); } catch (e) {} } }
           catch (e) {
             broken[group] = String((e && e.message) || e).slice(0, 160);
             todo[i].setAttribute("data-done", "1");
@@ -121,5 +127,5 @@
     if (typeof window !== "undefined" && typeof document !== "undefined")
       window.addEventListener("load", () => setTimeout(() => { (window.requestIdleCallback || (f => setTimeout(f, 0)))(warm); }, 6000), { once: true });
   } catch (e) {}
-  g.LazyMods = { load, isLoaded: group => !!loaded[group] || !tagsOf(group).length, groups };
+  g.LazyMods = { hurtOf: group => hurt[group] || "", load, isLoaded: group => !!loaded[group] || !tagsOf(group).length, groups };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -2544,12 +2544,23 @@ function lazyReclaim() {
   });
 }
 if (typeof window !== "undefined") window.LazyReclaim = lazyReclaim;
+// 装完了却没有这一页：多半是开着的时候更新过，旧页面拿到了新代码。以前这儿画的是空的，整屏白（群友 2026-12-26）
+function LazyMissing({ group, zh, onBack }) {
+  const t = useTheme(), why = window.LazyMods && window.LazyMods.hurtOf ? window.LazyMods.hurtOf(group) : "", s = n => "calc(" + n + "px * var(--app-fs, 1))";
+  return h("div", { "data-wk": "lazygate", className: "h-full flex flex-col" },
+    h(Head, { zh: zh || "", onBack: onBack, bg: "transparent" }),
+    h("div", { className: "flex-1 flex flex-col items-center justify-center", style: { gap: 12, padding: 24, textAlign: "center", fontFamily: F_BODY, color: t.fog } },
+      h("div", { style: { fontSize: s(14), lineHeight: 1.7 } }, "这一页没装上，多半是秋秋机开着的时候更新过了。", h("br"), "刷新一下就好，数据都在。"),
+      why ? h("div", { style: { fontSize: s(11.5), lineHeight: 1.6, wordBreak: "break-all" } }, why) : null,
+      h("button", { "data-wk": "lazyretry", onClick: () => { try { location.reload(); } catch (e) {} }, className: "active:opacity-60",
+        style: { minHeight: 44, padding: "0 20px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: s(14) } }, "刷新")));
+}
 function lazyScreen(name, group, zh) {
   if (typeof window === "undefined" || window[name]) return;
   const Stub = function (props) {
     lazyReclaim();
     return h(LazyGate, { group, zh, onBack: props && props.onBack,
-      render: () => { lazyReclaim(); const R = lazyReal[name]; return R ? h(R, props) : null; } });
+      render: () => { lazyReclaim(); const R = lazyReal[name]; return R ? h(R, props) : h(LazyMissing, { group, zh, onBack: props && props.onBack }); } });
   };
   lazyStub[name] = Stub;
   window[name] = Stub;
