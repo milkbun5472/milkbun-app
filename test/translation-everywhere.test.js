@@ -63,6 +63,7 @@ const ALLOW2 = new Set([
   "netroom.js part.before",      // 传给写记忆那个函数的参数，不出屏
   "fanfic.js r.author",          // 同人文作者名
   "ledger.js props.submitLabel", // 记账提交键自己的字
+  "components.js document.body", // 新年动画把烟花那层挂到 body 上（createPortal 的第二个参数），不是字
 ]);
 const RE3 = /\}\s*\)?\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+([a-zA-Z_$][\w$]*))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
 test("出屏：一个花括号那种写法（{ key }, x.字段）也要过 transShow", () => {
