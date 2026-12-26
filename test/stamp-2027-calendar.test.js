@@ -178,5 +178,5 @@ test("新年池：生图那句点明公历跨年、春节那套不出现；故�
 
 test("新年池衣服：给生图几样画得出的过节感（颜色、质感、小配饰）", () => {
   const s = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "stamps-core.js"), "utf8");
-  assert.ok(s.includes("颜色比平时亮或深一档") && s.includes("衣料有一点质感") && s.includes("挑一两样合他的就行"));
+  assert.ok(s.includes("颜色比平时亮或深一档") && s.includes("衣料有一点质感") && s.includes("这些只是举例，照这个人来：挑一两样合他的，也可以都不用"));
 });
