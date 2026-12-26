@@ -61,5 +61,6 @@ test('输入和确认共享同一 portal，输入回调和遮罩取消保持独�
   //   该红的是有人另写一个居中的盒子，那种情况这个数不会动、下面那条审计才会逮到。
   // v74.529 第四位：约会邀请发之前挑日子钟点的那一小框（DateComposeDialog）。
   // 第五位：约到点了弹出来的赴约卡（DateArrivePop）；第六位：红包大红封拆开的那一层（RedPacketOpenSheet）
-  assert.equal((src.match(/return appDialogPortal\(/g) || []).length, 7);   // 后来又多一位，照样共用这一层
+  // 2026-12-26：年末信那层改成跟别的东西一起返回了，还是走这一层；所以数用到它的地方，不数 return 写在哪儿，只防有人撤走
+  assert.ok((src.match(/appDialogPortal\(/g) || []).length - 1 >= 7);
 });
