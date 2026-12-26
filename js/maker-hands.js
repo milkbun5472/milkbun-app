@@ -37,7 +37,12 @@
   function cleanPoke(o) {
     o = o && typeof o === "object" ? o : {}; const image = pics([o.image])[0]; if (!image) throw new Error("摆件要给一张图片"); if (image.length > POKE_MAX) throw new Error("摆件的图太大了，缩小一点");
     const n = v => Math.max(0, Math.min(1, Number(v) || 0)), lines = v => (Array.isArray(v) ? v : v ? [v] : []).map(x => S(x).replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean).slice(0, 16);
-    return { image, stand: o.fit === "stand", name: S(o.name).trim().slice(0, 20), focus: Array.isArray(o.focus) ? [n(o.focus[0]), n(o.focus[1])] : [.5, .3], lines: lines(o.lines),
+    // 看时候说的（浮着的小人用）：times 是几点到几点，days 是哪一天，idle 是没人戳时自己冒的
+    const num = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0))), more = {};
+    if (Array.isArray(o.times)) more.times = o.times.slice(0, 12).map(x => ({ from: num(x && x.from, 0, 24), to: num(x && x.to, 0, 24), lines: lines(x && x.lines) })).filter(x => x.lines.length);
+    if (Array.isArray(o.days)) more.days = o.days.slice(0, 120).map(x => ({ y: num(x && x.y, 0, 9999), m: num(x && x.m, 1, 12), d: num(x && x.d, 1, 31), lines: lines(x && x.lines) })).filter(x => x.lines.length);
+    if (o.idle) more.idle = lines(o.idle);
+    return { ...more, image, stand: o.fit === "stand", name: S(o.name).trim().slice(0, 20), focus: Array.isArray(o.focus) ? [n(o.focus[0]), n(o.focus[1])] : [.5, .3], lines: lines(o.lines),
       spots: (Array.isArray(o.spots) ? o.spots : []).slice(0, 24).map(x => ({ x: n(x && x.x), y: n(x && x.y), ...(x && x.w && x.h ? { w: n(x.w), h: n(x.h) } : {}), lines: lines(x && x.lines) })) };
   }
   const LIFE = { calendar: ["日历", "这个月日历上的安排和备忘录里的提醒：日期、时间、叫什么"], weather: ["天气", "今天的天气，不说你在哪儿"], ledger: ["账本", "这个月记账每一类花了多少，不给每一笔"], closet: ["衣柜", "你衣柜里每一身叫什么、什么样"] };

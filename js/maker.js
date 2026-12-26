@@ -66,7 +66,7 @@
     const a = newApp(Object.assign(r, { src: "other", name: r.name || title })); if (nid) patchApp(a.id, { nest: nid });
     return { app: appOf(a.id), updated: false };
   }
-  function delApp(id) { const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); dropPings(id); wipeData(id); [HK(id), PK(id), WK(id), "x_mkPoke_" + id].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); if (g.MakerLink) g.MakerLink.dropFeed(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
+  function delApp(id) { if (g.MakerFloats) g.MakerFloats.dropApp(id); const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); dropPings(id); wipeData(id); [HK(id), PK(id), WK(id), "x_mkPoke_" + id].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); if (g.MakerLink) g.MakerLink.dropFeed(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
 
   // ───────── 和TA一起造的工作间（她 2026-12-24「可以选和角色一起做边做边聊的那种」） ─────────
   //   一张桌子一份：{ charId, appId, cut, rows }。cut＝聊到第几句时已经动过手了，下次「照刚才说的改」只交后面的。
@@ -149,6 +149,7 @@
     + "\n- qiu.speak({ who, text })：用这个角色的声音把一段字念出来，who 是一个 id，念完返回 true，被停掉返回 false；没配声音会报错，把原因显示给用户。放成一颗按钮，用户点了才念，一次念一段，不一打开就念；用户自己开了「自动念」的，带上 quiet: true，底下就不弹「在念」那一条。念过的同一段再念不花钱。qiu.hush()：停。"
     + "\n- qiu.life({ what })：看一眼用户最近的日子，只读。what 是数组，用得上哪样填哪样：calendar 这个月的日历，weather 今天的天气，ledger 这个月的账。第一次会问用户给不给看。返回 { calendar: [{ date, time, title, kind }], weather: { text, now, low, high }, ledger: [{ money, out, in, cats: [{ name, amount }] }] }；用户没给、或者没有数据的那一样是 null，页面照样要能用。"
     + "\n- qiu.widget({ html, size, update })：把一小块画面摆到用户的主屏上，不打开也看得见，点它就打开这个 app。html＝那一小块的画面，样式写在里面的 <style> 或 style 里，不能有脚本，铺满整块（宽高都用 100%），图片用 data: 地址；size 填 \"short\" 2×1、\"square\" 2×2、\"wide\" 4×1、\"large\" 4×2，一格大约 85px。第一次摆会给用户看一眼、点了才摆，所以放成按钮；内容变了就带 update: true 再调一次，已经摆着的悄悄换掉，没摆就什么都不做、返回 false。跟着日子走的字用记号写：{{until:2027-01-31}} 还有几天、{{since:2026-01-31}} 过了几天、{{month}} 月、{{day}} 日、{{weekday}} 星期几、{{daily:一句|另一句|再一句}} 每天换一句；每天会自己变，不用打开。要摆一个能在主屏上直接戳的摆件（人物、宠物、小玩意），就不给 html，给 poke: { image 图片的 data: 地址, fit: \"stand\" 透明底的小人站着／\"cover\" 照片铺满, name 名字, focus: [横, 纵] 铺满时别裁掉的那一点, spots: [{ x, y, w, h, lines: [戳这儿时说的话] }]（x、y 是那一块的正中，w、h 是多宽多高，可以不填）, lines: [连着戳时说的话] }，位置都按图片的 0 到 1 算；戳了会晃、会说一句，不花调用，点角上的箭头才打开 app。qiu.pokes()：上次打开以后在主屏上被戳了几下，返回 { total, spots: { 第几个: 几下 } }，读完清零。"
+    + "\n- qiu.float({ key, poke, update, off })：放一个小人浮在秋秋机上面，哪一页都看得见，能拖、戳了会说话，不打开这个 app 也在；一个 app 能放好几个，key 各写各的。poke＝{ image 一张图（透明底的小人最好）, fit: \"stand\" 站着的小人 / \"cover\" 圆窗里的脸, name, focus: [脸在图里的横竖位置，0 到 1], lines: [连着戳好多下说的], spots: [{ x, y, lines }] 戳哪儿说什么, times: [{ from, to, lines }] 几点到几点说的, days: [{ m, d, lines }] 哪天说的, idle: [没人戳时自己说的] }，话都由这个 app 先备好，戳的时候不花调用。off: true 收起来。qiu.floats() 看现在浮着哪几个；qiu.pokes() 里的 floats 是每个 key 被戳了几下。"
     + "\n- qiu.wait(名字, onText)：刚打开时用，问一下上次 saveAs 这个名字的那份写完没有；还在写就等它写完并返回，没有在写的就返回 null。"
     + "\n- qiu.pick({ max, me, title })：打开秋秋机的选人页，返回 [{ id, name, avatar }]；me 填 true＝可以选用户自己（id 是 \"me\"）；avatar 是图片地址，可能是空的。用户没选就返回空数组。"
     + "\n- qiu.cast()：以前选过的人，同样的格式。qiu.me()：用户的 { name, avatar }；用户自己不用先选，who 里直接填 \"me\" 就算上。qiu.now()：现在的时间，直接返回一个 Date（跟着用户设的钟），不用 await（写了 await 也照样拿到 Date）。"
@@ -542,7 +543,13 @@
       widget: async ([o]) => { o = o || {}; const poke = o.poke ? MH.cleanPoke(o.poke) : null, html = poke ? "" : MH.cleanWidget(o.html), on = (loadJSON("x_homeDecorations", []) || []).some(x => x && x.id === "d_mkw_" + app.id), put = () => { if (saveJSON(WK(app.id), poke ? { poke } : html) === false) throw new Error("存不下了"); g.dispatchEvent(new Event("makerwidget")); };
         if (on) { put(); if (!o.update) say("主屏上那块换好了"); return true; } if (o.update) return false; if (!g.__homePutMakerWidget) throw new Error("主屏还没打开过：回主屏待一下再来点");
         const size = await handAsk(MH.WidgetPage, { html, poke, size: MH.SIZES.some(x => x[0] === o.size) ? o.size : "square" }); if (!size) return false; put(); g.__homePutMakerWidget(app.id, size); say("摆到主屏最后一页了"); return true; },
-      pokes: async () => { const k = "x_mkPoke_" + app.id, v = loadJSON(k, null); drop(k); return v && v.total ? v : { total: 0, spots: {} }; },
+      pokes: async () => { const k = "x_mkPoke_" + app.id, v = loadJSON(k, null); drop(k); const fl = g.MakerFloats ? g.MakerFloats.takePokes(app.id) : {}; return Object.assign({}, v && v.total ? v : { total: 0, spots: {} }, { floats: fl }); },
+      // 让小人浮在秋秋机上面：一个 app 能放好几个，key 分开；off 收起来，update 只换已经浮着的
+      float: async ([o]) => { o = o || {}; const F = g.MakerFloats, key = S(o.key || "main"); if (!F) throw new Error("先把秋秋机更新到最新"); if (o.off) { F.drop(F.idOf(app.id, key)); return true; }
+        const poke = MH.cleanPoke(o.poke), had = F.list().some(x => x.id === F.idOf(app.id, key)); if (!had && o.update) return false;
+        if (!had && app.src !== "mine" && !(appOf(app.id) || {}).floatOk) { const yes = await new Promise(ok => requestAppConfirm("让「" + (poke.name || app.name) + "」浮在上面？", "「" + app.name + "」想放一个小人，哪一页都看得见，戳了会说话。长按它随时能收起来。", () => ok(true), "可以", () => ok(false), { danger: false })); if (!yes) return false; patchApp(app.id, { floatOk: 1 }); }
+        F.put(app.id, key, poke); if (!had) say("放出来了，长按能调大小、收起来"); return true; },
+      floats: async () => g.MakerFloats ? g.MakerFloats.list().filter(x => x.app === app.id).map(x => ({ key: x.key, name: x.name })) : [],
       write: async ([o], part) => { o = o && typeof o === "object" ? o : { ask: S(o) }; const ask = S(o.ask).trim(); if (!ask) throw new Error("没说要写什么");
         const ids = allow(o.who), lore = loreOf(o), name = S(o.saveAs).trim(), json = o.json ? (typeof o.json === "string" ? o.json : JSON.stringify(o.json)) : "";
         return work(async () => { const key = taskOf(name || Math.random().toString(36).slice(2)); let last = 0, off = null;
