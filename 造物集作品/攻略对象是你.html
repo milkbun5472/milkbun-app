@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>攻略对象是你</title>
+<meta name="description" content="反过来的乙游：TA在攻略你。你看得见TA头顶的选项和心里那行小字，好感由你给，还能偷偷动手脚。攒到一百就通关，通关TA就得走">
+<meta name="theme-color" content="#16223a">
+<meta name="qiu-full" content="1">
+<script type="image/svg+xml" id="appicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.500h18v5H3zM3 13h18v7H3z"/><path d="M6 6l2 1-2 1z" fill="currentColor"/><path d="M12 18.400c-1.900-1.300-2.900-2.200-2.900-3.200 0-1.300 1.900-1.700 2.900-.4 1-1.300 2.900-.9 2.900.4 0 1-1 1.900-2.900 3.200z" fill="currentColor"/></svg></script>
+<style>
+:root{--ink:#16223a;--soft:#6b7690;--card:#fffdf8;--line:#e2e4ea;--hot:#f0503f;--hot2:#c23627;--hud:#e4f4ff;--hudl:rgba(214,238,255,.7);
+ --game:"Yuanti SC","YouYuan","PingFang SC",system-ui,sans-serif;--read:"PingFang SC",system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--ink);color:var(--ink);font:15px/1.6 var(--read);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;min-height:44px;text-align:left}
+button:disabled{opacity:.45}
+textarea{display:block;font:inherit;font-size:16px;line-height:1.5;color:inherit;border:0;outline:none;width:100%;min-width:0;resize:none;background:none;padding:0;-webkit-user-select:text;user-select:text}
+::placeholder{color:#a3abbd}
+[hidden]{display:none!important}
+.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+#pic{position:fixed;inset:-6px;background:#2a3a58 center 14%/cover no-repeat;transition:filter .6s}
+#pic:after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(14,24,46,.5),transparent 24%,transparent 52%,rgba(14,24,46,.75))}
+.dimmed #pic{filter:brightness(.72)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--qiu-top,0px) + 6px) 14px calc(12px + env(safe-area-inset-bottom))}
+
+/* TA 那边的界面：半透明，朝着TA */
+#bar{display:flex;align-items:center;gap:10px;color:var(--hud);font-family:var(--game);text-shadow:0 1px 4px rgba(10,20,45,.7)}
+#bar .hp{flex:1;min-width:0}
+#bar .hp div{position:relative;height:12px;border-radius:7px;border:1.5px solid var(--hud);background:rgba(16,28,54,.35)}
+#bar .hp i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--hot);transition:width .9s cubic-bezier(.3,1.3,.5,1)}
+#bar .hp svg{position:absolute;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;transition:left .9s cubic-bezier(.3,1.3,.5,1);filter:drop-shadow(0 1px 3px rgba(10,20,45,.6))}
+#bar b{font-size:24px;line-height:1;font-variant-numeric:tabular-nums;min-width:50px;text-align:right}
+#bar button{padding:0 2px;font-size:14px}
+#chap{margin:2px 0 0;color:var(--hud);font:14px/1.5 var(--game);text-shadow:0 1px 4px rgba(10,20,45,.8)}
+#mid{flex:1;min-height:0;position:relative}
+.pop{position:absolute;right:6px;top:4px;font:600 34px/1 var(--game);color:#fff;text-shadow:0 2px 8px rgba(10,20,45,.7);animation:pop 1.7s forwards;pointer-events:none}.pop.no{color:#cfe2ff}
+@keyframes pop{0%{opacity:0;transform:translateY(16px) scale(.7)}20%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
+#box{perspective:900px;margin-bottom:12px}
+.hud{position:relative;padding:12px 12px 10px;color:#fff;font-family:var(--game);background:rgba(28,48,86,.6);border:1.5px solid var(--hudl);outline:1px solid rgba(214,238,255,.28);outline-offset:3px;border-radius:5px;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+.flip{animation:flip 1.05s cubic-bezier(.6,0,.3,1) both}
+@keyframes flip{0%{transform:scaleX(-1);opacity:0}18%{transform:scaleX(-1);opacity:1}52%{transform:scaleX(-1)}100%{transform:none}}
+.hud h4{margin:0 0 6px;font:13px/1.5 var(--game);color:var(--hudl)}
+.op{position:relative;display:block;width:100%;min-height:44px;padding:8px 10px 8px 30px;border-radius:4px;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+.op+.op{margin-top:3px}
+.op svg{position:absolute;left:8px;top:13px;width:14px;height:14px;opacity:0}
+.op.on{background:rgba(228,244,255,.2)}.op.on svg{opacity:1;animation:blink .8s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.op small{display:block;font:13px/1.5 var(--read);color:#cfe3f7}
+.op.cut{opacity:.5;text-decoration:line-through}.op.fake{color:#ffd0c9}
+.aim .op{outline:1.5px dashed rgba(255,255,255,.6);outline-offset:-2px}
+
+/* 你这边：一张实心的卡 */
+#me{position:relative;background:var(--card);border-radius:18px;padding:14px 16px 12px;box-shadow:0 10px 30px rgba(8,16,36,.4)}
+#name{position:absolute;left:14px;top:-15px;max-width:70%;padding:2px 14px;border-radius:9px;background:var(--ink);color:#fff;font:600 15px/1.7 var(--game);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txt{max-height:30vh;overflow-y:auto;padding-top:5px}
+.txt p{margin:0 0 6px}.nar,.act,.zh{font-size:14.500px;line-height:1.65;color:var(--soft)}.act{font-size:14px}.say{font:500 18.500px/1.6 var(--read)}
+.go{display:block;width:100%;min-height:48px;margin-top:8px;padding:8px 14px;border-radius:12px;background:var(--hot);color:#fff;font:600 16.500px/1.4 var(--game);text-align:center}.go:active{background:var(--hot2)}
+.go small{font:12.500px/1.4 var(--read);opacity:.85;margin-left:6px}
+.go.q{background:#edf0f5;color:var(--ink)}.go.q:active{background:#dde2ea}
+.row{display:flex;gap:8px}.row>*{flex:1 1 0;min-width:0}
+.pick{display:block;width:100%;min-height:44px;margin-top:7px;padding:9px 13px;border:1.5px solid var(--line);border-radius:12px;font-size:15.500px;line-height:1.45;overflow-wrap:anywhere}
+.pick[aria-pressed=true]{border-color:var(--ink);background:#eef1f7}
+.fld{margin-top:7px;padding:10px 13px;border:1.5px solid var(--line);border-radius:12px}
+.lab{display:flex;justify-content:space-between;margin:12px 0 0;font-size:13.500px;color:var(--soft)}
+.pts{display:flex;gap:6px;margin-top:6px}.pts button{flex:1 1 0;min-width:0;text-align:center;border:1.5px solid var(--line);border-radius:12px;font:600 16px/1 var(--game);font-variant-numeric:tabular-nums}
+.pts button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#fff}.pts button.lo[aria-pressed=true]{background:#4a6fa5;border-color:#4a6fa5}
+.lk{display:block;margin:4px auto 0;padding:0 8px;font-size:13.500px;color:var(--soft);text-decoration:underline;text-underline-offset:4px}
+.err{margin:6px 0;padding:9px 12px;border-radius:10px;background:#fde7e3;font-size:14px;overflow-wrap:anywhere}
+.wait{color:var(--soft);font-size:14.500px;padding:4px 0 6px}.wait i{display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--hot);animation:blink .9s steps(2) infinite}
+
+/* 换场那一屏 */
+#card{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 30px;text-align:center;color:#fff;background:rgba(14,24,46,.86);animation:in .5s}
+@keyframes in{from{opacity:0}}
+#card h2{margin:0 0 8px;font:600 29px/1.4 var(--game)}#card p{margin:0 0 8px;color:#cfdcf2;font-size:15px}#card small{margin-top:20px;color:#93a5c6;font-size:13px}
+
+/* 门口 */
+#door{position:fixed;inset:0;overflow-y:auto;padding:calc(var(--qiu-top,0px) + 14px) 20px calc(26px + env(safe-area-inset-bottom));color:#fff;background:linear-gradient(#22365e,#16223a 62%)}
+#door .in{min-height:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column}
+#door .hud{margin:auto 0 26px;padding:20px 16px 18px}
+#door h1{margin:0 0 12px;font:600 27px/1.35 var(--game)}
+#door .op{font-size:17px}
+#door .bot{background:var(--card);color:var(--ink);border-radius:18px;padding:16px}
+#door .who{display:flex;align-items:center;gap:12px;margin-bottom:8px}.who img,.who span{width:52px;height:52px;border-radius:14px;object-fit:cover;background:#dfe5ef;display:grid;place-items:center;font:600 20px/1 var(--game)}.who b{flex:1;min-width:0;font:600 19px/1.4 var(--game);overflow-wrap:anywhere}.who button{font-size:14px;color:var(--soft);padding:0 4px}
+.endr{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 0;border-top:1px solid var(--line)}.endr b{flex:1;min-width:0;font:600 16px/1.4 var(--game);overflow-wrap:anywhere}.endr small{display:block;font:13px/1.4 var(--read);color:var(--soft)}.endr em{font:600 17px/1 var(--game);color:var(--hot);font-variant-numeric:tabular-nums}
+
+/* 拉上来的一页 */
+#over{position:fixed;inset:0;z-index:8;background:rgba(14,24,46,.55);display:flex;align-items:flex-end}
+#sheet{width:100%;max-height:88%;overflow-y:auto;padding:18px 18px calc(22px + env(safe-area-inset-bottom));background:var(--card);border-radius:20px 20px 0 0;animation:up .3s cubic-bezier(.2,1,.4,1)}@keyframes up{from{transform:translateY(50%)}}
+#sheet h2{margin:0 44px 4px 0;font:600 21px/1.4 var(--game);overflow-wrap:anywhere}#sheet .sub{margin:0 0 10px;font-size:14px;color:var(--soft)}
+#x{float:right;width:44px;margin:-6px -8px 0 0}#x svg{display:block;margin:auto}
+#sheet.dk{background:#1b2a49;color:#fff}#sheet.dk .sub{color:#a9bbdb}
+.sv{display:flex;gap:12px;padding:11px 12px;margin-top:8px;border:1.5px solid rgba(214,238,255,.45);border-radius:5px;font-family:var(--game)}.sv.no{opacity:.45;border-style:dashed}.sv.now{border-color:var(--hot)}
+.sv b{flex:none;width:44px;font-size:22px;line-height:1.3;font-variant-numeric:tabular-nums}.sv div{flex:1;min-width:0;font-size:15px;line-height:1.5;overflow-wrap:anywhere}.sv small{display:block;font:13.500px/1.55 var(--read);color:#b9cae8}.sv u{display:block;height:5px;margin:6px 0 2px;border-radius:3px;background:rgba(214,238,255,.2);overflow:hidden}.sv u i{display:block;height:100%;background:var(--hot)}
+.lg{margin:0 0 11px}.lg p{margin:0}.lg small{display:block;color:var(--soft);font-size:13px}.lg.m{padding-left:11px;border-left:3px solid var(--hot)}.lg.c{margin-top:18px;font:600 16px/1.5 var(--game)}
+.end{font-size:16.500px;line-height:1.95;margin:6px 0 18px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div id="pic" hidden></div>
+<div id="app" hidden><div id="bar"></div><p id="chap"></p><div id="mid"></div><div id="box"></div><div id="me"></div></div>
+<div id="door" hidden></div><div id="card" hidden></div>
+<div id="over" hidden><div id="sheet"></div></div>
+<script>
+"use strict";
+const $=q=>document.querySelector(q),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),cut=(v,n)=>String(v==null?"":v).trim().slice(0,n),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),isPic=u=>/^data:image\//.test(String(u||"")),arr=a=>Array.isArray(a)?a:[];
+function h(tag,o,...kids){const [t,...c]=tag.split("."),e=document.createElement(t||"div");if(c.length)e.className=c.join(" ");if(t==="button")e.type="button";
+ for(const k in o||{}){const v=o[k];if(v==null||v===false)continue;if(k==="tap")e.addEventListener("click",v);else if(k==="type"&&t!=="button")e.addEventListener("input",()=>v(e.value));else if(k==="value")e.value=v;else e.setAttribute(k,v===true?"":v)}
+ kids.flat(3).forEach(x=>x!=null&&x!==false&&e.append(x));return e}
+const svg=s=>{const d=document.createElement("div");d.innerHTML=s;return d.firstElementChild},fill=(q,...k)=>$(q).replaceChildren(...k.flat(3).filter(x=>x!=null&&x!==false));
+const HEART='<svg viewBox="0 0 24 24"><path d="M12 21C5 16 2.500 12.500 2.500 8.800A5 5 0 0 1 12 6.500a5 5 0 0 1 9.500 2.300C21.500 12.500 19 16 12 21z" fill="#f0503f" stroke="#fff" stroke-width="1.8"/></svg>',CUR='<svg viewBox="0 0 14 14"><path d="M2 1l10 6-10 6z" fill="#fff"/></svg>',XI='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+const oops=e=>qiu.toast(cut(e&&e.message||"没成",90));
+
+// ───── 存着的：一个人一份 {cur 正在走的, done 走完的, img 立绘} ─────
+const RUN=17,CN="一二三四五六七八九十",PTS=[-8,-3,0,3,8];
+let me={name:"我"},P=null,D=null,busy=null,err="",set={voice:false},want="",sheet=null,ui={},wt=0;
+const kOf=id=>"g:"+id,keep=()=>P&&qiu.save(kOf(P.id),D).catch(oops),T=()=>D&&D.cur,B=()=>T()&&T().now;
+async function open(p){P={id:p.id,name:p.name,avatar:p.avatar||""};D=Object.assign({cur:null,done:[],img:""},await qiu.load(kOf(p.id),null)||{});await qiu.save("who",P);ui={};err="";await pic();draw()}
+async function pic(){const u=D&&D.img?await qiu.load("pic:"+P.id,""):"";$("#pic").style.backgroundImage=isPic(u)?`url(${u})`:isPic(P.avatar)?`url(${P.avatar})`:""}
+
+// ───── 写给模型的 ─────
+const RULE=()=>`【这个故事】${P.name}困在一个攻略游戏里，要攻略的人是${me.name}。每到要开口的时候，${P.name}眼前跳出三个选项，只能从里面挑一句说；${me.name}的好感${P.name}看得见数字，满一百就通关，这一局到此为止，${P.name}就要离开，归零就算失败。这已经是${P.name}的第 ${RUN} 次，前面每一次${P.name}都记得。\n${me.name}不是游戏里的人偶：看得见那三个选项，看得见${P.name}心里那行小字，好感加多少减多少也是${me.name}自己定的，还能在选项上动手脚。${T()&&T().knows?`${me.name}已经把这些告诉${P.name}了。`:`${P.name}不知道${me.name}看得见。`}\n`;
+const VOICE=()=>`【怎么写】旁白用「你」称呼${me.name}，只写看得见听得见的。d 是${P.name}的动作神态，二十五字以内，可以空；s 是${P.name}当面说出口的话，照${P.name}平时说话的样子；说的不是中文就在 zh 里给中文意思，是中文就空着。不替${me.name}说话、做决定。\n`;
+const MOVE=()=>`【选项】opts 三个，是${P.name}这会儿眼前的三句，每句都是能直接说出口的整句，照${P.name}这个人追人的路数来：一句稳妥，一句冒险，一句是${P.name}本来就想说的，次序打乱。t 是那句话，zh 同上；why 是光标停在这句上时${P.name}心里那行小字，二十字以内，盘算、心虚、嘴硬都行，也会想起前几次用过这招的下场；re 是${me.name}听了以后可以回的两句，一句往前一步，一句往后退，二十五字以内，${me.name}的口气，中文，动作放在（）里。pick 是${P.name}会挑的那句的序号（0、1、2），alt 是那句没了会换哪句。好感过了七十，${P.name}越来越常挑会掉好感的那句，why 里绕开不说为什么。\n`;
+const MJ='"opts":[{"t":"","zh":"","why":"","re":["",""]}],"pick":0,"alt":1';
+function start(){const w=cut(want,600);run({k:"new",req:{who:[P.id,"me"],ask:`给${P.name}攻略${me.name}的故事写一份底稿，后面会一来一回地走完。\n${RULE()}${w?`【${me.name}想要的】${w}\n`:""}`
+ +`【为什么】secret 写清楚：${P.name}为什么会困在这里，前面 ${RUN-1} 次里明明有通关的，为什么还是重来了，满一百以后真正会发生什么。两百字以内，要从${P.name}这个人的性子和两个人现在的关系里长出来，换一个人就不成立。\n`
+ +`【五次见面】chaps 五次，每次有 title（八个字以内）、place（在哪儿、什么时候）、aim（这一次两个人之间要变成什么样，三十字以内）。前两次轻，像正经的攻略；第三次开始不对劲；最后一次是不得不把话说开的时候。\n`
+ +`【存档】saves 挑前面 ${RUN-1} 次里的六次，按次数从小到大，最后一条是第 ${RUN-1} 次。n 是第几次；stop 是停在哪儿，十五字以内；score 是停下时的好感，有高有低，至少两次是一百；note 是${P.name}当时给自己留的一句，四十字以内，前几条看着像攻略笔记，越往后越藏不住。六条连起来能猜到 secret，单看哪条都不说破。\n`
+ +`【开头】open 是第一次见面：n 旁白八十到一百四十字，交代在哪儿、你是怎么头一回看见${P.name}头顶那些东西的；然后是${P.name}的 d、s、zh，和这一下的选项。\n${VOICE()}${MOVE()}title 是故事的名字，八个字以内。`,
+ json:`{"title":"","secret":"","chaps":[{"title":"","place":"","aim":""}],"saves":[{"n":1,"stop":"","score":0,"note":""}],"open":{"n":"","d":"","s":"","zh":"",${MJ}}}`}})}
+function story(t){const c=t.chaps[t.ch];return`${RULE()}【底细】${t.secret}\n【现在】《${t.title}》一共 ${t.chaps.length} 次见面，这是第 ${t.ch+1} 次「${c.title}」，${c.place}。这一次两个人之间要走到：${c.aim}\n【好感】${t.score} / 100\n`
+ +`【${me.name}翻到过的存档】${seen(t).map(s=>`第 ${s.n} 次，停在${s.stop}，${s.score}：${s.note}`).join("\n")||"还没有"}\n【走到这儿的经过】\n`
+ +t.log.slice(-30).map(x=>x.k==="ch"?"—— "+x.t+" ——":x.k==="me"?`${me.name}：${x.t}（好感 ${x.g>0?"+":""}${x.g}）`:x.k==="pick"?`${P.name}${x.how==="own"?`光标不听使唤，说了一句被${me.name}换上去的`:x.how==="cut"?"原来要选的那句不见了，改选了":"选了"}：${x.t}`:x.k==="steal"?`${P.name}正要选「${x.t}」，被${me.name}先说了出来`:[x.n&&"旁白："+x.n,(x.d||x.s)&&P.name+"："+(x.d?"（"+x.d+"）":"")+x.s].filter(Boolean).join("\n")).join("\n")+"\n"}
+function reply(){const t=T();run({k:"go",sid:t.id,req:{who:[P.id,"me"],ask:`${story(t)}\n【这一次】先写${P.name}听完${me.name}最后那句、看见好感变了以后的反应：n 旁白，没有要交代的就空着，有就五十字以内；d、s、zh。嘴上说的和好感对不上的时候，${P.name}会注意到。然后看这次见面走到头没有：走到了 over 填 true，opts 给空数组；没走到就 false，给出下一下的选项。这次见面已经来回 ${t.turn} 次，到第三次还没走到，这一下就把它推到。\n${VOICE()}${MOVE()}`,json:`{"n":"","d":"","s":"","zh":"","over":true 或 false,${MJ}}`}})}
+function next(){const t=T(),i=t.ch+1,c=t.chaps[i];run({k:"ch",sid:t.id,req:{who:[P.id,"me"],ask:`${story(t)}\n【这一次】上一次见面收在这儿了，写第 ${i+1} 次见面「${c.title}」的开头：${c.place}。这一次要走到：${c.aim}。n 旁白八十到一百四十字，隔了多久、怎么又见到的，接得上前面；然后是${P.name}的 d、s、zh，和这一下的选项。\n${VOICE()}${MOVE()}`,json:`{"n":"","d":"","s":"","zh":"",${MJ}}`}})}
+function finish(){const t=T(),w=t.score>=100?`好感满了一百，通关了，${P.name}必须走。`:t.score<=0?`好感归零了，这一局失败。`:`五次见面走完了，好感停在 ${t.score}，没有通关，也没有失败。`,n=t.log.filter(x=>x.how==="own"||x.how==="cut").length;
+ run({k:"end",sid:t.id,req:{who:[P.id,"me"],ask:`${story(t)}\n【这一次】写结局。${w}${me.name}动过 ${n} 次手脚，${t.knows?"告诉过":"到最后也没告诉"}${P.name}自己看得见。照这些来定结局，把 secret 里真正会发生的事兑现，两个人说过的话都算数。text 是正文，三百到六百字，旁白和对白都有，停在一个动作或者一句话上，不总结。name 是结局的名字，八个字以内。\n${VOICE()}`,json:'{"name":"","text":""}'}})}
+
+// ───── 花调用的：一次一件，退出去了也接得回来 ─────
+async function run(j){if(busy)return qiu.toast("上一件还没好，等一下");j.key="w:"+uid();j.id=P.id;busy=j;err="";closeSheet();await qiu.save("job",j);draw();
+ try{await land(j,await(j.k==="pic"?qiu.draw:qiu.write)(Object.assign({},j.req,{saveAs:j.key})))}catch(e){fail(j,e)}finally{await clear(j)}}
+const fail=(j,e)=>{err=cut(e&&e.message||"没写成",200);qiu.toast(j.k==="pic"?"没画成，可以再试一次":"没写成，可以再试一次")};
+async function clear(j){busy=null;await qiu.remove("job");await qiu.remove(j.key);draw()}
+async function resume(){const j=await qiu.load("job",null);if(!j||!j.key)return;busy=j;draw();try{let v=await qiu.wait(j.key);if(!v)v=await qiu.load(j.key,null);if(v)await land(j,v);else err="上次弄到一半停了，再点一次就好"}catch(e){fail(j,e)}finally{await clear(j)}}
+const beat=v=>({n:cut(v&&v.n,600),d:cut(v&&v.d,140),s:cut(v&&v.s,700),zh:v&&v.zh!==v.s?cut(v.zh,700):""});
+function moves(v){const o=arr(v&&v.opts).map(x=>({t:cut(x&&x.t,300),zh:x&&x.zh!==x.t?cut(x&&x.zh,300):"",why:cut(x&&x.why,80),re:arr(x&&x.re).map(y=>cut(y,80)).filter(Boolean).slice(0,2)})).filter(x=>x.t).slice(0,3);if(!o.length)return null;const n=o.length,p=clamp(Math.round(Number(v.pick))||0,0,n-1);let a=clamp(Math.round(Number(v.alt))||0,0,n-1);if(a===p)a=(p+1)%n;return{opts:o,pick:p,alt:a}}
+function begin(t,b,m){t.log.push(Object.assign({k:"ta"},b));t.now=Object.assign({step:"talk"},b,m?{m}:{});ui={}}
+async function land(j,v){const mine=P&&P.id===j.id,d=mine?D:Object.assign({cur:null,done:[],img:""},await qiu.load(kOf(j.id),null)||{}),put=()=>qiu.save(kOf(j.id),d);
+ if(j.k==="pic"){if(!isPic(v))throw new Error("没拿到图");await qiu.save("pic:"+j.id,v);d.img="1";await put();if(mine)await pic();return}
+ if(j.k==="new"){const cs=arr(v&&v.chaps).slice(0,5).map((c,i)=>({title:cut(c&&c.title,14)||"第"+CN[i]+"次",place:cut(c&&c.place,90),aim:cut(c&&c.aim,120)})),m=moves(v&&v.open);if(cs.length<3||!m)throw new Error("故事没写完整，再点一次");
+  const t={id:uid(),title:cut(v.title,14)||"没有名字",secret:cut(v.secret,800),chaps:cs,saves:arr(v.saves).map(s=>({n:clamp(Math.round(Number(s&&s.n))||1,1,RUN-1),stop:cut(s&&s.stop,40),score:clamp(Math.round(Number(s&&s.score))||0,0,100),note:cut(s&&s.note,120)})).filter(s=>s.note||s.stop).sort((a,b)=>a.n-b.n).slice(0,8),open:{b:beat(v.open),m}};fresh(t);d.cur=t;want="";await put();if(mine)ui={card:1};return}
+ const t=d.cur;if(!t||t.id!==j.sid)return;
+ if(j.k==="go"){const b=beat(v),over=v&&v.over===true||t.score<=0||t.score>=100,m=over?null:moves(v);if(!b.s&&!b.d&&!b.n)throw new Error("没接上，再试一次");if(!over&&!m)throw new Error("选项没写出来，再试一次");begin(t,b,m);t.over=over;await put();if(mine)speak(b.s);return}
+ if(j.k==="ch"){const b=beat(v),m=moves(v);if(!m)throw new Error("这一次没写完整，再点一次");t.ch++;t.turn=0;t.trick=1;t.over=false;t.log.push({k:"ch",t:`第 ${t.ch+1} 次见面 ${t.chaps[t.ch].title}`});begin(t,b,m);await put();if(mine){ui={card:1};speak(b.s)}return}
+ if(j.k==="end"){const x=cut(v&&v.text,3000);if(x.length<40)throw new Error("结局没写出来，再点一次");const e={id:uid(),at:Date.now(),name:cut(v.name,14)||"没有名字的结局",text:x,score:t.score,t:Object.assign({},t,{now:null})};d.done=[e].concat(d.done||[]).slice(0,20);d.cur=null;await put();if(mine){ui={end:e.id};setTimeout(()=>openSheet(endSheet),60)}}}
+const fresh=t=>Object.assign(t,{id:uid(),ch:0,turn:0,trick:1,score:20,knows:false,over:false,log:[]})&&begin(t,t.open.b,JSON.parse(JSON.stringify(t.open.m)));
+const seen=t=>arr(t.saves).slice(0,t.ch<1?0:t.ch>=t.chaps.length-1?99:t.ch*2);
+let vn=0;function speak(s){if(!set.voice||!s||!P)return;const n=++vn;qiu.speak({who:P.id,text:s,quiet:true}).catch(e=>{if(n!==vn)return;set.voice=false;qiu.save("set",set);qiu.toast("念不出来，先关掉了："+cut(e&&e.message,60))})}
+
+// ───── 一下一下地走：talk TA说完 → box 选项框 → said TA挑了一句，轮到你 ─────
+function choose(i,how){const t=T(),n=t.now,o=n.m.opts[i];n.step="said";n.i=i;n.how=how||"";t.log.push({k:"pick",t:o.t,how:how||""});ui={g:0};keep();speak(o.t);draw()}
+// 选项框朝着TA：先是反的，翻过来，光标晃两下才停住
+function toBox(){const n=B();n.step="box";ui={at:-1,flip:1};keep();draw();clearTimeout(wt);const k=n.m.opts.length,seq=[0,1%k,2%k,n.m.alt,n.m.pick];let i=0;const go=()=>{if(B()!==n||n.step!=="box")return;ui.at=seq[i];ui.flip=0;paintBox();if(++i<seq.length)wt=setTimeout(go,420);else{ui.set=1;paintMe()}};wt=setTimeout(go,1000)}
+function trick(i,t2){const t=T(),n=t.now,m=n.m;t.trick=0;if(t2){m.opts[i]={t:t2,zh:"",why:"这句……刚才有吗？",re:[],fake:1};m.pick=i;ui.at=i;ui.aim=0;keep();closeSheet();draw();return}
+ m.opts[i].cut=1;if(m.pick===i){m.pick=m.opts[m.alt].cut?m.opts.findIndex(o=>!o.cut):m.alt;n.lost=1}ui.at=m.pick;ui.aim=0;keep();closeSheet();draw()}
+function steal(){const t=T(),n=t.now,o=n.m.opts[n.m.pick];n.step="said";n.i=n.m.pick;n.how="steal";t.log.push({k:"steal",t:o.t});ui={g:0,re:o.zh||o.t};keep();draw()}
+function done(){const t=T(),n=t.now,x=cut(ui.own?ui.txt:ui.re,400);if(!x&&!ui.mute)return qiu.toast("先挑一句，或者不说话");const g=ui.g||0,full=t.score+g>=100;
+ const go=()=>{closeSheet();t.score=clamp(t.score+g,0,100);if(ui.tell)t.knows=true;t.turn++;t.log.push({k:"me",t:n.how==="steal"?x+"（抢在TA前面说的）":x||"（没说话）",g});n.step="wait";n.mine=x||"（没说话）";keep();pop(g);reply()};
+ if(full)return openSheet(()=>[h("h2",null,"再加就满一百了"),h("p.sub",null,"满了就通关，通关TA就得走。"),h("button.go",{tap:go},"还是给TA"),h("button.go.q",{tap:()=>{ui.g=0;closeSheet();draw()}},"先不给")]);go()}
+function pop(g){const e=h("div.pop"+(g<0?".no":""),null,(g>0?"+":"")+g);$("#mid").append(e);setTimeout(()=>e.remove(),1700)}
+
+// ───── 画面 ─────
+function draw(){const t=T();$("#door").hidden=!!t;$("#app").hidden=$("#pic").hidden=!t;$("#card").hidden=true;if(sheet)paint();if(!t){door();return}
+ if(t.now.step==="box"&&ui.at==null){ui.at=t.now.m.pick;ui.set=1}
+ fill("#bar",h("div.hp",{role:"img","aria-label":"好感 "+t.score},h("div",null,h("i",{style:"width:"+t.score+"%"}),Object.assign(svg(HEART),{style:"left:"+clamp(t.score,3,97)+"%"}))),h("b",null,String(t.score)),h("button",{tap:()=>openSheet(saveSheet)},"存档"),h("button",{tap:()=>openSheet(moreSheet)},"更多"));
+ $("#chap").textContent=`第 ${t.ch+1} 次见面，${t.chaps[t.ch].title}`;paintBox();paintMe();if(ui.card)cardOn(t)}
+function cardOn(t){const c=t.chaps[t.ch],n=seen(t).length-(t.ch?seen(Object.assign({},t,{ch:t.ch-1})).length:0);ui.card=0;const t0=Date.now();$("#card").hidden=false;$("#card").onclick=()=>{if(Date.now()-t0>500)$("#card").hidden=true};fill("#card",t.ch?null:h("p",null,"第 "+RUN+" 次攻略开始"),h("h2",null,t.ch?c.title:t.title),h("p",null,t.ch?`第 ${t.ch+1} 次见面，${c.place}`:`${c.title}，${c.place}`),n>0?h("p",{style:"color:#ffb3a8"},`TA的存档里又读出来 ${n} 条`):null,h("small",null,"点一下接着走"))}
+function paintBox(){const n=B(),on=n&&n.step==="box"&&!busy;document.body.classList.toggle("dimmed",!!on);if(!on){fill("#box");return}const m=n.m;
+ fill("#box",h("div.hud"+(ui.flip?".flip":"")+(ui.aim?".aim":""),null,h("h4",null,T().knows?P.name+"的选项，TA知道你看得见":P.name+"的选项，朝着TA，TA不知道你看得见"),m.opts.map((o,i)=>h((ui.aim?"button":"div")+".op"+(ui.at===i?".on":"")+(o.cut?".cut":"")+(o.fake?".fake":""),{"data-no-zh":!!o.zh,tap:ui.aim&&!o.cut?()=>openSheet(()=>trickSheet(i)):null},svg(CUR),o.t,o.zh?h("small",null,o.zh):null,ui.at===i&&o.why&&!o.cut?h("small",null,"（"+o.why+"）"):null))))}
+function said(L){return[L.n?h("p.nar.wrap",null,L.n):null,L.d?h("p.act.wrap",null,L.d):null,L.s?h("p.say.wrap",{"data-no-zh":!!L.zh},L.s):null,L.zh?h("p.zh.wrap",null,L.zh):null]}
+function paintMe(){const t=T(),n=B();if(!t||!n)return;const nm=h("div",{id:"name"},P.name),E=err&&!busy?h("div.err",null,err):null,ta=$("#me textarea"),foc=ta&&document.activeElement===ta;
+ if(busy&&busy.id===P.id&&busy.k!=="pic"){fill("#me",nm,h("div.txt",null,n.mine&&busy.k==="go"?h("p.wrap",{style:"padding-left:11px;border-left:3px solid var(--hot)"},n.mine):said(n)),h("div.wait",null,h("i"),busy.k==="go"?P.name+"在看好感，想怎么接":busy.k==="end"?"在写结局":"在准备下一次见面"));return}
+ if(n.step==="wait"){fill("#me",nm,h("div.txt",null,h("p.wrap",{style:"padding-left:11px;border-left:3px solid var(--hot)"},n.mine)),E,h("button.go",{tap:reply},"等TA接话",h("small",null,"一次调用")));return}
+ if(n.step==="talk"){const last=t.ch>=t.chaps.length-1,fin=t.score>=100||t.score<=0||last;fill("#me",nm,h("div.txt",null,said(n)),E,t.over||!n.m?h("button.go",{tap:()=>fin?finish():next()},fin?(t.score>=100?"通关":t.score<=0?"好感归零，看结局":"看结局"):"去下一次见面",h("small",null,"一次调用")):h("button.go",{tap:toBox},"TA要开口了"));return}
+ if(n.step==="box"){const o=n.m.opts[n.m.pick];fill("#me",nm,h("p",{style:"margin:4px 0 2px;color:var(--soft)"},ui.aim?"点一句，对它动手脚":ui.at<0||(!ui.set&&!n.lost&&!o.fake)?"光标还在晃……":n.lost?"原来要选的那句不见了，TA愣了一下，换了一句":o.fake?"光标自己停在了你换上去的那句":"TA停在了第 "+(n.m.pick+1)+" 句"),
+  ui.aim?h("button.go.q",{tap:()=>{ui.aim=0;draw()}},"算了"):[h("button.go",{tap:()=>choose(n.m.pick,n.m.opts[n.m.pick].fake?"own":n.lost?"cut":"")},"让TA说"),h("div.row",null,h("button.go.q",{disabled:!t.trick,tap:()=>{clearTimeout(wt);ui.at=n.m.pick;ui.set=1;ui.flip=0;ui.aim=1;draw()}},t.trick?"动手脚":"这次用过了"),h("button.go.q",{disabled:!!o.fake,tap:()=>{clearTimeout(wt);steal()}},"抢先说"))]);return}
+ const o=n.m.opts[n.i],st=n.how==="steal",tx=h("textarea",{rows:1,maxlength:400,placeholder:"回TA一句，或者写你做什么",value:ui.txt||"",type:v=>{ui.txt=v;fit()}}),fit=()=>{tx.style.height="auto";tx.style.height=Math.min(110,tx.scrollHeight)+"px"};
+ const op=x=>h("button.pick",{"aria-pressed":String(!ui.own&&!ui.mute&&ui.re===x),tap:()=>{ui.re=x;ui.own=ui.mute=ui.tell=0;paintMe()}},x),TELL="你头顶那三个选项，我一直看得见。";
+ fill("#me",st?h("div",{id:"name"},"你先说了"):nm,h("div.txt",null,st?h("p.say.wrap",null,o.zh||o.t):[n.how==="own"?h("p.act",null,"顿了一下，像是自己也没想到会说这个"):null,h("p.say.wrap",{"data-no-zh":!!o.zh},o.t),o.zh?h("p.zh.wrap",null,o.zh):null]),E,
+  st?null:[(o.re.length?o.re:[]).map(op),t.knows?null:ui.more||!o.re.length?op(TELL):null,ui.own?h("div.fld",null,tx):h("div.row",null,h("button.pick",{tap:()=>{ui.own=1;ui.mute=ui.tell=0;paintMe();$("#me textarea").focus()}},"自己写"),h("button.pick",{"aria-pressed":String(!!ui.mute),tap:()=>{ui.mute=1;ui.own=ui.tell=0;ui.re="";paintMe()}},"不说话"),!t.knows&&!ui.more&&o.re.length?h("button.pick",{tap:()=>{ui.more=1;paintMe()}},"摊牌"):null)],
+  h("div.lab",null,h("span",null,"给几分，TA看得见"),h("span",null,`${t.score} → ${clamp(t.score+(ui.g||0),0,100)}`)),h("div.pts",null,PTS.map(g=>h("button"+(g<0?".lo":""),{"aria-pressed":String((ui.g||0)===g),tap:()=>{ui.g=g;paintMe()}},(g>0?"+":g<0?"−":"")+Math.abs(g)))),
+  h("button.go",{tap:()=>{ui.tell=!ui.own&&ui.re===TELL;done()}},"就这样",h("small",null,"一次调用")));if(ui.own){fit();if(foc)$("#me textarea").focus()}}
+function door(){const j=busy&&P&&busy.id===P.id?busy:null,L=D?D.done||[]:[];const demo=h("div.hud.flip",null,h("h1",null,"攻略对象是你"),["TA在攻略你，TA不知道你看得见","好感给多少，由你定","满一百就通关，通关TA就得走"].map((x,i)=>h("div.op"+(i===2?".on":""),null,svg(CUR),x)));
+ fill("#door",h("div.in",null,$("#door .hud")?Object.assign(demo,{className:"hud"}):demo,h("div.bot",null,!P?h("button.go",{style:"margin:0",tap:who},"选谁来攻略你"):[h("div.who",null,isPic(P.avatar)?h("img",{src:P.avatar,alt:""}):h("span",null,P.name.slice(0,1)),h("b",null,P.name),h("button",{disabled:!!busy,tap:who},"换个人")),
+  h("div.fld",null,h("textarea",{rows:2,maxlength:600,placeholder:"想要什么样的，可以空着。比如：TA其实很不会追人；古代；结局可以不好",value:want,type:v=>{want=v}})),err&&!busy?h("div.err",null,err):null,
+  h("button.go",{disabled:!!busy,tap:start},j&&j.k==="new"?"在写故事，可以先出去":"开始",j?null:h("small",null,"一次调用")),h("button.lk",{disabled:!!busy,tap:()=>openSheet(picSheet)},j&&j.k==="pic"?"在画立绘，要一两分钟":D.img?"换一张立绘":"给TA一张立绘，不给就用头像"),
+  L.length?h("div",{style:"margin-top:8px"},L.map(e=>h("button.endr",{tap:()=>{ui.end=e.id;openSheet(endSheet)}},h("b",null,e.name,h("small",null,"《"+e.t.title+"》")),h("em",null,String(e.score))))):null])))}
+async function who(){try{const [p]=await qiu.pick({max:1,title:"谁来攻略你"});if(p)await open(p)}catch(e){oops(e)}}
+function openSheet(f,dk){sheet=f;$("#over").hidden=false;paint();$("#sheet").scrollTop=0}
+function paint(){const a=document.activeElement;if(a&&a.tagName==="TEXTAREA"&&$("#sheet").contains(a))return;$("#sheet").className=sheet===saveSheet?"dk":"";const x=h("button",{id:"x","aria-label":"关上",tap:closeSheet});x.append(svg(XI));fill("#sheet",x,sheet())}
+function closeSheet(){sheet=null;$("#over").hidden=true;$("#sheet").replaceChildren()}
+$("#over").addEventListener("click",e=>{if(e.target===$("#over"))closeSheet()});
+let own="";
+const trickSheet=i=>{const o=T().now.m.opts[i];return[h("h2",null,"对这句动手脚"),h("p.sub.wrap",null,o.zh||o.t),h("button.go.q",{tap:()=>trick(i)},"划掉，让TA选不了"),h("div.fld",{style:"margin-top:14px"},h("textarea",{rows:2,maxlength:200,placeholder:"换成你写的，TA只能硬着头皮说出来",value:own,type:v=>{own=v}})),h("button.go",{tap:()=>{const x=cut(own,200);if(!x)return qiu.toast("先写要换成哪句");own="";trick(i,x)}},"换上去"),h("p.sub",{style:"margin:10px 0 0"},"每次见面只能动一次，不花调用")]};
+const saveSheet=()=>{const t=T(),L=seen(t),a=arr(t.saves);return[h("h2",null,P.name+"的存档"),h("p.sub",null,L.length?"每见一次面，会多读出来几条":"现在只有这一条，见面多了会读出来更多"),a.map(s=>L.includes(s)?h("div.sv",null,h("b",null,String(s.n)),h("div",null,s.stop||"没写停在哪儿",h("u",null,h("i",{style:"width:"+s.score+"%"})),h("small",null,"好感 "+s.score),s.note?h("small",{style:"color:#fff"},s.note):null)):h("div.sv.no",null,h("b",null,"??"),h("div",null,"读不出来"))),h("div.sv.now",null,h("b",null,String(RUN)),h("div",null,"正在进行",h("u",null,h("i",{style:"width:"+t.score+"%"})),h("small",null,"好感 "+t.score)))]};
+const lines=t=>t.log.map(x=>x.k==="ch"?h("div.lg.c",null,x.t):x.k==="me"?h("div.lg.m",null,h("p.wrap",null,x.t),h("small",null,"好感 "+(x.g>0?"+":"")+x.g)):x.k==="pick"?h("div.lg",null,h("small",null,x.how==="own"?"你换上去的":x.how==="cut"?"改选了":"TA选了"),h("p.wrap",null,x.t)):x.k==="steal"?h("div.lg",null,h("small",null,"TA正要说，你抢先了"),h("p.wrap",null,x.t)):h("div.lg",null,[x.n,x.d].filter(Boolean).map(y=>h("small.wrap",null,y)),x.s?h("p.wrap",{"data-no-zh":!!x.zh},x.s):null,x.zh?h("small.wrap",null,x.zh):null));
+const moreSheet=()=>{const t=T();return[h("h2",null,t.title),h("p.sub",null,`第 ${t.ch+1} / ${t.chaps.length} 次见面，好感 ${t.score}`),h("button.go.q",{tap:()=>openSheet(()=>[h("h2",null,"从头翻"),lines(t)])},"从头翻一遍"),h("button.go.q",{disabled:!!busy,tap:()=>openSheet(picSheet)},"换一张立绘"),h("button.go.q",{tap:()=>{set.voice=!set.voice;qiu.save("set",set);qiu.toast(set.voice?"TA说的话会念出来":"不念了");paint()}},set.voice?"TA说话念出来：开着":"TA说话念出来：关着"),
+ h("button.lk",{style:"margin-top:12px",disabled:!!busy,tap:()=>openSheet(()=>[h("h2",null,"不走这一局了？"),h("p.sub",null,"走到一半的不留，走完的结局还在"),h("button.go",{tap:()=>{D.cur=null;keep();closeSheet();err="";draw()}},"不走了"),h("button.go.q",{tap:closeSheet},"接着走")])},"不走这一局了")]};
+let look="";const picSheet=()=>[h("h2",null,P.name+"的立绘"),h("p.sub",null,"正面、半身，看着你的那种最合适"),h("button.go.q",{tap:async()=>{try{const [u]=await qiu.photo({max:1,title:P.name+"的立绘",ask:P.name+"的半身立绘，正面看着镜头"});if(!u)return;await qiu.save("pic:"+P.id,u);D.img="1";await keep();await pic();closeSheet();draw()}catch(e){oops(e)}}},"从手机里选一张"),h("div.fld",{style:"margin-top:14px"},h("textarea",{rows:2,maxlength:300,placeholder:"想画成什么样，可以空着：画风、衣服、在哪儿",value:look,type:v=>{look=v}})),
+ h("button.go",{disabled:!!busy,tap:()=>run({k:"pic",req:{who:[P.id],size:"tall",ask:`${P.name}的半身立绘，竖幅，乙女游戏里男女主角登场的那种站姿：正面对着镜头，眼睛看着镜头，头顶上方留出一点空，腰以上都在画面里，人在正中。${cut(look,300)||"精致的手游立绘画风，衣服照"+P.name+"平时的样子，背景是虚化的傍晚街边"}。衣服穿得整齐。画面里没有文字和界面。`}})},"画一张",h("small",null,"一次生图")),D.img?h("button.lk",{tap:async()=>{D.img="";await qiu.remove("pic:"+P.id);await keep();await pic();closeSheet();draw()}},"不要立绘了，用头像"):null];
+const endSheet=()=>{const e=(D.done||[]).find(x=>x.id===ui.end);if(!e)return[h("h2",null,"没有这个结局了")];const t=e.t;return[h("h2",null,e.name),h("p.sub",null,`《${t.title}》，好感停在 ${e.score}${e.score>=100?"，通关":""}`),h("p.end.wrap",null,e.text),h("button.go",{tap:()=>{const c=JSON.parse(JSON.stringify(t));fresh(c);const go=()=>{D.cur=c;err="";keep();closeSheet();ui={card:1};draw()};go()}},"第 "+(RUN+1)+" 次，同一个故事重来",h("small",null,"开头不花调用")),
+ h("div.row",null,h("button.go.q",{tap:()=>openSheet(()=>[h("h2",null,"为什么会重来"),h("p.end.wrap",null,t.secret),arr(t.saves).map(s=>h("div.lg",null,h("small",null,`第 ${s.n} 次，停在${s.stop}，好感 ${s.score}`),h("p.wrap",null,s.note))),h("button.lk",{tap:()=>openSheet(endSheet)},"回到结局")])},"看底细"),h("button.go.q",{tap:()=>openSheet(()=>[h("h2",null,"从头翻"),lines(t),h("button.lk",{tap:()=>openSheet(endSheet)},"回到结局")])},"翻经过")),
+ h("button.lk",{tap:()=>qiu.send({title:"《"+t.title+"》"+e.name,text:e.text.slice(0,1500),to:P.id}).catch(oops)},"发给"+P.name+"看"),h("button.lk",{tap:()=>openSheet(()=>[h("h2",null,"删掉这个结局？"),h("p.sub",null,"删了找不回来"),h("button.go",{tap:()=>{D.done=D.done.filter(x=>x!==e);keep();closeSheet();draw()}},"删掉"),h("button.go.q",{tap:()=>openSheet(endSheet)},"留着")])},"删掉这个结局")]};
+
+(async()=>{me=Object.assign(me,await qiu.me().catch(()=>null)||{});me.name=me.name||"我";set=Object.assign(set,await qiu.load("set",null)||{});const p=await qiu.load("who",null);if(p&&p.id)await open(p);else draw();await resume()})().catch(oops);
+</script>
+</body>
+</html>
