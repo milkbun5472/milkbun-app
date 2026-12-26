@@ -1052,6 +1052,10 @@ function appRouteSwap(p, label, use) {
   return q || p;
 }
 async function callAI(p, system, messages, opts) {
+  // 停写的那一份不再花钱写字（群友 Arlota 2026-12-26：锁屏通知和进去看到的不是同一段）：
+  //   被别的窗口顶下来的那份一个字都不存（见 singleWriter），后台的主动消息、续说却照样在跑、照样弹通知——
+  //   她收到的是一段永远进不了聊天的话，还白扣一次钱。所以这一份连调用都不发。
+  if (typeof qqFrozen === "function" && qqFrozen()) throw new Error("秋秋机在另一个窗口打开了，这一份已停下");
   // opts.biFor：这一次写字的是谁（一个角色或几个）——开着双语的，system 末尾加上「原文 | 中文」那条（probeBiLine 那一份）
   //   没写 biFor、但 system 里装着某个角色的 bundle（buildBundle 记下的）：一样是在替这个角色写字，照样挂。opts.noBi 明说不给她看的除外
   const _biAuto = !(opts && (opts.biFor || opts.noBi)) && typeof system === "string" && !/【双语】/.test(system) && typeof bundleCharsIn === "function" ? bundleCharsIn(system) : [];

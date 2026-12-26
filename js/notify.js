@@ -107,6 +107,8 @@
   async function push(opts) {
     opts = opts || {};
     if (!isOn()) return false;
+    // 停写的那一份（另一个窗口顶下来的）不弹：它的东西不落盘，弹出去的话聊天里永远找不到
+    if (window.__qqFrozen) return false;
     if (opts.onlyWhenHidden !== false && document.visibilityState === "visible") return false;
     const payload = {
       type: "SHOW_LOCAL_NOTIFICATION",
