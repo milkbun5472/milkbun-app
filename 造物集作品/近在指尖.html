@@ -604,7 +604,12 @@ function closeSheet(){if(sheet===sleepSheet&&bgOn!==(set.bg||"")&&!game)setTimeo
 $("#over").addEventListener("click",e=>e.target.id==="over"&&closeSheet());
 $("#who").addEventListener("click",()=>openSheet(whoSheet));
 const swRow=(k,t,sub)=>h("button.sw",{role:"switch","aria-checked":String(!!set[k]),tap:()=>{set[k]=!set[k];qiu.save("set",set);if(k==="voice"&&!set.voice){clearTimeout(vt);qiu.hush().catch(()=>{})}paint()}},h("span",null,t,sub?h("small",null,sub):null),h("i"));
-const whoSheet=()=>[h("h2",null,"设置"),swRow("voice","TA说的话自动念出来","没念过的一句花一次语音，念过的再念不花"),swRow("log","让TA知道我在这儿做了什么","关掉就不记、也不再问；开着的话TA聊天时可能提起"),swRow("touch","TA会自己伸手过来","你半天没动的时候，偶尔伸手戳你一下"),h("div.lab",{style:"margin-top:18px"},"换个人"),h("div.chips",{style:"margin:12px 0 16px"},people.map(p=>h("button",{"aria-pressed":String(!!P&&p.id===P.id),tap:()=>{keep();openPerson(p).catch(oops)}},p.name))),h("button.btn",{tap:addOne},"再选一个人")];
+const whoSheet=()=>[h("h2",null,"设置"),swRow("voice","TA说的话自动念出来","没念过的一句花一次语音，念过的再念不花"),swRow("log","让TA知道我在这儿做了什么","关掉就不记、也不再问；开着的话TA聊天时可能提起"),swRow("touch","TA会自己伸手过来","你半天没动的时候，偶尔伸手戳你一下"),h("div.lab",{style:"margin-top:18px"},"换个人"),h("div.chips",{style:"margin:12px 0 16px"},people.map(p=>h("button",{"aria-pressed":String(!!P&&p.id===P.id),tap:()=>{keep();openPerson(p).catch(oops)}},p.name))),h("button.btn",{tap:addOne},"再选一个人"),
+ people.length>1?[h("div",{style:"height:16px"}),h("button.sw",{role:"switch","aria-checked":String(!!set.rot),tap:()=>{set.rot=!set.rot;qiu.save("set",set);paint()}},h("span",null,"每次打开随机见一个人",h("small",null,set.rot?"关掉就固定是你上次看的那个":"现在固定是你上次看的那个")),h("i")),
+ set.rot?[h("div.lab",{style:"margin:14px 0 8px"},"谁参加轮换，至少两个"),h("div.chips",null,people.map(p=>{const on=rotOf().includes(p.id);return h("button",{"aria-pressed":String(on),tap:()=>{const L=rotOf();if(on&&L.length<3)return qiu.toast("至少留两个人，只想见一个就把轮换关掉");set.rotNo=people.map(x=>x.id).filter(x=>x===p.id?on:!L.includes(x));qiu.save("set",set);paint()}},p.name)})),h("p.sub",{style:"margin-top:10px"},"不会连着两次是同一个人。还没有立绘的先不出来。轮到谁不算你换人，不会有人吃醋")]:null]:null];
+// 轮换：存的是不参加的人，新选进来的默认参加
+const rotOf=()=>{const no=set.rotNo||[],L=people.filter(p=>!no.includes(p.id)).map(p=>p.id);return L.length>1?L:people.map(p=>p.id)};
+async function rotPick(cur){if(!set.rot||people.length<2||await qiu.load("job",null))return null;const L=people.filter(p=>rotOf().includes(p.id)&&p.id!==cur).sort(()=>Math.random()-.5);for(const p of L){const v=await qiu.load("p:"+p.id,null);if(v&&(v.looks||[]).length)return p}return null}
 
 // 说句话
 let words="",hearing=false;
@@ -1219,7 +1224,7 @@ async function cutOut(u,big=460,raw){const i=await loadIm(u),r=Math.min(1,900/i.
  const w=x1-x0+1,hh=y1-y0+1,k=Math.min(1,big/hh,big*1.4/w),o=document.createElement("canvas");o.width=Math.round(w*k);o.height=Math.round(hh*k);const y=o.getContext("2d");y.imageSmoothingQuality="high";y.drawImage(c,x0,y0,w,hh,0,0,o.width,o.height);return raw?{c:o,h:hh,k}:o.toDataURL("image/png")}
 
 (async()=>{now=new Date(await qiu.now());[me,cast,people]=await Promise.all([qiu.me().catch(()=>me),qiu.cast().catch(()=>[]),qiu.load("people",[])]);me=Object.assign({name:"我"},me);me.name=me.name||"我";cast=cast||[];
- set=Object.assign(set,await qiu.load("set",{})||{});myG=await qiu.load("games",[])||[];snds=await qiu.load("snds",[])||[];mine=await qiu.load("mine",[])||[];mine.forEach(reg);sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);if(window.ResizeObserver)new ResizeObserver(()=>{const n=$('#foot').offsetHeight;document.body.classList.toggle('fh',n>0);document.body.style.setProperty('--fh',n+'px')}).observe($('#foot'));poked();await resume()})().catch(oops);
+ set=Object.assign(set,await qiu.load("set",{})||{});myG=await qiu.load("games",[])||[];snds=await qiu.load("snds",[])||[];mine=await qiu.load("mine",[])||[];mine.forEach(reg);sty=await qiu.load("sty","anime");if(!STYLE[sty])sty="anime";const id=await qiu.load("cur","");const p=await rotPick(id).catch(()=>null)||people.find(x=>x.id===id)||people[0];if(p)await openPerson(p);else draw();requestAnimationFrame(frame);if(window.ResizeObserver)new ResizeObserver(()=>{const n=$('#foot').offsetHeight;document.body.classList.toggle('fh',n>0);document.body.style.setProperty('--fh',n+'px')}).observe($('#foot'));poked();await resume()})().catch(oops);
 </script>
 </body>
 </html>
