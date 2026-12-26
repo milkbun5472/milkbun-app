@@ -22,7 +22,7 @@ textarea{display:block;font:inherit;font-size:16px;line-height:1.5;color:inherit
 .wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 #pic{position:fixed;inset:-6px;background:#c9b4dd center 14%/cover no-repeat;transition:filter .7s}
 #pic:after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(94,62,120,.42),transparent 20%,transparent 50%,rgba(120,72,120,.5))}
-.dimmed #pic{filter:brightness(.86) saturate(.85) blur(1.5px)}
+.dimmed #pic{filter:brightness(.9)}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--qiu-top,0px) + 2px) 14px calc(14px + env(safe-area-inset-bottom))}
 
 /* 玻璃心：里面的水就是好感 */
@@ -42,8 +42,8 @@ textarea{display:block;font:inherit;font-size:16px;line-height:1.5;color:inherit
 #box h4{display:flex;align-items:center;gap:9px;margin:0 0 9px;font:13px/1.5 var(--read);color:#fff;text-shadow:0 1px 5px rgba(74,40,95,.9)}#box h4:before,#box h4:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#fff)}#box h4:after{transform:scaleX(-1)}
 .flip{animation:flip 1.1s cubic-bezier(.6,0,.3,1) both}
 @keyframes flip{0%{transform:scaleX(-1);opacity:0}20%,55%{transform:scaleX(-1);opacity:1}100%{transform:none}}
-.op{position:relative;display:block;width:100%;min-height:50px;padding:11px 30px;text-align:center;font:500 16px/1.45 var(--game);color:var(--ink);overflow-wrap:anywhere;filter:drop-shadow(0 4px 8px rgba(80,45,100,.3));transition:transform .25s}
-.op+.op{margin-top:9px}
+.op{position:relative;display:block;width:100%;min-height:46px;padding:8px 25px;text-align:center;font:500 15.500px/1.4 var(--game);color:var(--ink);overflow-wrap:anywhere;filter:drop-shadow(0 4px 8px rgba(80,45,100,.3));transition:transform .25s}
+.op+.op{margin-top:7px}
 .op:before,.op:after{content:"";position:absolute;z-index:-1;clip-path:polygon(17px 0,calc(100% - 17px) 0,100% 50%,calc(100% - 17px) 100%,17px 100%,0 50%)}
 .op:before{inset:0;background:linear-gradient(100deg,#e9d0a6,#fff4dd 30%,var(--gold) 60%,#f3dfbd)}
 .op:after{inset:1.5px;background:linear-gradient(100deg,rgba(255,250,252,.97),rgba(243,234,251,.97) 55%,rgba(255,238,243,.97))}
@@ -52,7 +52,7 @@ textarea{display:block;font:inherit;font-size:16px;line-height:1.5;color:inherit
 .op.on{transform:scale(1.03);color:#fff}.op.on:after{background:linear-gradient(100deg,#c98ad0,#e0688f 55%,#ee9a8e)}.op.on svg{opacity:1;animation:tw 1s ease-in-out infinite}
 @keyframes tw{50%{transform:scale(.6) rotate(45deg);opacity:.6}}
 .op small{display:block;font:12.500px/1.5 var(--read);color:var(--soft)}.op.on small{color:#fff3f3}
-.op.cut{opacity:.55;text-decoration:line-through}.op.fake{font-style:italic}
+.op.cut{opacity:.55;text-decoration:line-through}.op.cut small{display:inline-block;width:100%;text-decoration:none}.op.fake{font-style:italic}
 .aim .op:not(.cut){animation:aim 1.1s ease-in-out infinite}@keyframes aim{50%{transform:translateY(-3px)}}
 
 /* 说话的那一页 */
@@ -184,7 +184,7 @@ let vn=0;function speak(s){if(!set.voice||!s||!P)return;const n=++vn;qiu.speak({
 // ───── 一下一下地走：talk TA说完 → box 选项框 → said TA挑了一句，轮到你 ─────
 function choose(i,how){const t=T(),n=t.now,o=n.m.opts[i];n.step="said";n.i=i;n.how=how||"";t.log.push({k:"pick",t:o.t,how:how||""});ui={g:0};keep();speak(o.t);draw()}
 // 选项框朝着TA：先是反的，翻过来，光标晃两下才停住
-function toBox(){const n=B();n.step="box";ui={at:-1,flip:1};keep();draw();clearTimeout(wt);const k=n.m.opts.length,seq=[0,1%k,2%k,n.m.alt,n.m.pick];let i=0;const go=()=>{if(B()!==n||n.step!=="box")return;ui.at=seq[i];ui.flip=0;paintBox();if(++i<seq.length)wt=setTimeout(go,420);else{ui.set=1;paintMe()}};wt=setTimeout(go,1000)}
+function toBox(){const n=B();n.step="box";ui={at:-1,flip:1};keep();draw();clearTimeout(wt);const k=n.m.opts.length,seq=[0,1%k,2%k,n.m.alt,n.m.pick];let i=0;const go=()=>{if(B()!==n||n.step!=="box")return;ui.at=seq[i];ui.flip=0;paintBox();if(++i<seq.length)wt=setTimeout(go,620);else{ui.set=1;paintMe()}};wt=setTimeout(go,1000)}
 function trick(i,t2){const t=T(),n=t.now,m=n.m;t.trick=0;if(t2){m.opts[i]={t:t2,zh:"",why:"这句……刚才有吗？",re:[],fake:1};m.pick=i;ui.at=i;ui.aim=0;keep();closeSheet();draw();return}
  m.opts[i].cut=1;if(m.pick===i){m.pick=m.opts[m.alt].cut?m.opts.findIndex(o=>!o.cut):m.alt;n.lost=1}ui.at=m.pick;ui.aim=0;keep();closeSheet();draw()}
 function steal(){const t=T(),n=t.now,o=n.m.opts[n.m.pick];n.step="said";n.i=n.m.pick;n.how="steal";t.log.push({k:"steal",t:o.t});ui={g:0,re:o.zh||o.t};keep();draw()}
@@ -200,13 +200,13 @@ function draw(){const t=T();$("#door").hidden=!!t;$("#app").hidden=$("#pic").hid
  paintBox();paintMe();if(ui.card)cardOn(t)}
 function cardOn(t){const c=t.chaps[t.ch],n=seen(t).length-(t.ch?seen(Object.assign({},t,{ch:t.ch-1})).length:0);ui.card=0;const t0=Date.now();$("#card").hidden=false;$("#card").onclick=()=>{if(Date.now()-t0>500)$("#card").hidden=true};fill("#card",t.ch?null:h("p",null,"第 "+RUN+" 次攻略开始"),h("h2",null,t.ch?c.title:t.title),h("div.r",null,svg(STAR.replace("<svg ",'<svg width="15" height="15" '))),h("p",null,t.ch?`第 ${t.ch+1} 次见面，${c.place}`:`${c.title}，${c.place}`),n>0?h("p",{style:"color:#fff;font-weight:600"},`TA的存档里又读出来 ${n} 条`):null,h("small",null,"点一下接着走"))}
 function paintBox(){const n=B(),on=n&&n.step==="box"&&!busy;document.body.classList.toggle("dimmed",!!on);if(!on){fill("#box");return}const m=n.m;
- fill("#box",h("div"+(ui.flip?".flip":"")+(ui.aim?".aim":""),null,h("h4",null,T().knows?"TA知道你看得见这些了":"TA不知道你看得见"),m.opts.map((o,i)=>h((ui.aim?"button":"div")+".op"+(ui.at===i?".on":"")+(o.cut?".cut":"")+(o.fake?".fake":""),{"data-no-zh":!!o.zh,tap:ui.aim&&!o.cut?()=>openSheet(()=>trickSheet(i)):null},svg(STAR),svg(STAR),o.t,o.zh?h("small",null,o.zh):null,ui.at===i&&o.why&&!o.cut?h("small",null,"（"+o.why+"）"):null))))}
+ fill("#box",h("div"+(ui.flip?".flip":"")+(ui.aim?".aim":""),null,h("h4",null,T().knows?"TA知道你看得见这些了":"TA不知道你看得见"),m.opts.map((o,i)=>h("button.op"+(ui.at===i?".on":"")+(o.cut?".cut":"")+(o.fake?".fake":""),{"data-no-zh":!!o.zh,"aria-expanded":ui.aim?null:String(!!(ui.pk||{})[i]||ui.at===i),tap:()=>{if(ui.aim){if(!o.cut)openSheet(()=>trickSheet(i));return}ui.pk=ui.pk||{};ui.pk[i]=ui.pk[i]?0:1;ui.flip=0;paintBox()}},svg(STAR),svg(STAR),o.t,o.zh?h("small",null,o.zh):null,(ui.at===i||(ui.pk||{})[i])&&o.why?h("small",null,"（"+o.why+"）"):null))))}
 function said(L){return[L.n?h("p.nar.wrap",null,L.n):null,L.d?h("p.act.wrap",null,L.d):null,L.s?h("p.say.wrap",{"data-no-zh":!!L.zh},L.s):null,L.zh?h("p.zh.wrap",null,L.zh):null]}
 function paintMe(){const t=T(),n=B();if(!t||!n)return;const nm=h("div",{id:"name"},P.name),E=err&&!busy?h("div.err",null,err):null,ta=$("#me textarea"),foc=ta&&document.activeElement===ta;
  if(busy&&busy.id===P.id&&busy.k!=="pic"){fill("#me",nm,h("div.txt",null,n.mine&&busy.k==="go"?h("p.mine.wrap",null,n.mine):said(n)),h("div.wait",null,svg(STARP),busy.k==="go"?P.name+"在看好感，想怎么接":busy.k==="end"?"在写结局":"在准备下一次见面"));return}
  if(n.step==="wait"){fill("#me",nm,h("div.txt",null,h("p.mine.wrap",null,n.mine)),E,h("button.go",{tap:reply},"等TA接话",h("small",null,"一次调用")));return}
  if(n.step==="talk"){const last=t.ch>=t.chaps.length-1,fin=t.score>=100||t.score<=0||last;fill("#me",nm,h("div.txt",null,said(n)),E,t.over||!n.m?h("button.go",{tap:()=>fin?finish():next()},fin?(t.score>=100?"通关":t.score<=0?"好感归零，看结局":"看结局"):"去下一次见面",h("small",null,"一次调用")):h("button.go",{tap:toBox},"TA要开口了"));return}
- if(n.step==="box"){const o=n.m.opts[n.m.pick];fill("#me",nm,h("p",{style:"margin:4px 0 2px;color:var(--soft)"},ui.aim?"点一句，对它动手脚":ui.at<0||(!ui.set&&!n.lost&&!o.fake)?"光标还在晃……":n.lost?"原来要选的那句不见了，TA愣了一下，换了一句":o.fake?"光标自己停在了你换上去的那句":"TA停在了第 "+(n.m.pick+1)+" 句"),
+ if(n.step==="box"){const o=n.m.opts[n.m.pick];fill("#me",nm,h("p",{style:"margin:4px 0 2px;color:var(--soft)"},ui.aim?"点一句，对它动手脚":ui.at<0||(!ui.set&&!n.lost&&!o.fake)?"光标还在晃……":n.lost?"原来要选的那句不见了，TA愣了一下，换了一句":o.fake?"光标自己停在了你换上去的那句":"TA停在了第 "+(n.m.pick+1)+" 句。点别的牌子，看TA心里怎么想那几句"),
   ui.aim?h("button.go.q",{tap:()=>{ui.aim=0;draw()}},"算了"):[h("button.go",{tap:()=>choose(n.m.pick,n.m.opts[n.m.pick].fake?"own":n.lost?"cut":"")},"让TA说"),h("div.row",null,h("button.go.q",{disabled:!t.trick,tap:()=>{clearTimeout(wt);ui.at=n.m.pick;ui.set=1;ui.flip=0;ui.aim=1;draw()}},t.trick?"动手脚":"这次用过了"),h("button.go.q",{disabled:!!o.fake,tap:()=>{clearTimeout(wt);steal()}},"抢先说"))]);return}
  const o=n.m.opts[n.i],st=n.how==="steal",tx=h("textarea",{rows:1,maxlength:400,placeholder:"回TA一句，或者写你做什么",value:ui.txt||"",type:v=>{ui.txt=v;fit()}}),fit=()=>{tx.style.height="auto";tx.style.height=Math.min(110,tx.scrollHeight)+"px"};
  const op=x=>h("button.pick",{"aria-pressed":String(!ui.own&&!ui.mute&&ui.re===x),tap:()=>{ui.re=x;ui.own=ui.mute=ui.tell=0;paintMe()}},x),TELL="你头顶那三个选项，我一直看得见。";
