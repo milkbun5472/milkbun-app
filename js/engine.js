@@ -14415,12 +14415,48 @@ const LookHist = (() => {
 //   开着：格式坏了／空正文／没表态这几种，自动再打一枪（会多扣一次）；关了：失败一次算一次，想要自己再点。
 //   网络没到模型那儿、线路不认参数那几种重发不扣钱，不归这个开关管。
 function failRetryOn() { try { return loadJSON("x_failRetry", true) !== false; } catch (e) { return true; } }
+// 后台那几秒的小账（群友 Arlota 2026-12-26：锁屏通知是一段，进去聊天里是另一段）：
+//   聊天整份只走 IDB（太大，localStorage 装不下），而且是异步的。苹果手机一切后台几秒就把网页冻住、收掉——
+//   通知当场弹出去了，那一笔 IDB 还没写完；再打开读到的是旧的，她的话像没人回，于是又写了一遍。
+//   所以只在【页面在后台】时，把这一份最后十分钟的几条同步记进 localStorage（小，写得进），
+//   IDB 那一笔读回对上就撤；开机读聊天时，小账里有、聊天里没有的几条补回去。
+const CHAT_TAIL_MS = 10 * 60000, CHAT_TAIL_MAX = 200 * 1024;
+const chatTailKey = k => "qq_chatTail:" + k;
+const chatTailSig = m => m ? (m.mid || "") + "|" + (m.ts || "") + "|" + (m.role || "") + "|" + String(m.content || "").slice(0, 80) : "";
+function chatTailNote(k, s) {
+  try {
+    if (!/^x_g?chat:/.test(k) || typeof document === "undefined" || document.visibilityState !== "hidden") return;
+    const arr = JSON.parse(s); if (!Array.isArray(arr)) return;
+    const since = Date.now() - CHAT_TAIL_MS, tail = arr.filter(m => m && Number(m.ts) >= since);
+    if (!tail.length) return;
+    const out = JSON.stringify({ len: s.length, msgs: tail });
+    if (out.length <= CHAT_TAIL_MAX) lsRaw.set(chatTailKey(k), out);
+  } catch (e) {}
+}
+function chatTailDone(k, s) {
+  // 后台记的那一笔落了，或者回到前台以后又整份存进去了一次（那一份里已经带着后台那几条）：小账撤掉。
+  //   ⚠️前台那次也得撤：不然她回来删掉的那几条，下次开机会被小账原样补回去
+  try { const t = lsRaw.get(chatTailKey(k)); if (t && (JSON.parse(t).len === s.length || (typeof document !== "undefined" && document.visibilityState === "visible"))) lsRaw.del(chatTailKey(k)); } catch (e) {}
+}
+function chatTailMerge(k, arr) {
+  try {
+    if (!/^x_g?chat:/.test(k) || !Array.isArray(arr)) return arr;
+    const t = lsRaw.get(chatTailKey(k)); if (!t) return arr;
+    const have = new Set(arr.map(chatTailSig));
+    const back = (JSON.parse(t).msgs || []).filter(m => m && !have.has(chatTailSig(m)));
+    lsRaw.del(chatTailKey(k));
+    if (!back.length) return arr;
+    const out = arr.concat(back).sort((a, b) => (Number(a && a.ts) || 0) - (Number(b && b.ts) || 0));
+    try { txtWrite(k, JSON.stringify(out)); } catch (e) {}
+    return out;
+  } catch (e) { return arr; }
+}
 function loadJSON(k, fb) {
   try {
     txtEarlyTouch(k);
     if (typeof isIdbTextKey === "function" && isIdbTextKey(k)) {
       const mv = _txtMirror().get(k);
-      if (mv != null) { const pv = JSON.parse(mv); vtsTouch(k, pv, false); return pv; }
+      if (mv != null) { const pv = chatTailMerge(k, JSON.parse(mv)); vtsTouch(k, pv, false); return pv; }
       const ls = lsRaw.get(k); // 镜像还没灌好/迁移失败：回落 localStorage，绝不让数据凭空消失
       if (!ls) return fb; const pl = JSON.parse(ls); vtsTouch(k, pl, false); return pl;
     }
@@ -14574,6 +14610,7 @@ function txtWrite(k, s) {
       const needsLocalJournal = durableTextNeedsLocalJournal(k);
       // ⚠️写不进去也不能中断（WAL+IDB 才是主路），但不许再一声不吭：
       //   journal 悄悄写失败正是上面那条「存不了 20w」能活这么久的原因。
+      chatTailNote(k, s);
       if (needsLocalJournal) try { lsRaw.set(k, s); } catch (e) { console.error("local journal skipped (quota?):", k, s.length); }
       try {
         const staged = isDurableTextKey(k) ? walPutVerified(k, s) : Promise.resolve(true);
@@ -14589,6 +14626,7 @@ function txtWrite(k, s) {
           return verifyWal.then(walBack => {
             if (back === s && (!needsLocalJournal || lsRaw.get(k) === s) && walBack === s) {
               if (needsLocalJournal) lsRaw.del(k);
+              chatTailDone(k, s);
               if (isDurableTextKey(k)) walDelIf(k, s).catch(e => console.error("wal cleanup failed:", k, e));
             }
           });
