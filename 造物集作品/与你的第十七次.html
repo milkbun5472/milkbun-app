@@ -23,7 +23,7 @@ textarea{display:block;font:inherit;font-size:17px;line-height:1.5;color:inherit
 /* 立绘铺满，底下化进桃色里；头顶冒小心思的时候，人往下让一让 */
 #pic{position:fixed;inset:0;background:center 12%/cover no-repeat;transition:transform .45s cubic-bezier(.3,.9,.3,1)}
 .dimmed:not(.low) #pic{transform:translateY(var(--dy,0px));-webkit-mask:linear-gradient(transparent,#000 70px);mask:linear-gradient(transparent,#000 70px)}
-#pic .hf{position:absolute;top:0;bottom:0;width:57%;background:#f39a8d center 12%/cover no-repeat;transition:filter .4s;display:grid;place-items:center;font:64px/1 var(--f);color:rgba(255,250,248,.7)}#pic .a{left:0;clip-path:polygon(0 0,100% 0,75.500% 100%,0 100%)}#pic .b{right:0;background-color:#e9786f;clip-path:polygon(24.500% 0,100% 0,100% 100%,0 100%)}
+#pic .hf{position:absolute;top:0;bottom:21%;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent);width:57%;background:#f39a8d center 12%/cover no-repeat;transition:filter .4s;display:grid;place-items:center;font:64px/1 var(--f);color:rgba(255,250,248,.7)}#pic .a{left:0;clip-path:polygon(0 0,100% 0,75.500% 100%,0 100%)}#pic .b{right:0;background-color:#e9786f;clip-path:polygon(24.500% 0,100% 0,100% 100%,0 100%)}
 body[data-sp=a] #pic .b,body[data-sp=b] #pic .a{filter:brightness(.62) saturate(.7)}
 #app{position:fixed;inset:0;z-index:0;display:flex;flex-direction:column;padding:calc(var(--qiu-top,0px) + 2px) 18px calc(18px + env(safe-area-inset-bottom))}
 #app:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(255,174,186,0) calc(100% - var(--mh,260px) - 96px),#ffaebb calc(100% - var(--mh,260px) + 6px),#ffd0d3)}
@@ -38,7 +38,7 @@ body[data-sp=a] #pic .b,body[data-sp=b] #pic .a{filter:brightness(.62) saturate(
 #bar p{flex:1;min-width:0;margin:0;font:18.500px/1.2 var(--f);overflow-wrap:anywhere}#bar p small{display:block;font:13px/1.4 var(--f);white-space:nowrap}
 #bar button{width:38px;flex:none;text-align:center;font-size:13px;line-height:1.2}#bar button svg{margin:0 auto 2px}#bar button>svg{display:block;filter:drop-shadow(0 1px 3px rgba(35,14,24,.8))}#bar .goal{width:auto;min-height:0}
 .hurt{display:flex;align-items:center;gap:6px;font:13.500px/1.4 var(--f);font-style:normal}.hurt u{flex:1;max-width:84px;height:5px;border-radius:3px;background:rgba(255,250,248,.45);overflow:hidden}.hurt s{display:block;height:100%;border-radius:3px;background:#8fb4dc}.rk s{background:#ffe08a}
-.pop{position:absolute;left:6px;top:12px;font:36px/1 var(--f);color:#fff;text-shadow:0 0 10px #ec4f68,0 0 4px #ec4f68,0 0 2px #ec4f68;animation:pop 1.700s forwards;pointer-events:none}.pop.no{text-shadow:0 0 10px #5b7fae,0 0 4px #5b7fae,0 0 2px #5b7fae}.pop.b{left:76px}
+.pop{position:absolute;left:6px;top:12px;font:36px/1 var(--f);color:#fff;text-shadow:0 0 10px #ec4f68,0 0 4px #ec4f68,0 0 2px #ec4f68;animation:pop 1.700s forwards;pointer-events:none}.pop.no{text-shadow:0 0 10px #5b7fae,0 0 4px #5b7fae,0 0 2px #5b7fae}.pop.b{left:76px}.roomy .pop{top:auto;bottom:66px;left:10px}.roomy .pop.b{left:auto;right:10px}
 @keyframes pop{0%{opacity:0;transform:translateY(18px) scale(.8)}18%{opacity:1;transform:scale(1.1)}28%{transform:none}74%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
 
 /* TA头顶的小心思 */
@@ -96,6 +96,8 @@ body[data-sp=a] #pic .b,body[data-sp=b] #pic .a{filter:brightness(.62) saturate(
 .sl input::-moz-range-thumb{width:12px;height:12px;border:9px solid var(--rose);border-radius:50%;background:#fff}
 .tw{display:flex;align-items:center;gap:10px}.tw+.tw{margin-top:2px}.tw .hb{flex:none;width:64px;flex-direction:column;gap:0}.tw .hb .vial{--w:48px}.tw .hb small{max-width:64px;font-size:13px;color:#7d3a45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rt{flex:1;min-width:0}.rt .lab{margin:0 4px -4px}.rt b{font:18px/1.2 var(--f)}
 .my .txt{max-height:24vh}
+/* 两个人：地方够的时候，心从顶上那排拿下来，各站各那边 */
+.roomy #bar{position:relative}.roomy #bar .goal{position:absolute;top:calc(100% + var(--mb,120px) - 60px);left:0;display:flex;align-items:center;gap:8px;width:auto}.roomy #bar .goal+.goal{left:auto;right:0;flex-direction:row-reverse}.roomy.duo #bar .goal small{max-width:84px;font-size:15px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;text-align:left}.roomy.duo #bar p{font-size:18.500px}
 .duo #bar{gap:7px}.duo #bar .vial{--w:46px;margin:0 auto}.duo #bar .goal small{display:block;max-width:60px;font:12.500px/1.4 var(--f);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.duo #bar p{font-size:17px}.duo .op{padding:7px 15px;font-size:16px}.duo .say{font-size:19px}.duo .bub{padding:10px 17px;margin-top:4px}.duo .my .bub:before,.duo .bub+.ow+.bub:before{display:none}
 #hide{position:absolute;right:-6px;top:-10px;width:44px;height:44px;color:#fff}#hide svg{display:block;margin:auto;padding:4px;width:30px;height:30px;border-radius:50%;background:rgba(214,72,92,.82)}
 .low #box{display:none}.low #me:not(.my)>:not(.txt):not(#name):not(#hide){display:none}.low #me.my>:not(.ta):not(#hide){display:none}
@@ -402,8 +404,9 @@ const endSheet=()=>{const e=(D.done||[]).find(x=>x.id===ui.end);if(!e)return[h("
  h("button.lk",{tap:()=>qiu.send({title:"《"+t.title+"》"+e.name,text:e.text.slice(0,1500),to:P.id}).catch(oops)},"发给"+P.name+"看"),h("button.lk",{tap:()=>openSheet(()=>[h("h2",null,"删掉这个结局？"),h("p.sub",null,"删了找不回来"),h("button.go",{tap:()=>{D.done=D.done.filter(x=>x!==e);keep();closeSheet();draw()}},"删掉"),h("button.go.q",{tap:()=>openSheet(endSheet)},"留着")])},"删掉这个结局"),h("button.lk",{tap:()=>album().catch(oops)},"回忆册")]};
 
 const fitPic=()=>{const C=document.body.classList,A=$("#app"),n=B();C.toggle("landed",!!(n&&n.step==="box"&&ui.set&&!ui.aim));
- if(!A.hidden&&!C.contains("typing")){C.remove("tight","squeeze");const need=n&&!ui.low?110:0,left=()=>$("#mid").clientHeight,out=()=>$("#me").getBoundingClientRect().bottom>A.clientHeight-8;if(out()||left()<need){C.add("tight");if(out())C.add("squeeze")}}
- const S=document.body.style,b=$("#box").getBoundingClientRect();S.setProperty("--mh",Math.round(innerHeight-$("#me").getBoundingClientRect().top)+"px");S.setProperty("--dy",Math.max(0,Math.round(Math.min(b.bottom-60,innerHeight*.42)))+"px")};addEventListener("resize",()=>fitPic());if(window.ResizeObserver){const ro=new ResizeObserver(fitPic);[$("#me"),$("#box"),$("#app")].forEach(x=>ro.observe(x))}
+ if(!A.hidden&&!C.contains("typing")){C.remove("tight","squeeze","roomy");const need=n&&!ui.low?110:0,left=()=>$("#mid").clientHeight,out=()=>$("#me").getBoundingClientRect().bottom>A.clientHeight-8;if(out()||left()<need){C.add("tight");if(out())C.add("squeeze")}}
+ C.toggle("roomy",C.contains("duo")&&!A.hidden&&!C.contains("dimmed")&&!C.contains("typing")&&$("#mid").clientHeight>150);
+ const S=document.body.style,b=$("#box").getBoundingClientRect();S.setProperty("--mb",$("#mid").clientHeight+"px");S.setProperty("--mh",Math.round(innerHeight-$("#me").getBoundingClientRect().top)+"px");S.setProperty("--dy",Math.max(0,Math.round(Math.min(b.bottom-60,innerHeight*.42)))+"px")};addEventListener("resize",()=>fitPic());if(window.ResizeObserver){const ro=new ResizeObserver(fitPic);[$("#me"),$("#box"),$("#app")].forEach(x=>ro.observe(x))}
 (async()=>{me=Object.assign(me,await qiu.me().catch(()=>null)||{});me.name=me.name||"我";set=Object.assign(set,await qiu.load("set",null)||{});const p=await qiu.load("who",null);if(p&&p.id)await open(p);else draw();resumePic().catch(oops);await resume()})().catch(oops);
 </script>
 </body>
