@@ -18029,18 +18029,25 @@ let ylBoomUrls = null;
 async function ylBoomPrep() {
   if (ylBoomUrls) return ylBoomUrls;
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return (ylBoomUrls = []);
+  // 第二版（她 2026-12-26「烟花像爆竹，应该是有那种炸开延续的感觉」）：原来闷响半秒、沙沙两秒就没了，像爆竹；
+  //   现在一声更低更长的闷响、炸开的声音拖三秒慢慢暗下去，整段过一个长混响（远处的回声），噼啪越来越稀、越来越轻地落三秒
   const one = async (seed) => {
-    const sr = 22050, dur = 2.2, ac = new OAC(1, Math.ceil(sr * dur), sr), out = ac.createGain(); out.gain.value = .9; out.connect(ac.destination);
+    const sr = 22050, dur = 4.6, ac = new OAC(1, Math.ceil(sr * dur), sr), out = ac.createGain(); out.gain.value = .55; out.connect(ac.destination);
     const nb = ac.createBuffer(1, sr * dur, sr), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    // 闷响
-    const th = ac.createOscillator(), tg = ac.createGain(); th.type = "sine"; th.frequency.setValueAtTime(90 + seed * 12, 0); th.frequency.exponentialRampToValueAtTime(38, .35);
-    tg.gain.setValueAtTime(0, 0); tg.gain.linearRampToValueAtTime(.9, .01); tg.gain.exponentialRampToValueAtTime(.001, .55); th.connect(tg); tg.connect(out); th.start(0); th.stop(.6);
-    // 炸开的沙沙声
-    const ns = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); ns.buffer = nb; nf.type = "lowpass"; nf.frequency.setValueAtTime(5200, 0); nf.frequency.exponentialRampToValueAtTime(700, 1.6);
-    ng.gain.setValueAtTime(0, 0); ng.gain.linearRampToValueAtTime(.55, .015); ng.gain.exponentialRampToValueAtTime(.001, 1.9); ns.connect(nf); nf.connect(ng); ng.connect(out); ns.start(0);
-    // 零星噼啪
-    for (let k = 0; k < 26; k++) { const t = .25 + Math.random() * 1.5, cs = ac.createBufferSource(), cf = ac.createBiquadFilter(), cg = ac.createGain(); cs.buffer = nb; cf.type = "highpass"; cf.frequency.value = 2500 + Math.random() * 3000;
-      cg.gain.setValueAtTime(0, t); cg.gain.linearRampToValueAtTime(.25 * Math.random() + .08, t + .002); cg.gain.exponentialRampToValueAtTime(.001, t + .04); cs.connect(cf); cf.connect(cg); cg.connect(out); cs.start(t, Math.random(), .06); }
+    // 混响：一段慢慢衰减的噪声当回声，干声和回声各走一路
+    const conv = ac.createConvolver(), ir = ac.createBuffer(1, sr * 2.8, sr), irD = ir.getChannelData(0);
+    for (let i = 0; i < irD.length; i++) irD[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irD.length, 2.6);
+    conv.buffer = ir; const wet = ac.createGain(); wet.gain.value = .5; conv.connect(wet); wet.connect(out);
+    const bus = ac.createGain(); bus.connect(out); bus.connect(conv);
+    // 闷响：更低、拖更长
+    const th = ac.createOscillator(), tg = ac.createGain(); th.type = "sine"; th.frequency.setValueAtTime(70 + seed * 8, 0); th.frequency.exponentialRampToValueAtTime(28, 1.1);
+    tg.gain.setValueAtTime(0, 0); tg.gain.linearRampToValueAtTime(1, .012); tg.gain.exponentialRampToValueAtTime(.001, 1.3); th.connect(tg); tg.connect(bus); th.start(0); th.stop(1.4);
+    // 炸开：一阵宽的噪声，三秒里慢慢变闷、变小
+    const ns = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); ns.buffer = nb; nf.type = "lowpass"; nf.frequency.setValueAtTime(4200, 0); nf.frequency.exponentialRampToValueAtTime(380, 3.2);
+    ng.gain.setValueAtTime(0, 0); ng.gain.linearRampToValueAtTime(.6, .02); ng.gain.setTargetAtTime(.001, .08, .7); ns.connect(nf); nf.connect(ng); ng.connect(bus); ns.start(0);
+    // 噼啪：火星往下落的那几秒，越来越稀、越来越轻
+    for (let k = 0; k < 70; k++) { const u = Math.pow(Math.random(), 1.6), t = .35 + u * 3.2, cs = ac.createBufferSource(), cf = ac.createBiquadFilter(), cg = ac.createGain(); cs.buffer = nb; cf.type = "bandpass"; cf.frequency.value = 2200 + Math.random() * 4500; cf.Q.value = 1.2;
+      const lv = (.22 + Math.random() * .2) * (1 - u * .85); cg.gain.setValueAtTime(0, t); cg.gain.linearRampToValueAtTime(lv, t + .002); cg.gain.exponentialRampToValueAtTime(.001, t + .03 + Math.random() * .03); cs.connect(cf); cf.connect(cg); cg.connect(bus); cs.start(t, Math.random() * 3, .07); }
     const buf = await new Promise((res, rej) => { const p = ac.startRendering(); if (p && p.then) p.then(res, rej); else ac.oncomplete = e => res(e.renderedBuffer); });
     const c = buf.getChannelData(0), n = c.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab), w = (o2, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o2 + i, t.charCodeAt(i)); };
     w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);

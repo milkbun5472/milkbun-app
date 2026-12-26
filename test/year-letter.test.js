@@ -280,7 +280,7 @@ test("给我造个 app：他先想造什么，走造物集写法写出来挂进�
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes('["app", "给我造个 app", it.gift]') && cp.includes('window.__openSub = { screen: "maker", sub: it.gift.appId }'));
   const mk = fs.readFileSync(path.join(__dirname, "..", "js", "maker.js"), "utf8");
-  assert.ok(mk.includes("g.Maker = { patchApp,"));
+  assert.ok(/g\.Maker = \{[^}]*\bpatchApp\b/.test(mk));
 });
 
 
@@ -398,4 +398,9 @@ test("新年动画：信纸夹在封盖和口袋之间；收起落回信封；�
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(cp.includes("function ylEnvArt(o)") && cp.includes("function YlClosing(") && cp.includes("closing ? h(YlClosing"));
   assert.ok(cp.includes("function ylBoom(vol)") && cp.includes('saveJSON("x_ylSound", v)') && cp.includes("function ylAudioUnlock()"));
+});
+
+test("烟花声：低闷响拖长、炸开声慢慢暗下去、长混响、噼啪越落越稀", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("ac.createConvolver()") && cp.includes("dur = 4.6") && cp.includes("for (let k = 0; k < 70; k++)"));
 });
