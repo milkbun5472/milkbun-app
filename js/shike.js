@@ -110,7 +110,10 @@
     const editGroupPins = fn => { const all = (typeof loadJSON === "function" ? loadJSON("x_shikeGroupPins", []) : []) || []; try { saveJSON("x_shikeGroupPins", fn(all)); } catch (e) {} setPinTick(x => x + 1); };
     const editPins = (cid, fn) => { const all = (typeof loadJSON === "function" ? loadJSON("x_shikePins", {}) : {}) || {}; all[cid] = fn(all[cid] || []); try { saveJSON("x_shikePins", all); } catch (e) {} setPinTick(x => x + 1); };
     const all = useMemo(() => {
-      const m = {}; chars.forEach(c => { m[c.id] = momentsFor(c, ctx); }); return m;
+      // 自己冒出来的那些（不是她收的）也能删（群友 2026-12-27「系统生成的时刻无法删除」）：它们是每次照聊天、记忆现算的，
+      //   删不掉源头，就把这一张的 key 记进 x_shikeHidden，算出来以后不摆
+      const hid = (typeof loadJSON === "function" ? loadJSON("x_shikeHidden", {}) : {}) || {};
+      const m = {}; chars.forEach(c => { const gone = new Set(hid[c.id] || []); m[c.id] = momentsFor(c, ctx).filter(x => !(x && !x.pinId && !x.gpinId && gone.has(x.key))); }); return m;
       // eslint-disable-next-line
     }, [chars.length, props.chats, props.memLib, props.couples, props.calendar, props.groupChats, pinTick]);
     const cur = chars.find(c => c.id === openId);
@@ -163,7 +166,8 @@
       finally { setSumming(""); }
     };
     const dropPin = m => {
-      const go = () => m.gpinId ? editGroupPins(list => list.filter(p => p.id !== m.gpinId)) : editPins(cur.id, list => list.filter(p => p.id !== m.pinId));
+      const go = () => m.gpinId ? editGroupPins(list => list.filter(p => p.id !== m.gpinId)) : m.pinId ? editPins(cur.id, list => list.filter(p => p.id !== m.pinId))
+        : (() => { const hid = (typeof loadJSON === "function" ? loadJSON("x_shikeHidden", {}) : {}) || {}; hid[cur.id] = Array.from(new Set((hid[cur.id] || []).concat([m.key]))); try { saveJSON("x_shikeHidden", hid); } catch (e) {} setPinTick(x => x + 1); })();
       if (typeof requestAppConfirm === "function") requestAppConfirm("删掉这张时刻？", "只删这张卡，聊天记录不动。", go, "删掉"); else go();
     };
     const saveCreate = () => {
@@ -312,7 +316,7 @@
                ((arts[cur.id] || {})[m.key] || m.img) ? ["看大图", () => setBig({ img: (arts[cur.id] || {})[m.key] ? { ref: arts[cur.id][m.key] } : m.img, name: (cur.remark || cur.name) + "·" + m.title })] : null,
                ["贴图", () => { pickFor.current = m; fileRef.current && fileRef.current.click(); }],
                (arts[cur.id] || {})[m.key] ? ["拿掉图", () => setArt(cur.id, m.key, null)] : null,
-               (m.pinId || m.gpinId) ? ["删掉", () => dropPin(m)] : null,
+               ["删掉", () => dropPin(m)],
                ["收起", () => setActsOpen(o => Object.assign({}, o, { [m.key]: false }))]
               ].filter(Boolean).map((a, k) => h(React.Fragment, { key: k },
                 k ? h("span", { style: { color: "rgba(255,255,255,.35)", margin: "0 8px", fontSize: "calc(11px * var(--app-fs, 1))" } }, "·") : null,
