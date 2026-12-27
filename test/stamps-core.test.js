@@ -4,11 +4,12 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 function fresh() {
-  let store = null;
+  // 卡按月分开存以后（2026-12-27）不止一把键：按键分开记
+  const box = new Map();
   const listeners = {};
   global.window = global;
-  global.loadJSON = () => store;
-  global.saveJSON = (k, v) => { store = JSON.parse(JSON.stringify(v)); };
+  global.loadJSON = (k, fb) => box.has(k) ? JSON.parse(box.get(k)) : (fb === undefined ? null : fb);
+  global.saveJSON = (k, v) => { box.set(k, JSON.stringify(v)); return true; };
   global.addEventListener = (n, f) => { (listeners[n] = listeners[n] || []).push(f); };
   global.dispatchEvent = e => { (listeners[e.type] || []).forEach(f => f(e)); return true; };
   global.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o && o.detail; } };

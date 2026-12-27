@@ -291,8 +291,42 @@
 
   const S = () => (typeof loadJSON === "function" ? loadJSON("x_stamps", null) : null) || {};
   const blank = () => ({ postage: 0, ink: 0, tickets: 0, singles: 0, pulls: 0, sinceSSR: 0, sinceSR: 0, bday: {}, cards: [], gifted: false, seenLimited: {}, opt: {} });
-  function load() { const s = S(); return Object.assign(blank(), s, { bday: s.bday || {}, cards: Array.isArray(s.cards) ? s.cards : [], opt: s.opt || {}, seenLimited: s.seenLimited || {} }); }
-  function save(st) { if (typeof saveJSON === "function") saveJSON("x_stamps", st); try { g.dispatchEvent && g.dispatchEvent(new CustomEvent("stamps-change")); } catch (e) {} return st; }
+  // 卡按月份分开存（她 2026-12-27「我已经 1800 多张了」）：原来所有卡挤在 x_stamps 一把键里，抽一次、改一张都整份重写。
+  //   现在每张卡按它是哪个月抽的落进 x_stampCards:年-月，x_stamps 只留邮资、印泥这些和一张「分了哪几个月」的单子；
+  //   存的时候只重写真变了的那几个月。读的时候拼回一整份，别处拿到的 st.cards 跟原来一模一样。
+  //   ⚠️先写月份那几份、最后才写 x_stamps：中途断了，旧的 x_stamps 里那整份卡还在，读的时候按 id 去重，一张不丢也不重
+  const SHARD = "x_stampCards:";
+  const monthOf = c => { const d = new Date(Number(c && c.ts) || 0); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+  const _shardSeen = {};   // 月份 → 上次读到／写下的那份原文，没变就不重写
+  function load() {
+    const s = S();
+    let cards = Array.isArray(s.cards) ? s.cards : [];
+    if (Array.isArray(s.cardShards) && s.cardShards.length && typeof loadJSON === "function") {
+      const byId = new Map(); cards.forEach(c => { if (c && c.id) byId.set(c.id, c); });
+      s.cardShards.forEach(m => { const part = loadJSON(SHARD + m, []); if (Array.isArray(part)) { _shardSeen[m] = JSON.stringify(part); part.forEach(c => { if (c && c.id) byId.set(c.id, c); }); } });
+      cards = Array.from(byId.values()).sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+    }
+    const out = Object.assign(blank(), s, { bday: s.bday || {}, cards, opt: s.opt || {}, seenLimited: s.seenLimited || {} });
+    delete out.cardShards;
+    return out;
+  }
+  function save(st) {
+    if (typeof saveJSON === "function") {
+      const groups = {};
+      (Array.isArray(st.cards) ? st.cards : []).forEach(c => { const m = monthOf(c); (groups[m] = groups[m] || []).push(c); });
+      const prev = (S().cardShards || []);
+      const months = Array.from(new Set(prev.concat(Object.keys(groups)))).sort();
+      let ok = true;
+      months.forEach(m => { const part = groups[m] || [], str = JSON.stringify(part);
+        if (_shardSeen[m] === str) return;
+        if (saveJSON(SHARD + m, part) === false) ok = false; else _shardSeen[m] = str; });
+      const head = Object.assign({}, st, { cards: [], cardShards: months.filter(m => groups[m]) });
+      // 月份那几份有没写进去的：x_stamps 照旧带着整份卡，别让它指向写坏的那几份
+      saveJSON("x_stamps", ok ? head : Object.assign({}, st, { cardShards: prev }));
+    }
+    try { g.dispatchEvent && g.dispatchEvent(new CustomEvent("stamps-change")); } catch (e) {}
+    return st;
+  }
 
   // 互动攒邮资、印泥：app 各处真发生了一次互动就喊一声，没有上限
   function gain(kind) {
