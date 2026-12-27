@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="qiu-full" content="1"><meta name="qiu-font" content="kuaile"><meta name="theme-color" content="#4a2331">
+<meta name="description" content="选一个人，写想学什么。每一幕都有一样要你动手去试的：听TA的心跳、往前凑、等一会儿、找线索。试明白了，就更懂TA一点，也真的学会了一样">
+<title>懂你一点</title>
+<style>
+:root{--ink:#4b2632;--soft:#96707b;--paper:#fff8f2;--rose:#ef5b6e;--deep:#4a2331;--peach:#ffd9c7;--k:"qiu-kuaile","PingFang SC",sans-serif}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}html,body{height:100%}[hidden]{display:none!important}
+body{background:var(--deep);color:var(--ink);font:16px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;overflow:hidden}
+button,textarea{font:inherit;color:inherit;border:0;background:none}button{touch-action:manipulation}textarea{resize:none;width:100%}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--rose);outline-offset:2px}button:disabled{opacity:.5}
+#app{position:relative;height:100%;max-width:560px;margin:0 auto;overflow:hidden}
+.go{display:block;width:100%;min-height:52px;padding:10px 18px;border-radius:26px;background:var(--rose);color:#fff;font:21px/1.3 var(--k)}.go small{display:block;font:13px/1.3 -apple-system,"PingFang SC",sans-serif;opacity:.9}.go.q{background:#fbe3d9;color:var(--ink)}
+.lk{display:block;margin:10px auto 0;min-height:44px;padding:0 12px;color:var(--soft);font-size:14px}
+/* 开头 */
+#home{position:absolute;inset:0;overflow-y:auto;background:var(--paper);padding:calc(var(--qiu-top,0px) + 14px) 20px calc(28px + env(safe-area-inset-bottom))}
+#home h1{font:400 40px/1.1 var(--k);color:var(--rose);text-align:center}#home .lead{text-align:center;color:var(--soft);font-size:15px;margin:6px 0 18px}
+.who{position:relative;display:block;width:min(62%,230px);aspect-ratio:3/4;margin:0 auto;border-radius:26px;overflow:hidden;background:var(--peach);font:22px/1.4 var(--k);color:#a14c5a}.who img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%}.who span{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 10px;background:linear-gradient(transparent,rgba(74,35,49,.75));color:#fff}
+.two{display:flex;gap:9px;margin:12px 0 4px}.two .go{font-size:17px;min-height:46px}
+label.f{display:block;margin-top:18px;font:20px/1.3 var(--k)}label.f textarea{display:block;margin-top:7px;padding:13px 16px;border-radius:18px;background:#fff;box-shadow:inset 0 0 0 1.5px #f3d8cd;font:16px/1.5 -apple-system,"PingFang SC",sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}.chips button{min-height:44px;padding:0 16px;border-radius:22px;background:#fff;box-shadow:inset 0 0 0 1.5px #f3d8cd}.chips button[aria-pressed=true]{background:var(--rose);color:#fff;box-shadow:none}
+.err{margin:12px 0;padding:11px 15px;border-radius:16px;background:#ffe3e0;color:#a52f40;font-size:14.5px}
+.old{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:9px 15px;margin-top:8px;border-radius:18px;background:#fff;text-align:left}.old b{flex:1;min-width:0;font:18px/1.35 var(--k)}.old small{display:block;color:var(--soft);font:13px/1.4 -apple-system,"PingFang SC",sans-serif}
+/* 台子 */
+#stage{position:absolute;inset:0;background:var(--deep)}
+#pic{position:absolute;inset:0;background:#7b4453 50% 18%/cover no-repeat;transform:scale(var(--z,1));transform-origin:50% 30%;transition:transform .8s cubic-bezier(.3,.7,.2,1),filter 1.2s}
+#pic.br{animation:br 4.6s ease-in-out infinite}@keyframes br{50%{translate:0 .35%}}
+#tint{position:absolute;inset:0;mix-blend-mode:multiply;transition:background 1.2s}
+[data-m=dusk] #tint{background:linear-gradient(#ffe6cf,#f6bdb8)}[data-m=night] #tint{background:linear-gradient(#a3a4d6,#c3a9cd)}[data-m=rain] #tint{background:#cbd5e2}[data-m=warm] #tint{background:#ffecd8}[data-m=cold] #tint{background:#c3d6ee}
+#hud{position:absolute;z-index:3;left:14px;right:14px;top:calc(var(--qiu-top,0px) + 8px);display:flex;align-items:center;gap:9px;color:#fff;text-shadow:0 1px 4px rgba(50,15,30,.7);pointer-events:none}#hud button{pointer-events:auto}
+#hud svg{flex:none;filter:drop-shadow(0 1px 3px rgba(50,15,30,.5))}#hud .t{flex:1;min-width:0;font:19px/1.25 var(--k)}#hud .t small{display:block;font:13px/1.35 -apple-system,"PingFang SC",sans-serif}
+#hud .m{min-width:44px;min-height:44px;border-radius:22px;background:rgba(74,35,49,.42);font:16px/1 var(--k);padding:0 13px}
+#box{position:absolute;z-index:3;left:0;right:0;bottom:0;padding:54px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(60,24,38,.72) 42px,rgba(60,24,38,.86));color:#fff;max-height:66%;overflow-y:auto}
+#box .n{font:20px/1.2 var(--k);color:#ffc9b8}#box .d{font-size:15px;color:#ffe3d8;overflow-wrap:anywhere}#box .s{font-size:20px;line-height:1.55;font-weight:600;overflow-wrap:anywhere}#box .tip{font:20px/1.4 var(--k);color:#ffd9c7}
+#box .r{display:flex;justify-content:flex-end;margin-top:10px}#box .r button{min-height:44px;padding:0 22px;border-radius:22px;background:#fff;color:var(--ink);font:18px/1 var(--k)}
+.ops{display:grid;gap:8px;margin-top:11px}.ops button{min-height:50px;padding:10px 16px;border-radius:18px;background:rgba(255,250,246,.95);color:var(--ink);text-align:left;font-size:16px;line-height:1.45}.ops.row{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.ops button.did{background:rgba(255,217,199,.62)}
+.own{display:flex;gap:8px;margin-top:8px}.own textarea{flex:1;min-width:0;height:48px;padding:12px 15px;border-radius:18px;background:rgba(255,250,246,.95);color:var(--ink);font-size:16px;line-height:1.5}.own button{flex:none;padding:0 17px;border-radius:18px;background:var(--rose);color:#fff;font:18px/1 var(--k)}
+/* 机关 */
+#gear{position:absolute;inset:0;z-index:2;pointer-events:none}#gear>*{pointer-events:auto}
+#pulse{position:absolute;left:50%;top:49%;width:118px;height:118px;margin:-59px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:rgba(239,91,110,.26);color:#fff;font:34px/1 var(--k);text-shadow:0 1px 6px rgba(120,20,40,.8);touch-action:none;-webkit-user-select:none;user-select:none}#pulse small{display:block;font-size:15px;margin-top:3px}#pulse.on{background:rgba(239,91,110,.5)}
+#track{position:absolute;right:16px;top:20%;height:36%;width:56px;border-radius:28px;background:rgba(74,35,49,.45);touch-action:none}#track i{position:absolute;left:6px;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(60,20,30,.4);transition:top .15s}#track:before,#track:after{position:absolute;left:0;right:0;text-align:center;color:#fff;font:15px/1 var(--k)}#track:before{content:"远";top:-21px}#track:after{content:"近";bottom:-21px}
+.spot{position:absolute;width:54px;height:54px;margin:-27px;border-radius:50%}.spot:before{content:"";position:absolute;inset:15px;border-radius:50%;border:2.5px solid #fff;background:rgba(239,91,110,.5);animation:b 1.7s ease-in-out infinite;box-shadow:0 0 12px rgba(255,120,130,.8)}.spot.got:before{animation:none;background:#fff;inset:20px}.spot span{position:absolute;top:44px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#fff;font:16px/1.2 var(--k);text-shadow:0 1px 5px rgba(50,15,30,.95)}@keyframes b{50%{transform:scale(1.25)}}
+#wait{position:absolute;left:50%;top:52%;width:128px;height:128px;margin:-64px;border-radius:50%;background:conic-gradient(#fff var(--p,0%),rgba(255,255,255,.22) 0);touch-action:none;-webkit-user-select:none;user-select:none}#wait b{position:absolute;inset:8px;border-radius:50%;display:grid;place-items:center;background:rgba(74,35,49,.72);color:#fff;font:19px/1.25 var(--k);text-align:center;padding:8px}
+/* 小票 */
+#bill{position:absolute;inset:0;z-index:6;overflow-y:auto;background:rgba(74,35,49,.8);padding:calc(var(--qiu-top,0px) + 16px) 20px calc(24px + env(safe-area-inset-bottom))}#bill .slot{width:min(100%,340px);height:12px;margin:0 auto;border-radius:7px;background:#2e131d;position:relative;z-index:2}#bill .out{width:min(93%,316px);margin:-5px auto 0;overflow:hidden}
+.paper{background:#fffdf9;padding:22px 21px 34px;animation:out 1.9s steps(20) both;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%}@keyframes out{from{transform:translateY(-100%)}}
+.paper h2{font:400 27px/1.25 var(--k);text-align:center;color:var(--rose)}.paper .w{text-align:center;color:var(--soft);font-size:13px;margin-bottom:12px}.paper h3{font-size:15.5px;margin-top:12px;padding-top:11px;border-top:1.5px dashed #e8c9c0}.paper p{font-size:15px;line-height:1.65;overflow-wrap:anywhere}.paper .x{color:var(--soft);font-size:13.5px}
+#bill .bt{width:min(93%,316px);margin:16px auto 0;display:grid;gap:9px}
+#load{position:absolute;inset:0;z-index:7;display:grid;place-items:center;text-align:center;background:rgba(74,35,49,.6);color:#fff;font:23px/1.4 var(--k);padding:30px}#load i{display:block;width:62px;margin:0 auto 14px;animation:hb 1s ease-in-out infinite}@keyframes hb{0%,40%,100%{transform:none}15%{transform:scale(1.2)}28%{transform:scale(1.02)}}#load small{display:block;font:14px/1.5 -apple-system,"PingFang SC",sans-serif}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style></head><body><div id="app"><div id="stage" hidden><div id="pic"></div><div id="tint"></div><div id="gear"></div><div id="hud"></div><div id="box" aria-live="polite"></div></div><div id="home"></div><div id="bill" hidden></div><div id="load" hidden></div></div>
+<script>
+const $=q=>document.querySelector(q),h=(t,p,...k)=>{const e=document.createElement(t);for(const x in p||{}){const v=p[x];if(v==null||v===false)continue;x==="tap"?e.addEventListener("click",v):x==="class"?e.className=v:x==="value"?e.value=v:x==="on"?Object.keys(v).forEach(n=>e.addEventListener(n,v[n])):e.setAttribute(x,v===true?"":v)}k.flat(99).forEach(x=>x!=null&&x!==false&&e.append(x));return e};
+const fill=(q,...k)=>$(q).replaceChildren(...k.flat(99).filter(x=>x!=null&&x!==false));
+const S=(v,n)=>String(v==null?"":v).trim().slice(0,n||300),A=v=>Array.isArray(v)?v:[],N=(v,a,b,d)=>{v=Number(v);return isFinite(v)?Math.max(a,Math.min(b,v)):d},wait=ms=>new Promise(r=>setTimeout(r,ms)),uid=()=>Math.random().toString(36).slice(2,9);
+const HEART=(n,w)=>{const d=document.createElement("div");d.innerHTML=`<svg width="${w}" height="${w}" viewBox="0 0 100 100"><clipPath id="c${n|0}${w}"><rect y="${100-n}" width="100" height="${n}"/></clipPath><path d="M50 90C16 64 8 48 8 32A21 21 0 0 1 50 26 21 21 0 0 1 92 32c0 16-8 32-42 58z" fill="rgba(255,255,255,.35)" stroke="#fff" stroke-width="5"/><path clip-path="url(#c${n|0}${w})" d="M50 86C20 62 12 47 12 32A18 18 0 0 1 50 30 18 18 0 0 1 88 32c0 15-8 30-38 54z" fill="#ef5b6e"/></svg>`;return d.firstChild};
+// D＝{ppl:{id:{id,name,img}}, cur 现在选的人, f:{learn,lv,want}, run 走着的这一局, done[]}
+let D={ppl:{},cur:"",f:{learn:"",lv:1,want:""},run:null,done:[]},me="我",busy="",err="",imgs={},st=null;
+const keep=()=>qiu.save("d",D).catch(e=>qiu.toast(S(e&&e.message,80))),who=()=>D.ppl[D.cur],img=async k=>k?imgs[k]||(imgs[k]=await qiu.load("img:"+k,"")):"";
+const LV=["完全没碰过","懂一点","想学深的"],MOOD=["day","dusk","night","rain","warm","cold"],GEAR={heart:"心跳",near:"距离",wait:"等一会儿",clue:"找线索"};
+const load=(t,s)=>{$("#load").hidden=!t;if(t){const i=h("i");i.append(HEART(100,62));fill("#load",h("div",null,i,t,s?h("small",null,s):null))}};
+// 花调用的都从这儿走：中途退出去，回来接着等
+async function call(k,fn,extra){if(busy)return null;const job=Object.assign({k,key:"w:"+uid()},extra);busy=k;err="";await qiu.save("job",job);try{return await fn(job.key)}finally{busy="";await qiu.remove("job");qiu.remove(job.key)}}
+
+// ───── 写给模型的：剧情全由它写，这儿只说架子和规矩 ─────
+const BEAT='{"d":"看得见的动作神态和周围，用「你」称呼用户，可以空","s":"TA说出口的话，可以空"}';
+const FORM={heart:`heart 心跳：你把手贴在TA心口听。gear＝{"k":"heart","base":起头每分钟几下,"tries":[{"do":"你做的一件事，八字以内","to":做完以后每分钟几下,"d":"看见TA怎么了","s":"TA说的，可以空"}]}，tries 三到四样，做不同的事心跳变得不一样，比一比才看得出道理。`,
+ near:`near 距离：你一点点往前凑，停在哪儿由你定。gear＝{"k":"near","steps":[{"d":"到这个距离时TA的反应","s":"","go":停在这儿走 ends 的第几个（从 0 数）}]}，steps 正好四步，从远到近，不是越近越好，也不是越远越好。`,
+ wait:`wait 等一会儿：什么都不做，看会发生什么，什么时候开口由你定。gear＝{"k":"wait","ticks":[{"t":"过了多久","d":"这时候看见什么","s":"","go":在这儿开口走 ends 的第几个（从 0 数）}]}，ticks 四到五段，早了晚了结果不同。`,
+ clue:`clue 找线索：TA身上和周围有几处能碰。gear＝{"k":"clue","spots":[{"n":"是什么，五字以内","see":"看清楚以后是什么样，不替用户下结论","at":"head|hand|chest|left|right"}]}，spots 三到四处，合在一起才指向那个道理，里面可以有一处会让人想错。`};
+const RULE=(w,R)=>`这是一款恋爱游戏，${me}在里面跟${w.name}谈恋爱，同时真的学会一样东西。你写其中一幕。\n想学的：${R.learn}。${me}现在的程度：${LV[R.lv]}。${R.want?"想要的故事："+R.want+"。":"故事发生在哪儿、怎么开始，由你照"+w.name+"的人设和两个人现在的关系定。"}\n`
++`【这一幕的骨头】先挑一个知识点，再让它变成靠近${w.name}的关键：碰上事的时候${me}并不知道答案，要动手去试，试出来的结果就是证据，看懂了才知道${w.name}心里是怎么回事、该怎么接。把知识点拿掉这一幕就不成立；换一个知识点，动手的过程也得跟着变。\n`
++`【不许】不许${w.name}讲课、出题、考人；开场和动手的时候不许说出知识点的名字，也不许暗示正确答案；不许写成对错两个字，试错了是走成另一段，也有自己的看头。不替${me}说话、做决定、下结论。\n`
++`【心动】这首先是恋爱：眼神、距离、话里藏着的那点意思，照${w.name}的性子来，换个人不会这样。走完这一幕，两个人得比开头更近，或者更疼，不能回到原地。亲近停在碰头发、脸、手、肩膀、隔着衣服的心口，衣服都穿得整齐。\n`
++`【知识要准】point 只写站得住的。说法有争议、只在某些情况成立的，写在 doubt 里。\n`;
+const past=R=>R.acts.length?`【前面走过的】\n${R.acts.map((a,i)=>`第 ${i+1} 幕《${a.title}》，在${a.where}，用的是「${GEAR[a.gear.k]}」，知识点是「${a.point.name}」。${me}${a.said?"说了「"+a.said+"」":a.chose?"选了「"+a.chose+"」":""}，结果：${a.last}`).join("\n")}\n现在好感 ${R.love} / 100。上一幕留下的：${R.acts[R.acts.length-1].hook||"没有"}。这一幕接着往下走，不重来、不复述。\n`:"这是第一幕，从两个人现在真实的关系起头。\n";
+function askAct(w,R){const n=R.acts.length,last=n?R.acts[n-1].gear.k:"",ks=Object.keys(GEAR).filter(k=>k!==last),back=n>=2&&n%2===0?R.acts[(n/2-1)%n].point.name:"";
+ return RULE(w,R)+past(R)+(back?`【换个样子再来】这一幕里要让「${back}」再用上一次，场面完全不同，不点名、不提醒，用得上它的人会走得更顺。这一幕自己的新知识点另有一个。\n`:n?`知识点不能跟前面的重复。\n`:"")
+ +`【让${me}动手的】从下面挑最合这个知识点的一种，每种能试的东西和结果都由你填：\n${ks.map(k=>FORM[k]).join("\n")}\n`
+ +`【格式】open 三到六拍，把事摆到眼前，停在${me}该动手的地方。tip 是动手前的一句提示，十五字以内，只说能做什么。heart 和 clue 试完以后给三句 opts，是${me}可以说的话或做的事，三句方向不同，go 填走 ends 的第几个；near 和 wait 停在哪儿就走哪儿，opts 空着。ends 三个，各写三到五拍，love 是好感变化 -8 到 15，why 用一两句说人话：${me}这样做，碰上的是那个道理的哪一面。hook 是留给下一幕的一件没完的事。d 每条四十字以内，s 照${w.name}平时说话的长短。`}
+const ACTJ=`{"title":"","where":"","mood":"${MOOD.join("|")}","point":{"name":"","what":"这个道理是怎么回事，六十字以内","use":"平时怎么用得上，五十字以内","doubt":"有争议或者例外就写，没有就空着"},"open":[${BEAT}],"tip":"","gear":{"k":""},"opts":[{"t":"","go":0}],"ends":[{"beats":[${BEAT}],"love":0,"why":""}],"hook":""}`;
+const beats=v=>A(v).map(x=>({d:S(x&&x.d,200),s:S(x&&x.s,300)})).filter(x=>x.d||x.s);
+// 模型交来的先过一遍：缺胳膊少腿的不放上台
+function cleanAct(v){const g=v&&v.gear||{},ends=A(v&&v.ends).map(e=>({beats:beats(e&&e.beats),love:N(e&&e.love,-8,15,2),why:S(e&&e.why,240)})).filter(e=>e.beats.length).slice(0,4),go=x=>N(x,0,Math.max(0,ends.length-1),0)|0,p=v&&v.point||{};let G=null;
+ if(g.k==="heart"){const t=A(g.tries).filter(x=>x&&x.do).slice(0,5).map(x=>({do:S(x.do,16),to:N(x.to,45,170,80)|0,d:S(x.d,160),s:S(x.s,200)}));if(t.length>1)G={k:"heart",base:N(g.base,45,170,78)|0,tries:t}}
+ if(g.k==="near"){const t=A(g.steps).filter(x=>x&&(x.d||x.s)).slice(0,5).map(x=>({d:S(x.d,160),s:S(x.s,200),go:go(x.go)}));if(t.length>2)G={k:"near",steps:t}}
+ if(g.k==="wait"){const t=A(g.ticks).filter(x=>x&&(x.d||x.s)).slice(0,6).map(x=>({t:S(x.t,14),d:S(x.d,160),s:S(x.s,200),go:go(x.go)}));if(t.length>2)G={k:"wait",ticks:t}}
+ if(g.k==="clue"){const t=A(g.spots).filter(x=>x&&x.n&&x.see).slice(0,5).map(x=>({n:S(x.n,8),see:S(x.see,200),at:S(x.at,8)}));if(t.length>1)G={k:"clue",spots:t}}
+ const opts=A(v&&v.opts).filter(x=>x&&x.t).slice(0,3).map(x=>({t:S(x.t,90),go:go(x.go)})),open=beats(v&&v.open);
+ if(!G||!open.length||ends.length<2||!p.name||!p.what||(/heart|clue/.test(G.k)&&opts.length<2))throw new Error("这一幕没写全，再试一次");
+ return{title:S(v.title,20)||"这一幕",where:S(v.where,24)||"这儿",mood:MOOD.includes(v.mood)?v.mood:"day",point:{name:S(p.name,24),what:S(p.what,240),use:S(p.use,200),doubt:S(p.doubt,200)},open,tip:S(v.tip,30),gear:G,opts,ends,hook:S(v.hook,160)}}
+async function newAct(){const w=who(),R=D.run;if(!w||!R)return;$("#bill").hidden=true;load(R.acts.length?"下一幕在路上":"故事正在开头","一两分钟，可以先出去，写好会留着");
+ try{const v=await call("act",key=>qiu.write({who:[w.id,"me"],ask:askAct(w,R),json:ACTJ,saveAs:key}));if(v)await landAct(v)}catch(e){err=S(e&&e.message,120)||"没写成";load();home()}}
+async function landAct(v){D.run.act=cleanAct(v);D.run.pos={p:"open",i:0};await keep();load();play()}
+
+// ───── 台上 ─────
+const zoom=z=>$("#stage").style.setProperty("--z",z);
+async function play(){const w=who(),R=D.run;if(!w||!R||!R.act)return home();$("#home").hidden=true;$("#bill").hidden=true;$("#stage").hidden=false;const u=await img(w.img);$("#pic").style.backgroundImage=u?`url("${u}")`:"";$("#pic").className="br";$("#stage").dataset.m=R.act.mood;zoom(1.02);hud();stop();
+ const P=R.pos||{p:"open",i:0};P.p==="open"?run(R.act.open,P.i,i=>{P.i=i;keep()},()=>{P.p="gear";keep();gear()}):P.p==="gear"?gear():P.p==="end"?run(P.beats,P.i,i=>{P.i=i;keep()},bill):bill()}
+function hud(){const R=D.run;fill("#hud",HEART(R.love,38),h("div",{class:"t"},R.act.title,h("small",null,"第 "+(R.acts.length+1)+" 幕，"+R.act.where)),h("button",{class:"m",tap:()=>{stop();$("#stage").hidden=true;home()}},"出去"))}
+const say=(b,...k)=>{fill("#box",[b&&b.s?h("div",{class:"n"},who().name):null,b&&b.d?h("p",{class:"d"},b.d):null,b&&b.s?h("p",{class:"s"},b.s):null,k]);$("#box").scrollTop=0},next=(t,f)=>h("div",{class:"r"},h("button",{tap:f},t));
+function run(L,i,mark,done){if(i>=L.length)return done();mark(i);say(L[i],next(i<L.length-1?"接着":"然后",()=>run(L,i+1,mark,done)))}
+let raf=0;const stop=()=>{cancelAnimationFrame(raf);raf=0;$("#gear").replaceChildren();st=null},tip=t=>h("p",{class:"tip"},t);
+function gear(){stop();const a=D.run.act,g=a.gear;({heart,near,wait:waitG,clue})[g.k](a,g)}
+const own=()=>{const t=h("textarea",{rows:1,maxlength:200,placeholder:"或者自己说、自己做","aria-label":"自己说"});return h("div",{class:"own"},t,h("button",{tap:()=>speak(t.value)},"就这样"))};
+const choose=(a,L,after)=>[L,h("div",{class:"ops"},a.opts.map(o=>h("button",{tap:()=>end(o.go,o.t)},o.t))),own()];
+// 心跳：按着听；做一件事，数字慢慢爬过去
+function heart(a,g){let bpm=g.base,to=g.base,on=false,last=0,ph=0,did=new Set(),L=null,all=false;const P=h("button",{id:"pulse","aria-label":"按着听心跳"},"按着","听"),set=v=>{on=v;P.classList.toggle("on",v);if(!v)P.replaceChildren("按着",h("small",null,"听TA的心跳"))};
+ P.addEventListener("pointerdown",e=>{e.preventDefault();P.setPointerCapture(e.pointerId);set(true)});["pointerup","pointercancel"].forEach(n=>P.addEventListener(n,()=>set(false)));P.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();set(!on)}});set(false);$("#gear").append(P);
+ const tick=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;bpm+=(to-bpm)*Math.min(1,dt*.9);ph+=dt*bpm/60;const k=Math.max(0,1-(ph%1)*3.2);P.style.transform=`scale(${1+k*(on?.13:.05)})`;if(on)P.replaceChildren(String(Math.round(bpm)),h("small",null,"每分钟"));raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);
+ const draw=()=>all?say(null,choose(a,tip("你听出来了吗，接下来"))):say(L,did.size?null:tip(a.tip||"按着听，做点什么再听"),h("div",{class:"ops row"},g.tries.map((x,i)=>h("button",{class:did.has(i)?"did":"",tap:()=>{did.add(i);to=x.to;L=x;draw()}},x.do))),did.size>1?next("我知道了",()=>{all=true;draw()}):null);draw()}
+// 距离：往下推就是往前凑，停住再决定
+function near(a,g){const n=g.steps.length;let i=0,drag=false;const k=h("i"),T=h("div",{id:"track",role:"slider",tabindex:0,"aria-label":"往前凑多少","aria-valuemin":0,"aria-valuemax":n-1,"aria-valuenow":0},k),put=v=>{v=Math.max(0,Math.min(n-1,v));const ch=v!==i;i=v;k.style.top=`calc(6px + (100% - 56px) * ${v/(n-1)})`;zoom(1.02+v*.2);T.setAttribute("aria-valuenow",v);if(ch||!st)draw();st=1},at=e=>{const r=T.getBoundingClientRect();put(Math.round((e.clientY-r.top-28)/(r.height-56)*(n-1)))};
+ const draw=()=>say(g.steps[i],i===0&&!drag?tip(a.tip||"拖右边那颗，往前凑"):null,next("就停在这儿",()=>end(g.steps[i].go,"停在第 "+(i+1)+" 步的距离")),own());T.addEventListener("pointerdown",e=>{e.preventDefault();drag=true;T.setPointerCapture(e.pointerId);at(e)});T.addEventListener("pointermove",e=>drag&&at(e));["pointerup","pointercancel"].forEach(x=>T.addEventListener(x,()=>{drag=false}));T.addEventListener("keydown",e=>{if(/ArrowDown|ArrowRight/.test(e.key))put(i+1);if(/ArrowUp|ArrowLeft/.test(e.key))put(i-1)});$("#gear").append(T);put(0)}
+// 等：按住不放，时间才走；松手就停在这会儿
+function waitG(a,g){const L=g.ticks,b=h("b",null,"按住","等着"),W=h("button",{id:"wait","aria-label":"按住等着"},b);let i=-1,p=0,on=false,last=0;const draw=()=>say(i<0?null:L[i],i<0?tip(a.tip||"按住等着，想开口就松手"):null,i<0?null:next(i<L.length-1?"就现在开口":"开口",()=>end(L[i].go,"等了"+(L[i].t||"一会儿")+"才开口")),i<0?null:own()),set=v=>{on=v&&i<L.length-1;b.textContent=i<0?(on?"……":"按住等着"):L[i].t||"……"};
+ W.addEventListener("pointerdown",e=>{e.preventDefault();W.setPointerCapture(e.pointerId);set(true)});["pointerup","pointercancel"].forEach(x=>W.addEventListener(x,()=>set(false)));W.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();set(!on)}});$("#gear").append(W);
+ const tick=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(on){p+=dt/2.1;if(p>=1){p=0;i++;b.textContent=L[i].t||"……";draw();if(i>=L.length-1)on=false}W.style.setProperty("--p",(i>=L.length-1?100:p*100)+"%")}raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);set(false);draw()}
+// 线索：摆在TA身上和两边，几处挤在一起就错开
+const AT={head:[50,17],hand:[30,50],chest:[54,44],left:[15,33],right:[85,33]};
+function clue(a,g){const got=new Set(),used={};let now=-1;const M=g.spots.map((x,i)=>{const p=AT[x.at]||Object.values(AT)[i%5],n=used[x.at]=(used[x.at]||0)+1,y=p[1]+(n-1)*13;const e=h("button",{class:"spot",style:`left:${p[0]}%;top:${Math.min(56,y)}%`,"aria-label":"看"+x.n,tap:()=>{got.add(i);now=i;e.classList.add("got");draw()}},h("span",null,x.n));return e});$("#gear").append(...M);
+ const draw=()=>now<0?say(null,tip(a.tip||"亮着的地方可以碰")):say({d:g.spots[now].n+"："+g.spots[now].see},got.size>=Math.min(2,g.spots.length)?choose(a,null):tip("再看看别处"));draw()}
+
+// 走进哪个结果
+async function end(i,chose){const R=D.run,e=R.act.ends[i]||R.act.ends[0];stop();zoom(1.08);R.pos={p:"end",i:0,beats:e.beats,love:e.love,why:e.why,chose};await keep();play()}
+async function speak(t){t=S(t,200);if(!t||busy)return;const w=who(),R=D.run,a=R.act,had=$("#gear");had.style.pointerEvents="none";say({d:"你："+t},tip("……"));
+ try{const v=await call("say",key=>qiu.write({who:[w.id,"me"],ask:RULE(w,R)+past(R)+`【这一幕】《${a.title}》，在${a.where}。知识点是「${a.point.name}」：${a.point.what}\n前情：${a.open.map(b=>[b.d,b.s&&w.name+"说："+b.s].filter(Boolean).join(" ")).join("\n")}\n${me}能动手试的：${JSON.stringify(a.gear).slice(0,900)}\n${me}没选现成的，自己说或者做了：「${t}」\n接着写${w.name}听到、看到以后的三到五拍，真的接住这一句，照${w.name}的性子来，不硬拉回原来的路。love 是好感变化 -8 到 15。why 用一两句说人话：这样做碰上的是那个道理的哪一面，没碰上就直说没碰上。`,json:`{"beats":[${BEAT}],"love":0,"why":""}`,saveAs:key}),{t});if(v)await landSay(v,t)}catch(e){had.style.pointerEvents="";qiu.toast("没接上："+S(e&&e.message,60));gear()}had.style.pointerEvents=""}
+async function landSay(v,t){const b=beats(v&&v.beats);if(!b.length)throw new Error("没写出来");stop();zoom(1.08);D.run.pos={p:"end",i:0,beats:b,love:N(v.love,-8,15,2),why:S(v.why,240),said:t};await keep();play()}
+// 小票
+async function bill(){const R=D.run,a=R.act,P=R.pos;if(P.p!=="bill"){R.love=N(R.love+P.love,0,100,0);P.p="bill";await keep()}stop();const p=a.point,n=R.acts.length+1;
+ $("#bill").hidden=false;$("#bill").scrollTop=0;fill("#bill",h("div",{class:"slot"}),h("div",{class:"out"},h("div",{class:"paper"},h("h2",null,p.name),h("p",{class:"w"},"第 "+n+" 幕，"+a.where),h("h3",null,"怎么回事"),h("p",null,p.what),p.use?[h("h3",null,"用得上的时候"),h("p",null,p.use)]:null,h("h3",null,"这一次"),h("p",null,P.why),p.doubt?h("p",{class:"x"},"要留个心眼："+p.doubt):null,h("h3",null,"跟"+who().name),h("p",null,(P.love>0?"近了 "+P.love:P.love<0?"远了 "+-P.love:"没近也没远")+"，现在 "+R.love+" / 100"))),
+  h("div",{class:"bt"},h("button",{class:"go",disabled:!!busy,tap:async()=>{await shelve();newAct()}},"下一幕",h("small",null,"一次调用")),n>=3?h("button",{class:"go q",disabled:!!busy,tap:async()=>{await shelve();finish()}},"写成结局",h("small",null,"一次调用")):null,h("button",{class:"lk",style:"color:#ffe3d8",tap:()=>{$("#bill").hidden=true;$("#stage").hidden=true;home()}},"先到这儿")))}
+async function shelve(){const R=D.run,a=R.act,P=R.pos;if(!a)return;const l=P.beats[P.beats.length-1]||{};R.acts.push({title:a.title,where:a.where,gear:{k:a.gear.k},point:a.point,chose:P.chose||"",said:P.said||"",why:P.why,love:P.love,last:S([l.d,l.s&&"说「"+l.s+"」"].filter(Boolean).join("，"),160),hook:a.hook});R.act=null;R.pos=null;await keep()}
+async function finish(){const w=who(),R=D.run;$("#bill").hidden=true;load("在写结局","一两分钟，可以先出去");try{const v=await call("fin",key=>qiu.write({who:[w.id,"me"],ask:RULE(w,R)+past(R)+`【这是结局】不用再动手，也不用新的知识点。写六到九拍：把前面留下的事收住，好感 ${R.love} 该走到哪儿就走到哪儿，不硬圆满。前面学过的道理里挑一两个，这回是${w.name}用在${me}身上，不点名，${me}认得出来。end 是结局的名字，八字以内。`,json:`{"end":"","mood":"${MOOD.join("|")}","beats":[${BEAT}]}`,saveAs:key}));if(v)await landFin(v)}catch(e){err=S(e&&e.message,120);load();home()}}
+async function landFin(v){const b=beats(v&&v.beats),w=who(),R=D.run;if(b.length<3)throw new Error("结局没写全，再试一次");D.done.unshift({id:uid(),who:w.id,name:w.name,learn:R.learn,love:R.love,end:S(v.end,16)||"到这儿",mood:MOOD.includes(v.mood)?v.mood:"warm",beats:b,pts:R.acts.map(a=>({point:a.point,why:a.why,title:a.title}))});D.done=D.done.slice(0,40);D.run=null;await keep();load();showEnd(D.done[0],true)}
+async function showEnd(d,play1){const w=D.ppl[d.who]||{name:d.name},back=()=>{$("#stage").hidden=true;$("#bill").hidden=true;$("#home").scrollTop=0;home()},paper=()=>{$("#bill").hidden=false;$("#bill").scrollTop=0;fill("#bill",h("div",{class:"slot"}),h("div",{class:"out"},h("div",{class:"paper"},h("h2",null,d.end),h("p",{class:"w"},"和"+d.name+"，"+d.learn+"，好感 "+d.love),d.pts.map(x=>[h("h3",null,x.point.name),h("p",null,x.point.what),x.point.use?h("p",{class:"x"},"用得上："+x.point.use):null]))),h("div",{class:"bt"},h("button",{class:"go",tap:back},"收好"),play1?null:h("button",{class:"go q",tap:()=>showEnd(d,true)},"再看一遍结局")))};
+ if(!play1)return paper();D.cur=d.who in D.ppl?d.who:D.cur;$("#home").hidden=true;$("#bill").hidden=true;$("#stage").hidden=false;$("#stage").dataset.m=d.mood;stop();zoom(1.05);const u=await img(w.img);$("#pic").style.backgroundImage=u?`url("${u}")`:"";fill("#hud",HEART(d.love,38),h("div",{class:"t"},d.end,h("small",null,"结局")));run(d.beats,0,()=>{},paper)}
+
+// ───── 开头 ─────
+const field=(t,k,ph,rows)=>h("label",{class:"f"},t,h("textarea",{rows,maxlength:300,placeholder:ph,value:D.f[k]||"",on:{input:e=>{D.f[k]=e.target.value;clearTimeout(ft);ft=setTimeout(keep,500)}}}));let ft=0;
+async function home(){$("#home").hidden=false;const w=who(),R=D.run,u=w?await img(w.img):"",y=$("#home").scrollTop,rw=R&&D.ppl[R.who];
+ fill("#home",h("h1",null,"懂你一点"),h("p",{class:"lead"},"谈着恋爱，顺便真的学会一样"),err?h("div",{class:"err"},err):null,
+  rw?[h("button",{class:"go",disabled:!!busy,tap:()=>{D.cur=R.who;R.act?play():newAct()}},"接着和"+rw.name+"走",h("small",null,R.act?"第 "+(R.acts.length+1)+" 幕《"+R.act.title+"》":"写第 "+(R.acts.length+1)+" 幕，一次调用")),h("button",{class:"lk",tap:()=>{if(D.sure){D.run=null;D.sure=0;keep();home()}else{D.sure=1;qiu.toast("再点一次就不要这一局了，找不回来");setTimeout(()=>{D.sure=0},4000)}}},"不要这一局，重新开始")]:
+  [h("button",{class:"who",tap:pickWho},u?h("img",{src:u,alt:""}):null,w?h("span",null,w.name):"选一个人"),w?h("div",{class:"two"},h("button",{class:"go q",disabled:!!busy,tap:drawWho},u?"重画立绘":"画立绘",h("small",null,"一次调用")),h("button",{class:"go q",disabled:!!busy,tap:photo},"从手机里选")):null,
+   field("想学什么","learn","写一样，越具体越好",2),h("div",{class:"chips"},LV.map((t,i)=>h("button",{"aria-pressed":String(D.f.lv===i),tap:()=>{D.f.lv=i;keep();home()}},t))),field("想要什么样的故事","want","空着就让它照TA的性子来",2),
+   h("button",{class:"go",style:"margin-top:20px",disabled:!!busy,tap:begin},"开始",h("small",null,"一次调用"))],
+  D.done.length?[h("label",{class:"f"},"走完的"),D.done.map(d=>h("button",{class:"old",tap:()=>showEnd(d)},h("b",null,d.end,h("small",null,"和"+d.name+"，"+S(d.learn,20)+"，学了 "+d.pts.length+" 样")),h("span",null,"看看")))]:null);$("#home").scrollTop=y}
+async function pickWho(){try{const [p]=await qiu.pick({max:1,title:"和谁"});if(!p)return;D.ppl[p.id]=Object.assign({img:""},D.ppl[p.id],{id:p.id,name:p.name});D.cur=p.id;await keep();home()}catch(e){qiu.toast(S(e&&e.message,80))}}
+async function setImg(id,u){if(!/^data:image\//.test(String(u||"")))throw new Error("没拿到图");const k=uid(),w=D.ppl[id],o=w.img;imgs[k]=u;await qiu.save("img:"+k,u);w.img=k;if(o){delete imgs[o];qiu.remove("img:"+o)}await keep()}
+async function photo(){try{const [u]=await qiu.photo({max:1,title:who().name+"的立绘",ask:who().name+"的半身立绘，正面看着镜头"});if(u){await setImg(D.cur,u);home()}}catch(e){qiu.toast(S(e&&e.message,80))}}
+async function drawWho(){const w=who();load("在画"+w.name,"一两分钟，可以先出去");try{const u=await call("pic",key=>qiu.draw({who:[w.id],size:"tall",ask:"精致的恋爱手游立绘，竖图，画面里只有一个人，腰部以上，正面看着镜头，脸在画面上方三分之一的正中间，神情照这个人的性子来。穿平时常穿的衣服，穿得整齐。线条干净，头发和衣料的光影画细。背景虚化，光从侧面来，重要的东西都在画面上面三分之二里。",saveAs:key}),{id:w.id});if(u)await setImg(w.id,u)}catch(e){err=S(e&&e.message,120)}load();home()}
+async function begin(){if(!who())return qiu.toast("先选一个人");const l=S(D.f.learn,300);if(!l)return qiu.toast("先写想学什么");D.run={who:D.cur,learn:l,lv:D.f.lv,want:S(D.f.want,300),love:20,acts:[],act:null,pos:null};await keep();newAct()}
+(async()=>{D=Object.assign(D,await qiu.load("d",null)||{});D.sure=0;me=((await qiu.me().catch(()=>null))||{}).name||"我";const j=await qiu.load("job",null);await home();if(j&&j.key){busy=j.k;load("接着等上次那个","写好会自己出来");let v=null;try{v=await qiu.wait(j.key)||await qiu.load(j.key,null)}catch(e){}busy="";await qiu.remove("job");qiu.remove(j.key);try{if(!v)throw new Error("上次弄到一半停了，再点一次就好");if(j.k==="act")await landAct(v);else if(j.k==="say")await landSay(v,j.t);else if(j.k==="fin")await landFin(v);else if(j.k==="pic")await setImg(j.id,v)}catch(e){err=S(e&&e.message,120)}load();if($("#stage").hidden)home()}})().catch(e=>qiu.toast(S(e&&e.message,80)));
+</script></body></html>
