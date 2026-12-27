@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="qiu-full" content="1"><meta name="theme-color" content="#2b2440">
+<meta name="description" content="试玩稿，一幕：TA说没事，门只开了一条缝。看一看、碰一碰，决定怎么接这句话。选错了会走成另一段，走完有一张小票">
+<title>门缝里的光</title>
+<style>
+:root{--wall:#2b2440;--deep:#1c1730;--lamp:#ffc58a;--glow:#ff9f7a;--ink:#fff3e8;--soft:#c5b3c9;--paper:#fffaf2;--pen:#4a2f45;--rose:#e8607c;--gap:92px}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}html,body{height:100%}
+body{background:var(--wall);color:var(--ink);font:16px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,textarea{font:inherit;color:inherit;border:0;background:none}button{touch-action:manipulation}[hidden]{display:none!important}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--lamp);outline-offset:3px}
+#app{height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+#scene{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(#251f39,#2f2745 70%,#1d182c 70.2%,#171325)}
+/* 门：框固定，里头亮着，门板盖住剩下的部分。--gap 就是门缝多宽 */
+#frame{position:absolute;left:50%;top:9%;bottom:14%;width:min(74%,330px);transform:translateX(-50%);border:9px solid #453a5c;border-bottom:0;border-radius:4px 4px 0 0;overflow:hidden;background:linear-gradient(#ffdcae,#ffb67f 60%,#ea8d68)}
+#frame svg{overflow:visible;position:absolute;left:0;bottom:0;height:100%;width:auto}
+#fig{transform:translateX(calc(var(--gap) - 92px));transition:transform 1.1s cubic-bezier(.3,.7,.2,1)}#hand{transition:opacity .35s}.shut #hand{opacity:0}
+#room{position:absolute;left:0;top:0;bottom:0;width:100%}
+#leaf{position:absolute;top:0;bottom:0;right:0;left:var(--gap);background:linear-gradient(90deg,#6b5a80,#574970 9%,#4d4066);transition:left 1.1s cubic-bezier(.3,.7,.2,1);box-shadow:-14px 0 26px rgba(70,25,40,.42)}
+#leaf:before,#leaf:after{content:"";position:absolute;left:18%;right:14%;border:2px solid rgba(255,225,200,.11);border-radius:3px}#leaf:before{top:7%;height:36%}#leaf:after{top:51%;height:40%}
+#knob{position:absolute;left:11px;top:49%;width:13px;height:44px;border-radius:7px;background:linear-gradient(90deg,#ffe0b0,#b98457)}
+#spill{position:absolute;left:50%;bottom:0;height:14.2%;width:min(74%,330px);transform:translateX(-50%)}
+#spill i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--gap) + 9px);transition:width 1.1s;background:linear-gradient(rgba(255,185,130,.75),rgba(255,160,120,0));transform:skewX(-26deg);transform-origin:0 0}
+.spot{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%}
+.spot:before{content:"";position:absolute;inset:15px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 12px 3px rgba(255,120,130,.75);background:rgba(255,255,255,.28);animation:b 1.8s ease-in-out infinite}
+.spot.got:before{animation:none;background:#fff;inset:19px;box-shadow:none;opacity:.75}@keyframes b{50%{transform:scale(1.28)}}
+#say{position:absolute;left:18px;right:18px;top:calc(var(--qiu-top,0px) + 10px);text-align:center;font-size:14px;color:var(--soft);pointer-events:none}
+#night{position:absolute;inset:0;background:var(--deep);opacity:0;pointer-events:none;transition:opacity .9s;display:grid;place-items:center;text-align:center}#night.on{opacity:1}
+#night b{display:block;font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em}#night span{color:var(--soft)}
+#stairs{position:absolute;inset:0;opacity:0;transition:opacity 1s;pointer-events:none;background:#241d38}#stairs.on{opacity:1}#stairs svg{width:100%;height:100%}
+#stairs .her{transition:transform 1.4s cubic-bezier(.3,.7,.2,1),opacity 1s;transform:translateX(90px);opacity:0}#stairs.sat .her{transform:none;opacity:1}
+#panel{position:relative;flex:none;padding:18px 18px calc(16px + env(safe-area-inset-bottom));background:var(--paper);color:var(--pen);border-radius:26px 26px 0 0;min-height:218px;max-height:60%;overflow-y:auto}
+#panel h3{font-size:13px;font-weight:500;color:#9a7b8d;margin-bottom:2px}.act{color:#8d6f82;font-size:15px}.line{font-size:20px;line-height:1.55;font-weight:600;overflow-wrap:anywhere}
+.clue{margin-top:10px;padding:9px 13px;border-radius:14px;background:#fdebe4;font-size:14.5px;line-height:1.55}
+.next{display:block;margin:16px 0 0 auto;padding:10px 20px;min-height:44px;border-radius:22px;background:var(--pen);color:#fff;font-weight:600}
+.opts{display:grid;gap:9px;margin-top:12px}.opts button{min-height:52px;padding:11px 16px;text-align:left;border-radius:17px;background:#fff;box-shadow:inset 0 0 0 1.5px #ecd6d3;font-size:16px;line-height:1.45}.opts button:active{background:#fdebe4}
+.own{display:flex;gap:8px;margin-top:9px;align-items:flex-end}.own textarea{flex:1;min-width:0;height:48px;resize:none;padding:12px 15px;border-radius:17px;background:#f7ebe6;font-size:16px;line-height:1.5;-webkit-user-select:text;user-select:text}.own button{flex:none;min-height:48px;padding:0 18px;border-radius:17px;background:var(--rose);color:#fff;font-weight:600}.own button:disabled{opacity:.5}
+.hint{margin-top:8px;font-size:13px;color:#9a7b8d}
+/* 小票：从上面一截一截吐出来 */
+#bill{position:absolute;inset:0;z-index:5;background:rgba(28,23,48,.86);display:flex;flex-direction:column;align-items:center;overflow-y:auto;padding:calc(var(--qiu-top,0px) + 18px) 22px calc(24px + env(safe-area-inset-bottom))}
+#bill .slot{flex:none;width:min(100%,336px);height:12px;border-radius:7px;background:#120e20;position:relative;z-index:2}
+#bill .out{flex:none;width:min(92%,310px);overflow:hidden;margin-top:-5px}
+#bill .paper{background:#fffdf8;color:#43303f;padding:24px 22px 34px;animation:out 2.2s steps(22) both;--t:7px;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%}
+@keyframes out{from{transform:translateY(-100%)}}
+.paper h2{font-size:20px;text-align:center;line-height:1.3}.paper .when{text-align:center;font-size:13px;color:#8e7886;margin-bottom:14px}.paper dl{border-top:1.5px dashed #cdbcc6;padding-top:12px}.paper dt{font-weight:700;font-size:16.5px;margin-top:4px}.paper dd{margin:2px 0 12px;font-size:15px;line-height:1.65}
+.paper .saw{border-top:1.5px dashed #cdbcc6;padding-top:12px;font-size:14px;line-height:1.65;color:#6d5564}.paper .saw b{color:#43303f}
+#bill .go{display:grid;gap:9px;width:min(92%,310px);margin-top:18px}#bill .go button{min-height:50px;border-radius:25px;font-weight:600;background:rgba(255,243,232,.14)}#bill .go button:first-child{background:var(--rose)}
+@media (max-height:640px){#panel{min-height:180px}.line{font-size:18px}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style></head><body>
+<div id="app">
+ <div id="scene">
+  <div id="frame"><div id="room"><svg viewBox="0 0 150 420" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+   <rect x="0" y="262" width="66" height="7" rx="2" fill="#8d4f4d"/><rect x="6" y="269" width="5" height="151" fill="#8d4f4d"/>
+   <g id="ph"><rect x="9" y="246" width="27" height="16" rx="3" fill="#3a2747" transform="rotate(-7 22 254)"/><rect x="11.500" y="248.500" width="22" height="11" rx="1.500" fill="#dff3ff" transform="rotate(-7 22 254)"/></g>
+   <g id="fig"><path d="M26 420c-1-92 4-158 15-190 7-20 22-27 41-29v219z" fill="#41294a"/>
+   <path d="M66 172l22 0v44c-9 3-17 2-24-4z" fill="#523453"/>
+   <path d="M49 137c-4-34 13-54 38-54 27 0 41 21 38 52-2 30-15 55-36 55-23 0-36-22-40-53z" fill="#523453"/>
+   <path d="M43 150c-10-42 8-79 47-80 38 0 53 33 43 74-5-19-13-30-25-36-17 10-37 13-52 13-4 9-6 19-13 29z" fill="#2d1c3b"/>
+   <path d="M44 146c-6 17-5 34 3 47 3-18 4-31 6-44zM128 146c4 16 2 31-6 43z" fill="#2d1c3b"/>
+   <path d="M32 262c-5-32-2-58 10-66" stroke="#ffd9a6" stroke-width="2.500" fill="none" opacity=".8"/><path d="M45 128c0-29 16-53 43-55" stroke="#ffe3b8" stroke-width="2.500" fill="none" opacity=".85"/></g>
+  </svg></div><div id="leaf"><div id="knob"></div>
+   <svg id="hand" viewBox="0 0 60 60" style="left:-34px;top:calc(49% - 14px);bottom:auto;height:62px;width:62px" aria-hidden="true"><path d="M2 34c8-10 16-15 27-15l19-2c6 0 7 7 1 8l-9 2 11 0c6 0 6 8 0 8l-10 1 8 1c5 1 4 8-1 8l-9-1 5 2c4 2 2 7-2 7-14 1-27-1-40-7z" fill="#5d3b5a"/><path d="M29 20l19-2M41 28l10-.500M41 36l8 .800" stroke="#ffcfa0" stroke-width="1.600" stroke-linecap="round" opacity=".7"/></svg></div></div>
+  <div id="spill"><i></i></div><div id="spots"></div>
+  <div id="stairs"><svg viewBox="0 0 390 480" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="196" cy="70" r="150" fill="#ffb98a" opacity=".12"/><circle cx="196" cy="70" r="70" fill="#ffc99a" opacity=".2"/><path d="M196 0v52" stroke="#6b5a80" stroke-width="3"/><path d="M178 66a18 18 0 0 1 36 0z" fill="#ffd9a6"/>
+   <path d="M0 330h390v50H0z" fill="#4b3f63"/><path d="M0 380h390v50H0z" fill="#41365a"/><path d="M0 430h390v50H0z" fill="#372d4e"/><path d="M0 330h390M0 380h390M0 430h390" stroke="#ffcf9f" stroke-width="2" opacity=".28"/>
+   <g><path d="M78 332c-2-52 8-82 34-84 27 0 38 26 40 62l34 10-2 74h-24l-5-46-46 4c-20 1-30-6-31-20z" fill="#7a5a7d"/><path d="M104 236h22v26h-22z" fill="#8d6b86"/><circle cx="114" cy="214" r="31" fill="#8d6b86"/><path d="M80 238c-10-42 6-62 35-62s42 22 34 60c-3-16-9-25-17-31-13 7-30 8-41 7-3 9-5 17-11 26z" fill="#4e3558"/></g>
+   <g class="her"><path d="M322 332c2-52-8-82-34-84-27 0-38 26-40 62l-34 10 2 74h24l5-46 46 4c20 1 30-6 31-20z" fill="#41294a"/><path d="M274 236h22v26h-22z" fill="#523453"/><circle cx="286" cy="214" r="31" fill="#523453"/><path d="M320 238c10-42-6-62-35-62s-42 22-34 60c3-16 9-25 17-31 13 7 30 8 41 7 3 9 5 17 11 26z" fill="#2d1c3b"/><path d="M256 198c4-14 14-21 28-22M250 292c4-26 14-40 32-43" stroke="#ffd9a6" stroke-width="2.500" fill="none" opacity=".75"/></g></svg></div>
+  <div id="say"></div><div id="night"><div><b></b><span></span></div></div>
+ </div>
+ <div id="panel" aria-live="polite"></div>
+</div><div id="bill" hidden></div>
+<script>
+const $=q=>document.querySelector(q),h=(t,p,...k)=>{const e=document.createElement(t);for(const x in p||{})x==="tap"?e.addEventListener("click",p[x]):x==="class"?e.className=p[x]:e.setAttribute(x,p[x]);k.flat(9).forEach(x=>x!=null&&x!==false&&e.append(x));return e};
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),gap=n=>{document.documentElement.style.setProperty("--gap",n+"px");$("#frame").classList.toggle("shut",n<12)},paint=(...k)=>{$("#panel").replaceChildren(...k.flat(9).filter(Boolean));$("#panel").scrollTop=0;if($("#spots").firstChild)spots(true)};
+let WHO="TA",saw=new Set(),clue="",knocks=0,run=0,busy=false,who=null;
+// 三处能碰的线索：不碰也能往下走，碰了小票上会记着
+const SEE={hand:["TA的手","攥着门把，指节发白。不像要关门，像在撑着。"],phone:["桌上的手机","屏幕还亮着，停在你的对话框。打了一行字，没发。"],door:["门","没关，也没再拉开。TA一直站在这条缝里。"]};
+const beat=(d,s,go,zh)=>paint(s?h("h3",null,WHO):null,d?h("p",{class:"act"},d):null,s?h("p",{class:"line"},s):null,go?h("button",{class:"next",tap:go},zh||"然后"):null);
+const head=t=>{$("#say").textContent=t||""};
+function spots(on){const S=$("#spots");S.replaceChildren();if(!on)return;const a=$("#scene").getBoundingClientRect(),at=(q,dx,dy)=>{const r=$(q).getBoundingClientRect();return[r.left-a.left+r.width*dx,r.top-a.top+r.height*dy]},P={hand:at("#hand",.62,.5),phone:at("#ph",.5,.5),door:at("#leaf",.55,.26)};
+ for(const k in SEE)S.append(h("button",{class:"spot"+(saw.has(k)?" got":""),"aria-label":"看"+SEE[k][0],style:`left:${P[k][0]}px;top:${P[k][1]}px`,tap:()=>{saw.add(k);clue=k;spots(true);choose()}}))}
+function start(){run++;saw=new Set();clue="";knocks=0;$("#bill").hidden=true;$("#stairs").className="";$("#night").className="";gap(92);head("晚上九点");
+ beat("TA今天回你的都是「嗯」「行」。你发了第三条「你怎么了」，已读，没回。你去敲了TA的门。","",()=>beat("门开了一条缝，TA站在门口，没让开。","没事。有点累，你先回吧。",()=>{spots(true);choose()}),"等TA开门")}
+function choose(){const t=h("textarea",{rows:1,maxlength:200,placeholder:"或者自己说","aria-label":"自己说"});
+ paint(h("p",{class:"act"},"「没事。有点累，你先回吧。」"),clue?h("p",{class:"clue"},SEE[clue][0]+"："+SEE[clue][1]):h("p",{class:"hint"},"亮着的地方可以碰，看清楚了再接。直接接也行"),
+  h("div",{class:"opts"},h("button",{tap:push},"你每次都这样，到底怎么了，说清楚。"),h("button",{tap:leave},"行，那你休息吧。"),h("button",{tap:stay},"不用现在说。我在楼下坐半小时，想说就下来，不想说我也不生气。")),
+  h("div",{class:"own"},t,h("button",{tap:()=>own(t.value)},"说出口")))}
+// 追：每敲一次，缝就窄一截
+function push(){spots(false);gap(38);head("");beat("TA往后退了半步。","我说了没事。",()=>{gap(0);knock()})}
+function knock(){const L=["门关上了。","里面安静了一下，没人应。","灯灭了。"],d=L[Math.min(knocks,2)];if(knocks>=2)$("#room").style.filter="brightness(.2)";
+ paint(h("p",{class:"line"},d),h("div",{class:"opts"},knocks<2?h("button",{tap:()=>{knocks++;knock()}},"再敲一次"):null,h("button",{tap:async()=>{$("#room").style.filter="";await dark("三天","谁也没找谁");gap(120);beat("第四天晚上，有人敲门。这回站在外面的是TA。你忽然很想说「没事」。","……是我。能进来吗。",()=>bill("A"),"看看小票")}},"算了，先回去")))}
+async function leave(){spots(false);head("楼梯口");beat("你走到楼梯口，背后门响了一声。","",null);await wait(700);gap(124);await wait(1700);gap(0);await wait(900);beat("你回头，已经关上了。第二天TA照常说早安，那行没发出去的字，谁也没再提。","",()=>bill("B"),"看看小票")}
+async function stay(){spots(false);head("");gap(46);beat("TA看了你一眼，没说话。门轻轻合上了。","",null);await wait(1500);gap(0);await wait(900);const n=run;$("#stairs").classList.add("on");head("楼下");beat("你在楼梯上坐下来。","",null);
+ for(const m of [4,11,19,26]){if(n!==run)return;$("#say").textContent="第 "+m+" 分钟";await wait(900)}$("#stairs").classList.add("sat");await wait(1300);beat("TA下来了，坐在你旁边，隔了一个人的位置。","我不是不想理你。我是不知道怎么说。",()=>bill("C"),"看看小票")}
+async function dark(a,b){const N=$("#night");N.querySelector("b").textContent=a;N.querySelector("span").textContent=b;N.classList.add("on");await wait(2200);N.classList.remove("on");await wait(500)}
+// 自己说：在秋秋机里才接得上，照选的那个人回，一次调用
+async function own(t){t=t.trim().slice(0,200);if(!t||busy)return;const q=window.qiu;if(!q||!q.write){paint(h("p",{class:"clue"},"自己说要放进秋秋机的造物集里才接得上，这儿先选上面三句。"),h("button",{class:"next",tap:choose},"回去选"));return}
+ try{busy=true;if(!who){const [p]=await q.pick({max:1,title:"门里的人是谁"});if(!p){busy=false;return choose()}who=p;WHO=p.name}
+  spots(false);beat("你说：「"+t+"」","……",null);
+  const me=(await q.me().catch(()=>null)||{}).name||"我",v=await q.write({who:[who.id,"me"],ask:`一幕戏。${who.name}今天一直回得很短，${me}发了三条「你怎么了」没收到回复，来敲门。${who.name}站在门缝里说「没事。有点累，你先回吧。」其实${who.name}心里有事，打了一行字没发出去，手攥着门把。${me}接着说：「${t}」\n写${who.name}听到这句以后的反应，全照${who.name}的性子来。先判断这句话对${who.name}来说是在追着要答案、是就这么走开、还是既不逼现在又留了个能谈的地方，再决定门是更窄、不动还是更宽。\nd＝看得见的动作和神态，四十字以内；s＝说出口的话，可以很短，也可以空着；gap＝门缝，-1 更窄、0 不动、1 更宽；end＝接下来发生了什么，用「你」称呼${me}，八十字以内，不替${me}做决定；why＝给${me}看的一两句话：这句话在「一个追、一个躲」里起了什么作用，说人话，不说教。`,json:'{"d":"","s":"","gap":0,"end":"","why":""}'});
+  gap(v.gap>0?136:v.gap<0?22:92);const s=x=>String(x||"").slice(0,240);beat(s(v.d),s(v.s),()=>beat(s(v.end),"",()=>bill(v.gap>0?"C":v.gap<0?"A":"B",[t,s(v.why)]),"看看小票"))}catch(e){paint(h("p",{class:"clue"},"没接上："+String(e&&e.message||e).slice(0,80)),h("button",{class:"next",tap:choose},"再说一次"))}busy=false}
+function bill(k,mine){const n=saw.size,B=$("#bill"),sawT=n?[...saw].map(x=>({hand:"TA攥着门把",phone:"字打了没发",door:"门没关死"})[x]).join("、"):"";
+ const tail={A:"你追了一步，门就窄了一截。后来换TA来敲门，想躲的人成了你：同一件事，两边都会遇上。",B:"你没逼，但也没说还能不能谈。门后面的人听见的，是脚步声走远。",C:"门照样关了，可TA知道你在哪儿、待到几点。能下来，是因为不用怕一开门就要交代。"}[k];
+ B.replaceChildren(h("div",{class:"slot"}),h("div",{class:"out"},h("div",{class:"paper"},h("h2",null,"追和躲"),h("p",{class:"when"},"晚上九点，门口"),h("dl",null,h("dt",null,"怎么回事"),h("dd",null,"一个越追问，另一个越往后退；退了，又追得更急。两个人都觉得是对方先开始的。"),h("dt",null,"能停下来的"),h("dd",null,"不逼现在，但说清楚什么时候、在哪儿还能谈。只退不说，对方会当成你也走了。")),
+  h("div",{class:"saw"},mine?[h("p",null,h("b",null,"你说的："),mine[0]),h("p",null,mine[1])]:h("p",null,h("b",null,"这一次："),tail),h("p",{style:"margin-top:8px"},h("b",null,"你看到的："),sawT?sawT+"。不是不在乎，是说不出来。":"没来得及看。TA的手、桌上的手机，下次可以碰碰看。")))),
+  h("div",{class:"go"},h("button",{tap:start},"回到门口，换一句试试")));B.hidden=false;B.scrollTop=0}
+addEventListener("resize",()=>{if($("#spots").firstChild)spots(true)});start();
+</script></body></html>
