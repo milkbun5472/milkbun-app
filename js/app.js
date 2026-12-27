@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.943";
+const APP_VERSION = "v91.944";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -4637,7 +4637,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   //   有转账、礼物、照片、记账这类真落了东西的那一版不留，照老样子整版换掉。
   const REROLL_KEEP = 5;
   // 拍一拍、撤回也算轻的（她 2026-11-24 转群友：「就那一次不行」——那一版里他撤回过一句／拍了拍她，整版就不留）：这两样不落东西，翻回去原样就是
-  const REROLL_LIGHT_KIND = { text: 1, voice: 1, emote: 1, silence: 1, narration: 1, pat: 1, recalled: 1 };
+  // 文件也算轻的（群友 2026-12-27「最后是文档的那一轮重 roll 完翻不回去」）：只是一张卡，不落钱包、相册这些别处
+  const REROLL_LIGHT_KIND = { text: 1, voice: 1, emote: 1, silence: 1, narration: 1, pat: 1, recalled: 1, file: 1 };
   const rerollKeepable = rm => (rm || []).length > 0 && rm.every(x => x && (x.role === "assistant" || (x.role === "narration" && x.who === "char")) && (!x.kind || REROLL_LIGHT_KIND[x.kind]));
   const charStateSnap = cid => ({ state: statesRef.current[cid] || null, hist: stateHistRef.current[cid] || [], mood: moodsRef.current[cid] || null, aff: affOf(cid) });
   const charStateRestore = (cid, st) => {
@@ -13046,7 +13047,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 一笔流水算哪张面具：新的记在 mask 上；老的没记——写着给谁／哪个群的，跟那人（那个群）认的那张，其余算主面具
   const walletMaskOf = w => w && w.mask != null ? String(w.mask || "") : (w && w.ref && w.ref.charId ? maskKeyOf(w.ref.charId) : (w && w.ref && w.ref.groupId ? maskKeyOf("g:" + w.ref.groupId) : ""));
   const orderMaskOf = o => o && o.mask != null ? String(o.mask || "") : (o && o.fromCharId ? maskKeyOf(o.fromCharId) : "");
-  const peekPhoneMaterial = (viewerId, allow, hideIds, maskIds) => {
+  const peekPhoneMaterial = (viewerId, allow, hideIds, maskIds, allMasks) => {
     const on = k => (allow || []).includes(k);
     // 她单独藏起来的那几个聊天：列表、聊天、群里都没有；钱包购物那些痕迹不替她擦（她 2026-10-02）
     // 换了面具聊的那些人（maskIds）：那是另一个「她」、另一台手机，连痕迹一起不在（她 2026-10-02：「用了不同的面具，应该查不到吧」）
@@ -13188,7 +13189,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     }
     if (on("journal")) {
       // 取最新的三篇（群友 2026-12-16「翻手机看到的是旧版」）：日记本是新的在前，原来 slice(-3) 拿到的是最早那三篇
-      const es = ((diariesRef.current || {})["__me"] || []).filter(e => e && !maskTrace(e.title) && !maskTrace((e.paras || []).map(p => p.text).join(" "))).slice(0, 3);
+      // 只看翻手机这位认的那张面具写的（她 2026-12-27）：没记面具的旧手记算主面具的
+      const es = ((diariesRef.current || {})["__me"] || []).filter(e => e && (allMasks || String(e.mask || "") === maskKeyOf(viewerId)) && !maskTrace(e.title) && !maskTrace((e.paras || []).map(p => p.text).join(" "))).slice(0, 3);
       if (es.length) out.push("【她的手记】\n" + es.map(e => "· " + md(e.ts) + "写的" + (e.title ? "《" + cut(e.title, 20) + "》" : "") + cut((e.paras || []).map(p => p.text).join(" "), 90)).join("\n"));
     }
     // 线下见面的往期（群友 2026-10-09 许愿：「线下和谁约会了之类的」）：哪天、跟谁、待了多久、做了什么。
@@ -13582,10 +13584,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 某一样旧数据坏了不拖垮整趟（群友 2026-11-20：只有一个角色一直报 reading 'map'，换线路、只勾聊天都没用）：
     //   整份摆不出来就一样一样摆，摆不出来的那一样跳过，其余照翻
     let seen;
-    try { seen = peekPhoneMaterial(charId, allow, hideIds, maskIds); }
+    try { seen = peekPhoneMaterial(charId, allow, hideIds, maskIds, allMasks); }
     catch (e0) {
       try { console.error("[peek] material", e0); } catch (x) {}
-      seen = (allow || []).map(k => { try { return peekPhoneMaterial(charId, [k], hideIds, maskIds); } catch (e1) { try { console.error("[peek] skip " + k, e1); } catch (x) {} return ""; } }).filter(Boolean).join("\n\n");
+      seen = (allow || []).map(k => { try { return peekPhoneMaterial(charId, [k], hideIds, maskIds, allMasks); } catch (e1) { try { console.error("[peek] skip " + k, e1); } catch (x) {} return ""; } }).filter(Boolean).join("\n\n");
     }
     if (!sneak) try { window.__peekHide = hideSet; window.__peekMask = Object.assign(peekMaskInfo(maskIds), { mine: maskKeyOf(charId) }); } catch (e) {}
     const hidden = PEEK_PHONE_SECTIONS.filter(s => s[0] !== "daily" && !(allow || []).includes(s[0])).map(s => s[1]);   // 没勾日常联系人不算「藏」：那些人本来就不存在
@@ -13698,7 +13700,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const myPosts = (forumPostsRef.current || []).filter(p => p && p.authorType === "me" && p.title)
         .sort((a, b) => (seenT.has(a.title) - seenT.has(b.title)) || ((b.ts || 0) - (a.ts || 0)))
         .map(p => ({ title: String(p.title).slice(0, 30), anon: !!(p.anon || p.board === "匿名吧"), alt: !!p.alt }));
-      const myDiary = ((diariesRef.current || {})["__me"] || []).slice().map(e => String(e.title || "").slice(0, 30)).filter(Boolean)   // 新的在前（原来 reverse 成了最早的在前）
+      const myDiary = ((diariesRef.current || {})["__me"] || []).filter(e => e && (allMasks || String(e.mask || "") === maskKeyOf(c.id))).slice().map(e => String(e.title || "").slice(0, 30)).filter(Boolean)   // 新的在前（原来 reverse 成了最早的在前）
         .sort((a, b) => seenT.has(a) - seenT.has(b));
       const clean = x => window.PeekPhone ? window.PeekPhone.cleanScript(x, apps, { forum: myPosts, diary: myDiary, who: others, gate: gateOpen, self: c.remark || c.name, selfNames: [c.remark, c.name].filter(Boolean) }) : [];
       script = clean(d);
@@ -25128,7 +25130,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       no: Math.floor(Math.random() * 9000) + 1000,
       title: (data.title || "").trim(),
       location: data.location || "", coords: data.coords || null, weather: data.weather || "",
-      timeStr: data.timeStr || "", paras, comments: [], source: "me"
+      timeStr: data.timeStr || "", paras, comments: [], source: "me",
+      // 哪张面具写的（她 2026-12-27）：翻手机只给认这张面具的人看；主面具记空串
+      ...(data.mask ? { mask: String(data.mask) } : {})
     };
     setDiaries(p => {
       const n = { ...p, __me: sortDiaryList([entry, ...(p.__me || [])]) };
@@ -44581,7 +44585,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onMarkRead: markDiaryRead,
     onSaveFields: saveDiaryFields,
     onPhotoDiary: genPhotoDiary, onDelPhotoDiary: delPhotoDiary, photoDiaryBusy: photoDiaryBusy,
-    onAddMyEntry: addMyDiaryEntry,
+    onAddMyEntry: addMyDiaryEntry, myMasks: payMaskList(),
     onGenComments: genDiaryCommentsFor,
     toast: toast
   });else if (screen === "musiccard") body = h(MusicCardEdit, { onClose: goHome });
