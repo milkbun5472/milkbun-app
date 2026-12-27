@@ -40,3 +40,9 @@ test("不叠在一起：站到别人身上就挪到最近的空地，不出屏�
   for (const [me, ob] of [[b(100, 300), [b(120, 310)]], [b(0, 60), [b(10, 60), b(90, 60)]], [b(300, 690), [b(290, 680), b(200, 690)]]]) { const p = F.clearSpot(me, ob, 390, 800), q = { ...me, ...p }; assert.ok(p.x >= 0 && p.x <= 310 && p.y >= 48 && p.y <= 700); ob.forEach(o => assert.ok(F.cover(q, o) < .04)); }
   assert.match(R("js/maker-float.js"), /zIndex: menu \? 47 : say && !shy \? 46 : 45/);
 });
+test("聊天挑钟点：提到早上下午的只在那时候放，没提的随时放，说明天早上的不算", () => {
+  const { F } = boot(), L = (...t) => t.map((x, i) => [i % 2 ? "q" : "p", x]), night = 19;
+  assert.equal(F.chatFits(L("Good morrow。我是开猫咖的", "この時間に「おはよう」か？", "下午开门算命才合时辰"), night), false); assert.equal(F.chatFits(L("晚上还喝咖啡啊", "提神"), night), true); assert.equal(F.chatFits(L("晚上还喝咖啡啊", "提神"), 10), false);
+  assert.equal(F.chatFits(L("那把伞你还没还", "明天早上给你"), night), true); assert.equal(F.chatFits(L("昨晚没睡好？", "嗯"), 10), true); assert.equal(F.chatFits(L("半夜了还不睡"), 23), true);
+  F.setChats("a", ["p", "q"], [[{ k: "p", s: "早安" }, { k: "q", s: "早" }], [{ k: "p", s: "伞呢" }, { k: "q", s: "忘了" }]]); assert.equal(F.nextChat("a", "p|q", night)[0][1], "伞呢"); assert.equal(F.nextChat("a", "p|q", night)[0][1], "伞呢"); assert.equal(F.nextChat("a", "p|q", 8)[0][1], "早安");
+});

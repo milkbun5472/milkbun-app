@@ -31,7 +31,13 @@
     if (saveJSON(CK(app), all) === false) throw new Error("存不下了"); return l.length;
   }
   // 放得最少的先放；一样少就照写的先后，后面的常接着前面的事往下说
-  function nextChat(app, key) { const all = loadJSON(CK(app), null) || {}, l = all[key] || []; if (!l.length) return null; const m = Math.min(...l.map(x => x.n || 0)), x = l.find(x => (x.n || 0) === m); x.n = m + 1; saveJSON(CK(app), all); return x.l; }
+  // 这段话只在什么钟点说得通（她 2026-12-27「大晚上的说下午吗」）：话里提到早上、下午、晚上的，只在那个时候放
+  const TIMES = [[/早上|早安|早晨|清晨|清早|大早|早饭|早餐|早点铺|おはよう|good\s*mor(?:ning|row|n)\b/i, 5, 11], [/中午|正午|午饭|午餐|午休|お昼/, 11, 14], [/下午|午后|afternoon|昼過ぎ|昼下がり/i, 12, 18], [/傍晚|黄昏|日落|夕方|\bdusk\b/i, 16, 20], [/晚上|今晚|晚饭|晚餐|晚安|夜宵|こんばんは|おやすみ|今夜|good\s*(?:evening|night)|tonight/i, 17, 5], [/半夜|深夜|凌晨|三更|大晚上|夜中|midnight/i, 21, 5]];
+  function chatFits(l, hour) {
+    const t = l.map(x => x[1]).join("\n").replace(/(?:明天|昨天|后天|前天|每天|天天|昨|明|改天|哪天|下次|上次|上回|周[一二三四五六日末])(?:的|个)?(?:一大早|早上|早晨|早|晚上|晚|下午|中午|半夜|凌晨|傍晚)/g, ""), hit = TIMES.filter(x => x[0].test(t)); if (!hit.length || !Number.isFinite(hour)) return true;
+    const ok = (x, h) => x[1] < x[2] ? h >= x[1] && h < x[2] : h >= x[1] || h < x[2], H = Math.floor(hour), both = Array.from({ length: 24 }, (_, h) => h).some(h => hit.every(x => ok(x, h))); return both ? hit.every(x => ok(x, H)) : hit.some(x => ok(x, H));
+  }
+  function nextChat(app, key, hour) { const all = loadJSON(CK(app), null) || {}, l = (all[key] || []).filter(x => chatFits(x.l, hour)); if (!l.length) return null; const m = Math.min(...l.map(x => x.n || 0)), x = l.find(x => (x.n || 0) === m); x.n = m + 1; saveJSON(CK(app), all); return x.l; }
   const gap = (a, b) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
   // 凑没凑齐：里头每个人都挨着另一个，连成一堆。boxes：{ key: {x,y,w,h} }
   function together(ks, boxes, near) { if (ks.some(k => !boxes[k])) return false; const seen = new Set([ks[0]]), q = [ks[0]]; while (q.length) { const a = q.pop(); ks.forEach(b => { if (!seen.has(b) && gap(boxes[a], boxes[b]) <= near) { seen.add(b); q.push(b); } }); } return seen.size === ks.length; }
@@ -87,7 +93,7 @@
   }
   // 戳到第几下会烦：TA自己的耐心，再按这会儿的关系和心情松一点紧一点；0 是怎么戳都不恼
   const patience = (poke, life) => { const n = poke && poke.tm ? poke.tm.mad : 0; return n ? Math.max(2, Math.round(n * Math.max(.6, Math.min(1.5, (life && life.ease) || 1)))) : 0; };
-  g.MakerFloats = { cover, clearSpot, fill, asleep, patience, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
+  g.MakerFloats = { chatFits, cover, clearSpot, fill, asleep, patience, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
   if (typeof React === "undefined" || !React.useState) return;
   const { useState, useEffect, useRef } = React, h = React.createElement, fs = n => "calc(" + n + "px * var(--app-fs, 1))";
 
@@ -156,12 +162,14 @@
     const up = e => { const p = dr.current; if (!p) return; dr.current = null; clearTimeout(p.long); if (e.type === "pointercancel") return; if (p.move) { const q = fit(p.at || pos); setPos(q); patch(f.id, q); onDrop(f.id); return; } if (menu) { setMenu(false); return; } hit(e); };
     const item = (part, zh, fn) => h("button", { key: part, "data-wk": "mkfloatbtn", "data-part": part, onClick: fn, className: "active:opacity-60", style: { display: "block", width: "100%", minHeight: 42, padding: "0 14px", border: "none", borderTop: part === "open" ? "none" : "1px solid rgba(90,60,70,.12)", background: "transparent", textAlign: "left", color: "#3f2b33", fontFamily: F_BODY, fontSize: fs(14), whiteSpace: "nowrap" } }, zh);
     const beside = side === "l" ? { left: "100%", marginLeft: 6 } : { right: "100%", marginRight: 6 }, zoom = poke.stand ? null : 1.55, mid = (pos.x + W / 2) / g.innerWidth;
+    // 气泡放头顶还是脚下：头顶不够高就放脚下；两边都行时挑不盖着别人的那边
+    const under = (() => { if (!say) return false; if (pos.y < 96) return true; const room = g.innerHeight - pos.y - hh > 150, hb = Math.min(110, 34 + Math.ceil(say.length / 13) * 21 + (zhOf(say) ? 22 : 0)), bx = Math.max(8, Math.min(g.innerWidth - 218, pos.x + W / 2 - 105)), ob = others(f.id), up = worst({ x: bx, y: pos.y - hb - 6, w: 210, h: hb }, ob), dn = worst({ x: bx, y: pos.y + hh + 6, w: 210, h: hb }, ob); return room && (pos.y < 150 ? dn <= up + .1 : dn + .1 < up); })();
     return h("div", { ref: el, "data-wk": "mkfloat", "data-side": side, role: "button", "aria-label": "戳一下" + S(f.name), onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onContextMenu: e => e.preventDefault(),
       style: { position: "fixed", left: pos.x, top: pos.y, width: W, height: hh, zIndex: menu ? 47 : say && !shy ? 46 : 45, touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", cursor: "pointer", transition: "opacity .18s", opacity: shy ? .2 : 1, pointerEvents: shy ? "none" : "auto" } },
       h("div", { style: poke.stand ? { width: "100%", height: "100%" } : { width: "100%", height: "100%", borderRadius: "50%", overflow: "hidden", border: "3px solid #fff", boxSizing: "border-box", boxShadow: "0 4px 14px rgba(60,30,40,.28)", background: "#f3d9d6" } },
         pose && has(pose) ? h("img", { key: "pose", "data-pose": pose, ref: img, src: poke.poses[pose], alt: "", draggable: false, style: { position: "absolute", left: "50%", bottom: 0, height: "100%", width: "auto", maxWidth: "none", translate: "-50% 0", pointerEvents: "none", transformOrigin: "50% 100%", filter: "drop-shadow(0 3px 5px rgba(50,25,35,.3))" } }) : h("img", { key: "base", ref: img, src: poke.image, alt: "", draggable: false, onLoad: e => { const i = e.target; if (i.naturalHeight) setAr(Math.max(.35, Math.min(1.3, i.naturalWidth / i.naturalHeight))); }, style: { display: "block", width: "100%", height: "100%", pointerEvents: "none", objectFit: poke.stand ? "contain" : "cover", objectPosition: poke.stand ? "50% 100%" : (poke.focus[0] * 100) + "% " + (poke.focus[1] * 100) + "%", transformOrigin: poke.stand ? "50% 100%" : (poke.focus[0] * 100) + "% " + (poke.focus[1] * 100) + "%", scale: zoom, translate: poke.stand ? "none" : "0 " + Math.max(0, Math.min(13, Math.floor(poke.focus[1] * 55) - 1)) + "%", filter: poke.stand ? "drop-shadow(0 3px 5px rgba(50,25,35,.3))" : "none" } })),
       // 话在头顶；太靠上就放脚下。靠着哪边就从哪边对齐，不伸出屏幕
-      say && !shy && !menu ? h("div", { style: Object.assign({ position: "absolute", left: 8 - pos.x, width: g.innerWidth - 16, display: "flex", pointerEvents: "none", boxSizing: "border-box" }, pos.y < 150 ? { top: "100%", marginTop: 6 } : { bottom: "100%", marginBottom: 6 },
+      say && !shy && !menu ? h("div", { style: Object.assign({ position: "absolute", left: 8 - pos.x, width: g.innerWidth - 16, display: "flex", pointerEvents: "none", boxSizing: "border-box" }, under ? { top: "100%", marginTop: 6 } : { bottom: "100%", marginBottom: 6 },
         mid < .36 ? { justifyContent: "flex-start", paddingLeft: Math.max(0, pos.x - 8) } : mid > .64 ? { justifyContent: "flex-end", paddingRight: Math.max(0, g.innerWidth - pos.x - W - 8) } : { justifyContent: "center", transform: "translateX(" + Math.round(pos.x + W / 2 - g.innerWidth / 2) + "px)" }) },
         h("div", { "data-wk": "mkfloatsay", style: { maxWidth: 210, padding: "8px 13px", borderRadius: 16, background: "rgba(255,252,250,.97)", color: "#3a2730", boxShadow: "0 4px 16px rgba(60,30,40,.2)", fontFamily: F_BODY, fontSize: fs(13.5), lineHeight: 1.5, overflowWrap: "anywhere" } }, say, zhOf(say) ? h("div", { "data-wk": "mkfloatzh", style: { marginTop: 3, fontSize: fs(12), opacity: .68 } }, zhOf(say)) : null)) : null,
       menu ? h("div", { "data-wk": "mkfloatmenu", onPointerDown: e => e.stopPropagation(), onPointerUp: e => e.stopPropagation(), style: Object.assign({ position: "absolute", borderRadius: 16, overflow: "hidden", background: "#fffaf8", boxShadow: "0 8px 28px rgba(60,30,40,.26)", minWidth: 148 }, pos.y > g.innerHeight - 330 ? { bottom: 0 } : { top: 0 }, beside) },
@@ -196,10 +204,16 @@
     // 站在别人身上了就挪开：让肯走的、没在说话的那个走；两个都不肯走（她让站着别动的）就不动
     const apart = () => { if (talkNow.current) return; const l2 = list().map(x => live.current[x.id]).filter(o => o && !o.busy() && !o.goal()); for (let i = 0; i < l2.length; i++) for (let j = i + 1; j < l2.length; j++) { const a = l2[i].box(), b = l2[j].box(); if (!a || !b || cover(a, b) < .12) continue; const m = [l2[j], l2[i]].filter(o => o.walks() && !o.talking()).sort((p, q) => p.sleep() - q.sleep())[0]; if (!m) continue; m.go(clearSpot(m.box(), others(m.f.id), g.innerWidth, g.innerHeight - 10)); return; } };
     const start = gr => {
-      const rows = nextChat(gr.app, gr.k); if (!rows) return; const idBy = {}; gr.fs.forEach(x => { idBy[x.key] = x.id; });
+      const rows = nextChat(gr.app, gr.k, now().getHours()); if (!rows) { cool.current[gr.app + gr.k] = Date.now(); return; } const idBy = {}; gr.fs.forEach(x => { idBy[x.key] = x.id; });
       const c = { ids: gr.fs.map(x => x.id), tm: 0 }; talkNow.current = c; cool.current[gr.app + gr.k] = Date.now(); let i = 0;
+      // 上下站着聊，气泡会盖住底下那个：先并排站好再开口（她让站着别动的不挪）
+      const os = gr.fs.map(x => live.current[x.id]), bs = os.map(o => o.box()); let lead = 0;
+      if (bs.every(Boolean) && os.every(o => o.walks()) && bs.some((a, n) => bs.some((b, m) => n < m && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > Math.min(a.w, b.w) * .35))) {
+        const r = bs.map((b, n) => [b, os[n]]).sort((a, b) => a[0].x - b[0].x), to = lineUp(r.map(x => x[0]), g.innerWidth), top = Math.min(...to.map(p => p.y)), down = Math.max(0, 150 - top); let far = 0;
+        r.forEach((x, n) => { const p = { x: to[n].x, y: to[n].y + down }; far = Math.max(far, Math.hypot(p.x - x[0].x, p.y - x[0].y)); x[1].go(p); x[1].stay(far / 34 * 1000 + 9000); }); lead = far / 34 * 1000 + 300;
+      }
       const next = () => { if (talkNow.current !== c) return; if (i >= rows.length) { talkNow.current = null; cool.current[gr.app + gr.k] = Date.now(); return; } const [k, t] = rows[i++], o = live.current[idBy[k]]; if (!o) { stop(); return; } const ms = o.ms(t); c.ids.forEach(q => { const p = live.current[q]; if (p) { p.stay(ms + 4000); if (q !== idBy[k]) p.say(""); } }); o.say(t, ms); o.react("chat", ms, .3); c.tm = setTimeout(next, ms + 260); };
-      next();
+      if (lead > 600) c.tm = setTimeout(next, lead); else next();
     };
     // must：她刚放下的那个，跟TA有关的才算，不管隔没隔够
     tick.current = must => {
