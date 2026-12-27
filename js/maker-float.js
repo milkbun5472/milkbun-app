@@ -37,7 +37,7 @@
     const t = l.map(x => x[1]).join("\n").replace(/(?:明天|昨天|后天|前天|每天|天天|昨|明|改天|哪天|下次|上次|上回|周[一二三四五六日末])(?:的|个)?(?:一大早|早上|早晨|早|晚上|晚|下午|中午|半夜|凌晨|傍晚)/g, ""), hit = TIMES.filter(x => x[0].test(t)); if (!hit.length || !Number.isFinite(hour)) return true;
     const ok = (x, h) => x[1] < x[2] ? h >= x[1] && h < x[2] : h >= x[1] || h < x[2], H = Math.floor(hour), both = Array.from({ length: 24 }, (_, h) => h).some(h => hit.every(x => ok(x, h))); return both ? hit.every(x => ok(x, H)) : hit.some(x => ok(x, H));
   }
-  function nextChat(app, key, hour) { const all = loadJSON(CK(app), null) || {}, l = (all[key] || []).filter(x => chatFits(x.l, hour)); if (!l.length) return null; const m = Math.min(...l.map(x => x.n || 0)), x = l.find(x => (x.n || 0) === m); x.n = m + 1; saveJSON(CK(app), all); return x.l; }
+  function nextChat(app, key, hour) { const all = loadJSON(CK(app), null) || {}, l = (all[key] || []).filter(x => chatFits(x.l, hour) && !x.l.some(y => MARK.test(y[1]))); if (!l.length) return null; const m = Math.min(...l.map(x => x.n || 0)), x = l.find(x => (x.n || 0) === m); x.n = m + 1; saveJSON(CK(app), all); return x.l; }
   const gap = (a, b) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
   // 凑没凑齐：里头每个人都挨着另一个，连成一堆。boxes：{ key: {x,y,w,h} }
   function together(ks, boxes, near) { if (ks.some(k => !boxes[k])) return false; const seen = new Set([ks[0]]), q = [ks[0]]; while (q.length) { const a = q.pop(); ks.forEach(b => { if (!seen.has(b) && gap(boxes[a], boxes[b]) <= near) { seen.add(b); q.push(b); } }); } return seen.size === ks.length; }
@@ -85,7 +85,13 @@
     return { x: Math.round(x), y: Math.round(y) };
   }
   // 碰上什么事说什么（她 2026-12-27「小人知道你在干嘛」）：{歌}{人} 换成正在放的那首
-  const fill = (t, v) => S(t).replace(/[{｛]歌[}｝]/g, (v && v.title) || "这首").replace(/[{｛]人[}｝]/g, (v && v.artist) || "这个人");
+  const fill = (t, v) => S(t).replace(/[{｛]\s*歌\s*[}｝]/g, (v && v.title) || "这首").replace(/[{｛]\s*人\s*[}｝]/g, (v && v.artist) || "这个人");
+  // {歌}{人} 只有正在放歌那一组换得了（她 2026-12-27 截图：把「{人}」原样念了出来）：混进别的组里的不说
+  const MARK = /[{｛]\s*[歌人]\s*[}｝]/;
+  function tidy(p) {
+    if (!p) return p; const ok = l => (l || []).filter(x => !MARK.test(x)), g2 = l => (l || []).map(x => ({ ...x, lines: ok(x.lines) })), o = { ...p, lines: ok(p.lines), spots: g2(p.spots) };
+    if (p.idle) o.idle = ok(p.idle); if (p.times) o.times = g2(p.times); if (p.days) o.days = g2(p.days); if (p.on) o.on = Object.fromEntries(Object.entries(p.on).map(([k, l]) => [k, k === "song" ? l : ok(l)])); return o;
+  }
   // 睡没睡：TA今天的行程写着就照行程，没写才照平时的作息（TA那边的钟点）；没定过作息的不睡
   function asleep(poke, life) {
     if (!poke || !poke.poses || !poke.poses.sleep || !poke.tm) return false; if (life && life.asleep != null) return !!life.asleep;
@@ -93,14 +99,14 @@
   }
   // 戳到第几下会烦：TA自己的耐心，再按这会儿的关系和心情松一点紧一点；0 是怎么戳都不恼
   const patience = (poke, life) => { const n = poke && poke.tm ? poke.tm.mad : 0; return n ? Math.max(2, Math.round(n * Math.max(.6, Math.min(1.5, (life && life.ease) || 1)))) : 0; };
-  g.MakerFloats = { chatFits, cover, clearSpot, fill, asleep, patience, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
+  g.MakerFloats = { tidy, chatFits, cover, clearSpot, fill, asleep, patience, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
   if (typeof React === "undefined" || !React.useState) return;
   const { useState, useEffect, useRef } = React, h = React.createElement, fs = n => "calc(" + n + "px * var(--app-fs, 1))";
 
   // 气泡点不了，挂不了「译」：备话时带着译文的，直接摆在下面一行
   const zhOf = t => { try { if (localStorage.getItem("x_noTranslate") === "1") return ""; const c = typeof transCacheGet === "function" ? transCacheGet(t) : null; return c && c.zh && c.zh !== t ? (typeof toSimplified === "function" ? toSimplified(c.zh) : c.zh) : ""; } catch (e) { return ""; } };
   function Float({ f, now, onOpen, shy, chatty, wide, live, onBreak, onDrop, onVoice, lifeOf, others }) {
-    const poke = React.useMemo(() => loadJSON(FK(f.id), null), [f.id, f.v]), el = useRef(null), img = useRef(null), dr = useRef(null), mem = useRef({ n: 0, t: 0, say: "", hide: 0 });
+    const poke = React.useMemo(() => tidy(loadJSON(FK(f.id), null)), [f.id, f.v]), el = useRef(null), img = useRef(null), dr = useRef(null), mem = useRef({ n: 0, t: 0, say: "", hide: 0 });
     const [pos, setPos] = useState({ x: f.x, y: f.y }), [say, setSay] = useState(""), [menu, setMenu] = useState(false), [ar, setAr] = useState(.6);
     const H = SIZES[f.s] || SIZES[1], W = poke && poke.stand ? Math.round(H * ar) : Math.round(H * .8), hh = poke && poke.stand ? H : W;
     const clear = typeof useFloatKeepClear === "function" ? useFloatKeepClear() : 0, fit = p => ({ x: Math.max(0, Math.min(g.innerWidth - W, p.x)), y: Math.max(48, Math.min(g.innerHeight - hh - 10 - Math.min(clear, g.innerHeight - 200), p.y)) });

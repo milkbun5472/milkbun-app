@@ -46,3 +46,8 @@ test("聊天挑钟点：提到早上下午的只在那时候放，没提的随�
   assert.equal(F.chatFits(L("那把伞你还没还", "明天早上给你"), night), true); assert.equal(F.chatFits(L("昨晚没睡好？", "嗯"), 10), true); assert.equal(F.chatFits(L("半夜了还不睡"), 23), true);
   F.setChats("a", ["p", "q"], [[{ k: "p", s: "早安" }, { k: "q", s: "早" }], [{ k: "p", s: "伞呢" }, { k: "q", s: "忘了" }]]); assert.equal(F.nextChat("a", "p|q", night)[0][1], "伞呢"); assert.equal(F.nextChat("a", "p|q", night)[0][1], "伞呢"); assert.equal(F.nextChat("a", "p|q", 8)[0][1], "早安");
 });
+test("带 {歌}{人} 的话只在放歌那一组说，混进别处的一句都不念出来", () => {
+  const { F } = boot(), p = F.tidy(poke({ lines: ["烦", "{人}唱的"], idle: ["{ 歌 }"], times: [{ from: 0, to: 24, lines: ["Methinks，{人} 唱这句", "哦"] }], spots: [{ x: 0, y: 0, lines: ["{歌}", "头"] }], on: { song: ["{歌}好听"], back: ["{人}", "回来啦"] } }));
+  assert.deepEqual([p.lines, p.idle, p.times[0].lines, p.spots[0].lines, p.on], [["烦"], [], ["哦"], ["头"], { song: ["{歌}好听"], back: ["回来啦"] }]);
+  F.setChats("a", ["p", "q"], [[{ k: "p", s: "{人}唱的" }, { k: "q", s: "嗯" }]]); assert.equal(F.nextChat("a", "p|q", 12), null);
+});
