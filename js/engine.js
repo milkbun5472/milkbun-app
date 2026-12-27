@@ -8135,6 +8135,8 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
         // 超时、断线跟收不收参考照无关（她 2026-12-04：超时失败也说没带脸）。原来下面那条认的是「报错里有 image」，
         //   生图接口的报错几乎都带这个词（地址 /images/、image generation timed out），于是超时全被指去「不锁脸」
         if (/超时|timed? ?out|timeout|aborted|abort|中断|network|failed to fetch|load failed|断开|ECONNRESET|socket/i.test(m)) throw new Error(m + "（这是等太久超时或者连接断了，不是参考照的问题。双人、竖图、参考照大都会更慢：先原样再画一次；老是超时就把参考照换成清楚的单人半身照（图越小越快），或者换一条快一点的线路。）");
+        // 站子回了个空的（parseOut 那句）：跟收不收参考照无关，那句自己已经说清了，别再往「不锁脸」上指
+        if (/站子回了一个空的/.test(m)) throw new Error(m);
         if (!(opts && opts.singleShot) && /参考照|锁脸|不收图片|(?:image|images?)[^.]{0,30}(?:not supported|unsupported|not allowed|invalid|不支持)|(?:not support|unsupported|does not accept|doesn't support|cannot accept)[^.]{0,30}image|image[_ ]?(?:input|url)s?|vision/i.test(m)) throw new Error(m + "（这个站要是不收参考照，可以在「设置 → 图像 API」里给它打开「这个站不锁脸」：以后只发文字、照样出图，只是长相不保证像。）");
         throw e;
       }
@@ -8198,7 +8200,11 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
   const qualityOverride = (opts && opts.quality) || a.quality;
   const parseOut = async (r, rawTxt) => {
     let d;
-    try { d = JSON.parse(rawTxt); } catch (e) { throw new Error("接口没返回 JSON：" + rawTxt.slice(0, 160)); }
+    // 站子回了个空的（群友 2026-12-27 截图：「接口没返回 JSON：」冒号后面什么都没有）：原来只摆原文，空的就看不出是怎么回事。
+    //   空的照实说是空的，带上状态码——多半是生图太久被中转掐断、或者站子那头出了错
+    const _st = r && r.status ? "（HTTP " + r.status + "）" : "";
+    if (!String(rawTxt || "").trim()) throw new Error("站子回了一个空的" + _st + "，一张图都没有：多半是画得太久被中转那头掐断了，或者站子那边出了错，等一会儿再画一次；老这样就换一个生图站");
+    try { d = JSON.parse(rawTxt); } catch (e) { throw new Error("接口没返回 JSON" + _st + "：" + rawTxt.replace(/\s+/g, " ").slice(0, 160)); }
     if (d && d.error) throw new Error((d.error.message || d.error.msg || JSON.stringify(d.error)) + "");
     const message = d && d.choices && d.choices[0] && d.choices[0].message;
     const messageImages = message && Array.isArray(message.images) ? message.images : [];

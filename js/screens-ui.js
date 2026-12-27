@@ -9887,7 +9887,7 @@ function CharPhotoAlbum({ characters, toast }) {
   // 相机拍的、邮票画的也收进来（群友 2026-12-13「邮票、照相馆生过的图可以堆放分类在一起看」；她「不占内存就行」）：
   //   它们本来就在同一个本机图库里，这儿只认键、不另存一份。相机键尾写着画面里有谁（img_camroll_时间_g|s_人~人），邮票键里是卡号，卡上写着是谁的
   const [src, setSrc] = useState("all");
-  const stampOwner = useMemo(() => { const m = {}; try { ((loadJSON("x_stamps", {}) || {}).cards || []).forEach(cd => { if (cd && cd.id && cd.charId) m[cd.id] = cd.charId; }); } catch (e) {} return m; }, [keys && keys.length]);
+  const stampOwner = useMemo(() => { const m = {}; try { (((window.StampsCore && window.StampsCore.load ? window.StampsCore.load() : loadJSON("x_stamps", {})) || {}).cards || []).forEach(cd => { if (cd && cd.id && cd.charId) m[cd.id] = cd.charId; }); } catch (e) {} return m; }, [keys && keys.length]);
   // 别处画的（她 2026-12-13「其他地方的能不能也收进来」）：多数键里没写是谁，就不分人，按哪个功能画的分；照相馆、冰箱的键里有人，也放进那个人底下
   const OTHER = { world: "相机玩法", movie: "相机玩法", drift: "相机玩法", trip: "相机玩法", tour: "相机玩法", show: "相机玩法", cos: "相机玩法", ball: "相机玩法", ad: "相机玩法", paint: "相机玩法", book: "相机玩法", if: "相机玩法", fw: "相机玩法", cal: "相机玩法", camshare: "相机玩法",
     studio: "照相馆", biece: "别册", fridge: "冰箱", weekly: "周刊", fic: "同人", radio: "电台", sim: "模拟器", garden: "花园", call: "视频通话", quest: "学习" };
