@@ -18007,10 +18007,10 @@ function ylFestiveCss() {
 const YL_SHEETS = [
   { id: "snow", name: "雪夜信笺", note: "米白纸、深蓝字，角上一簇金雪花", bg: "#f8f4ea", ink: "#2a3550", line: "#ddd5c2", rule: "lines", deco: "flake" },
   { id: "night", name: "深蓝夜笺", note: "深蓝纸、米金色字，落着细雪，角上一弯月亮", bg: "#1d2a4a", ink: "#efe4c8", line: "rgba(214,180,106,.28)", rule: "lines", deco: "moon", dark: true },
-  { id: "airmail", name: "航空信", note: "白纸、藏青字，四边红蓝相间的航空信斜纹", bg: "#fbfaf6", ink: "#263a6b", line: "#e3e2dc", rule: "lines", deco: "airmail" },
-  { id: "kraft", name: "牛皮纸", note: "牛皮纸、深棕字，右上贴一枚邮票", bg: "#dcc7a3", ink: "#47321f", line: "rgba(90,60,30,.22)", rule: "lines", deco: "stamp" },
-  { id: "dots", name: "点线笔记", note: "米白纸、淡红点线，像本子撕下来的一页", bg: "#fbf8f1", ink: "#383430", line: "#e2a89c", rule: "dots", deco: "" },
-  { id: "plain", name: "素白信纸", note: "什么都不印的白纸，只有字", bg: "#fdfcf9", ink: "#2c2a27", line: "transparent", rule: "none", deco: "" },
+  { id: "firework", name: "烟花夜", note: "近黑的深蓝纸、米白字，角上几朵金丝烟花", bg: "#151a2e", ink: "#f1e8d2", line: "rgba(214,180,106,.22)", rule: "lines", deco: "firework", dark: true },
+  { id: "confetti", name: "彩纸屑", note: "奶白纸、深灰字，上下两边撒着彩色纸屑", bg: "#fdfaf3", ink: "#3a3632", line: "#ece4d4", rule: "lines", deco: "confetti" },
+  { id: "clock", name: "零点钟", note: "象牙白纸、深棕字，角上一只指着零点的金色钟", bg: "#f8f3e7", ink: "#3f3022", line: "#e4d8c0", rule: "lines", deco: "clock" },
+  { id: "champagne", name: "香槟金", note: "香槟色的纸、深金棕字，一侧往上冒着金色气泡", bg: "#f1e2bf", ink: "#4a3820", line: "rgba(140,105,50,.25)", rule: "lines", deco: "bubbles" },
 ];
 const ylSheet = id => YL_SHEETS.find(x => x.id === id) || null;
 // 新年邮戳：一圈虚线圆，中间年份
@@ -18309,8 +18309,14 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, sheet, 
   const A = "assets/yearletter/";
   const deco = !sh ? null : sh.deco === "flake" ? h("img", { src: A + "corner-l.png", alt: "", "aria-hidden": "true", style: { position: "absolute", right: 14, bottom: 14, width: 84, height: 84, opacity: .75, transform: "scaleX(-1)", pointerEvents: "none" } })
     : sh.deco === "moon" ? h("img", { src: A + "corner-r.png", alt: "", "aria-hidden": "true", style: { position: "absolute", right: 14, bottom: 14, width: 84, height: 84, pointerEvents: "none" } })
-    : sh.deco === "stamp" ? h("img", { src: A + "stamp.png", alt: "", "aria-hidden": "true", style: { position: "absolute", right: 84, top: 22, width: 40, height: 50, transform: "rotate(4deg)", pointerEvents: "none" } })
-    : sh.deco === "airmail" ? h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 0, pointerEvents: "none", border: "7px solid transparent", borderImage: "repeating-linear-gradient(45deg,#c7343b 0 10px,transparent 10px 16px,#2c4a8f 16px 26px,transparent 26px 32px) 7" } })
+    : sh.deco === "firework" ? h(React.Fragment, null,
+        h("img", { src: A + "firework.png", alt: "", "aria-hidden": "true", style: { position: "absolute", left: -34, top: 200, width: 140, height: 140, opacity: .4, pointerEvents: "none" } }),
+        h("img", { src: A + "firework.png", alt: "", "aria-hidden": "true", style: { position: "absolute", right: -10, bottom: 10, width: 130, height: 130, opacity: .7, transform: "scaleX(-1)", pointerEvents: "none" } }))
+    : sh.deco === "confetti" ? h(React.Fragment, null,
+        h("div", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, top: 0, height: 64, backgroundImage: "url(" + A + "confetti.png)", backgroundSize: "240px 70px", backgroundRepeat: "repeat-x", pointerEvents: "none" } }),
+        h("div", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, bottom: 0, height: 64, backgroundImage: "url(" + A + "confetti.png)", backgroundSize: "240px 70px", backgroundRepeat: "repeat-x", transform: "rotate(180deg)", pointerEvents: "none" } }))
+    : sh.deco === "clock" ? h("img", { src: A + "clock.png", alt: "", "aria-hidden": "true", style: { position: "absolute", right: 14, bottom: 14, width: 96, height: 96, opacity: .55, pointerEvents: "none" } })
+    : sh.deco === "bubbles" ? h("img", { src: A + "bubbles.png", alt: "", "aria-hidden": "true", style: { position: "absolute", right: 6, bottom: 20, width: 72, height: 160, opacity: .75, pointerEvents: "none" } })
     : null;
   const fc = (typeof letterFontCss === "function" && font ? letterFontCss(font) : "") || "'Noto Serif SC','Songti SC',serif";
   // 一句话被半路换了行（她 2026-12-25 截图「你的阿／屿」「2027年也请多指／教啦，姐姐。」）：上一行没落在标点上、下一行又很短，就接回去
@@ -18367,7 +18373,7 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, sheet, 
     // 边框和梅枝跟着整封信的高度走（原来只有一屏高，信一长就停在半中间）：外层负责滚，这一层撑满内容
     h("div", { style: { position: "relative", paddingBottom: 78 } },
     // 内框：一道细线压在纸边里面，像信笺印好的边
-    sh && (sh.rule === "none" || sh.deco === "airmail") ? null : h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 10, border: "1px solid " + pp.line, borderRadius: 2, pointerEvents: "none" } }),
+    sh && sh.rule === "none" ? null : h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 10, border: "1px solid " + pp.line, borderRadius: 2, pointerEvents: "none" } }),
     // 过年的样子：右下角一枝淡淡的梅，封蜡旁一枚新年邮戳
     deco,
     sh ? null : h("svg", { "aria-hidden": "true", viewBox: "0 0 80 60", style: { position: "absolute", right: 12, bottom: 12, width: 96, height: 72, opacity: .28, transform: "scaleX(-1)", pointerEvents: "none" } },
