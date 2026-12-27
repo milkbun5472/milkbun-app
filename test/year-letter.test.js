@@ -412,3 +412,10 @@ test("设置·动 里三块测试撤了：编曲试听、试写一封年末的�
   const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
   assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && !ui.includes("h(YlDemoSetting)"));
 });
+
+test("那一年里没聊过的人（一月才新建的）不寄去年的信", () => {
+  const app = require("node:fs").readFileSync(require("node:path").resolve(__dirname, "..", "js/app.js"), "utf8");
+  const i = app.indexOf("const ylDeliver = () => {"), body = app.slice(i, app.indexOf("\n  };", i));
+  assert.match(body, /if \(!archived && \(!isFinite\(firstUser\) \|\| ylDate\(firstUser, c\.id\)\.getFullYear\(\) > year\)\) return;/);
+  assert.ok(body.indexOf("firstUser") < body.indexOf("changed = true"));
+});

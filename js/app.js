@@ -7488,6 +7488,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const v = ylDate(Date.now(), c.id); if (v.getMonth() !== 0) return;   // TA 那只钟上的一月才寄：六月才装上的不该收到去年的信
       const year = v.getFullYear() - 1, y = all[year] || { year, at: Date.now(), dismissed: false, items: {} };
       if (y.items[c.id]) return;
+      // 这一年里真聊过才寄（她 2026-12-27「27 年才弄的不会跳出来吧」）：原来只看「聊过没有」，一月里新建、才聊了几句的人
+      //   也会收到一封「去年」的信——那一年你们根本还不认识。第一句话得落在那一年里（照 TA 的钟）
+      const firstUser = (chatsRef.current[c.id] || []).reduce((x, m) => m && m.role === "user" && Number(m.ts) ? Math.min(x, Number(m.ts)) : x, Infinity);
+      //   ⚠️更早的聊天归档到云上了的（本机最早那句不是真的第一句）：那就是早就认识，照寄
+      const archived = (loadJSON("x_chatArch", {}) || {})[c.id] > 0;
+      if (!archived && (!isFinite(firstUser) || ylDate(firstUser, c.id).getFullYear() > year)) return;
       all = { ...all, [year]: { ...y, dismissed: false, items: { ...y.items, [c.id]: { status: "sealed", label: ylLabel(year, c.id) } } } };
       changed = true; fresh.push({ c, year });
     });
