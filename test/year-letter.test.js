@@ -4,11 +4,11 @@ const app = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
 const comp = fs.readFileSync(path.join(__dirname, "..", "js/components.js"), "utf8");
 const ui = fs.readFileSync(path.join(__dirname, "..", "js/screens-ui.js"), "utf8");
 test("投递：只在一月、一年一次、只投聊过天的正式角色；投的时候不调模型，封着的不进上下文", () => {
-  const i = app.indexOf("  const ylDeliver = () => {"), j = app.indexOf("  useEffect(() => { const t0 = setTimeout(ylDeliver", i);
+  const i = app.indexOf("  const ylDeliver = (at) => {"), j = app.indexOf("  // 卡准零点", i);
   assert.ok(i > 0 && j > i);
   const seg = app.slice(i, j);
   // 跟着各人的钟走（2026-12-24）：看 TA 那只钟是不是一月、刚过完哪一年；一人一年一封
-  assert.ok(seg.includes("const v = ylDate(Date.now(), c.id); if (v.getMonth() !== 0) return;") && seg.includes("if (y.items[c.id]) return;"));
+  assert.ok(seg.includes("const v = ylDate(now, c.id); if (v.getMonth() !== 0) return;") && seg.includes("if (y.items[c.id]) return;"));
   assert.ok(app.includes("const ylDate = (ts, cid) => new Date(typeof vclockMap === \"function\" ? vclockMap(ts, cid) : ts);"));
   assert.ok(!/runProbe|callAI/.test(seg), "投的时候不许花钱");
   assert.ok(seg.includes('kind: "yearletter", year, content: "[年末的信] 还封着", contextExcluded: true'));
@@ -424,7 +424,7 @@ test("信封换成雪夜深蓝：图都在 assets/yearletter，信封和拆信�
 
 test("那一年里没聊过的人（一月才新建的）不寄去年的信", () => {
   const app = require("node:fs").readFileSync(require("node:path").resolve(__dirname, "..", "js/app.js"), "utf8");
-  const i = app.indexOf("const ylDeliver = () => {"), body = app.slice(i, app.indexOf("\n  };", i));
+  const i = app.indexOf("const ylDeliver = (at) => {"), body = app.slice(i, app.indexOf("\n  };", i));
   assert.match(body, /if \(!archived && \(!isFinite\(firstUser\) \|\| ylDate\(firstUser, c\.id\)\.getFullYear\(\) > year\)\) return;/);
   assert.ok(body.indexOf("firstUser") < body.indexOf("changed = true"));
 });
