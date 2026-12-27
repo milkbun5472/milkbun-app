@@ -18501,11 +18501,11 @@ function YearLetterExtras({ yid, pp, fc, who }) {
     h("div", { style: { margin: 8, padding: 8, border: "1px solid rgba(176,134,64,.45)", outline: "1px solid rgba(176,134,64,.22)", outlineOffset: 3 } }, body));
   const go = async kind => { if (busy) return; setBusy(kind); setErr(""); try { await YL.extra(yid.year, yid.cid, kind); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } };
   const ok = it.plansOk || [];
-  // 印章换成烫金（她 2026-12-27「那红印章要不要也改改」）：跟雪夜信封一套，金色渐变、压一点凸起的高光
+  // 印章换成深蓝印泥（她 2026-12-27「那红印章要不要也改改」→「黄黄的烫金也不好看」）：跟雪夜信封同一个蓝，盖下去透着纸
   // 盖章重画（她 2026-12-26「这个盖章有点太方了」）：圆形朱文印，外粗内细两道圈、墨色不匀、年份沿着上沿走一圈，斜着盖
   const sealYear = String((it.yr || (typeof yid.year === "number" ? yid.year : "")) || "").slice(0, 4);
-  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .95, filter: "drop-shadow(0 1px 0 rgba(255,255,255,.35)) drop-shadow(0 1px 1.5px rgba(60,40,10,.35))", overflow: "visible" } },
-    h("defs", null, h("linearGradient", { id: "ylsealg-" + yid.cid, x1: 0, y1: 0, x2: 1, y2: 1 }, h("stop", { offset: 0, stopColor: "#e9c67a" }), h("stop", { offset: .5, stopColor: "#a9772f" }), h("stop", { offset: 1, stopColor: "#d9b061" })), h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
+  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .82, mixBlendMode: "multiply", overflow: "visible" } },
+    h("defs", null, h("linearGradient", { id: "ylsealg-" + yid.cid, x1: 0, y1: 0, x2: 1, y2: 1 }, h("stop", { offset: 0, stopColor: "#3a5190" }), h("stop", { offset: .55, stopColor: "#22336a" }), h("stop", { offset: 1, stopColor: "#33487f" })), h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
     h("circle", { cx: 40, cy: 40, r: 35, fill: "none", stroke: "url(#ylsealg-" + yid.cid + ")", strokeWidth: 3.4, strokeDasharray: "62 2.5 40 1.5 90 3", strokeLinecap: "round" }),
     h("circle", { cx: 40, cy: 40, r: 30.5, fill: "none", stroke: "url(#ylsealg-" + yid.cid + ")", strokeWidth: 1, opacity: .75 }),
     sealYear ? h("text", { fill: "url(#ylsealg-" + yid.cid + ")", style: { fontFamily: F_BODY, fontSize: 7, letterSpacing: 2.4 } }, h("textPath", { href: "#ylsealarc-" + yid.cid, startOffset: "50%", textAnchor: "middle" }, sealYear)) : null,
@@ -18516,7 +18516,7 @@ function YearLetterExtras({ yid, pp, fc, who }) {
     it.word && !it.keepsake ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } }, wordSeal) : null,
     // 每样长成它自己像的那样东西（她 2026-12-26「另外几样长啥样…做的样式好不好看」→ 改吧）：不再一律套同一种框
     it.keepsake ? h("div", { style: { position: "relative", display: "flex", justifyContent: "flex-start", margin: "22px 30px 0", perspective: 800 } },
-      it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute", zIndex: 2, left: "calc(min(250px, 78%) - 34px)", top: -16, pointerEvents: "none" } }, wordSeal) : null,
+      it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute", zIndex: 2, left: "calc(min(250px, 78%) - 2px)", top: 26, pointerEvents: "none" } }, wordSeal) : null,
       h("button", { type: "button", "data-wk": "yearletterkeepsake", onClick: () => setFlip(v => !v), "aria-label": flip ? "翻回正面" : "翻到背面",
         style: { position: "relative", width: "min(250px, 78%)", minHeight: 120, padding: 0, border: "none", background: "none", transform: "rotate(-3deg)" } },
         // 翻面不用 3D（她 2026-12-26 存图里背面是镜像反过来的：存图那一套不认 backface）：只画当前那一面，换面时横着收一下再展开
