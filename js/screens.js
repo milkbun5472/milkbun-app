@@ -59,8 +59,8 @@ function cardWarnings(text, hadExample, keepEg) {
   const w = [];
   const t = String(text || "");
   if (/\{\{\s*(char|user)\s*\}\}|<\s*(BOT|USER)\s*>/i.test(t)) w.push("卡里有 {{char}}/{{user}} 占位符，已经替换成角色名和你的名字");
-  if (keepEg) w.push("例句这一节是你点着要进人设的，已经原样留在人设里——TA 可能会照着例句的格式说话");
-  else if (hadExample || /<\s*START\s*>/i.test(t)) w.push("卡里有对话示例（<START> / mes_example），没有导入——它会让 TA 照着例句的格式说话；想要就在上面把「示例对话」那一节点成「人设」");
+  if (keepEg) w.push("卡里的对话示例也放进人设了——TA 可能会照着例句的格式说话；不想要就在上面把「示例对话」点成「不要」");
+  else if (hadExample || /<\s*START\s*>/i.test(t)) w.push("卡里的对话示例按你点的没有导入——想要就在上面把「示例对话」点成「人设」");
   if (/(手机|微信|状态栏|输出格式|回复格式|输出要求|status\s*bar)/i.test(t)) w.push("卡里像是带了「手机 / 输出格式」那种脚手架，导入后翻一眼人设，跟 app 自带的机制打架就删掉");
   return w;
 }
@@ -94,15 +94,20 @@ function cardFromJSON(text) {
   return {
     name: String(d.name || "").trim(),
     tagline: String(d.creator_notes || "").split("\n")[0].trim().slice(0, 200),
-    persona: parts.join("\n\n"),
+    // 例句也进人设（她 2026-12-25）：JSON / png 卡里的 mes_example 原来整条丢掉，
+    //   纯文本那条路已经改成默认带上了，这条也得一致。
+    persona: parts.concat(String(d.mes_example || "").trim() ? ["【示例对话】\n" + String(d.mes_example).trim()] : []).join("\n\n"),
     longMem: "",
     seeds: seeds,
     lore: lore,
     greeting: String(d.first_mes || "").trim(),
     hadExample: !!String(d.mes_example || "").trim(),
+    keepEg: !!String(d.mes_example || "").trim(),
     from: "json"
   };
 }
+// 卡里那几段没标题的例句，在「这一节放哪儿」里用这个名字出现
+const BARE_EG_KEY = "示例对话";
 // 认得出的分节标题：# / ## / **加粗** / 【】 / [] 四种写法，外加「人设：」这种带冒号的。
 // 后三种允许值写在【同一行】上（「【一句话】永安王」），那一段算这一节的正文头。
 // ⚠️每一支只留一段「吃到行尾」，首尾的空格和冒号拿到外面去剥（群里 2026-10-19「角色卡复制粘贴就卡死」）：
@@ -144,7 +149,9 @@ function parseCharCard(raw, userName, routes) {
     // 「# X · 角色卡」「名字：X」「【姓名】X」「**姓名**：X」「名字「X」」，最后才退到第一个 # 标题
     // 「# X · 角色卡」：只在一行里找，名字里不带空格以外的分隔——原来 \s* 能跨行、又跟名字那段的空格重叠，长串空格回溯卡死
     let m = text.match(/^#[ \t]*([^\n·#|｜ \t][^\n·#|｜]{0,40}?)[ \t]*(?:[·|｜][ \t]*)?角色卡/m)
-      || text.match(/^[ \t]*(?:[-*•+][ \t]*)?(?:#{1,6}[ \t]*)?(?:(?:\*\*|[【\[〔])[ \t]*)?(?:名字|姓名|角色名|人物名|name)[ \t]*(?:(?:\*\*|[】\]〕])[ \t]*)?(?:[:：][ \t]*)?[「"'\[]?([^\n」"'\]]{1,20})/im)
+      // 「【角色名】」独占一行、名字写在下一行：原来下一支会把闭括号本身当成名字，导进来的人就叫「】」
+      || text.match(/^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|[【\[〔])[ \t]*(?:名字|姓名|角色名|人物名|name)[ \t]*(?:\*\*|[】\]〕])[ \t]*[:：]?[ \t]*\n+[ \t]*[「"'\[]?([^\n」"'\]]{1,20})/im)
+      || text.match(/^[ \t]*(?:[-*•+][ \t]*)?(?:#{1,6}[ \t]*)?(?:(?:\*\*|[【\[〔])[ \t]*)?(?:名字|姓名|角色名|人物名|name)[ \t]*(?:(?:\*\*|[】\]〕])[ \t]*)?(?:[:：][ \t]*)?[「"'\[]?([^\n」"'\]】〕]{1,20})/im)
       || text.match(/名字[「"']([^」"']+)[」"']/)
       || text.match(/^#[ \t]*([^\n#]{1,20})[ \t]*$/m);
     // 「姓名：Riley Hart。朋友叫他 Ri」：名字到第一个句读为止，后面的是介绍
@@ -160,10 +167,11 @@ function parseCharCard(raw, userName, routes) {
     //   不是世界书；而且 lIdx 是「从这一节往下全归世界书」，它排在中间就把后面几节一起带走了。
     const lIdx = secs.findIndex(x => /世界书|世界观|世界设定|背景设定|设定集|关系网|词条|lore_?book|world_?(info|book|setting)|social_circle/i.test(x.title));
     const autoLore = lIdx < 0 ? [] : secs.slice(lIdx).filter(x => x === secs[lIdx] || !["长期记忆", "初始记忆", "开场白", "问候语", "第一句", "记忆库种子", "记忆种子"].some(k => x.title.includes(k)));
-    // 例句默认不进人设（会让 TA 照着例句的格式说话，跟 app 自己的气泡机制打架）——默认而已，预览页一点就能改。
+    // 例句默认跟着人设走（她 2026-12-25「例句也应该进人设」；2026-12-27 群友第二次回「示例对话还是没有」——
+    //   上一版默认还留在「不要」，等于她不点就还是拿不回来）。不想要的在预览页点一下「不要」。
     const isEg = x => /示例对话|对话示例|例句|对话范例|example\s*dialog|dialogue\s*example|mes_example/i.test(x.title);
     const rt = (routes && typeof routes === "object") ? routes : {};
-    const defOf = x => isEg(x) ? "drop" : (autoLore.indexOf(x) >= 0 ? "lore" : "persona");
+    const defOf = x => isEg(x) ? "persona" : (autoLore.indexOf(x) >= 0 ? "lore" : "persona");
     const asOf = x => (rt[x.title] === "persona" || rt[x.title] === "lore" || rt[x.title] === "drop") ? rt[x.title] : defOf(x);
     const loreSecs = secs.filter(x => asOf(x) === "lore");
     const isLore = x => asOf(x) === "lore";
@@ -195,11 +203,17 @@ function parseCharCard(raw, userName, routes) {
     const named = s => /名字|姓名|角色名|人物名|角色卡/.test(s.title) || /^name$/i.test(s.title);
     // 【示例对话】整节不并进人设：切掉例句以后只剩一个空标题，看着像「导进来缺了一块」
     if (secs.some(isEg)) out.hadExample = true;
+    // 卡里光有 <START>、没写「示例对话」这种标题：那几段不成一节，预览页上就没有钮可点，
+    //   她点不回来也关不掉（群友 2026-12-27）。给它补一个虚拟节，跟真分节一样能选。
+    const bareEg = !secs.some(isEg) && /<\s*START\s*>/i.test(text);
+    if (bareEg) out.hadExample = true;
+    const bareAs = bareEg ? (rt[BARE_EG_KEY] === "drop" ? "drop" : "persona") : "";
     const own = s => s !== sSec && s !== mSec && s !== gSec && s !== tSec && !named(s) && s.body.trim();
     const keep = secs.filter(s => own(s) && asOf(s) === "persona");
     // 预览页那一排「这一节放哪儿」：每一节现在落在哪、默认落在哪、多少字
     out.routes = secs.filter(own).map(s => ({ title: s.title, as: asOf(s), def: defOf(s), chars: s.body.trim().length }));
-    out.keepEg = secs.some(s => isEg(s) && asOf(s) === "persona");
+    if (bareEg) out.routes.push({ title: BARE_EG_KEY, as: bareAs, def: "persona", chars: 0, noLore: true });
+    out.keepEg = bareEg ? bareAs === "persona" : secs.some(s => isEg(s) && asOf(s) === "persona");
     if (pSec && keep.length <= 1) out.persona = pSec.body.trim();
     else if (keep.length) out.persona = [secs.lead || ""].concat(keep.map(s => "【" + s.title + "】\n" + s.body.trim())).filter(x => x.trim()).join("\n\n");
     // 整篇都是世界书（单独一份世界书文件）：人设留整篇兜底，但挂个记号，
@@ -346,8 +360,8 @@ function CardImportSheet({ onImport, onClose, userName }) {
         (p.routes || []).length > 1 ? h("div", { "data-wk": "block", style: { marginTop: 9, padding: "9px 11px", borderRadius: 12, background: t.bg, border: "1px solid " + t.line } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 6, lineHeight: 1.6 } }, "卡里这几节各放哪儿？点一下能改，改完上面的人设跟着变"),
           p.routes.map((r, i) => h("div", { key: r.title + i, className: "flex items-center gap-2", style: { marginBottom: 5 } },
-            h("span", { className: "flex-1 min-w-0 truncate", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: r.as === "drop" ? t.fog : t.ink } }, r.title + "（" + r.chars + " 字）"),
-            ["persona", "lore", "drop"].map(k => h("button", {
+            h("span", { className: "flex-1 min-w-0 truncate", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: r.as === "drop" ? t.fog : t.ink } }, r.title + (r.noLore ? "（卡里没写标题的那几段）" : "（" + r.chars + " 字）")),
+            (r.noLore ? ["persona", "drop"] : ["persona", "lore", "drop"]).map(k => h("button", {
               key: k,
               onClick: () => { setRoutes(o => Object.assign({}, o, { [r.title]: k })); setEdits(e => { const n = Object.assign({}, e); delete n.persona; return n; }); },
               className: "active:opacity-70",
