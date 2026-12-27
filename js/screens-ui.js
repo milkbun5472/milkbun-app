@@ -12320,7 +12320,7 @@ function DiaryCommentPickSheet({ characters, onConfirm, onClose }) {
     h("button", { onClick: () => { if (sel.length) onConfirm(sel); }, disabled: !sel.length, className: "w-full mt-5 active:opacity-70 disabled:opacity-40", style: { background: t.ink, color: t.bg2, borderRadius: 14, padding: "13px 0", fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))" } }, sel.length ? "让这 " + sel.length + " 位评论" : "先选角色"));
 }
 
-function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, onGen, onBackfill, onDelEntry, onSetEntryDate, onAddEntries, onSaveFields, onAddMyEntry, onGenComments, onPhotoDiary, onDelPhotoDiary, photoDiaryBusy, onMarkRead, onGenEssay, essayBusy, toast }) {
+function Diary({ myMasks, characters, diaries, profile, genBusy, commentingId, onBack, onGen, onBackfill, onDelEntry, onSetEntryDate, onAddEntries, onSaveFields, onAddMyEntry, onGenComments, onPhotoDiary, onDelPhotoDiary, photoDiaryBusy, onMarkRead, onGenEssay, essayBusy, toast }) {
   const [pgN, setPgN] = useState(30);   // 分批画（她 2026-12-03「你看看别处有没有同样的问题」：跟朋友圈首页一样，几百条一口气画就卡）：先画 30，滑到底再接 30
   const t = useTheme();
   // 「我」也是一个作者（No.00），放在最前
@@ -12352,7 +12352,13 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
   const sortByDay = list => (list || []).slice().sort((a, b) => Number((b && b.ts) || 0) - Number((a && a.ts) || 0));
   // 随记（kind:"essay"）跟日记同一本、另一页：book 是现在翻的是哪一页，日记那边的按天、补齐、目录只认日记
   const [book, setBook] = useState("diary");
-  const entriesOf = (id, which) => sortByDay((diaries[id] || []).filter(e => (which || "diary") === "essay" ? e.kind === "essay" : e.kind !== "essay"));
+  // 手记按面具分开（她 2026-12-27「改吧」，群友：翻手机看到了别张面具写的手记）：建过副面具才有这一排，
+  //   每张面具一本；没记面具的旧手记都算主面具那本。写的时候写进眼前翻着的那本
+  const masksOn = Array.isArray(myMasks) && myMasks.length > 1;
+  const [meMask, setMeMask] = useState("");
+  const myMaskOk = e => !masksOn || String((e && e.mask) || "") === meMask;
+  const entriesOf = (id, which) => sortByDay((diaries[id] || []).filter(e => (id !== "__me" || myMaskOk(e)) && ((which || "diary") === "essay" ? e.kind === "essay" : e.kind !== "essay")));
+  const diariesV = masksOn ? Object.assign({}, diaries, { __me: (diaries.__me || []).filter(myMaskOk) }) : diaries;
   // 日记写的是【昨天】的，所以按钮/去重都按昨天判定
   const wroteToday = id => entriesOf(id).some(e => diarySameDay(e.ts, Date.now() - 86400000));
 
@@ -12364,7 +12370,7 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
     return () => { if (window.__diaryNav && window.__diaryNav.openMine) delete window.__diaryNav; };
   });
   const saveMyEntry = data => {
-    const id = onAddMyEntry(data);
+    const id = onAddMyEntry(masksOn ? Object.assign({}, data, { mask: meMask }) : data);
     if (id) { setCurId("__me"); setCurEntry(id); setView("entry"); }
     else setView("entries");
   };
@@ -12461,7 +12467,7 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
 
   // ---- 单人档案卡（默认进入的大图）----
   if (view === "archive") return h(DiaryArchive, {
-    characters: authors, curId, setCurId, diaries,
+    characters: authors, curId, setCurId, diaries: diariesV,
     onOpen: openEntries,
     onBack: onBack,
     onOpenList: () => setView("home"),
@@ -12555,6 +12561,11 @@ function Diary({ characters, diaries, profile, genBusy, commentingId, onBack, on
               }, gb ? h(IPulse, { size: 18, color: t.ink }) : h(IPencil, { size: 18, color: t.ink })))
       }),
       h("div", { className: "flex-1 overflow-y-auto px-6 pb-10", onTouchStart: onTS, onTouchEnd: onTE },
+        // 我那本：建过副面具就一张面具一本，点哪张翻哪本、写也写进那本
+        isMe && masksOn ? h("div", { "data-wk": "dimaskbar", className: "flex", style: { gap: 6, marginTop: 8, flexWrap: "wrap" } },
+          myMasks.map(m => { const on = String(m.id || "") === meMask;
+            return h("button", { key: m.id || "_main", "data-wk": "dimask", "data-on": on ? "1" : "0", onClick: () => setMeMask(String(m.id || "")), className: "active:opacity-60",
+              style: { padding: "5px 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, m.label); })) : null,
         // 两页像本子边上伸出来的两张索引签：翻着的那张长进底下这页纸里，另一张缩短、压在后面
         !isMe ? h("div", { "data-wk": "dibooktabs", className: "flex", style: { gap: 6, marginTop: 6, borderBottom: "1px solid " + t.line } },
           [["diary", "日记"], ["essay", "随记"]].map(([k, zh]) => { const on = (essay ? "essay" : "diary") === k;
