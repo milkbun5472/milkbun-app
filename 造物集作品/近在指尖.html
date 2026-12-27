@@ -29,7 +29,7 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 #beat svg{width:58px;height:20px;overflow:visible}
 #beat b{display:block;font:600 16px/1 var(--hei);font-variant-numeric:tabular-nums}
 /* TA现在什么样、在忙什么：摆在名字上头一行，不压在脸上 */
-#mood{position:absolute;left:15px;right:106px;bottom:calc(100% + 19px);color:#fff;font-size:12px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px rgba(40,15,30,.85),0 0 9px rgba(40,15,30,.6);pointer-events:none}
+#mood{position:absolute;left:15px;right:15px;bottom:calc(100% + 19px);color:#fff;font-size:12px;line-height:1.45;overflow-wrap:anywhere;text-shadow:0 1px 3px rgba(40,15,30,.85),0 0 9px rgba(40,15,30,.6);pointer-events:none}
 #who{position:absolute;right:10px;top:calc(var(--qiu-top,0px) + 4px);width:50px;height:50px;min-height:0;border-radius:50%;border:2.5px solid #fff;overflow:hidden;background:#d9b7ae;color:#fff;font:600 19px/1 var(--song);box-shadow:0 2px 8px rgba(40,15,30,.4)}
 #who img{width:100%;height:100%;object-fit:cover;display:block}
 
@@ -176,7 +176,7 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 #pinbar p{margin:0 0 10px;font-size:15px;line-height:1.5}
 #busy{position:absolute;left:50%;top:calc(var(--qiu-top,0px) + 66px);transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:9px;padding:7px 16px 7px 10px;background:var(--paper);border-radius:3px 14px 3px 14px;font-size:14px;line-height:1.4;box-shadow:0 4px 12px rgba(50,20,35,.35);width:max-content;max-width:82%}
 /* 在画、在写的提示：放在TA说话那块上面，不压脸 */
-.fh #busy{top:auto;bottom:calc(var(--fh) + 46px)}
+.fh #busy{top:auto;bottom:calc(var(--fh) + 29px + var(--mh,17px))}
 .av{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;overflow:hidden;background:#ecd5d2;color:#7b4350;font-style:normal;font-size:14px}.av img{display:block;width:100%;height:100%;object-fit:cover}.av.no{height:0;background:none}
 .bks{display:flex;gap:10px;overflow-x:auto;margin:12px -20px 0;padding:3px 20px 6px;scrollbar-width:none}.bks::-webkit-scrollbar{display:none}.bks button{flex:none;min-width:104px;max-width:180px;padding:11px 13px 10px;text-align:left;border-radius:3px 16px 3px 16px;background:#f3e7e0}.bks button[aria-pressed=true]{background:#cf4a62;color:#fff}.bks b{display:block;margin-top:8px;font-size:14px;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bks small{font-size:12px;opacity:.75}.avs{display:flex}.avs .av{box-shadow:0 0 0 2px #f3e7e0}.avs .av+.av{margin-left:-10px}.bks button[aria-pressed=true] .av{box-shadow:0 0 0 2px #cf4a62}
 .tkbar{position:sticky;top:-1px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 44px 6px 0;background:var(--paper);font-size:13px;color:var(--soft)}.tkbar .lk{margin:0;flex:none}.tkbar .btn{flex:1;margin:0;min-height:42px}
@@ -455,9 +455,9 @@ const dayReq=()=>({who:[P.id,"me"],ask:`${me.name}今天会打开一个跟${P.na
 async function dayAuto(){try{if(set.dayWho===P.id){await qiu.daily(null);set.dayWho=""}else if(await qiu.daily(Object.assign(dayReq(),{title:"今天的话",weather:true,saveAs:"day:"+P.id})))set.dayWho=P.id;qiu.save("set",set);paint()}catch(e){oops(e)}}
 // 不在的时候在主屏上戳了几下，进来算进亲近里
 async function poked(){try{const v=await qiu.pokes();if(v&&v.floats)for(const k in v.floats){const n=Number(v.floats[k])||0,q=P&&P.id===k?P:await qiu.load("p:"+k,null);if(!n||!q)continue;q.near=clamp((q.near||0)+Math.min(12,n*.35),0,100);await qiu.save("p:"+k,q);if(q===P)mood();if(n>=5){qiu.toast("你在外面戳了"+q.name+" "+n+" 下");note(`在外面戳了${q.name}的小人 ${n} 下`).catch(()=>{})}}if(!v||!v.total)return;let Q=P&&P.onDesk?P:null;if(!Q)for(const q of people){const x=await qiu.load("p:"+q.id,null);if(x&&x.onDesk){Q=x;break}}if(!Q)return;Q.near=clamp((Q.near||0)+Math.min(12,v.total*.35),0,100);await qiu.save("p:"+Q.id,Q);if(Q===P)mood();qiu.toast("你在主屏上戳了"+Q.name+" "+v.total+" 下");if(v.total>=5)note(`在主屏上戳了TA的摆件 ${v.total} 下`).catch(()=>{})}catch(e){}}
-// 心跳下面：一行是TA现在的样子，一行是TA这会儿在忙什么。行程写得长的只取头一小句，还长就明着省略，不从半截切断
-const doingShort=()=>{const x=cut(today.doing.split(/[，。；,;（(]/)[0],60);return x.length>14?x.slice(0,13)+"…":x};
-const mood=()=>{const a=P&&P.pack?mdNow()?MD[P.md.k][0]:P.pack.mood[stageOf()]||"":"",b=doingShort();$("#mood").textContent=[a,b?"在忙："+b:""].filter(Boolean).join("，")};
+// 心跳下面：一行是TA现在的样子，一行是TA这会儿在忙什么。行程只取头一小句，写不下就折行，不切断
+const doingShort=()=>{const x=cut(today.doing.split(/[，。；,;（(]/)[0],60);return x};
+const mood=()=>{const a=P&&P.pack?mdNow()?MD[P.md.k][0]:P.pack.mood[stageOf()]||"":"",b=doingShort();$("#mood").textContent=[a,b?"在忙："+b:""].filter(Boolean).join("，");document.body.style.setProperty("--mh",$("#mood").offsetHeight+"px")};
 let shown=null,typing=0;
 let gt=0;function tuck(){const on=!!(set.clean&&P&&P.pack&&look());$("#stage").classList.toggle("clean",on);clearTimeout(gt);$("#plate").classList.remove("gone");if(on)gt=setTimeout(()=>$("#plate").classList.add("gone"),2600+((shown&&(shown.s||shown.d))||"").length*110)}
 for(const [q,v] of [["#tuck",true],["#untuck",false]])$(q).addEventListener("click",()=>{set.clean=v;qiu.save("set",set);tuck()});
