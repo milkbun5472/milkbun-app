@@ -15,3 +15,7 @@ test("一对一对接着写的照旧", () => {
   const r = api.splitBilingual("Hello | 你好 Bye | 再见");
   assert.equal(r.text, "Hello\nBye");
 });
+test("两句不同的外语串在一起不吞：照旧不劈", () => {
+  assert.equal(api.splitBilingual("Hi there | How are you doing | 嗨 你好吗"), null);
+  assert.equal(api.splitBilingual("잘 자 | 내일 봐 | 晚安 明天见"), null);
+});

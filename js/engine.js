@@ -10629,7 +10629,12 @@ function splitBilingual(text, hanLang) {
   // 原文写了两遍、第二遍改了几个词（群友 2026-12-27 截图：语音转文字「韩文 | 差不多的韩文 | 中文」，上面那道只认一字不差的，整段原样摆了出来）：
   //   前面几截都是不带汉字的外语、只有最后一截是中文＝同一句的几个写法 + 译文。留第一截当原文，最后一截当译文
   if (i !== t.lastIndexOf("|")) { const segs = t.split("|").map(x => x.trim()).filter(Boolean), HAN = /[\u4e00-\u9fff]/, FOREIGN = /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ffA-Za-z\u00c0-\u024f]/;
-    if (segs.length >= 3 && !/[\u3040-\u30ff]/.test(t) && HAN.test(segs[segs.length - 1]) && segs.slice(0, -1).every(x => !HAN.test(x) && FOREIGN.test(x))) return splitBilingualRaw(segs[0] + " | " + segs[segs.length - 1], hanLang); }
+    if (segs.length >= 3 && !/[\u3040-\u30ff]/.test(t) && HAN.test(segs[segs.length - 1]) && segs.slice(0, -1).every(x => !HAN.test(x) && FOREIGN.test(x))
+      // 得真是同一句的两个写法才算（她 2026-12-27「这样会误伤吧」）：「Hi | How are you | 嗨 你好吗」是两句话，丢一截就把话吞了。
+      //   拿两两相邻的字对（去掉空格标点）比，重合不到六成就不是同一句，照旧原样摆着
+      && segs.slice(1, -1).every(x => { const bg = y => { const z = y.toLowerCase().replace(/[\s.。…,，!！?？~～"“”'‘’\-—]/g, ""), o = []; for (let k = 0; k < z.length - 1; k++) o.push(z.slice(k, k + 2)); return o; };
+        const A = bg(segs[0]), B = bg(x); if (!A.length || !B.length) return false; const pool = A.slice(); let hit = 0; B.forEach(g => { const at = pool.indexOf(g); if (at >= 0) { hit++; pool.splice(at, 1); } });
+        return 2 * hit / (A.length + B.length) >= 0.6; })) return splitBilingualRaw(segs[0] + " | " + segs[segs.length - 1], hanLang); }
   if (i !== t.lastIndexOf("|")) return splitBilingualMany(t);
   const orig = t.slice(0, i).trim(), zh = t.slice(i + 1).trim();
   // 只写了竖线、译文没写：外语那句照留，竖线摘掉，底下「译」现翻
