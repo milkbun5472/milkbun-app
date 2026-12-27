@@ -18492,17 +18492,25 @@ function YearLetterExtras({ yid, pp, fc, who }) {
   const ink = pp.ink, line = pp.line;
   const box = { position: "relative", margin: "16px 26px 0", padding: "12px 14px", border: "1px solid " + line, borderRadius: 6, background: "rgba(255,255,255,.28)" };
   const lab = t => h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .6, marginBottom: 8 } }, t);
+  // 小报、小东西、他造的 app 共用一只框（她 2026-12-27「他们的框能不能也弄好看点」）：深蓝签头烫金写这一块叫什么、米白衬纸、金线双框，跟雪夜信封一套
+  const frame = (wk, title, body, extra) => h("div", Object.assign({ "data-wk": wk, style: { position: "relative", margin: "26px 22px 0", background: "#fffaf0", borderRadius: 4, boxShadow: "0 10px 24px rgba(20,25,45,.18), 0 1px 3px rgba(20,25,45,.12)", overflow: "hidden", color: "#3a2d20" } }, extra || {}),
+    h("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "9px 0", backgroundImage: "url(assets/yearletter/snow.png), linear-gradient(160deg,#26375e,#1b2748)", backgroundSize: "160px 120px, 100% 100%", color: "#f3e3b8" } },
+      h("span", { "aria-hidden": "true", style: { color: "#d6b46a", fontSize: fz(9) } }, "✦"),
+      h("span", { style: { fontFamily: F_DISPLAY, fontSize: fz(12), letterSpacing: ".42em", paddingLeft: ".42em" } }, title),
+      h("span", { "aria-hidden": "true", style: { color: "#d6b46a", fontSize: fz(9) } }, "✦")),
+    h("div", { style: { margin: 8, padding: 8, border: "1px solid rgba(176,134,64,.45)", outline: "1px solid rgba(176,134,64,.22)", outlineOffset: 3 } }, body));
   const go = async kind => { if (busy) return; setBusy(kind); setErr(""); try { await YL.extra(yid.year, yid.cid, kind); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } };
   const ok = it.plansOk || [];
+  // 印章换成烫金（她 2026-12-27「那红印章要不要也改改」）：跟雪夜信封一套，金色渐变、压一点凸起的高光
   // 盖章重画（她 2026-12-26「这个盖章有点太方了」）：圆形朱文印，外粗内细两道圈、墨色不匀、年份沿着上沿走一圈，斜着盖
   const sealYear = String((it.yr || (typeof yid.year === "number" ? yid.year : "")) || "").slice(0, 4);
-  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .86, overflow: "visible" } },
-    h("defs", null, h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
-    h("circle", { cx: 40, cy: 40, r: 35, fill: "none", stroke: "#a8323a", strokeWidth: 3.4, strokeDasharray: "62 2.5 40 1.5 90 3", strokeLinecap: "round" }),
-    h("circle", { cx: 40, cy: 40, r: 30.5, fill: "none", stroke: "#a8323a", strokeWidth: 1, opacity: .75 }),
-    sealYear ? h("text", { fill: "#a8323a", style: { fontFamily: F_BODY, fontSize: 7, letterSpacing: 2.4 } }, h("textPath", { href: "#ylsealarc-" + yid.cid, startOffset: "50%", textAnchor: "middle" }, sealYear)) : null,
-    h("text", { x: 40, y: 51, textAnchor: "middle", fill: "#a8323a", style: { fontFamily: F_DISPLAY, fontSize: 29, fontWeight: 600 } }, String(it.word).slice(0, 2)),
-    h("circle", { cx: 58, cy: 63, r: 1.6, fill: "#a8323a", opacity: .5 }), h("circle", { cx: 20, cy: 22, r: 1.1, fill: "#a8323a", opacity: .4 })) : null;
+  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .95, filter: "drop-shadow(0 1px 0 rgba(255,255,255,.35)) drop-shadow(0 1px 1.5px rgba(60,40,10,.35))", overflow: "visible" } },
+    h("defs", null, h("linearGradient", { id: "ylsealg-" + yid.cid, x1: 0, y1: 0, x2: 1, y2: 1 }, h("stop", { offset: 0, stopColor: "#e9c67a" }), h("stop", { offset: .5, stopColor: "#a9772f" }), h("stop", { offset: 1, stopColor: "#d9b061" })), h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
+    h("circle", { cx: 40, cy: 40, r: 35, fill: "none", stroke: "url(#ylsealg-" + yid.cid + ")", strokeWidth: 3.4, strokeDasharray: "62 2.5 40 1.5 90 3", strokeLinecap: "round" }),
+    h("circle", { cx: 40, cy: 40, r: 30.5, fill: "none", stroke: "url(#ylsealg-" + yid.cid + ")", strokeWidth: 1, opacity: .75 }),
+    sealYear ? h("text", { fill: "url(#ylsealg-" + yid.cid + ")", style: { fontFamily: F_BODY, fontSize: 7, letterSpacing: 2.4 } }, h("textPath", { href: "#ylsealarc-" + yid.cid, startOffset: "50%", textAnchor: "middle" }, sealYear)) : null,
+    h("text", { x: 40, y: 51, textAnchor: "middle", fill: "url(#ylsealg-" + yid.cid + ")", style: { fontFamily: F_DISPLAY, fontSize: 29, fontWeight: 600 } }, String(it.word).slice(0, 2)),
+    h("circle", { cx: 58, cy: 63, r: 1.6, fill: "url(#ylsealg-" + yid.cid + ")", opacity: .5 }), h("circle", { cx: 20, cy: 22, r: 1.1, fill: "url(#ylsealg-" + yid.cid + ")", opacity: .4 })) : null;
   return h("div", { "data-wk": "yearletterextras" },
     // 那个字盖在随信那张小卡片的角上（她 2026-12-26「这个字压在随信上面，不要单独了」）；没有小卡片才单独盖一枚
     it.word && !it.keepsake ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } }, wordSeal) : null,
@@ -18531,7 +18539,7 @@ function YearLetterExtras({ yid, pp, fc, who }) {
         return h("button", { key: i, type: "button", disabled: on, onClick: () => YL.plan(yid.year, yid.cid, i), "data-on": on ? "1" : "0", className: "active:opacity-60",
             style: { display: "flex", alignItems: "flex-start", gap: 10, width: "100%", padding: "7px 0", border: "none", borderBottom: "1px solid " + line, background: "none", textAlign: "left", color: ink } },
           h("span", { style: { position: "relative", flexShrink: 0, width: 16, height: 16, marginTop: 4, border: "1.5px solid " + ink, borderRadius: 2, opacity: on ? 1 : .7 } },
-            on ? h("svg", { viewBox: "0 0 20 20", style: { position: "absolute", left: -2, top: -6, width: 22, height: 22 } }, h("path", { d: "M3 11 L8 16 L18 2", fill: "none", stroke: "#a8323a", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round" })) : null),
+            on ? h("svg", { viewBox: "0 0 20 20", style: { position: "absolute", left: -2, top: -6, width: 22, height: 22 } }, h("path", { d: "M3 11 L8 16 L18 2", fill: "none", stroke: "#b08640", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round" })) : null),
           h("span", { style: { flex: 1, fontFamily: fc, fontSize: fz(15), lineHeight: 1.6 } }, T(t))); }),
       h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), opacity: .5, marginTop: 6 } }, ok.length ? "勾上的记成你们说好的事，" + who + " 会记得" : "想一起做的就勾上，" + who + " 会记得")) : null,
     it.fortune ? h("div", { "data-wk": "yearletterfortune", style: { display: "flex", flexDirection: "column", alignItems: "center", margin: "24px 26px 0", color: ink } },
@@ -18559,31 +18567,29 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       h("div", { "data-yl-noshot": "1", className: "flex flex-wrap", style: { gap: 8, marginTop: 8 } },
         [["photo", "重拍"], ["photoNew", "换个想法重拍"]].map(([k, zh]) => h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",
           style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(11.5) } }, busy === k ? "在拍…" : zh)))) : null,
-    it.zine ? h("div", { "data-wk": "yearletterzine", "data-yl-noshot": "1", style: { position: "relative", margin: "26px 30px 0", padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(1.2deg)", color: ink } },
-      h("div", { style: { position: "absolute", top: -8, right: 26, width: 50, height: 16, background: "rgba(214,196,160,.55)", transform: "rotate(-4deg)", zIndex: 1 } }),
-      h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "zineLs", v) })) : null,
+    it.zine ? frame("yearletterzine", "给你做的小东西", h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "zineLs", v) }), { "data-yl-noshot": "1" }) : null,
     // 小报和小东西在小窗里跑，存图时画不出来（她 2026-12-26 存出来是一大片白）：存图跳过这两块
-    it.report ? h("div", { "data-wk": "yearletterreport", "data-yl-noshot": "1", style: { position: "relative", margin: "26px 30px 0", padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(-1deg)", color: ink } },
-      h("div", { style: { position: "absolute", top: -8, left: 26, width: 50, height: 16, background: "rgba(214,196,160,.55)", transform: "rotate(3deg)", zIndex: 1 } }),
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55, margin: "2px 0 6px" } }, "年度小报"),
+    it.report ? frame("yearletterreport", "年度小报", h(React.Fragment, null,
       h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr, fileName: "年度小报", ls: it.reportLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "reportLs", v) }),
       h("div", { "data-yl-noshot": "1", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" } },
         repErr ? h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), color: "#a4442e", flex: "1 1 100%", wordBreak: "break-all" } }, "这页有地方坏了：" + repErr) : null,
-        h("button", { type: "button", "data-wk": "yearletterreportfix", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
+        yid.cid === "__yldemo" ? null : h("button", { type: "button", "data-wk": "yearletterreportfix", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
           onClick: async () => { if (busy) return; setBusy("fix"); setErr(""); try { await YL.extra(yid.year, yid.cid, "reportFix", repErr); setRepErr(""); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } },
           style: { padding: 0, border: "none", background: "none", color: ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, busy === "fix" ? "在修…" : repErr ? "让他修一下" : "有地方点不动？让他修一下"),
         // 重做一张（她 2026-12-26「能不能搞个重写小报，不想每次都要多一次调用写信」）：只重做小报，信和别的都不动
         // 只在试写里有（她 2026-12-26「年末的信就不用了」）
-        yid.year !== "try" ? null : h("button", { type: "button", "data-wk": "yearletterreportredo", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
+        yid.year !== "try" || yid.cid === "__yldemo" ? null : h("button", { type: "button", "data-wk": "yearletterreportredo", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
           onClick: () => { setRepErr(""); go("report"); },
-          style: { padding: 0, border: "none", background: "none", color: ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, busy === "report" ? "在重做…" : "重做一张"))) : null,
+          style: { padding: 0, border: "none", background: "none", color: ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, busy === "report" ? "在重做…" : "重做一张"))), { "data-yl-noshot": "1" }) : null,
     // 他造的那个 app：在造物集里，这里一张小卡片指过去
-    it.gift && it.gift.appId ? h("div", { "data-wk": "yearlettergift", style: { margin: "26px 30px 0", padding: "14px 16px", border: "1.5px solid " + ink, borderRadius: 14, color: ink, background: "rgba(255,255,255,.35)", transform: "rotate(-.8deg)" } },
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55 } }, "给你造的 app"),
+    it.gift && it.gift.appId ? frame("yearlettergift", "给你造的 app", h("div", { style: { display: "flex", gap: 12, alignItems: "flex-start", padding: "4px 2px" } },
+      // 一颗 app 图标：深蓝圆角方块，金线里一颗星
+      h("div", { "aria-hidden": "true", style: { flexShrink: 0, width: 52, height: 52, borderRadius: 13, backgroundImage: "url(assets/yearletter/snow.png), linear-gradient(150deg,#2b3e6a,#18234a)", backgroundSize: "160px 120px, 100% 100%", boxShadow: "inset 0 0 0 1.5px #d6b46a, 0 3px 8px rgba(20,25,45,.25)", display: "flex", alignItems: "center", justifyContent: "center", color: "#f2d48e", fontSize: 22 } }, "✦"),
+      h("div", { style: { flex: 1, minWidth: 0 } },
       h("div", { style: { fontFamily: fc, fontSize: fz(18), marginTop: 6 } }, T(it.gift.name || "没起名")),
       it.gift.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(12), opacity: .7, marginTop: 4, lineHeight: 1.6 } }, T(it.gift.desc)) : null,
       h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .5, marginTop: 6 } }, "放在造物集里了，主屏最后一页也有它的图标"),
-      h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearlettergiftopen", className: "active:opacity-60",
+      yid.cid === "__yldemo" ? null : h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearlettergiftopen", className: "active:opacity-60",
         onClick: async () => {
           // 认 app 还在不在直接看造物集那张单子（她 2026-12-26「退出重开显示已经删掉了」：重开后造物集还没载进来，原来拿没载的当成删了；
           //   window.MakerApp 是懒加载先挂的占位，不能拿它当「已经载好」）
@@ -18591,7 +18597,7 @@ function YearLetterExtras({ yid, pp, fc, who }) {
           if (!has) { setErr("这个 app 在造物集里已经删掉了"); return; }
           try { if (window.LazyMods && !window.Maker) await window.LazyMods.load("maker"); } catch (e) {}
           window.__openSub = { screen: "maker", sub: it.gift.appId }; if (typeof window.__goScreen === "function") window.__goScreen("maker"); },
-        style: { marginTop: 10, minHeight: 36, padding: "0 16px", borderRadius: 999, border: "none", background: ink, color: pp.paper || "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, "打开")) : null,
+        style: { marginTop: 10, minHeight: 34, padding: "0 18px", borderRadius: 999, border: "1px solid #b08640", background: "linear-gradient(160deg,#26375e,#1b2748)", color: "#f3e3b8", fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".1em" } }, "打开")))) : null,
     it.song ? h("div", { "data-wk": "yearlettersong", style: { margin: "26px 30px 0", color: ink } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55 } }, "写给你的歌"),
       h("div", { style: { fontFamily: fc, fontSize: fz(18), marginTop: 6 } }, "《", T(it.song.title || "无题"), "》"),
@@ -18956,6 +18962,9 @@ function ylDemoItem() {
     word: "暖", keepsake: { name: "一张褪色的电影票根", back: "那场烂片我其实一直在看你。" },
     plans: ["开春去湖边走一走", "一起学会做一道菜", "找个周末什么都不干"], plansOk: [],
     fortune: { level: "上吉", poem: "雪落无声处\n灯火有人等\n来年春水暖\n同舟不问程", read: "意思就是，明年也得我陪着你。" },
+    // 小报和 app 也放一份假的（她 2026-12-27「做个app和写年度小报示例没有」）：只看框和样子，app 那张不给打开
+    report: "<div style=\"font-family:serif;padding:14px 12px;background:#fdf8ee;color:#2a3550\"><div style=\"text-align:center;border-bottom:2px solid #2a3550;padding-bottom:6px\"><div style=\"font-size:11px;letter-spacing:.3em\">2026 · 年度特刊</div><div style=\"font-size:24px;font-weight:700;margin-top:4px\">我们俩日报</div></div><div style=\"display:flex;gap:10px;margin-top:10px;font-size:12px;line-height:1.6\"><div style=\"flex:1\"><b>头条</b><br>这是一张示例小报，真的那张由他自己排版、自己想写什么。</div><div style=\"flex:1;border-left:1px solid #d9cfb8;padding-left:10px\"><b>天气</b><br>一整年，多云转晴。</div></div><div style=\"margin-top:12px;border-top:1px solid #d9cfb8;padding-top:10px;font-size:12px;line-height:1.7\"><b>本年度数字</b><div style=\"display:flex;justify-content:space-around;text-align:center;margin-top:8px\"><div><div style=\"font-size:22px;font-weight:700;color:#b08640\">365</div>天</div><div><div style=\"font-size:22px;font-weight:700;color:#b08640\">12</div>个月</div><div><div style=\"font-size:22px;font-weight:700;color:#b08640\">1</div>封信</div></div></div><div style=\"margin-top:12px;border-top:1px solid #d9cfb8;padding-top:10px;font-size:12px;line-height:1.7\"><b>编者按</b><br>明年接着出刊。</div></div>",
+    gift: { appId: "__yldemo_app", name: "示例小程序", desc: "这是一张示例卡片。真的那个由他自己造，放进造物集。" },
     song: { title: "余温", style: "慢板抒情，木吉他", lyrics: "锅里的余温还没散\n窗外落了一层白\n你靠过来的时候\n整个冬天都慢下来" } };
 }
 function YlDemoSetting() {

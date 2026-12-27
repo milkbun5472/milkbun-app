@@ -466,3 +466,12 @@ test("随信夹着做成吊牌、新年签做成签纸，跟雪夜信封一套",
   const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
   assert.ok(ex.includes("clipPath: \"polygon(22px 0") && ex.includes('"新年签"') && ex.includes("assets/yearletter/snow.png"));
 });
+
+test("小报、小东西、app 共用一只雪夜框；印章烫金；示例里有小报和 app", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
+  assert.ok(ex.includes('frame("yearletterreport", "年度小报"') && ex.includes('frame("yearlettergift", "给你造的 app"') && ex.includes('frame("yearletterzine"'));
+  assert.ok(ex.includes('"ylsealg-" + yid.cid') && !ex.includes('"#a8323a"'));
+  const demo = cp.slice(cp.indexOf("function ylDemoItem("), cp.indexOf("function YlDemoSetting("));
+  assert.ok(demo.includes("report:") && demo.includes('appId: "__yldemo_app"'));
+});
