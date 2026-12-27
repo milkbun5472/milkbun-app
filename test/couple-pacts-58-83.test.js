@@ -21,7 +21,7 @@ test("纪念日走的是生日那条现成的路，防重复的闸一个不少",
   // 同一年同一个纪念日只发一次（年份认这个人那只钟，不认现实年份）；一年里几个纪念日各发各的，所以 key 里要有名字
   assert.match(anniv, /const key = String\(vDay\(cid\)\.getFullYear\(\)\) \+ ":" \+ \(it\.name \|\| "在一起"\);/, "key 没按「年+哪一个纪念日」区分");
   assert.match(anniv, /if \(\(greetLogRef\.current\[cid\] \|\| \{\}\)\.a === key\) continue;/, "没查今年发过没有");
-  ["laneBusy", "viewRef.current.charId === cid", "hist(c).length < 2", "hr < 8 || hr > 23", "currentlyTogetherWithChar"].forEach(g =>
+  ["laneBusy", "chatOpenNow(cid)", "hist(c).length < 2", "hr < 8 || hr > 23", "currentlyTogetherWithChar"].forEach(g =>
     assert.ok(anniv.indexOf(g) > 0, "少了生日那条路上的这道闸：" + g));
   assert.match(anniv, /if \(!cp \|\| cp\.status !== "together"\) continue;/, "没在一起的也发——那不叫纪念日");
   assert.match(anniv, /return;\s*\/\/ 一次一个，错峰/, "一次可能叫起好几个,会同秒并发烧调用");

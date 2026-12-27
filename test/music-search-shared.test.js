@@ -12,8 +12,8 @@ function fixture(fetch) {
   return ctx.search;
 }
 test('五条业务链共用一个请求入口，错误策略显式保留', () => {
-  assert.equal((app.match(/\/search\?keywords=/g) || []).length, 1);
-  assert.match(app, /neteaseSearchOne\(want, \{ throwOnError: true \}\)/);
+  assert.equal((app.match(/\/search\?keywords=/g) || []).length, 2, "找一首、列十首各一个入口");
+  assert.match(app, /neteaseSearchOne\(\(x\.title \+ " " \+ \(x\.artist \|\| ""\)\)\.trim\(\), \{ throwOnError: true \}\)/);
   assert.match(app, /neteaseSearchOne\(query, \{ throwOnError: true \}\)/);
   assert.match(app, /neteaseSearchOne\(tt, \{ cacheBust: false \}\)/);
   assert.match(app, /neteaseSearchOne\(q\)/);

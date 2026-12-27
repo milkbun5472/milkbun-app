@@ -4,11 +4,12 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 function fresh() {
-  let store = null;
+  // 卡按月分开存以后（2026-12-27）不止一把键：按键分开记
+  const box = new Map();
   const listeners = {};
   global.window = global;
-  global.loadJSON = () => store;
-  global.saveJSON = (k, v) => { store = JSON.parse(JSON.stringify(v)); };
+  global.loadJSON = (k, fb) => box.has(k) ? JSON.parse(box.get(k)) : (fb === undefined ? null : fb);
+  global.saveJSON = (k, v) => { box.set(k, JSON.stringify(v)); return true; };
   global.addEventListener = (n, f) => { (listeners[n] = listeners[n] || []).push(f); };
   global.dispatchEvent = e => { (listeners[e.type] || []).forEach(f => f(e)); return true; };
   global.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o && o.detail; } };
@@ -185,7 +186,7 @@ test("日历：深秋 11-30 底下架、温泉 12-01 上、12-16 换圣诞、1-1
   assert.deepEqual(ids("2026-12-16T00:00:01+08:00"), ["xmas26"]);
   assert.deepEqual(ids("2027-01-01T00:00:01+08:00"), ["newyear27"]);
   assert.deepEqual(ids("2027-01-16T00:00:01+08:00"), ["spring27"]);
-  assert.deepEqual(ids("2027-02-01T00:00:01+08:00"), []);
+  assert.deepEqual(ids("2027-02-01T00:00:01+08:00"), ["valentine27"]);   // 2027 全年 2026-12-26 写好了，年前之后接情人节
 });
 
 test("你的生日券不在邮票册直接到账（改成生日信），他的生日池照旧送一张十连；生日信领一次", () => {
@@ -253,7 +254,7 @@ test("删掉没人认领的卡（SSR 也行），不给印泥", () => {
 });
 test("卡在「在写」好久的卡也能熔", () => {
   const C = fresh();
-  assert.ok(C.meltable({ rarity: "SR", writing: true, writingTs: Date.now() - 10 * 60000 }));
+  assert.ok(C.meltable({ rarity: "SR", writing: true, writingTs: Date.now() - 12 * 60000 }));
   assert.ok(!C.meltable({ rarity: "SR", writing: true, writingTs: Date.now() }));
 });
 test("新人进门 17 张十连 + 14000 印泥；中间那段进门的补齐一次", () => {

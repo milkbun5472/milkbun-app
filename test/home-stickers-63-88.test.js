@@ -106,7 +106,7 @@ test("存档这一层：封顶、夹住、空了就把这一栏删掉", () => {
   // 一张不剩就把这一栏删掉，别攒成只进不出的坟场（phone-data-layers 那条）
   assert.match(code, /if \(v\.length\) n\[key\] = v; else delete n\[key\];/);
   // 装饰被移走，它那几张贴纸得跟着走
-  const rm = code.slice(code.indexOf("function removeDecoration(id)"), code.indexOf("const kindOf = function"));
+  const rm = code.slice(code.indexOf("function removeDecoration(id, quiet)"), code.indexOf("const kindOf = function"));
   assert.match(rm, /setStickers\(function \(prev\) \{ var n = Object\.assign\(\{\}, prev\); delete n\[id\]; saveJSON\("x_homeStickers", n\); return n; \}\);/,
     "装饰移走了，贴纸还留在存档里认不了主");
 });
@@ -116,7 +116,7 @@ test("新做的那件：贴纸先攒草稿，放上桌面那一刻才归档，�
   // v76.248 收成 placeNewDecoration：草稿贴纸交给它，它负责落档
   assert.match(code, /placeNewDecoration\(item, decorDraftPreset, size, decorDraftStickers\);/);
   const put = code.slice(code.indexOf("function placeNewDecoration("), code.indexOf("function addDecoration()"));
-  assert.match(put, /if \(stickers && stickers\.length\) setStickers\(function \(prev\) \{ var n = Object\.assign\(\{\}, prev\); n\[id\] = normalizeHomeStickers\(stickers\); saveJSON\("x_homeStickers", n\); return n; \}\);/,
+  assert.match(put, /if \(stickers && stickers\.length\) put\("x_homeStickers", normalizeHomeStickers\(stickers\), setStickers\);/,
     "新装饰放上桌面时没把贴纸一起落档");
   assert.match(code, /function resetDecorDraft\(\) \{ setDecorDraftStickers\(\[\]\);/, "取消之后草稿还留着，下一件会带上上一件的贴纸");
 });

@@ -160,10 +160,11 @@
         style: btn({ position: "absolute", zIndex: 6, right: 8, top: "calc(env(safe-area-inset-top) + 6px)", width: 40, height: 40, padding: 0, background: "rgba(20,18,16,.42)", color: "#fff", fontSize: fs(16), letterSpacing: 1 }) }, busy ? "…" : "⋯"),
       menu ? h("div", { onClick: () => setMenu(false), style: { position: "absolute", inset: 0, zIndex: 6 } },
         h("div", { "data-wk": "phonecustommenu", onClick: e => e.stopPropagation(), style: { position: "absolute", right: 8, top: "calc(env(safe-area-inset-top) + 52px)", minWidth: 140, borderRadius: 12, overflow: "hidden", background: "rgba(28,26,24,.92)", boxShadow: "0 8px 24px rgba(0,0,0,.28)" } },
-          [["phonecustomrefresh", busy ? "在写…" : "刷新内容", () => refresh(), busy],
-            onPeek ? ["phonecustomfwd", "发给他", () => { sendHim(); }, false] : null,
-            host ? ["phonecustomredo", "重画界面", () => setRedo(true), busy] : null].filter(Boolean).map(([wk, zh, fn, dis], k) =>
-            h("button", { key: wk, "data-wk": wk, disabled: dis, onClick: () => { setMenu(false); fn(); }, className: "w-full text-left active:opacity-70 disabled:opacity-50",
+          // 挂点直接写在每一项上（美化清单那份测试按源码认 "data-wk": "…"，当参数传进来的认不出）
+          [[{ "data-wk": "phonecustomrefresh" }, busy ? "在写…" : "刷新内容", () => refresh(), busy],
+            onPeek ? [{ "data-wk": "phonecustomfwd" }, "发给他", () => { sendHim(); }, false] : null,
+            host ? [{ "data-wk": "phonecustomredo" }, "重画界面", () => setRedo(true), busy] : null].filter(Boolean).map(([hook, zh, fn, dis], k) =>
+            h("button", { key: hook["data-wk"], ...hook, disabled: dis, onClick: () => { setMenu(false); fn(); }, className: "w-full text-left active:opacity-70 disabled:opacity-50",
               style: { display: "block", minHeight: 44, padding: "0 16px", borderTop: k ? "1px solid rgba(255,255,255,.12)" : "none", color: "#fff", fontFamily: typeof F_BODY !== "undefined" ? F_BODY : "inherit", fontSize: fs(13.5) } }, zh)))) : null,
       err ? h("div", { style: { position: "absolute", zIndex: 5, left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom) * 0.4 + 12px)", padding: "10px 12px", borderRadius: 12, background: "rgba(180,60,50,.92)", color: "#fff", fontSize: fs(12), lineHeight: 1.5 } }, err) : null);
   }

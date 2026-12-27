@@ -3,7 +3,7 @@ const assert = require("node:assert");
 const app = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
 test("phone album photo of her locks her face; both → duo", () => {
   assert.match(app, /const albumHerShot = \(char, scene, again, force\) => \{/);
-  assert.match(app, /refs: both \? \[char\.refPhoto, profile\.refPhoto\] : \[profile\.refPhoto\]/);
+  assert.match(app, /refs: both \? \[char\.refPhoto, profile\.refPhoto\] : profile && profile\.refPhoto \? \[profile\.refPhoto\] : null/);
   assert.match(app, /albumHerShot\(char, scene, again, whoK === "her"/);
   assert.match(app, /const out = await generateSelfieImage\(pFinal, pRefs, faceShot \? \{ minimalPrompt:[^\n]*\} : \{\}\);/);   // TA露脸那种带上保脸备用稿（2026-10-31）
 });
@@ -35,7 +35,7 @@ test("相册每张写下拍的是谁，画的时候照它（她 2026-12-08「写
   assert.match(phone, /\\"who\\":\\"他或她或两个人或没有人\\"/);
   assert.match(phone, /App 画这张照片时照它决定用谁的脸/);
   assert.match(app, /const who = override \? "" : String\(photo\.who \|\| ""\)\.trim\(\);/);   // 改过描述就不信旧的 who
-  assert.match(app, /const her = whoK === "him" \|\| whoK === "none" \? null : albumHerShot\(char, scene, again, whoK === "her" \|\| whoK === "both" \? whoK : undefined\);/);
+  assert.match(app, /const her = whoK === "him" \|\| whoK === "none" \|\| whoK === "part" \? null : albumHerShot\(char, scene, again, whoK === "her" \|\| whoK === "both" \? whoK : undefined\);/);
   assert.match(app, /const both = force \? \(force === "both" && !!char\.refPhoto\)/);
   assert.match(app, /const faceShot = !her && whoK !== "none"/);
 });

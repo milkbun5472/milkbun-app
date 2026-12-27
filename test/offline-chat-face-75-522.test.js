@@ -25,3 +25,9 @@ test("档案换头像不顶掉聊天头像", () => {
   const scr = (fs.readFileSync(path.join(__dirname, "../js/screens.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "../js/screens-ui.js"), "utf8"));
   assert.ok(!/setChatAvatarOn\(false\); \}/.test(scr));
 });
+// 群友 2026-12-24：群线下就一个角色是默认色块，换头像也不行
+test("群线下也认聊天那张脸，开着线下时换头像马上跟着变", () => {
+  const i = app.indexOf("offlineGroup && h(GroupOfflineMode, {"), seg = app.slice(i, i + 1200);
+  assert.match(seg, /members: [^\n]*\.map\(chatFace\)/); assert.match(seg, /avatarImage: gsFor\(offlineGroup\.id\)\.myAvatar/);
+  assert.match(app, /const offlineChar = offlineCharSel \? \(characters\.find/);
+});

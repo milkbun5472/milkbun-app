@@ -38,6 +38,6 @@ test("③ 论坛三道口都排除 engineerEyes：名册、自动发帖、保底
   assert.match(app, /const forumActiveChars = \(\) => \(characters \|\| \[\]\)\.filter\(c => !forumOffRef\.current\.includes\(c\.id\) && !isBody\(c\.id\)\)/);
   // v73.310 这道口也接手动了（她按「请角色来发帖」不看自动开关）——但言秋照旧挡在外面，手动也一样
   assert.match(app, /\(!manual && !autoRefreshOn\("forum", char\.id\)\) \|\| \(forumOffRef\.current \|\| \[\]\)\.includes\(char\.id\) \|\| isBody\(char\.id\)\) return null;/);
-  assert.match(app, /const pool = liveChars\.filter\(c => !off\.includes\(c\.id\) && !isBody\(c\.id\)\);/, "请角色来发帖那一批把言秋也挑进去了");
+  assert.match(app, /const pool = liveChars\.filter\(c => !off\.includes\(c\.id\) && !isBody\(c\.id\)( && \([^\n]*\))?\);/, "请角色来发帖那一批把言秋也挑进去了");
   assert.match(app, /autoRefreshOn\("forum", charId\) && !isBody\(charId\) && \(n\.forum >= 50/);
 });

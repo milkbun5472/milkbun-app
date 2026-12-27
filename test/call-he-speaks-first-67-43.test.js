@@ -43,8 +43,8 @@ test("opening 这一轮不往对话里塞一条她没说过的话", () => {
   const blk = A.slice(i, A.indexOf("if (!active) {", i));
   assert.match(blk, /const opening = !!\(opts && opts\.opening\);/);
   // 2026-10-06 多了 flush（她写完动作空按发送）：跟 opening 一样不塞一条她没说过的话
-  assert.match(blk, /if \(!opening && !flush && \(!text \|\| !text\.trim\(\)\)\) return;/, "普通那一路照旧要有话才发");
-  assert.match(blk, /let withUser = cur\.msgs;\n\s*if \(!opening && !flush\) \{/, "opening/flush 还是把空字符串当成她的一条消息了");
+  assert.match(blk, /if \(!opening && !flush && !nudge && \(!text \|\| !text\.trim\(\)\)\) return;/, "普通那一路照旧要有话才发");
+  assert.match(blk, /let withUser = cur\.msgs;\n\s*if \(!opening && !flush && !nudge\) \{/, "opening/flush 还是把空字符串当成她的一条消息了");
   assert.match(blk, /if \(laneBusy\("call"\)\) return;/, "并发闸不许拆");
 });
 

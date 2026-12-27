@@ -88,3 +88,28 @@ test("剧情加厚：配角和赌注、每题前后的剧情、关末收尾、�
   assert.match(s, /intro: r\.intro, outro: r\.outro, qs: r\.qs/);
   for (const k of ["questlead", "queststory", "questoutro"]) assert.match(s, new RegExp('"data-wk": "' + k + '"'));
 });
+
+test("闯关地图：圆钮钉在圆心，名字只往下挂（名字折成几行也不压上一关）", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "study.js"), "utf8");
+  assert.ok(src.includes('top: cy(i) - size / 2, transform: "translateX(-50%)"') && src.includes("const GAP = 128"));
+});
+
+test("闯关：答完选项还摆着（✓/✗）；题材多了，写过的存成按钮", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "study.js"), "utf8");
+  assert.ok(src.includes("function QuizReviewOpts(props)") && (src.match(/h\(QuizReviewOpts, \{ x: x, picked: last\.answer/g) || []).length === 2);
+  assert.ok(src.includes('"恋爱攻略"') && src.includes("questGenreKeep(setup.genre)") && src.includes("QUEST_GENRES.concat(questGenresMine())"));
+});
+
+test("填空：题面不放答案和候选、几种写法都进 aliases；复核时照题面提示写的算对", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "study.js"), "utf8");
+  assert.ok((src.match(/QUIZ_FILL_RULE/g) || []).length >= 7);
+  assert.ok(src.includes("题面自己给了提示、候选或例子，她照着题面写的、在题干里说得通的，算对"));
+});
+
+test("答完对照选项那块自己带 A（透明度），不靠闯关页里的那个", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "study.js"), "utf8");
+  const i = src.indexOf("function QuizReviewOpts"), j = src.indexOf("  function QuizAnswerPad", i);
+  const h = (t, p, ...c) => ({ t, p, c });
+  const f = new Function("h", "STUDY_SKIN", "F_BODY", "F_DISPLAY", src.slice(i, j) + ";return QuizReviewOpts;")(h, { red: "#c00", line: "#ccc", ink: "#000", fog: "#999" }, "a", "b");
+  assert.ok(f({ x: { type: "choice", answer: "A", options: [{ id: "A", label: "x" }, { id: "B", label: "y" }] }, picked: "B", accent: "#e77" }));
+});

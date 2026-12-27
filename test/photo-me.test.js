@@ -17,7 +17,7 @@ test("四处出图都认 me：单聊、群聊、线下（单人和群共用 runO
   assert.match(app, /const char = meShot \? meSubject\(realChar, uName, charId\) : realChar;\n    if \(meShot\) photoKind = (photoKind === "myself" \? "self" : )?"other";/);
   assert.match(app, /const sub = meShot \? meSubject\(spk, "对方", "g:" \+ groupId\) : spk;\n    if \(meShot\) gPhotoKind = (gPhotoKind === "myself" \? "self" : )?"other";/);
   assert.match(app, /const sub = kind === "me" \? \{ \.\.\.meSubject\(char, "我", meWho\), photoOutfit: me\.outfit \|\| "" \} : \(soloOf \|\| char\);/);
-  assert.match(app, /\["self", "other", "duo", "me", "view", "part", "none"\]\.includes/);
+  assert.match(app, /\["self", "other", "duo", "me", "view", "part", "none"(?:, "art")?\]\.includes/);   // 2026-12-21 多了 art（他画的画）
   assert.match(app, /\["self", "other", "duo", "group", "me", "view", "part", "none"\]\.includes/);
 });
 

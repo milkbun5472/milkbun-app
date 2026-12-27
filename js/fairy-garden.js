@@ -49,7 +49,7 @@
     // 重演来访对话（她 2026-11-10「去看他们演，播放不出来」）：客人进门、走到位要几秒，原来只试一次就放弃了；
     //   现在隔半秒再试，最多试 15 秒；客人已经走了就说一声，去店铺日记读原话
     const replayMeet=id=>{let n=0;const tryOnce=()=>{const g=frame.current?.contentWindow?.PostOfficeGame;if(g){g.pause?.(false);if(g.playMeet(id))return;}if(++n<30)setTimeout(tryOnce,500);else setError("这位客人已经离开店里了，演不了；原话在文字版小店的「店铺日记」里。");};setTimeout(tryOnce,300);};
-    const cards=()=>{const all=loadJSON("x_stamps",null)?.cards;return root.StampDispatch?.filter(Array.isArray(all)?all.filter(c=>c&&!c.writing):[])||[];};
+    const cards=()=>{const all=root.StampsCore?.load?root.StampsCore.load().cards:loadJSON("x_stamps",null)?.cards;return root.StampDispatch?.filter(Array.isArray(all)?all.filter(c=>c&&!c.writing):[])||[];};
     const options=()=>({characters:latest.current.characters||[],cards:cards(),onChat:latest.current.onShopChat});
     const sync=()=>root.StampShop.sync(options()).then(s=>{setShop(old=>JSON.stringify(old)===JSON.stringify(s)?old:s);return s;});
     if(!binder.current)binder.current=node=>{
@@ -246,7 +246,7 @@
   const worldRecord=(p,key,world,d)=>{
     const raw=p.record||(p.recordFor?p.recordFor(key):null);if(!raw)return null;
     return {history:raw.historyFor?raw.historyFor(world,d.id):selectDialogs(raw.history,world,d.id),
-      legacy:raw.legacyHistory||[],hasMainline:!!raw.mainlineFor,mainline:()=>raw.mainlineFor?.(world,d.id)||'',onTurn:turn=>raw.onTurn({...turn,...dialogStamp(world,d.id)})};
+      legacy:raw.legacyHistory||[],hasMainline:!!raw.mainlineFor,mainline:()=>raw.mainlineFor?.(world,d.id)||'',onTurn:turn=>raw.onTurn({...turn,...root.FairyWorldDialogs.stamp(world,d.id)})};
   };
   const worldMainline=(p,key,d,world,cid)=>{
     const raw=p.record||(p.recordFor?p.recordFor(key):null);

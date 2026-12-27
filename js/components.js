@@ -1,3 +1,11 @@
+// 自己搓的 app 在主屏上的图标：画过线稿就用它，没画过用名字头一个字。同一个 app 要拿到同一个组件，不然每次重画主屏图标都会重挂一遍
+const _makerGlyphs = {};
+function makerGlyph(a) {
+  const k = a.id + "|" + a.name + "|" + (a.icon || "").length;
+  return _makerGlyphs[k] || (_makerGlyphs[k] = p => a.icon
+    ? h("span", { style: { display: "block", width: (p && p.size) || 24, height: (p && p.size) || 24, color: p && p.color }, dangerouslySetInnerHTML: { __html: String(a.icon).replace(/<svg/i, '<svg width="100%" height="100%"') } })
+    : h("span", { style: { fontFamily: F_DISPLAY, fontSize: Math.round(((p && p.size) || 24) * 0.92), lineHeight: 1, color: p && p.color } }, String(a.name || "?").slice(0, 1)));
+}
 // ============================================================
 // atoms
 // ============================================================
@@ -591,7 +599,7 @@ function AvatarDecoRow({ who, k, layout, setLayout, note }) {
         className: "active:opacity-70", style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, "传到小窝") : null,
       h("button", { "data-wk": "decoimport", onClick: () => fileFor.current.__pack && fileFor.current.__pack.click(), className: "active:opacity-70",
         style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + t.line, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "导入头像框"),
-      h("input", { ref: el => { fileFor.current.__pack = el; }, type: "file", accept: ".json,application/json", style: { display: "none" }, onChange: async e => {
+      h("input", { ref: el => { fileFor.current.__pack = el; }, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: async e => {
         const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
         try { const look = await importChatLook(await f.text()), deco = (look.layout && look.layout.deco) || {};
           const one = deco[k] || deco.ta || deco.me || Object.values(deco)[0];
@@ -2077,7 +2085,7 @@ function HalfWinFrame({ win, setWin, pillLabel, pillHot, onClose, onBig, bigLabe
     return () => root.removeAttribute("data-halfwin-pad");
   }, [win.min, win.box && win.box.y]);
   // 收起＝缩成底下一颗小条：半窗会盖住页面自己的底栏，先收起来去翻页，翻到了再点开
-  const pillBtn = { minHeight: 36, border: "none", background: "transparent", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff" };
+  const pillBtn = { minHeight: 36, whiteSpace: "nowrap", border: "none", background: "transparent", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: "#fff" };
   // 小条也能拖（她 2026-10-06）：按住挪到哪儿就停哪儿，记住位置；挪过了那一下不算点
   const pp = win.pill || halfWinPillPos(forKey), topMin = pillOwnKey(forKey) ? PILL_TOP : 4;
   const pillPos = pp ? { left: pp.x, top: pp.y } : { left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom) + 92px)" };
@@ -2475,6 +2483,8 @@ if (typeof window !== "undefined") {
   window.GNest = p => h(Svg, p,
     h("path", { d: "M3 10l9-6 9 6" }), h("path", { d: "M5 9v11h14V9" }),
     h("path", { d: "M5 14h14" }), h("path", { d: "M12 14v6" }));
+  // 造物集：一张手作吊牌，牌上一个加号（js/maker.js 点进去才加载）
+  window.GMaker = p => h(Svg, p, h("path", { d: "M12 2v4" }), h("path", { d: "M8 5h8l4 4v11a1 1 0 01-1 1H5a1 1 0 01-1-1V9z" }), h("path", { d: "M12 11.5v6M9 14.5h6" }));
   // 文风台：三条横杠各带一颗推子，像调音台（js/style-lab.js 点进去才加载，2026-11-14 开机瘦身第二步搬来）
   window.GStyleLab = p => h(Svg, p,
     h("path", { d: "M4 7h16" }), h("path", { d: "M4 12h16" }), h("path", { d: "M4 17h16" }),
@@ -2534,12 +2544,23 @@ function lazyReclaim() {
   });
 }
 if (typeof window !== "undefined") window.LazyReclaim = lazyReclaim;
+// 装完了却没有这一页：多半是开着的时候更新过，旧页面拿到了新代码。以前这儿画的是空的，整屏白（群友 2026-12-26）
+function LazyMissing({ group, zh, onBack }) {
+  const t = useTheme(), why = window.LazyMods && window.LazyMods.hurtOf ? window.LazyMods.hurtOf(group) : "", s = n => "calc(" + n + "px * var(--app-fs, 1))";
+  return h("div", { "data-wk": "lazygate", className: "h-full flex flex-col" },
+    h(Head, { zh: zh || "", onBack: onBack, bg: "transparent" }),
+    h("div", { className: "flex-1 flex flex-col items-center justify-center", style: { gap: 12, padding: 24, textAlign: "center", fontFamily: F_BODY, color: t.fog } },
+      h("div", { style: { fontSize: s(14), lineHeight: 1.7 } }, "这一页没装上，多半是秋秋机开着的时候更新过了。", h("br"), "刷新一下就好，数据都在。"),
+      why ? h("div", { style: { fontSize: s(11.5), lineHeight: 1.6, wordBreak: "break-all" } }, why) : null,
+      h("button", { "data-wk": "lazyretry", onClick: () => { try { location.reload(); } catch (e) {} }, className: "active:opacity-60",
+        style: { minHeight: 44, padding: "0 20px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: s(14) } }, "刷新")));
+}
 function lazyScreen(name, group, zh) {
   if (typeof window === "undefined" || window[name]) return;
   const Stub = function (props) {
     lazyReclaim();
     return h(LazyGate, { group, zh, onBack: props && props.onBack,
-      render: () => { lazyReclaim(); const R = lazyReal[name]; return R ? h(R, props) : null; } });
+      render: () => { lazyReclaim(); const R = lazyReal[name]; return R ? h(R, props) : h(LazyMissing, { group, zh, onBack: props && props.onBack }); } });
   };
   lazyStub[name] = Stub;
   window[name] = Stub;
@@ -2550,8 +2571,21 @@ function lazyScreen(name, group, zh) {
  // 瘦身第八批：秋秋小窝整份；跑团、片刻、番茄钟的页面那半（开机那半在 trpg-core.js / shua-core.js / pomodoro-core.js）
  // 瘦身第九批：健康、星测、时刻、月度印象、同居、一起看的页面那半（开机那半在各自的 *-core.js）
  ["HealthApp", "health", "健康"], ["AstroApp", "astro", "星测"], ["BieceApp", "biece", "别册"], ["SimApp", "sim", "模拟器"], ["RadioApp", "radio", "电台"], ["ZhaoyingApp", "zhaoying", "照影"], ["NetRoomApp", "netroom", "联机"], ["StampBookApp", "stamps", "邮票册"], ["ShikeApp", "shike", "时刻"], ["ImpressionApp", "impression", "月度印象"], ["DwellApp", "dwell", "同居"], ["WatchTogether", "watch", "一起看"],
- ["Us", "screens", "情侣空间"], ["NestApp", "nest", "秋秋小窝"], ["StyleLabApp", "stylelab", "文风台"], ["TrpgApp", "trpg", "跑团"], ["ShuaApp", "shua", "片刻"], ["Pomodoro", "pomodoro", "番茄钟"],
+ ["Us", "screens", "情侣空间"], ["NestApp", "nest", "秋秋小窝"], ["MakerApp", "maker", "造物集"], ["StyleLabApp", "stylelab", "文风台"], ["TrpgApp", "trpg", "跑团"], ["ShuaApp", "shua", "片刻"], ["Pomodoro", "pomodoro", "番茄钟"],
  ["Cast", "screens", "人格档案馆"], ["CastForm", "screens", "角色档案"], ["Ties", "screens", "关系网"], ["WorldBook", "screens", "世界书"], ["ForumAnonWrap", "screens", "匿名"], ["Shop", "screens", "购物"], ["Takeout", "screens", "外卖"], ["MyKinPage", "screens", "亲属卡"], ["KinshipBill", "screens", "亲属卡账单"], ["ListenTogether", "screens", "一起听"], ["Config", "screens", "设置"], ["MemoryLib", "screens", "记忆库"], ["Diary", "screens", "日记"], ["MyWallet", "screens", "钱包"], ["CharWallet", "screens", "TA 的钱包"], ["EmoteMatrix", "screens", "表情包"], ["Favorites", "screens", "收藏"], ["Carry", "screens", "随身"], ["MyCloset", "screens", "衣柜"]].forEach(a => lazyScreen(a[0], a[1], a[2]));
+// 带去造物集（她 2026-12-24「那和我们自带的app呢」）：全库唯一一处。看大图、转发朋友圈和论坛的帖子都走这里（长按气泡那格她同一天让拿掉了：「直接拿掉」）。
+//   先挑给哪个 app，挑了就开它，东西直接摆进去；图在这儿压到 1600，小窗里吃得下。没造过 app 的人看不到这几颗按钮
+const makerHas = () => { try { const l = loadJSON("x_makerApps", []); return Array.isArray(l) && l.some(a => a && a.id); } catch (e) { return false; } };
+async function carryToMaker(o) {
+  o = o || {}; let image = "";
+  if (o.image) try { const b = await _imgBlobOf(o.image); if (b && b.size) image = await resizeImageFile(new File([b], "p.jpg", { type: b.type || "image/jpeg" }), 1600, .86); } catch (e) {}
+  const text = String(o.text || "").trim().slice(0, 4000), title = String(o.title || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  if (o.image && !image) { if (window.__toast) window.__toast(text ? "图没带上，只带了字" : "这张图取不出来"); if (!text) return false; }
+  if (!text && !image) return false;
+  window.__openSub = { screen: "maker", sub: "", carry: { title: title || (text ? "" : "一张图"), text, image, data: null, from: String(o.from || "") } };
+  window.dispatchEvent(new CustomEvent("makercarry")); window.dispatchEvent(new CustomEvent("makergo")); return true;
+}
+if (typeof window !== "undefined") { window.carryToMaker = carryToMaker; window.makerHas = makerHas; }
 function ImageViewer({ items, at, onClose, actions, zoomable }) {
   const list = (items || []).filter(x => x && x.src);
   const [i, setI] = useState(Math.min(Math.max(0, at || 0), Math.max(0, list.length - 1)));
@@ -2561,7 +2595,7 @@ function ImageViewer({ items, at, onClose, actions, zoomable }) {
   const n = list.length, cur = list[i] || list[0];
   const go = d => { setFull(false); setI(k => (k + d + n) % n); };
   const stop = e => { if (e && e.stopPropagation) e.stopPropagation(); };
-  const btns = typeof actions === "function" ? (actions(cur, i) || []).filter(Boolean) : [];
+  const btns = (typeof actions === "function" ? (actions(cur, i) || []).filter(Boolean) : []).concat(makerHas() ? [{ label: "带去造物集", wk: "imgtomaker", onClick: async () => { if (await carryToMaker({ image: cur.src, text: cur.caption || "", from: "图片" }) && onClose) onClose(); } }] : []);
   const navBtn = (txt, d, aria) => h("button", { "aria-label": aria, onClick: e => { stop(e); go(d); }, className: "active:opacity-60",
     style: { minWidth: 44, minHeight: 44, color: "#eee", fontSize: "calc(22px * var(--app-fs, 1))", fontFamily: F_BODY } }, txt);
   return ReactDOM.createPortal(h("div", { "data-wk": "imgviewer", role: "dialog", "aria-modal": "true", onClick: onClose,
@@ -4520,7 +4554,7 @@ function UsWidget({ characters, couples, sweet, onOpen, dot, homeSize }) {
   }, [partners.length]);
   const p = partners.length ? partners[ix % partners.length] : null;
   const cp = p ? couples[p.id] : null;
-  const days = cp && cp.since ? Math.max(1, Math.floor((Date.now() - cp.since) / 86400000) + 1) : null;
+  const days = cp ? coupleDays(cp, p.id) || null : null;
   const svRaw = p && sweet && sweet[p.id] ? Number(sweet[p.id].value) : null;
   const sv = svRaw != null && isFinite(svRaw) ? Math.round(svRaw * 10) / 10 : null;
   // 钉了尺寸时把这张卡撑满那一格（不然 4×1 的格子里它靠在上边，底下空一条）
@@ -6124,6 +6158,8 @@ const HOME_DECOR_TYPES = [
   // 自己写（群友 2026-10-22「能不能出一个自定义小组件」，她：「不能她完全自定义吗」）：贴一段 HTML（可带 <style>、<script>），
   //   画在一个隔离的小窗里（HOME_DECOR_CODE_DOC）。长什么样全她定；app 里的角色、聊天这些一样也够不着。
   { id: "code", glyph: "</>", name: "自己写", text: "", detail: "" },
+  // 造物集的 app 自己摆上来的，不在这儿挑（HOME_DECOR_RETIRED）
+  { id: "mkapp", glyph: "▣", name: "自己搓的 app", text: "", detail: "" },
   { id: "cassette", glyph: "◉", name: "录音磁带", text: "这一刻的声音", detail: "00:00 · 留声" },
   { id: "trinket", glyph: "◇", name: "小物陈列盒", text: "一枚被留下的小东西", detail: "它的故事还没有写完。" },
   // 竖着的那两样（她 2026-09-05：「现在都是横的」）。它们不是把横的转 90 度——
@@ -6196,7 +6232,75 @@ function HOME_DECOR_CODE_DOC(code) {
   return "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
     + "<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent;}</style></head><body>" + code + "</body></html>";
 }
-const HOME_DECOR_RETIRED = { letter: 1, cassette: 1, trinket: 1 };
+// 造物集的 app 摆上来的那一小块（她 2026-12-23）：画面存在 x_mkWidget_<app 的 id>，这一件的 id 是 d_mkw_<app 的 id>，点它就打开那个 app。
+//   不给脚本、不给网：app 里可能有她的照片和日子，不能从这儿漏出去。跟着日子走的字由这边每天换。
+function homeAppFaceFill(html, now) {
+  var d = now instanceof Date ? now : new Date(), day0 = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12), n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  var gap = function (y, m, x) { return Math.round((new Date(+y, m - 1, +x, 12) - day0) / 86400000); };
+  return String(html || "").replace(/\{\{\s*until\s*:\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*\}\}/g, function (_, y, m, x) { return Math.max(0, gap(y, m, x)); })
+    .replace(/\{\{\s*since\s*:\s*(\d{4})-(\d{1,2})-(\d{1,2})\s*\}\}/g, function (_, y, m, x) { return Math.max(0, -gap(y, m, x)); })
+    .replace(/\{\{\s*daily\s*:([\s\S]*?)\}\}/g, function (_, l) { var a = l.split("|").map(function (x) { return x.trim(); }).filter(Boolean); return a.length ? a[n % a.length] : ""; })
+    .replace(/\{\{\s*month\s*\}\}/g, d.getMonth() + 1).replace(/\{\{\s*day\s*\}\}/g, d.getDate()).replace(/\{\{\s*weekday\s*\}\}/g, "星期" + "日一二三四五六"[d.getDay()]);
+}
+function HomeAppFace({ html, now }) {
+  return h("iframe", { "data-wk": "decorapp", title: "自己搓的 app 摆出来的一小块", sandbox: "", referrerPolicy: "no-referrer", tabIndex: -1, "aria-hidden": "true",
+    srcDoc: "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}</style></head><body>" + homeAppFaceFill(html, now) + "</body></html>",
+    style: { width: "1px", minWidth: "100%", maxWidth: "100%", height: "100%", minHeight: 54, border: 0, display: "block", background: "transparent", pointerEvents: "none", colorScheme: "normal" } });
+}
+// 能直接戳的摆件（她 2026-12-25）：图和字是 app 给的，怎么晃、怎么说话由这边画，照旧没有它的脚本。
+//   戳中离得最近的那一处，图从那儿软一下，底下冒一句；戳了几下记在 x_mkPoke_<app 的 id>，app 下次打开来读
+//   整格外面包着「打开这个 app」的那颗按钮：戳图时拦住，只有角上的箭头放过去；编辑主屏时一概不拦
+function HomePokeFace({ poke, appId, editMode }) {
+  var box = useRef(null), img = useRef(null), last = useRef({ n: 0, t: 0, i: -1, say: "" }), hide = useRef(0);
+  var [say, setSay] = useState(""), [wide, setWide] = useState(false);
+  useEffect(function () { var e = box.current; if (!e) return; var f = function () { setWide(e.clientWidth > e.clientHeight * 1.6); }; f(); if (typeof ResizeObserver === "undefined") return; var o = new ResizeObserver(f); o.observe(e); return function () { o.disconnect(); }; }, []);
+  useEffect(function () { return function () { clearTimeout(hide.current); }; }, []);
+  var fx = poke.stand ? (wide ? .16 : .5) : .5, fy = poke.stand ? 1 : 0;
+  // 铺满的那种：别把脸裁掉
+  var rect = function () { var b = box.current.getBoundingClientRect(), i = img.current, nw = i.naturalWidth || 1, nh = i.naturalHeight || 1, pad = poke.stand ? 6 : 0, W = b.width, H = b.height - pad, s = poke.stand ? Math.min(W / nw, H / nh) : Math.max(W / nw, H / nh), dw = nw * s, dh = nh * s;
+    return { b: b, dw: dw, dh: dh, x: (W - dw) * fx, y: poke.stand ? pad + H - dh : Math.max(H - dh, Math.min(0, H * .42 - poke.focus[1] * dh)) }; };
+  var [top, setTop] = useState(0);
+  var fit = function () { if (box.current && img.current && !poke.stand) setTop(rect().y); };
+  useEffect(fit, [wide, poke.image]);
+  var tap = function (e) {
+    if (editMode || !img.current) return;
+    if (appId && e.target.closest && e.target.closest("[data-wk=decorpokeopen]")) return;   // 点的是箭头：放过去，外面那颗按钮打开 app
+    e.stopPropagation(); e.preventDefault();
+    var r = rect(), px = e.clientX - r.b.left, py = e.clientY - r.b.top, u = (px - r.x) / r.dw, v = (py - r.y) / r.dh, best = -1, bd = 9;
+    // 给了框的按框算：落在好几个框里认最小的，离得远的不算戳到人；只给了点的还是认最近的
+    var boxed = poke.spots.some(function (s) { return s.w; }), area = 9;
+    poke.spots.forEach(function (s, i) { var d = Math.hypot(Math.max(0, Math.abs(s.x - u) - (s.w || 0) / 2) * r.dw, Math.max(0, Math.abs(s.y - v) - (s.h || 0) / 2) * r.dh) / r.dh, a = (s.w || 0) * (s.h || 0);
+      if (boxed && d > .06) return; if (d < bd - .004 || (Math.abs(d - bd) <= .004 && a < area)) { bd = d; best = i; area = a; } });
+    if (boxed && best < 0 && !poke.stand) return;
+    var L = last.current, now = Date.now(); L.n = now - L.t < 1300 ? L.n + 1 : 1; L.t = now;
+    var pool = L.n >= 6 && poke.lines.length ? poke.lines : best >= 0 && poke.spots[best].lines.length ? poke.spots[best].lines : poke.lines, rest = pool.filter(function (x) { return x !== L.say; }), one = (rest.length ? rest : pool)[Math.floor(Math.random() * (rest.length || pool.length || 1))] || "";
+    if (L.n >= 6) L.n = 0; L.say = one; setSay(one); clearTimeout(hide.current); hide.current = setTimeout(function () { setSay(""); }, 2600 + one.length * 90);
+    var dir = u < .5 ? 1 : -1, el = img.current;
+    try { el.style.transformOrigin = poke.stand ? "50% 100%" : (u * 100) + "% " + (v * 100) + "%";
+      el.animate(poke.stand ? [{ transform: "none" }, { transform: "scale(1.07,.9) rotate(" + 2 * dir + "deg)" }, { transform: "scale(.96,1.05) rotate(" + -3 * dir + "deg)" }, { transform: "scale(1.02,.98) rotate(" + 1.2 * dir + "deg)" }, { transform: "none" }] : [{ transform: "scale(1)" }, { transform: "scale(1.055)" }, { transform: "scale(1.012)" }, { transform: "scale(1.03)" }, { transform: "scale(1)" }], { duration: 560, easing: "ease-out" });
+      for (var k = 0; k < 4; k++) { var d = document.createElement("span"); d.style.cssText = "position:absolute;left:" + px + "px;top:" + py + "px;width:" + (k ? 6 : 22) + "px;height:" + (k ? 6 : 22) + "px;margin:" + (k ? "-3px" : "-11px") + ";border-radius:50%;pointer-events:none;" + (k ? "background:#fff;box-shadow:0 0 7px 2px rgba(255,170,150,.8)" : "border:2px solid #fff;box-shadow:0 0 6px rgba(80,30,40,.35)");
+        box.current.appendChild(d); (function (d, k) { var a = d.animate(k ? [{ transform: "none", opacity: 1 }, { transform: "translate(" + (k - 2) * 24 + "px,-" + (30 + k * 8) + "px) scale(.4)", opacity: 0 }] : [{ transform: "scale(.6)", opacity: 1 }, { transform: "scale(2.6)", opacity: 0 }], { duration: k ? 900 : 520, easing: "ease-out" }); a.onfinish = function () { d.remove(); }; })(d, k); } } catch (x) {}
+    if (appId) { var key = "x_mkPoke_" + appId, c = loadJSON(key, null) || { total: 0, spots: {} }; c.total += 1; if (best >= 0) c.spots[best] = (c.spots[best] || 0) + 1; saveJSON(key, c); }
+  };
+  return h("div", { ref: box, "data-wk": "decorpoke", "data-fit": poke.stand ? "stand" : "cover", role: "button", "aria-label": "戳一下" + poke.name, onClick: tap, style: { position: "relative", width: "100%", height: "100%", minHeight: 54, overflow: "hidden", borderRadius: poke.stand ? 0 : 17, touchAction: "manipulation" } },
+    poke.stand ? h("i", { style: { position: "absolute", left: wide ? "4%" : "24%", width: wide ? "30%" : "52%", bottom: 1, height: 9, borderRadius: "50%", background: "radial-gradient(closest-side,rgba(40,25,35,.34),transparent)" } }) : null,
+    h("img", { ref: img, src: poke.image, alt: "", draggable: false, onLoad: fit, style: poke.stand ? { position: "absolute", left: 0, top: 6, width: "100%", height: "calc(100% - 6px)", objectFit: "contain", objectPosition: (fx * 100) + "% 100%" } : { position: "absolute", left: 0, top: top, width: "100%", minHeight: "100%", objectFit: "cover", objectPosition: "50% 0" } }),
+    say ? h("div", { "data-wk": "decorpokesay", style: Object.assign({ position: "absolute", background: "rgba(255,252,248,.95)", color: "#33252e", borderRadius: "4px 13px 13px 13px", padding: "6px 10px 7px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.45, textAlign: "left", overflowWrap: "anywhere", boxShadow: "0 2px 9px rgba(40,20,30,.28)", pointerEvents: "none", display: "-webkit-box", WebkitBoxOrient: "vertical", overflow: "hidden" }, wide ? { left: "38%", right: 34, top: "50%", transform: "translateY(-50%)", WebkitLineClamp: 5 } : { left: 6, right: 6, bottom: 6, WebkitLineClamp: 3 }) }, typeof transShow === "function" ? transShow(say) : say) : null,
+    // 角上的箭头：点它才打开 app（不拦，交给外面那颗按钮）
+    h("span", { "data-wk": "decorpokeopen", "aria-hidden": "true", style: { position: "absolute", right: 0, top: 0, width: 38, height: 38, display: "grid", placeItems: "center" } },
+      h("svg", { width: 23, height: 23, viewBox: "0 0 24 24", fill: "none", stroke: "#fff", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", style: { padding: 5, borderRadius: "50%", background: "rgba(45,28,38,.42)", boxSizing: "border-box" } }, h("path", { d: "M7 17L17 7M9 7h8v8" })))) ;
+}
+if (typeof window !== "undefined") window.HomePokeFace = HomePokeFace;
+function HomeMakerWidget({ id, now, sub, editMode }) {
+  var key = "x_mkWidget_" + String(id || "").replace(/^d_mkw_/, "");
+  var [html, setHtml] = useState(function () { return loadJSON(key, "") || ""; });
+  useEffect(function () { var on = function () { setHtml(loadJSON(key, "") || ""); }; window.addEventListener("makerwidget", on); return function () { window.removeEventListener("makerwidget", on); }; }, [key]);
+  if (!html) return h("div", { style: { width: "100%", height: "100%", minHeight: 54, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: 11, color: sub } }, "点开它，让它摆一块出来");
+  if (html && html.poke) return h(HomePokeFace, { poke: html.poke, appId: String(id || "").replace(/^d_mkw_/, ""), editMode: editMode });
+  return h(HomeAppFace, { html: html, now: now });
+}
+if (typeof window !== "undefined") window.HomeAppFace = HomeAppFace;
+const HOME_DECOR_RETIRED = { letter: 1, cassette: 1, trinket: 1, mkapp: 1 };
 function homeDecorPickable() {
   return HOME_DECOR_TYPES.filter(function (x) { return !HOME_DECOR_RETIRED[x.id]; });
 }
@@ -6816,7 +6920,7 @@ function dmark(item, fallback) {
   return v || fallback;
 }
 // 桌面上的字是她自己写的（标题、照片说明）：原样摆，不挂翻译（她 2026-12-01「我自己写的英文为啥也有译文 去掉吧」）
-function HomeDecorItem({ item, preset, now }) {
+function HomeDecorItem({ item, preset, now, editMode }) {
   const t = useTheme();
   // 底挑成深色（或放了一张图）之后，这一件就按深色画——ink / sub 全跟着走
   const dark = preset === "film" || decorGroundDark(item);
@@ -7121,6 +7225,7 @@ function HomeDecorItem({ item, preset, now }) {
   //   读不到这台 app 的 localStorage、IndexedDB、cookie，也碰不到外面这一页。
   //   ⚠️pointerEvents 关掉：iframe 会把触摸吞掉，长按拿起来拖、打开样式页就都失灵了——这一件只看不点。
   if (item.type === "code") return h(HomeDecorCode, { code: String(item.detail || ""), refs: item.imageRefs, sub: sub });
+  if (item.type === "mkapp") return h(HomeMakerWidget, { id: item.id === "__preview" ? item.mkOf : item.id, now: now, sub: sub, editMode: editMode || item.id === "__preview" });
   if (item.type === "spacer") return h("div", { "aria-label": "留白占位", style: { width: "100%", height: "100%", minHeight: 54, background: "transparent" } });
   if (item.type === "countdown" || item.type === "anniversary") {
     var target = /^\d{4}-\d{2}-\d{2}$/.test(String(detail || "")) ? new Date(detail + "T12:00:00") : null;
@@ -7697,6 +7802,7 @@ function Home({
   const hiddenWidgetsRef = useRef(hiddenWidgets); hiddenWidgetsRef.current = hiddenWidgets;
   const [widgetStyles, setWidgetStyles] = useState(function () { var v = loadJSON("x_homeWidgetStyles", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
   const [widgetAligns, setWidgetAligns] = useState(function () { var v = loadJSON("x_homeWidgetAlign", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
+  const [makerApps] = useState(function () { var v = loadJSON("x_makerApps", []); return (Array.isArray(v) ? v : []).filter(function (a) { return a && a.id && a.home !== false; }); });
   const [widgetSizes, setWidgetSizes] = useState(function () { var v = loadJSON("x_homeWidgetSizes", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
   // 组件那一层【外观】：材质／边线／强调色／倾斜／角标。
   // 装饰早就有这一整套（存在它自己那条 decoration 记录里），组件一直只有「外观样式」一个格子——
@@ -7790,6 +7896,13 @@ function Home({
   const [extraPage, setExtraPage] = useState(false);
   const extraPageRef = useRef(false); extraPageRef.current = extraPage;
   const goPage = function (np) { setPage(np); try { localStorage.setItem("x_homePage", String(np)); } catch (e) {} };
+  // 造物集「去主屏上看看它」：带着图标的 key 回主屏，翻到它在的那一页（收进文件夹的，翻到那个文件夹）
+  useEffect(function () {
+    var find = window.__homeFind; window.__homeFind = ""; if (!find) return;
+    var now = window.__homeNow && window.__homeNow(), f = (now && now.folders) || {};
+    var hit = ((now && now.pages) || []).findIndex(function (pg) { return pg.some(function (k) { return k === find || (f[k] && (f[k].keys || []).indexOf(find) >= 0); }); });
+    if (hit >= 0) goPage(hit);
+  }, []);
   // 「他翻你的手机」那段录像要在主屏上真的一页页滑过去找 app（peek-phone.js）：只借翻页这一个动作，
   //   ⚠️不碰主屏任何布局（施工规则/home-screen-layout.md）。
   useEffect(function () {
@@ -7865,8 +7978,11 @@ function Home({
     radio: { kind: "app", zh: "电台", G: FG("radio", () => GDream) },
     assistant: { kind: "app", zh: "秋秋", G: window.GAssist || GDuty },
     stylelab: { kind: "app", zh: "文风台", G: window.GStyleLab || GDuty },
-    nest: { kind: "app", zh: "秋秋小窝", G: window.GNest || GDuty }
+    nest: { kind: "app", zh: "秋秋小窝", G: window.GNest || GDuty },
+    maker: { kind: "app", zh: "造物集", G: window.GMaker || GDuty }
   };
+  // 造物集里自己搓的 app（她 2026-12-24）：一个 app 一个图标，key 是 mk_ 加它的 id；没摆过的由下面的安全网放到最后一页
+  makerApps.forEach(function (a) { REG["mk_" + a.id] = { kind: "app", zh: a.name, G: makerGlyph(a), tail: true }; });
   // 秋秋要看得见桌面（她 2026-10-16：「我说诶我的 xx app 在哪儿，她可以说在第几页」）：把这份表挂出去，名字照这儿认
   if (typeof window !== "undefined") {
     window.__homeReg = REG;
@@ -7901,7 +8017,7 @@ function Home({
       "f_def_do", "anon", "f_def_naodong", "f_def_back", "w_ledger", "w_music"],
     // 小世界、陪伴、秋秋小窝挪到字条上面（她 2026-11-18「下面这三个移到字条上面，这样大家看得见」）：原来压在字条和两个大组件底下，新人翻到这页看不见。
     //   只管第一次打开、还没存过桌面的人；存过的照旧是她们自己那一份
-    ["w_memo", "w_map", "assistant", "stylelab", "dreamjournal", "sp_radio", "fairyGarden", "companion", "nest", "sp_apps3", "w_recent", "w_muyu", "w_wheel", "w_taday", "w_pets"]
+    ["w_memo", "w_map", "assistant", "stylelab", "dreamjournal", "sp_radio", "fairyGarden", "companion", "nest", "maker", "w_recent", "w_muyu", "w_wheel", "w_taday", "w_pets"]
   ];
   // 空格（sp_ 开头）：真实占一格的「洞」，自由摆放的基础——拖到空格＝挪过去，原位留洞
   const SP_RE = /^sp_/;
@@ -8145,6 +8261,7 @@ function Home({
       else if (it.which === "map") inner = (window.MapKit ? h(window.MapKit.MapWidget, { characters: characters, status: mapStatus, userGeo: userGeo, worlds: worlds, onOpen: function () { return onOpenApp("map"); } }) : null);
       else if (it.kind === "decor") inner = it.which === "shortcut"
         ? h("button", { onClick: function () { if (!editMode) { var tk = shortcutTarget(it.decor.detail); if (tk) onOpenApp(tk); } }, style: { width: "100%", height: "100%", textAlign: "inherit" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now }))
+        : it.which === "mkapp" ? h("button", { "aria-label": "打开" + ((REG["mk_" + key.slice(6)] || {}).zh || "这个 app"), onClick: function () { var k = "mk_" + key.slice(6); if (!editMode) { if (makerApps.some(function (a) { return "mk_" + a.id === k; })) onOpenApp(k); else if (typeof toast === "function") toast("这个 app 已经删掉了，长按把这块也拿掉吧"); } }, style: { width: "100%", height: "100%", borderRadius: 17, overflow: "hidden" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "bare", now: now, editMode: editMode }))
         : h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now });
     return it.kind === "widget" ? h(ThemeContext.Provider, { value: homeWidgetGroundTheme(t, lookOf(key).ground) }, inner) : inner;
   }
@@ -8331,22 +8448,25 @@ function Home({
     return { id: id, type: A.type, text: A.type === "photo" ? "" : (text || meta.text), detail: A.type === "photo" ? "" : A.type === "shortcut" ? shortcutTarget(String(A.detail || "").trim()) : A.type === "code" ? String(A.detail || "").slice(0, HOME_DECOR_CODE_MAX) : (String(A.detail || "").trim() || meta.detail || ""), caption: A.type === "photo" ? text : "", imageRefs: A.type === "photo" ? normalizeHomePhotoSlots(A.photos, A.frame) : A.type === "code" ? (Array.isArray(A.photos) ? A.photos : []).filter(function (r) { return typeof r === "string" && r; }).slice(0, HOME_DECOR_CODE_IMGS) : [], frame: A.type === "photo" ? A.frame : "", surface: A.surface, borderMode: A.borderMode, accent: A.accent, ground: A.ground, align: A.align, mark: String(A.mark || "").trim(), badge: String(A.badge || "").trim(), tilt: normalizeHomeDecorTilt(A.tilt), layer: normalizeHomeLayer(A.layer), createdAt: Date.now() };
   }
   // 往桌面上新摆一件装饰：编辑页「放上去」和秋秋的卡（__homePutCodeDecor）都走这一处——REG、存档、样式、尺寸、落在哪一页只写一遍。
-  function placeNewDecoration(item, preset, size, stickers) {
+  function placeNewDecoration(item, preset, size, stickers, atEnd) {   // atEnd：从别的页摆上来的，一律放最后一页
     var id = item.id;
     REG[id] = { kind: "decor", which: item.type, decor: item }; // 同一轮先让布局识得它，下一轮由 decorations 重建
     persistDecorations((decorationsRef.current || []).concat([item]));
-    setWidgetStyles(function (prev) { var n = Object.assign({}, prev); n[id] = preset; saveJSON("x_homeWidgetStyles", n); return n; });
-    if (stickers && stickers.length) setStickers(function (prev) { var n = Object.assign({}, prev); n[id] = normalizeHomeStickers(stickers); saveJSON("x_homeStickers", n); return n; });
-    if (size) setWidgetSizes(function (prev) { var n = Object.assign({}, prev); n[id] = size; saveJSON("x_homeWidgetSizes", n); return n; });
-    setLayout(function (prev) {
+    // ⚠️从别的页摆上来时主屏已经卸下了，setState 的 updater 不会跑（大小、位置就丢了）：先照盘上那份改完存好，再告诉界面
+    var put = function (key, v, set) { var n = Object.assign({}, loadJSON(key, {}) || {}); n[id] = v; saveJSON(key, n); set(n); };
+    put("x_homeWidgetStyles", preset, setWidgetStyles);
+    if (stickers && stickers.length) put("x_homeStickers", normalizeHomeStickers(stickers), setStickers);
+    if (size) put("x_homeWidgetSizes", size, setWidgetSizes);
+    setLayout((function (prev) {
       var L = buildLayout(prev).map(function (a) { return trimTailRows(a).slice(); });
-      var pi = Math.max(0, Math.min(page, L.length - 1));
+      L = L.map(function (a) { return a.filter(function (k) { return k !== id; }); });   // 名册里刚登记，buildLayout 已经替它补过一个位子，别摆两份
+      var pi = atEnd ? Math.max(0, L.length - 1) : Math.max(0, Math.min(page, L.length - 1));
       if (!L[pi]) L[pi] = [];
       L[pi].push(id);
       var saved = persistLayout(L);
       setTimeout(function () { try { var p2 = findSlot(buildLayout(saved), id); if (p2) goPage(p2.p); } catch (e) {} }, 0);
       return saved;
-    });
+    })(loadJSON("x_homeLayout", {}) || {}));
   }
   function addDecoration() {
     var id = "d_" + Date.now().toString(36) + Math.floor(Math.random() * 100).toString(36);
@@ -8369,9 +8489,15 @@ function Home({
     var cur = id && REG[id] && REG[id].kind === "decor" ? REG[id] : null;
     if (cur) { if (cur.which !== "code") throw new Error("那一件不是「自己写」的组件"); updateDecoration(id, { detail: html }); return id; }
     var nid = "d_" + Date.now().toString(36) + Math.floor(Math.random() * 100).toString(36);
-    placeNewDecoration({ id: nid, type: "code", text: "", detail: html, imageRefs: (Array.isArray(imageRefs) ? imageRefs : []).map(function (r) { return typeof r === "string" ? r : ""; }).slice(0, HOME_DECOR_CODE_IMGS), createdAt: Date.now() }, "bare", HOME_SIZE_PRESETS.some(function (x) { return x.id === size; }) ? size : "square", null);
+    placeNewDecoration({ id: nid, type: "code", text: "", detail: html, imageRefs: (Array.isArray(imageRefs) ? imageRefs : []).map(function (r) { return typeof r === "string" ? r : ""; }).slice(0, HOME_DECOR_CODE_IMGS), createdAt: Date.now() }, "bare", HOME_SIZE_PRESETS.some(function (x) { return x.id === size; }) ? size : "square", null, true);
     return nid;
   };
+  // 造物集的 app 摆一块上来（她 2026-12-23）；删 app 时跟着拿掉
+  if (typeof window !== "undefined") {
+    window.__homePutMakerWidget = function (appId, size) { var id = "d_mkw_" + appId; if ((decorationsRef.current || []).some(function (d) { return d.id === id; })) return id;
+      placeNewDecoration({ id: id, type: "mkapp", text: "", detail: "", createdAt: Date.now() }, "bare", size, null, true); return id; };
+    window.__homeDropMakerWidget = function (appId) { var id = "d_mkw_" + appId; if ((decorationsRef.current || []).some(function (d) { return d.id === id; })) removeDecoration(id, true); };
+  }
   function saveStyleDecoration() {
     var it = styleKey && REG[styleKey];
     if (!it || it.kind !== "decor" || !it.decor) return;
@@ -8413,7 +8539,7 @@ function Home({
     setShowDecorLibrary(false); resetDecorDraft();
     if (typeof toast === "function") toast("已经放回桌面上");
   }
-  function removeDecoration(id) {
+  function removeDecoration(id, quiet) {
     persistDecorations((decorationsRef.current || []).filter(function (d) { return d.id !== id; }));
     setLayout(function (prev) {
       var L = [], mx = Math.max(0, curLayout.length - 1);
@@ -8424,7 +8550,7 @@ function Home({
     setWidgetSizes(function (prev) { var n = Object.assign({}, prev); delete n[id]; saveJSON("x_homeWidgetSizes", n); return n; });
     setStickers(function (prev) { var n = Object.assign({}, prev); delete n[id]; saveJSON("x_homeStickers", n); return n; });
     setStyleKey(null);
-    if (typeof toast === "function") toast("装饰已从桌面移走");
+    if (!quiet && typeof toast === "function") toast("装饰已从桌面移走");
   }
   const kindOf = function (key) { if (key && key.slice(0, 2) === "f_") return "folder"; var it = REG[key]; return it ? it.kind : null; };
   // 在整个布局里找 key 的位置 {p,i}
@@ -9226,6 +9352,7 @@ function Home({
   (showDecorLibrary || (styleKey && REG[styleKey] && (REG[styleKey].kind === "decor" || REG[styleKey].kind === "widget"))) && (function () {
     var A = decorAdapter(showDecorLibrary ? "new" : REG[styleKey].kind === "widget" ? "widget" : "edit");
     var PV = decorItemOf(A, "__preview");
+    if (A.type === "mkapp") PV.mkOf = A.key;   // 自己搓的 app 那一块：预览也照它现在的画面画
     var pvShell = homeWidgetPresetStyle(A.preset, t, A.type);
     pvShell = Object.assign({}, pvShell || { width: "100%", height: "100%", minWidth: 0, minHeight: 0, position: "relative", boxSizing: "border-box" },
       // 组件跟桌面上那一格用同一条闸：她没调过就不套这一层，
@@ -9318,7 +9445,7 @@ function Home({
                 "全部 " + pickableFrames.length + " 种 ›") : null,
               h(HomePhotoSlotEditor, { value: A.photos, frame: A.frame, busy: decorBusy, onPick: function (file, slot) { takeDecorPhoto(file, A.target, slot); }, onClear: function (slot) { clearDecorPhoto(A.target, slot); } }),
               h("div", { style: { fontFamily: F_BODY, fontSize: 10.5, color: t.fog, marginTop: 7 } }, "照片可以先不放。多格相框以后也是逐格补，不会要求一次选满。")) : null)),
-        A.isWidget || A.type === "spacer" ? null : section("words", "2", "写什么",
+        A.isWidget || A.type === "spacer" || A.type === "mkapp" ? null : section("words", "2", "写什么",
           (A.type === "code" ? (String(A.detail || "").trim() ? String(A.detail).length + " 字" : "") : clip(A.type === "photo" ? A.text : (A.text || meta.text), 12)) || "（还没写）",
           A.type === "photo"
             ? h("input", { "data-wk": "input", value: A.text, onChange: function (e) { A.setText(e.target.value); }, maxLength: 50, placeholder: "照片旁的一句小字（可不填）", style: { width: "100%", marginTop: 6, outline: "none", borderRadius: 14, border: "1px solid " + t.line, background: t.bg2, color: t.ink, fontFamily: F_BODY, fontSize: 13.5, padding: "11px 12px" } })
@@ -11512,6 +11639,7 @@ function MomentsFeed({
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, marginBottom: 10 } }, "转给谁"),
       h("div", { "data-wk": "mosharelist", className: "flex flex-wrap", style: { gap: 8 } }, (characters || []).filter(c => c && !c.npc).map(c => h("button", { key: c.id, onClick: () => { onShare(shareM, c.id); setShareM(null); }, className: "active:opacity-70 flex items-center gap-2",
         style: { minHeight: 40, padding: "4px 12px 4px 5px", borderRadius: 999, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, h(Avatar, { character: c, size: 28, radius: 999 }), c.remark || c.name))),
+      makerHas() ? h("button", { "data-wk": "momtomaker", onClick: () => { const m = shareM; setShareM(null); carryToMaker({ title: (m.mine ? "我" : momentDisplayName(characters, ((characters || []).find(c => c && c.id === m.characterId) || {}).name || "")) + "的朋友圈", text: m.content, image: /^(iv_|img_|data:|https?:|blob:)/.test(String(m.image || "")) ? m.image : (m.images || [])[0] || "", from: "朋友圈" }); }, className: "active:opacity-60", style: { minHeight: 44, marginTop: 8, color: t.accent, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "带去造物集") : null,
       h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "转过去是你发的一条，TA 等你在聊天里点回复再接。")) : null,
     mfStory && window.Stories ? h(window.Stories.StoryViewer, { list: mfStory, start: 0, viewer: "me", onClose: () => setMfStory(null),
       nameOf: by => by === "me" ? "我" : ((characters || []).find(x => x && String(x.id) === String(by)) || {}).name || "TA",
@@ -12489,6 +12617,7 @@ function ChatThread({
   onForward, onToMoments,
   onDeleteMessages,
   onShootMe,
+  onShootOther,   // 生成别的（她 2026-12-21）：(画什么) → 画一张没有人的照片，以你的名义发
   onPinShike,
   onComic,
   onLongShot,
@@ -12512,8 +12641,10 @@ function ChatThread({
   ficWriting,
   onSendTransfer,
   onRespondTransfer,
+  onSignGift,          // 送到了，在盒子上签收
   onOpenGift,          // 拆开TA寄来的那个盒子（她 2026-09-19）
   onOpenMoments,
+  onOpenMaker,
   onHandPhone,   // 把手机递给TA看（她 2026-10-01：「角色反查手机」）
   onPhoneAsk,    // TA开口要看手机那张卡：给／不给
   onLoveLetterOpen, onLoveLetter,   // TA写的申请信：拆开／答应·再想想
@@ -12694,7 +12825,7 @@ function ChatThread({
     return out.slice(0, 5);
   }, [messages]);
   // 给自己（selfMode）：要对面有人接的那几样不给，别的照旧；多两格画自拍、画别的
-  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => room && !room.main ? !["moments", "transfer", "packet", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true).filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone).filter(([key]) => !selfMode || ["voice", "video", "calllog", "transfer", "packet", "ask", "mykin", "pat", "peekphone", "dateinvite", "topics"].indexOf(key) < 0).concat(selfMode && onSelfDraw ? [["selfie", "画自拍", "picture"], ["drawother", "画别的", "picture"]] : []);
+  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["maker", "造物集", "maker"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => key !== "maker" || !!onOpenMaker).filter(([key]) => room && !room.main ? !["maker", "moments", "transfer", "packet", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true).filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone).filter(([key]) => !selfMode || ["voice", "video", "calllog", "transfer", "packet", "ask", "mykin", "pat", "peekphone", "dateinvite", "topics"].indexOf(key) < 0).concat(selfMode && onSelfDraw ? [["selfie", "画自拍", "picture"], ["drawother", "画别的", "picture"]] : []);
   // 我发一张表情包：表情包面板和打字联想都走这一处
   const sendMyEmote = em => {
     sendRich({ role: "user", kind: "emote", url: em.url, keyword: em.keyword, content: "[表情] " + em.keyword + (em.selfFace ? "（画的是她自己）" : "") });
@@ -12768,6 +12899,9 @@ function ChatThread({
     } else if (k === "ask") {
       setPanelOpen(false);
       setAskOpen(true);
+    } else if (k === "maker") {
+      setPanelOpen(false);
+      onOpenMaker && onOpenMaker();
     } else if (k === "moments") {
       setPanelOpen(false);
       onOpenMoments && onOpenMoments();
@@ -12807,6 +12941,12 @@ function ChatThread({
     if (specialKind === "photo" && photoSendMode === "selfme") {
       if (!v) { toast && toast("写一句：你在哪、在干嘛、想拍成什么样"); return; }
       onShootMe && onShootMe(v, selfThird);
+      setSpecialText(""); setSpecialKind(null);
+      return;
+    }
+    if (specialKind === "photo" && photoSendMode === "other") {
+      if (!v) { toast && toast("写一句拍什么：风景、猫、吃的……"); return; }
+      onShootOther && onShootOther(v);
       setSpecialText(""); setSpecialKind(null);
       return;
     }
@@ -13348,7 +13488,7 @@ function ChatThread({
     }, h(OfflineLogCard, { m: m, t: t, sel: selMode && selIds.includes(i), onResummarize: onResummarizeOffline ? () => onResummarizeOffline(i) : null, onRestore: onRestoreOffline ? () => onRestoreOffline(i) : null, onUndo: onUndoResummarizeOffline ? () => onUndoResummarizeOffline(i) : null }));
     // ⚠️TA 替她记的备忘录/账本卡也是 role:"system"（kind:"recorded"）——不许被这里吞成一个空的「系统」小框（她 2026-09-29「不行啊宝宝」）
     if (m.kind === "ledgershare" || m.kind === "petshare" || m.kind === "impshare") return cardRow(i, m, h("div", { className: "flex justify-end" }, h(RecordedCard, { m })));
-    if (m.kind === "weathercard" && m.wx) return h("div", { key: i, className: "py-1 flex items-start gap-2 justify-start",
+    if (m.kind === "weathercard" && m.wx) return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": "weathercard", className: "py-1 flex items-start gap-2 justify-start",
         onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress, onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
         onClick: selMode ? () => toggleSel(i) : undefined },
       charAvEl(),
@@ -13369,6 +13509,7 @@ function ChatThread({
       myAvatar: meAvEl() });
     if (m.kind === "datememory") return h(DateMemoryCard, { key: i, m: m, character: character });
     if (m.kind === "bdayletter") return h(BdayLetterCard, { key: i, m: m, character: character });
+    if (m.kind === "yearletter") return h(YearLetterCard, { key: i, m: m, character: character });
     if (m.kind === "bdayplan") return h(BdayPlanCard, { key: i, m: m, character: character, onOpen: onBdayPlanOpen });
     // 「TA 在忙还没看手机」：跟撤回那行一样，一行灰字落在屏幕上（她 2026-10-05：不要 toast）
     if (m.kind === "collageinvite") return h("div", { key: i, className: "text-center my-2" }, h("button", { "data-wk": "note", "data-part": "collageinvite", onClick: () => window.__openCollage && window.__openCollage(m.charId),
@@ -13438,7 +13579,7 @@ function ChatThread({
       avatar: charAvEl(),
       myAvatar: meAvEl()
     });
-    if (m.kind === "gift") return h(GiftCard, { key: i, m: m, isU: m.role === "user", now: now, onOpenGift: onOpenGift,
+    if (m.kind === "gift") return h(GiftCard, { key: i, m: m, isU: m.role === "user", now: now, onOpenGift: onOpenGift, onSignGift: onSignGift,
       avatar: charAvEl(),
       myAvatar: meAvEl() });
     if (m.kind === "takeout") return h(TakeoutCard, { key: i, m: m, isU: m.role === "user", now: now, character: character,
@@ -13532,23 +13673,12 @@ function ChatThread({
     //   变成一个 40px 灰方块 + 「[图片]」——描述看不见、也点不开。
     if (m.kind === "file") {
       const fMine = m.role === "user";
-      return h("div", { key: i, className: "py-1 flex items-start gap-2 " + (fMine ? "justify-end" : "justify-start") },
+      return h("div", { key: i, "data-wk": "cardrow", "data-me": fMine ? "1" : "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 " + (fMine ? "justify-end" : "justify-start") },
         !fMine && charAvEl(),
         h("div", { onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress, onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
           onClick: selMode ? () => toggleSel(i) : undefined,
           style: { maxWidth: "78%", borderRadius: 12, outline: selMode && selIds.includes(i) ? `2px solid ${t.tint}` : "none", outlineOffset: 2 } }, h(FileCard, { m: m, actions: fMine ? null : fileCardActions(m) })),
         fMine && meAvEl());
-    }
-    if (m.kind === "photo") {
-      const mine = m.role === "user";
-      return h("div", { key: i, className: "py-1 flex items-start gap-2 " + (mine ? "justify-end" : "justify-start") },
-        !mine && charAvEl(),
-        h("div", {
-          onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress,
-          onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
-          style: { maxWidth: "72%", borderRadius: 12, outline: selMode && selIds.includes(i) ? `2px solid ${t.tint}` : "none", outlineOffset: 2 }
-        }, h(PhotoCard, { m: m, mine: mine, onOpen: selMode ? () => toggleSel(i) : () => setDescView(m) })),
-        mine && meAvEl());
     }
     // TA刻的那张唱片：跟别的卡一样挂在TA那侧，点了去情侣空间的唱片架
     if (m.kind === "carved") return h("div", { key: i, "data-wk": "cardrow", "data-me": "0", "data-kind": m.kind || "", className: "py-1 flex items-start gap-2 justify-start" },
@@ -13634,8 +13764,8 @@ function ChatThread({
         style: st.day ? { margin: "14px 0 8px" } : null
       }, /*#__PURE__*/React.createElement("span", {
         style: st.day
-          ? { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line }
-          : { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog }
+          ? { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: ".04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line, textAlign: "center" }
+          : { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, textAlign: "center" }
       }, (typeof transShow === "function" ? transShow(st.text) : st.text)));
     })(), /*#__PURE__*/React.createElement("div", {
       className: "flex items-start gap-2 " + (isU ? "justify-end" : "justify-start"),
@@ -13702,8 +13832,8 @@ function ChatThread({
         userSelect: "none",
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none"
-      }, (cardLayout(m.content) || {}).bubble)
-    }, cardLayout(m.content) ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "location" ? h("span", {
+      }, (cardLayout(m.content) || {}).bubble, m.kind === "photo" ? PHOTO_SKIN : null)
+    }, cardLayout(m.content) || m.kind === "photo" ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "photo" ? h(PhotoCard, { m: m, mine: isU, onOpen: selMode ? () => toggleSel(i) : () => setDescView(m) }) : m.kind === "location" ? h("span", {
       className: "flex items-center gap-1.5"
     }, h(Svg, {
       size: 15,
@@ -13965,7 +14095,7 @@ function ChatThread({
     color: t.ink
   }))), specialKind === "photo" ? h("div", null,
     h("div", { "data-wk": "block", className: "flex gap-2 mb-3", style: { background: t.bg, borderRadius: 11, padding: 4 } },
-      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ...(selfMode ? [] : [["ask", "叫 TA 拍"]])].map(([id, label]) => h("button", {
+      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ...(onShootOther && !selfMode ? [["other", "生成别的"]] : []), ...(selfMode ? [] : [["ask", "叫 TA 拍"]])].map(([id, label]) => h("button", {
         key: id, "data-on": photoSendMode === id ? "1" : "0", onClick: () => setPhotoSendMode(id), className: "flex-1 active:opacity-75",
         style: { padding: "8px 5px", borderRadius: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: photoSendMode === id ? 700 : 400, color: photoSendMode === id ? t.bg2 : t.fog, background: photoSendMode === id ? t.ink : "transparent" }
       }, pickMark(photoSendMode === id, label)))),
@@ -13977,6 +14107,7 @@ function ChatThread({
     photoSendMode !== "real" && h(PhotoPromptChips, { value: specialText, onPick: setSpecialText }),
     photoSendMode === "selfme" && h(SelfMeAngle, { third: selfThird, onPick: setSelfThird, t }),
     photoSendMode === "selfme" && h("div", { "data-wk": "selfmehint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, characterText(character, "照「我」那页（他认的那张面具）的外貌或参考照画你自己，花一次出图；画好了以你的名义发出去，他看得到。")),
+    photoSendMode === "other" && h("div", { "data-wk": "shoototherhint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "照你这一句画一张照片以你的名义发出去：风景、猫猫狗狗、吃的、窗外、桌上的东西都行，画面里不画人。花一次生图。"),
     photoSendMode === "describe" && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "角色只会收到你的文字描述；不会读取相册，也不会上传真实照片。")
   ) : h("input", {
     value: specialText,
@@ -14013,7 +14144,7 @@ function ChatThread({
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, margin: "4px 0 10px", lineHeight: 1.6 } },
         selfDrawAsk === "self" ? "写一句这张自拍拍的是什么。会照你这张面具的外貌和参考照画你自己，花一次生图。" : "写一句画什么。只按这句话画，不带参考照，花一次生图。"),
       h("textarea", { "data-wk": "selfdrawinput", value: selfDrawTx, onChange: e => setSelfDrawTx(e.target.value), rows: 3, autoFocus: true,
-        style: { width: "100%", boxSizing: "border-box", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, padding: "8px 10px", fontFamily: F_BODY, fontSize: 16, lineHeight: 1.5, resize: "vertical" } }),
+        style: { width: "100%", boxSizing: "border-box", border: "1px solid " + t.line, borderRadius: 10, background: t.bg, color: t.ink, padding: "8px 10px", fontFamily: F_BODY, fontSize: "max(16px, calc(16px * var(--app-fs, 1)))", lineHeight: 1.5, resize: "vertical" } }),
       h("button", { "data-wk": "selfdrawgo", disabled: selfDrawBusy || !selfDrawTx.trim(), className: "w-full active:opacity-70",
         onClick: async () => { const what = selfDrawTx.trim(); if (!what || !onSelfDraw) return; setSelfDrawBusy(true);
           try { await onSelfDraw(selfDrawAsk, what); setSelfDrawTx(""); setSelfDrawAsk(null); } catch (e) { toast && toast("没画出来：" + ((e && e.message) || e)); } finally { setSelfDrawBusy(false); } },
@@ -14319,6 +14450,13 @@ function CallScreen({
   // 她开口的那一刻，中间那一句就该没了——不是等TA下一句来了才换
   useEffect(() => { if (stream && sending) setSubLine(null); }, [stream, !!sending]);
   const msgsRef = useRef(msgs); msgsRef.current = msgs || [];
+  // 主动消息到点要在电话里开口：问一声这会儿有没有空当（TA 没在念、她没在说、输入框里没有写了一半的话）
+  const inputRef = useRef(""); inputRef.current = input;
+  useEffect(() => {
+    const quiet = () => { const st = lv.current; return !byeRef.current && !sendingRef.current && !st.speaking && !st.talking && !String(inputRef.current || "").trim() && (!audioRef.current.enabled || (!st.busy && st.played >= msgsRef.current.length)); };
+    window.__callQuiet = quiet;
+    return () => { if (window.__callQuiet === quiet) window.__callQuiet = null; };
+  }, []);
   const lvCommitFinal = (raw, session) => {
     const st = lv.current, text = String(raw || "").trim();
     if (!text || !liveRef.current || st.session !== session) return false;
@@ -14823,14 +14961,14 @@ function CallScreen({
       style: { top: "calc(env(safe-area-inset-top) + 56px)", right: 16, zIndex: 6, width: 220, padding: 12, borderRadius: 14, background: "rgba(20,20,22,0.92)", color: "#fff", fontFamily: F_BODY } },
     h("div", { style: { fontSize: "calc(12px * var(--app-fs, 1))", opacity: 0.75, marginBottom: 8 } }, "这张拍谁（一次一张，选几个就是合照）"),
     shotCands.map(p => { const on = shotSel.includes(p.id); return h("button", { key: p.id, "data-wk": "callshotwho", "data-on": on ? "1" : "0",
-      onClick: () => setShotSel(v => on ? v.filter(x => x !== p.id) : v.concat(p.id).slice(-4)),
+      onClick: () => setShotSel(v => on ? v.filter(x => x !== p.id) : v.concat(p.id).slice(-10)),
       style: { display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 40, background: "transparent", border: "none", color: "#fff", fontSize: "calc(13px * var(--app-fs, 1))", textAlign: "left" } },
       h("span", { style: { width: 18, height: 18, borderRadius: 5, border: "1.5px solid #fff", background: on ? "#fff" : "transparent", color: "#111", fontSize: 12, display: "inline-flex", alignItems: "center", justifyContent: "center" } }, on ? "✓" : ""), p.name); }),
     h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },
       h("button", { onClick: () => setShotPick(false), style: { flex: 1, minHeight: 40, borderRadius: 10, border: "1px solid rgba(255,255,255,.3)", background: "transparent", color: "#fff" } }, "取消"),
       h("button", { disabled: !shotSel.length, onClick: () => { setShotPick(false); onShot(shotSel.slice()); }, style: { flex: 1, minHeight: 40, borderRadius: 10, border: "none", background: "#fff", color: "#111", opacity: shotSel.length ? 1 : 0.4 } }, "拍"))) : null,
   onShot ? h("button", {
-    onClick: () => { if (bgBusy) return; if (shotCands.length > 1) { setShotSel(v => v.length ? v : shotCands.map(p => p.id).slice(0, 4)); setShotPick(v => !v); } else onShot(); },
+    onClick: () => { if (bgBusy) return; if (shotCands.length > 1) { setShotSel(v => v.length ? v : shotCands.map(p => p.id).slice(0, 10)); setShotPick(v => !v); } else onShot(); },
     disabled: bgBusy,
     "aria-label": bg ? "再拍一张这通的画面" : "拍一张这通的画面",
     className: "absolute active:opacity-60 flex items-center",
@@ -15137,6 +15275,7 @@ function AnonRedoPeek({ orig, A }) {
 }
 function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, onSaveMask, onOpenMe, onBrew, onCharAsk, onOpen, onBack }) {
   const [askPick, setAskPick] = useState(false);   // 让角色出题：挑一个人
+  const [askN, setAskN] = useState(8);   // 出几道（她 2026-12-21「网友不是能出100道吗」）：8 / 20 / 40，多的那几档分组、每组换一个方向
   const t = useTheme();
   const A = ANON_INK;
   const scrollRef = useRef(null);
@@ -15168,7 +15307,12 @@ function AnonHub({ characters, data, busy, poolCount, myMask, myBox, onGenMask, 
           style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: A.ink, border: `1px solid ${A.line}`, borderRadius: 999, padding: "6px 13px", opacity: busy ? .5 : 1 } }, "角色出题") : null),
       askPick ? h("div", { "data-wk": "anoncharask", style: { marginTop: -8, marginBottom: 16, padding: "11px 13px", borderRadius: 14, background: A.card, border: `1px solid ${A.line}` } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.55, color: A.fog, marginBottom: 8 } }, "挑一个人，花一次调用，让 Ta 匿名写一批问题混进题库。别人抽题时可能抽到，Ta 自己永远抽不到自己出的；答完那条会标是谁出的题。"),
-        h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (characters || []).map(c => h("button", { key: c.id, "data-wk": "anoncharaskpick", disabled: busy, onClick: () => { setAskPick(false); onCharAsk(c); }, className: "active:opacity-70",
+        h("div", { "data-wk": "anoncharaskn", className: "flex items-center", style: { gap: 6, marginBottom: 8 } },
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: A.fog } }, "出几道"),
+          [8, 20, 40].map(n => h("button", { key: n, "data-wk": "anoncharaskcount", "data-on": askN === n ? "1" : "0", onClick: () => setAskN(n), className: "active:opacity-70",
+            style: { minHeight: 28, padding: "0 11px", borderRadius: 999, border: `1px solid ${askN === n ? A.ink : A.line}`, background: askN === n ? A.ink : "transparent", color: askN === n ? A.bg : A.fog, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, n)),
+          h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: A.fog } }, askN > 8 ? "分几组，每组换个方向问" : "")),
+        h("div", { className: "flex flex-wrap", style: { gap: 6 } }, (characters || []).map(c => h("button", { key: c.id, "data-wk": "anoncharaskpick", disabled: busy, onClick: () => { setAskPick(false); onCharAsk(c, askN); }, className: "active:opacity-70",
           style: { minHeight: 32, padding: "0 12px", borderRadius: 999, border: `1px solid ${A.line}`, color: A.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", opacity: busy ? .5 : 1 } }, c.remark || c.name)))) : null,
       h("div", { "data-wk": "anongrid", className: "grid grid-cols-2 gap-3" },
         // 她自己那一张：跟角色的卡同一个形状（同一种东西＝同一种卡面），
@@ -15878,9 +16022,10 @@ const CARD_PRESS_KINDS = ["recorded", "ledgershare", "geo", "gift", "takeout", "
 function GStampLine({ st, t }) {
   return h("div", { className: "flex justify-center", "data-wk": "time", "data-day": st.day ? "1" : "0",
     style: { margin: st.day ? "18px 0 10px" : "13px 0 8px" } },
+    // textAlign 写死居中（她 2026-12-21「美化时间也不在中间」）：美化给这颗字定了 min-width，它在 flex 里成了一个方块，方块居中、字却靠左
     h("span", { style: st.day
-      ? { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line }
-      : { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.02em" } }, (typeof transShow === "function" ? transShow(st.text) : st.text)));
+      ? { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.04em", padding: "3px 10px", borderRadius: 999, background: t.bg2, border: "1px solid " + t.line, textAlign: "center" }
+      : { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, letterSpacing: "0.02em", textAlign: "center" } }, (typeof transShow === "function" ? transShow(st.text) : st.text)));
 }
 // 按在卡旁边的空白上不算长按这张卡（群友 2026-12-07 截图：卡右边空着的地方一按也弹菜单）：
 //   这一行是整行宽的，卡只占左边（或右边）一截；手指落在【这一行本身】（不是行里的卡、头像）就是按在空白上
@@ -15913,6 +16058,9 @@ if (typeof document !== "undefined" && document.head && !document.getElementById
   const st = document.createElement("style"); st.id = "qq-card-sel-css";
   st.textContent = ".qq-cardsel [data-wk=htmlcard]{pointer-events:none}"; document.head.appendChild(st);
 }
+// 照片那一泡（她 2026-12-21「为啥照片不能走普通消息」→ 改吧）：单聊、群聊都走普通消息那一行，照片卡放在气泡位置、撤掉气泡那层皮；
+//   头像、头像框、名字、长按、多选、引用、主题挂点就全跟普通消息一样，不用再单独补
+const PHOTO_SKIN = { padding: 0, background: "transparent", border: "none", boxShadow: "none", borderRadius: 12, whiteSpace: "normal" };
 function cardLayout(content) {
   if (typeof htmlCardOf !== "function" || !htmlCardOf(content)) return null;
   return {
@@ -15961,6 +16109,72 @@ function HtmlCard({ html, onAct, maxH }) {
     style: { display: "block", width: "100%", maxWidth: "100%", height: (maxH ? Math.min(hgt, maxH) : hgt) + "px", border: "none",
       background: "transparent", borderRadius: 10, colorScheme: "light" }
   }));
+}
+// 聊天里那张网页卡（群友 2026-12-21「代码能不能像豆包那样有预览」）：上面一条小工具栏——预览／代码／全屏。
+//   气泡只有屏幕七成宽，照整屏写的网页塞进来会偏、会截；「全屏」铺满整个屏幕打开，跟单独开那个网页一样。
+//   只挂在 TransText 那一处（单聊、群聊、小房间都走它）；心声卡那种整张卡就是网页的不挂，免得把样子弄坏
+// 模型写长网页时偶尔把一个结尾标签折成两行（她 2026-12-26 的小报：</scrip 换行 t>），浏览器认不出，后面的脚本整段不跑、也不报错；
+//   放进小窗、全屏、存文件之前都先接回去
+const htmlTagMend = v => String(v == null ? "" : v).replace(/<\/([a-zA-Z]+)[ \t]*[\r\n]+[ \t]*([a-zA-Z]*)[ \t]*>/g, "</$1$2>").replace(/<([a-zA-Z]+)[ \t]*[\r\n]+[ \t]*([a-zA-Z]+)(?=[\s>])/g, (m, a, b) => /^(script|style|div|span|section|button|body|html|head)$/i.test(a + b) ? "<" + a + b : m);
+function HtmlCardBox({ html: rawHtml, bare, onError, fileName, ls, onLs }) {
+  const html = htmlTagMend(rawHtml);
+  const t = useTheme();
+  // bare 的小窗里报错了告诉外面（她 2026-12-26「又打不开」：页面脚本坏了，点了没反应，外面一点不知道）
+  const frameA = useRef(null), frameB = useRef(null);
+  useEffect(() => { if (!bare || !onError) return;
+    const mine = w => { for (let x = w, i = 0; x && i < 3; i++, x = x.parent === x ? null : x.parent) { if ((frameA.current && x === frameA.current.contentWindow) || (frameB.current && x === frameB.current.contentWindow)) return true; } return false; };
+    const on = e => { const d = e.data; if (d && d.__qiu && d.fn === "__error" && mine(e.source)) onError(String((d.args && d.args[0]) || "").slice(0, 300)); };
+    window.addEventListener("message", on); return () => window.removeEventListener("message", on); }, [bare, onError]);
+  useEffect(() => { if (!bare || !onLs) return;
+    const mine = w => { for (let x = w, i = 0; x && i < 3; i++, x = x.parent === x ? null : x.parent) { if ((frameA.current && x === frameA.current.contentWindow) || (frameB.current && x === frameB.current.contentWindow)) return true; } return false; };
+    const on = e => { const d = e.data; if (!d || !d.__qiu || d.fn !== "save" || !Array.isArray(d.args) || d.args[0] !== "__ls" || !mine(e.source)) return;
+      const v = d.args[1] && typeof d.args[1] === "object" ? d.args[1] : {}; if (JSON.stringify(v).length > 200000) return; lsAt.current = v; onLs(v);
+      try { e.source.postMessage({ __qiuR: 1, id: d.id, ok: true, value: true }, "*"); } catch (x) {} };
+    window.addEventListener("message", on); return () => window.removeEventListener("message", on); }, [bare, onLs]);
+  // bare（年末的信里那个小东西）走造物集同一个小窗（GenFrame.appDoc）：断网、localStorage 垫好、alert 不卡死——
+  //   她 2026-12-26「点不了」：原来直接塞进 iframe，脚本一碰 localStorage 就报错，整页的点击都没绑上
+  const GF = typeof window !== "undefined" ? window.GenFrame : null;
+  // ls/onLs：页面里 localStorage 记下的东西从外面带进去、改了交回外面存（她 2026-12-26「存在信上吧」：剪下的、盖的章关了就没了）。
+  //   只在页面本身换了时才重做小窗，存一次不让它整页重载
+  const lsAt = useRef(ls || {}); const htmlWas = useRef(html); if (htmlWas.current !== html) { htmlWas.current = html; lsAt.current = ls || {}; }
+  const bareDoc = React.useMemo(() => bare ? (GF && GF.appDoc ? GF.appDoc(String(html), { theme: {}, ls: lsAt.current }, 2) : String(html)) : "", [bare, html]);
+  const bareSandbox = GF && GF.APP_SANDBOX ? GF.APP_SANDBOX : "allow-scripts";
+  const [tab, setTab] = useState("view");
+  const [full, setFull] = useState(false), [fullCode, setFullCode] = useState(false);
+  const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const btn = (on, label, onClick, part) => h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": part, "data-on": on ? "1" : "0", onClick,
+    style: { padding: "3px 10px", borderRadius: 8, fontSize: fs(12), color: on ? t.bg2 : t.sub, background: on ? t.ink : "transparent", border: "none" } }, label);
+  const fullPage = full && typeof ReactDOM !== "undefined" ? ReactDOM.createPortal(h("div", { "data-wk": "htmlcardfullpage", style: Object.assign({ position: "fixed", inset: 0, zIndex: 9999, background: "#fff", display: "flex", flexDirection: "column" },
+    // bare：顶上空出一条放两颗键，不压在网页标题上（她 2026-12-26 截图「挪吧」）
+    bare ? { paddingTop: "calc(env(safe-area-inset-top, 0px) + 54px)", background: "#f3eee4", boxSizing: "border-box" } : {}) },
+    // bare（年末的信里那页小报）：卡上不挂工具条，代码收在全屏这一页左上角
+    bare && fullCode ? h("pre", { "data-wk": "htmlcardcode", style: { flex: "1 1 auto", margin: 0, overflow: "auto", padding: "14px 14px 20px", background: "#22252a", color: "#e6e6e6", fontSize: fs(11), lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-all", userSelect: "text", WebkitUserSelect: "text" } }, String(html))
+      : h("iframe", { ref: frameB, srcDoc: bare ? bareDoc : String(html), sandbox: bare ? bareSandbox : "allow-scripts", referrerPolicy: "no-referrer", style: { flex: "1 1 auto", width: "100%", border: "none", colorScheme: "light" } }),
+    bare ? h("button", { type: "button", "data-wk": "htmlcardfullcode", onClick: () => setFullCode(v => !v),
+      style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", left: 12, height: 34, padding: "0 12px", borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(12) } }, fullCode ? "看网页" : "看代码") : null,
+    h("button", { type: "button", "data-wk": "htmlcardfullclose", onClick: () => setFull(false), "aria-label": "退出全屏",
+      style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", right: 12, width: 34, height: 34, borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(16), lineHeight: "34px" } }, "\u2715")), document.body) : null;
+  if (bare) return h("div", { "data-wk": "htmlcardbox", "data-part": "bare", style: { width: "100%", minWidth: 0 } },
+    h("iframe", { ref: frameA, "data-wk": "htmlcardbareframe", srcDoc: bareDoc, sandbox: bareSandbox, referrerPolicy: "no-referrer", title: "小东西", style: { display: "block", width: "100%", height: 460, border: "none", background: "#fff", colorScheme: "light" } }),
+    h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 14, marginTop: 6 } },
+      // 存成一个 .html 文件（她 2026-12-26「小报不能存代码文件吗」）：手机上弹分享面板（iPhone 选「存储到文件」），不支持的就下载
+      h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "file", className: "active:opacity-60",
+        onClick: async () => { const name = ((String(html).match(/<title[^>]*>([^<]{1,40})<\/title>/i) || [])[1] || fileName || "小报").replace(/[\\/:*?"<>|]/g, "").trim() + ".html";
+          const blob = new Blob([String(html)], { type: "text/html" });
+          try { const f = new File([blob], name, { type: "text/html" }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+          const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); },
+        style: { padding: 0, border: "none", background: "none", color: "inherit", opacity: .6, fontSize: fs(11.5), textDecoration: "underline" } }, "存成文件"),
+      h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "full", onClick: () => setFull(true), className: "active:opacity-60",
+        style: { padding: 0, border: "none", background: "none", color: "inherit", opacity: .6, fontSize: fs(11.5), textDecoration: "underline" } }, "全屏看")),
+    fullPage);
+  return h("div", { "data-wk": "htmlcardbox", style: { width: "100%", minWidth: 0, background: t.bg2, borderRadius: 12, padding: 4, boxSizing: "border-box" } },
+    h("div", { "data-wk": "htmlcardbar", style: { display: "flex", alignItems: "center", gap: 4, marginBottom: 4 } },
+      btn(tab === "view", "预览", () => setTab("view"), "view"), btn(tab === "code", "代码", () => setTab("code"), "code"),
+      h("div", { style: { flex: 1 } }), btn(false, "全屏", () => setFull(true), "full")),
+    tab === "code"
+      ? h("pre", { "data-wk": "htmlcardcode", style: { margin: 0, maxHeight: 360, overflow: "auto", padding: 10, borderRadius: 10, background: "#22252a", color: "#e6e6e6", fontSize: fs(11), lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-all", userSelect: "text", WebkitUserSelect: "text" } }, String(html))
+      : h(HtmlCard, { html }),
+    fullPage);
 }
 // 朋友圈评论那一句（群友 2026-10-07：「朋友圈 char 在底下的评论好像翻译不了？只翻译了非 char 的」）：
 //   TA 回人时存的是「回复 某某：正文」——前面那几个汉字让整句被认成「夹了中文、她读得懂」，译键就不出来。
@@ -16068,7 +16282,7 @@ function TransText({ text, isU, zhReady, ink, inline, long, size, noModel, langH
   // 线下引用/查手机都用它），所以闸开在这一处，八处一起合规。
   // inline 的那几处是「某某：一句话」这种夹在行里的引用，塞张卡进去会把那一行撑烂。
   const _card = inline ? null : (typeof htmlCardOf === "function" ? htmlCardOf(text) : null);
-  if (_card) return h(HtmlCard, { html: _card });
+  if (_card) return h(HtmlCardBox, { html: _card });
   // 早先存下来的「原文 | 中文」「原文【中文】」（双语没开、TA自己写的，她 2026-10-11／10-17 截图）：画的时候也劈开，挂成译文——
   //   新消息在拆泡那一步就劈好了，这一处只管已经躺在记录里的那些。她自己发的不动。
   // 本来就是中文、却也写成了「中文 | 中文」（群友 2026-12-08 直播截图：中国观众的弹幕后面原样又跟了一遍）：
@@ -17144,6 +17358,7 @@ function shareCardOf(kind) {
   if (kind === "dishshare") return window.DishShareCard || null;   // 冰箱里 TA 做的菜（js/fridge.js）
   if (kind === "fridgeshare") return window.FridgeShareCard || null;   // 把冰箱发给 TA 看（js/fridge.js）
   if (kind === "radioshare") return RadioShareCard;   // 电台的一期（js/radio.js 发的，卡在这里画）
+  if (kind === "makershare") return MakerShareCard;   // 造物集里自己搓的 app 转来的
   if (kind === "zyshare" || kind === "zyask" || kind === "zygroup") return window.ZhaoyingCard || null;
   if (kind === "liveshare") return window.LiveShareCard || null;
   if (kind === "gachashare") return GachaShareCard;   // TA替她扳的那一发（抽卡）
@@ -17449,6 +17664,20 @@ function TarotShareCard({ m, isU }) {
           h("div", { className: "line-clamp-3", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6,
             color: "rgba(239,233,220,.82)" } }, (typeof transShow === "function" ? transShow(d.summary) : d.summary))) : null)));
 }
+// 自己搓的 app 转来的一段：一张横着的吊牌，左边是那个 app 自己的颜色和图标，长的点开看全
+function MakerShareCard({ m, isU }) {
+  const t = useTheme(), k = m.mk || {}, [open, setOpen] = useState(false), F = window.PhoneCustom && window.PhoneCustom.IconFace, body = String(k.text || ""), long = body.length > 70, show = x => typeof transShow === "function" ? transShow(x) : x;
+  return h("div", { className: "py-1 flex " + (isU ? "justify-end" : "justify-start") },
+    h("div", { "data-wk": "makersharecard", role: long ? "button" : undefined, onClick: long ? () => setOpen(v => !v) : undefined, style: { width: 252, display: "flex", background: t.bg2, color: t.ink, clipPath: "polygon(13px 0,100% 0,100% 100%,13px 100%,0 calc(100% - 13px),0 13px)" } },
+      h("div", { style: { width: 54, flexShrink: 0, background: k.bg || t.ink, color: k.ink || t.bg2, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, paddingTop: 13 } }, h("span", { "aria-hidden": "true", style: { width: 9, height: 9, borderRadius: 5, background: t.bg } }),
+        k.icon && F ? h(F, { app: { name: k.app, icon: k.icon }, size: 36, bg: "transparent", ink: k.ink }) : h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(22px * var(--app-fs, 1))" } }, [...String(k.app || "")][0] || "")),
+      h("div", { style: { flex: 1, minWidth: 0, padding: "11px 13px 12px" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, show(k.app)),
+        k.title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.35, marginTop: 3 } }, show(k.title)) : null,
+        h("div", { style: Object.assign({ fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: t.sub, marginTop: 4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, open ? null : { display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }) }, show(body)),
+        // TA 发来的邀请卡（她 2026-12-23）：点「打开」直接进那个 app，选人时先替她选好TA，返回回到这个聊天
+        k.appId ? h("button", { "data-wk": "makerinviteopen", onClick: e => { e.stopPropagation(); window.dispatchEvent(new CustomEvent("makeropen", { detail: { appId: k.appId } })); }, style: { marginTop: 9, minHeight: 36, padding: "0 14px", border: "1.5px solid " + (k.bg || t.ink), borderRadius: 4, background: "transparent", color: k.bg || t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, "打开") : null)));
+}
 function FicShareCard({ m, isU }) {
   const t = useTheme();
   const f = m.fic || {};
@@ -17476,7 +17705,7 @@ function FicShareCard({ m, isU }) {
 //   他送她的那一路是【盖子一直合着，可名字已经印在吊牌上】——既没有拆的动作，
 //   也没藏住东西，两头不靠。这次就是把那一路接上已有的掀盖，不是新做一个动画。
 // ⚠️拆过就一直是开的（opened 存在消息上）。每次进来重新合上，它就从惊喜变成烦。
-function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
+function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift, onSignGift }) {
   const t = useTheme();
   const name = (m.item && m.item.name) || m.name || "礼物";
   const note = (m.item && m.item.note) || "";
@@ -17489,7 +17718,14 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
   const open = toChar ? !!m.delivered : (!sealed || !!m.opened);
   let footer;
   if (toChar) footer = m.hand ? "当面交到 TA 手上" : (m.delivered ? "已送达 · TA 收到了" : (m.arriveTs ? "在路上 · 还有 " + giftFmtLeft(m.arriveTs - (now || Date.now())) : "已送出"));
-  else footer = canOpen ? "TA 给你寄的 · 点一下拆开" : "TA 给你寄的 · 在「我的」查看物流";
+  else {
+    // 跟着购物「我的」里那一单走：随时能拆，送到了就在盒子上签收
+    const left = Number(m.arriveTs || 0) - (now || Date.now());
+    const FATE = { signed: "已签收 · 在「我的物品」里", canceled: "这一单你取消了", returned: "你退货了", regift: "你转送给别人了" };
+    footer = FATE[m.fate] || (canOpen ? (m.arriveTs ? (left > 0 ? "在路上 · 还有 " + giftFmtLeft(left) + " · " : "送到了 · ") : "TA 给你寄的 · ") + "点一下拆开"
+      : m.arriveTs ? (left > 0 ? "在路上 · 还有 " + giftFmtLeft(left) : "送到了 · 点一下签收") : "TA 给你寄的");
+  }
+  const canSign = !toChar && !canOpen && !m.fate && !!m.orderId && !!m.arriveTs && m.arriveTs <= (now || Date.now()) && typeof onSignGift === "function";
   // ⚠️礼物这一张【故意不挂 data-wk="card"】：它不是一块圆角卡面，是盒身／丝带／盖子
   //   分层画出来的一个包裹。套上统一圆角只会把这张画切坏。
   const KRAFT = "#e6d8bd", KRAFT_D = "#d8c6a3", RIBBON = "#b8443c", RIBBON_D = "#93332d";
@@ -17498,11 +17734,13 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
     background: "linear-gradient(90deg," + RIBBON_D + "," + RIBBON + " 42%," + RIBBON_D + ")" }, extra) });
   return h("div", { className: "py-1 flex items-start gap-2 " + (isU ? "justify-end" : "justify-start") },
     !isU && avatar ? avatar : null,
-    h(canOpen ? "button" : "div", Object.assign({ style: { width: 224, textAlign: "left" } },
+    h(canOpen || canSign ? "button" : "div", Object.assign({ style: { width: 224, textAlign: "left" } },
+      canSign ? { onClick: () => onSignGift(m), className: "active:opacity-80", "aria-label": "签收这份礼物" } : {},
       canOpen ? { onClick: () => onOpenGift(m), className: "active:opacity-80", "aria-label": "拆开这份礼物" } : {}),
       // 她给这件东西画过图：封着的盒子不露，送出去的（她送TA的）和拆开了的挂在盒子上面
       m.imageRef && open ? h(GoodsPic, { imgKey: m.imageRef, style: { width: "100%", height: 132, borderRadius: 9, marginBottom: 6 } }) : null,
-      h("div", { style: { position: "relative", height: 118, filter: "drop-shadow(0 2px 4px rgba(46,38,29,.16))" } },
+      // 寄语长了盒子跟着长高：原来吊牌是浮着的，会撑出盒子、盖住底下那行「点一下签收」（2026-12-25）
+      h("div", { style: { position: "relative", minHeight: 118, boxSizing: "border-box", padding: "50px 12px 12px " + (RIB_X + 20) + "px", filter: "drop-shadow(0 2px 4px rgba(46,38,29,.16))" } },
         // 盒身
         h("div", { style: { position: "absolute", left: 0, right: 0, top: 28, bottom: 0, borderRadius: "3px 3px 9px 9px",
           background: "linear-gradient(180deg," + KRAFT + "," + KRAFT_D + ")" } }),
@@ -17519,7 +17757,7 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
           h("div", { style: { position: "absolute", left: 6, top: -3, width: 17, height: 12, borderRadius: "3px 9px 9px 9px", background: RIBBON, transform: "rotate(12deg)" } }),
           h("div", { style: { position: "absolute", left: -3, top: 0, width: 12, height: 8, borderRadius: 4, background: RIBBON_D } })),
         // 吊牌：一张挂在丝带上的小纸片，名字写在上面
-        h("div", { style: { position: "absolute", left: RIB_X + 20, right: 12, top: 50, padding: "11px 11px 12px 16px",
+        h("div", { style: { position: "relative", padding: "11px 11px 12px 16px",
           background: "#fbf7ee", borderRadius: "2px 8px 8px 2px", border: "1px solid rgba(70,52,28,.16)",
           boxShadow: "0 1px 2px rgba(46,38,29,.10)", transform: "rotate(-1.2deg)" } },
           // 吊牌上只写名字（她 2026-09-03：「礼物盒上这个英文 for u 不要了」）。
@@ -17531,7 +17769,7 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift }) {
             paddingTop: 6, borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, transShow(note)) : null,
           // 吊牌上打的那个孔
           h("div", { style: { position: "absolute", left: 6, top: "50%", marginTop: -2.5, width: 5, height: 5, borderRadius: 999, background: "rgba(70,52,28,.22)" } }))),
-      h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.04em", color: t.fog, textAlign: isU ? "right" : "left" } }, footer)),
+      h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.04em", color: canSign ? t.accent : t.fog, textAlign: isU ? "right" : "left" } }, footer)),
     isU && myAvatar ? myAvatar : null);
 }
 // 外卖小票（她 2026-09-27：角色给她点外卖，要跟购物的礼物盒分开）。
@@ -17562,7 +17800,7 @@ function TakeoutCard({ m, isU, now, avatar, myAvatar, character, onOpen }) {
         items.map((x, k) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, wordBreak: "break-word" } }, x)),
         d.price ? h("div", { className: "flex justify-between", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: SUB, marginTop: 4 } },
           h("span", null, "实付"), h("span", { style: { color: INK } }, mTight(d.price, character && character.id))) : null,
-        d.remark ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: SUB, marginTop: 5, wordBreak: "break-word" } }, "备注：" + d.remark) : null,
+        d.remark ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: SUB, marginTop: 5, wordBreak: "break-word" } }, "备注：", transShow(d.remark)) : null,
         // 写在单子上给对方的那句话：像拿笔在小票空白处添的一行
         d.note ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.6, color: "#6d5f4b", marginTop: 7, paddingTop: 7,
           borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, "「", transShow(d.note), "」") : null,
@@ -17744,6 +17982,1009 @@ function BdayLetterCard({ m, character }) {
       open ? h("div", { style: { fontFamily: F_HAND, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.75, color: t.sub, marginTop: 12, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, (typeof transShow === "function" ? transShow(m.content || "") : m.content || ""))
         : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.tint, marginTop: 10, letterSpacing: ".15em" } }, "点开看信"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.fog, marginTop: 10, textAlign: open ? "right" : "center" } }, "—— " + (character.remark || character.name || "TA"))));
+}
+// ── 年末的信（她 2026-12-24）：信纸、私聊里那张信封、主屏信箱、小信箱、设置里先拆一封 ──
+//   数据和写信都在 app.js（window.__yearLetter）；这里只管画。拆的那一下才写，没拆的不花钱
+const YL_PAPER = { bg: "#f7f0e2", ink: "#4a3d2e", line: "#e6dac4", seal: "#b5553f" };
+// 过年的样子（她 2026-12-25「信封和信的 ui 能不能做特别点 像过年准备的」）：深红烫金的信封、夜空里的雪和烟花、新年邮戳。
+//   动效挂一份全局样式；手机开了「减少动态效果」就不动
+const YL_GOLD = "#d9b46a", YL_RED = "#a3242a";
+function ylFestiveCss() {
+  if (typeof document === "undefined" || document.getElementById("yl-festive-css")) return;
+  const st = document.createElement("style"); st.id = "yl-festive-css";
+  st.textContent = "@keyframes ylsnow{0%{transform:translateY(-10vh) translateX(0)}100%{transform:translateY(110vh) translateX(var(--yl-drift,20px))}}"
+    + "@keyframes ylburst{0%{transform:scale(.15) translateY(0);opacity:0}8%{opacity:1}40%{transform:scale(1) translateY(0);opacity:.95}75%{transform:scale(1.08) translateY(8px);opacity:0}100%{transform:scale(1.08) translateY(8px);opacity:0}}"
+    + "@keyframes ylshine{0%{background-position:-160% 0}60%,100%{background-position:260% 0}}"
+    + "@keyframes yldrop{0%{transform:translateY(-140px) rotate(-8deg) scale(.6);opacity:0}55%{transform:translateY(10px) rotate(2deg) scale(1.02);opacity:1}78%{transform:translateY(-4px) rotate(-1deg)}100%{transform:none;opacity:1}}"
+    + "@keyframes ylink{0%{width:0;opacity:.9}70%{width:70%;opacity:.9}100%{width:70%;opacity:0}}"
+    + "@keyframes ylunfold{0%{transform:perspective(900px) rotateX(78deg) scaleY(.34);opacity:.2}55%{transform:perspective(900px) rotateX(-6deg) scaleY(1.02);opacity:1}100%{transform:none;opacity:1}}"
+    + "@keyframes ylfold{0%{transform:none;opacity:1}100%{transform:perspective(900px) rotateX(80deg) scaleY(.3) translateY(80px);opacity:0}}"
+    + "@media (prefers-reduced-motion: reduce){[data-yl-anim]{animation:none!important}}";
+  document.head.appendChild(st);
+}
+// 新年邮戳：一圈虚线圆，中间年份
+function YlPostmark({ year, size, color, rot }) {
+  const c = color || YL_GOLD, sz = size || 54;
+  return h("div", { "aria-hidden": "true", style: { width: sz, height: sz, borderRadius: 999, border: "1.5px solid " + c, outline: "1px dashed " + c, outlineOffset: 2, color: c, transform: "rotate(" + (rot == null ? -14 : rot) + "deg)",
+      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, lineHeight: 1.1, opacity: .85 } },
+    h("span", { style: { fontSize: "calc(" + (sz * .2) + "px * var(--app-fs, 1))", letterSpacing: ".05em" } }, year || ""),
+    h("span", { style: { fontSize: "calc(" + (sz * .17) + "px * var(--app-fs, 1))", letterSpacing: ".2em" } }, "新年"));
+}
+// 夜空：雪 + 几朵烟花（盖在信箱那一层后面，不挡手指）
+function YlNightSky() {
+  const flakes = React.useMemo(() => Array.from({ length: 26 }, (_, i) => ({ l: Math.random() * 100, d: 7 + Math.random() * 9, del: -Math.random() * 14, s: 2 + Math.random() * 3, dr: (Math.random() * 40 - 20) + "px" })), []);
+  // 放在四个角上，信多了把标题顶上去也不会压着字
+  const bursts = [{ l: "14%", t: "6%", c: "#f2c879", d: 0, s: 120 }, { l: "88%", t: "5%", c: "#f08a7e", d: 1.5, s: 100 }, { l: "84%", t: "93%", c: "#e9d9b0", d: 2.8, s: 110 }, { l: "12%", t: "90%", c: "#f2c879", d: 3.6, s: 90 }];
+  return h("div", { "aria-hidden": "true", "data-wk": "yearlettersky", style: { position: "fixed", inset: 0, pointerEvents: "none", overflow: "hidden",
+      background: "radial-gradient(120% 70% at 50% 0%, #1b1d26 0%, #0d0e13 55%, #060608 100%)" } },
+    // 烟花（她 2026-12-24「烟花也好好笑」）：一圈细光丝从中心炸开、尾巴淡出、末梢一颗亮点，炸完往下坠一点再散
+    bursts.map((b, i) => h("svg", { key: "b" + i, "data-yl-anim": "1", viewBox: "-60 -60 120 120", style: { position: "absolute", left: b.l, top: b.t, width: b.s || 130, height: b.s || 130,
+        marginLeft: -(b.s || 130) / 2, marginTop: -(b.s || 130) / 2, overflow: "visible", filter: "drop-shadow(0 0 3px " + b.c + ")", animation: "ylburst 4.2s ease-out " + b.d + "s infinite", opacity: 0 } },
+      h("defs", null, h("radialGradient", { id: "ylray" + i, cx: 0, cy: 0, r: 52, gradientUnits: "userSpaceOnUse" },
+        h("stop", { offset: "0", stopColor: b.c, stopOpacity: 0 }), h("stop", { offset: ".55", stopColor: b.c, stopOpacity: .35 }), h("stop", { offset: "1", stopColor: "#fff", stopOpacity: .95 }))),
+      Array.from({ length: 22 }, (_, k) => { const an = k / 22 * Math.PI * 2 + i, r = 40 + (k % 3) * 6, x = Math.cos(an) * r, y = Math.sin(an) * r;
+        return h("g", { key: k }, h("line", { x1: x * .2, y1: y * .2, x2: x, y2: y, stroke: "url(#ylray" + i + ")", strokeWidth: 1.1, strokeLinecap: "round" }),
+          h("circle", { cx: x, cy: y, r: 1.3, fill: "#fff8e6" })); }))),
+    flakes.map((f, i) => h("span", { key: i, "data-yl-anim": "1", style: { position: "absolute", top: 0, left: f.l + "%", width: f.s, height: f.s, borderRadius: 999, background: "rgba(255,255,255,.85)",
+      "--yl-drift": f.dr, animation: "ylsnow " + f.d + "s linear " + f.del + "s infinite" } })));
+}
+// ── 新年仪式（她 2026-12-26「收信拆信能不能做点和新年有关的高级感动画」）──────────────
+//   一份公共的：零点倒数→烟花→火星落成信封（信箱第一次弹出）；点引线→烧过封口→砰→等他落笔时放小烟花→信纸滑出；
+//   信纸一折一折展开、后面飘金色彩纸；收起时折回去。烟花彩纸都是手机自己画的（canvas），不用图片、不花钱。
+//   手机开了「减弱动态效果」就全跳过。
+const ylReduced = () => { try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } };
+// 烟花声（她 2026-12-26「能不能做个烟花背景音」）：手机里现合成——一声闷响＋一阵沙沙的炸开＋零星噼啪，
+//   离线渲染成一段 wav 用 <audio> 放（跟编曲同一条路，静音键和媒体通道都处理过）；几种长短各渲染一份轮着用
+//   x_ylSound＝false 就不出声（动画右上角那颗喇叭切）
+const ylSoundOn = () => { try { return loadJSON("x_ylSound", true) !== false; } catch (e) { return true; } };
+let ylBoomUrls = null;
+async function ylBoomPrep() {
+  if (ylBoomUrls) return ylBoomUrls;
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return (ylBoomUrls = []);
+  // 第二版（她 2026-12-26「烟花像爆竹，应该是有那种炸开延续的感觉」）：原来闷响半秒、沙沙两秒就没了，像爆竹；
+  //   现在一声更低更长的闷响、炸开的声音拖三秒慢慢暗下去，整段过一个长混响（远处的回声），噼啪越来越稀、越来越轻地落三秒
+  const one = async (seed) => {
+    const sr = 22050, dur = 4.6, ac = new OAC(1, Math.ceil(sr * dur), sr), out = ac.createGain(); out.gain.value = .55; out.connect(ac.destination);
+    const nb = ac.createBuffer(1, sr * dur, sr), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // 混响：一段慢慢衰减的噪声当回声，干声和回声各走一路
+    const conv = ac.createConvolver(), ir = ac.createBuffer(1, sr * 2.8, sr), irD = ir.getChannelData(0);
+    for (let i = 0; i < irD.length; i++) irD[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irD.length, 2.6);
+    conv.buffer = ir; const wet = ac.createGain(); wet.gain.value = .5; conv.connect(wet); wet.connect(out);
+    const bus = ac.createGain(); bus.connect(out); bus.connect(conv);
+    // 闷响：更低、拖更长
+    const th = ac.createOscillator(), tg = ac.createGain(); th.type = "sine"; th.frequency.setValueAtTime(70 + seed * 8, 0); th.frequency.exponentialRampToValueAtTime(28, 1.1);
+    tg.gain.setValueAtTime(0, 0); tg.gain.linearRampToValueAtTime(1, .012); tg.gain.exponentialRampToValueAtTime(.001, 1.3); th.connect(tg); tg.connect(bus); th.start(0); th.stop(1.4);
+    // 炸开：一阵宽的噪声，三秒里慢慢变闷、变小
+    const ns = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); ns.buffer = nb; nf.type = "lowpass"; nf.frequency.setValueAtTime(4200, 0); nf.frequency.exponentialRampToValueAtTime(380, 3.2);
+    ng.gain.setValueAtTime(0, 0); ng.gain.linearRampToValueAtTime(.6, .02); ng.gain.setTargetAtTime(.001, .08, .7); ns.connect(nf); nf.connect(ng); ng.connect(bus); ns.start(0);
+    // 噼啪：火星往下落的那几秒，越来越稀、越来越轻
+    for (let k = 0; k < 70; k++) { const u = Math.pow(Math.random(), 1.6), t = .35 + u * 3.2, cs = ac.createBufferSource(), cf = ac.createBiquadFilter(), cg = ac.createGain(); cs.buffer = nb; cf.type = "bandpass"; cf.frequency.value = 2200 + Math.random() * 4500; cf.Q.value = 1.2;
+      const lv = (.22 + Math.random() * .2) * (1 - u * .85); cg.gain.setValueAtTime(0, t); cg.gain.linearRampToValueAtTime(lv, t + .002); cg.gain.exponentialRampToValueAtTime(.001, t + .03 + Math.random() * .03); cs.connect(cf); cf.connect(cg); cg.connect(bus); cs.start(t, Math.random() * 3, .07); }
+    const buf = await new Promise((res, rej) => { const p = ac.startRendering(); if (p && p.then) p.then(res, rej); else ac.oncomplete = e => res(e.renderedBuffer); });
+    const c = buf.getChannelData(0), n = c.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab), w = (o2, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o2 + i, t.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, c[i])); v.setInt16(44 + i * 2, x * 0x7fff, true); }
+    return URL.createObjectURL(new Blob([ab], { type: "audio/wav" }));
+  };
+  try { ylBoomUrls = await Promise.all([0, 1, 2].map(one)); } catch (e) { ylBoomUrls = []; }
+  return ylBoomUrls;
+}
+let ylBoomK = 0, ylPool = null;
+// iPhone 上不是点按那一下开始放的声音会被拦：在点按那一下先把几个 <audio> 放一小段静音「认领」下来，之后烟花声轮着用它们
+function ylAudioUnlock() {
+  if (ylPool || typeof Audio === "undefined") return;
+  ylPool = Array.from({ length: 4 }, () => { const a = new Audio(SCORE_SILENT); a.setAttribute("playsinline", ""); try { const p = a.play(); p && p.then && p.then(() => a.pause(), () => {}); } catch (e) {} return a; });
+  ylBoomPrep();
+}
+function ylBoom(vol) {
+  if (!ylSoundOn() || ylReduced()) return;
+  ylBoomPrep().then(l => { if (!l.length) return; try { const i = ylBoomK++, a = ylPool ? ylPool[i % ylPool.length] : new Audio(); a.setAttribute("playsinline", ""); a.src = l[i % l.length]; a.currentTime = 0;
+    a.volume = Math.max(.05, Math.min(1, vol || .6)); const p = a.play(); p && p.catch && p.catch(() => {}); } catch (e) {} });
+}
+// 动画右上角那颗喇叭：开／关烟花声
+function YlSoundBtn() {
+  const [on, setOn] = useState(ylSoundOn());
+  return h("button", { type: "button", "data-wk": "yearlettersound", "aria-label": on ? "关掉烟花声" : "打开烟花声", onClick: e => { e.stopPropagation(); const v = !on; setOn(v); saveJSON("x_ylSound", v); },
+    style: { position: "fixed", right: 14, top: "calc(env(safe-area-inset-top, 0px) + 14px)", zIndex: 99995, width: 38, height: 38, borderRadius: 999, border: "1px solid rgba(255,255,255,.3)", background: "rgba(0,0,0,.35)", display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "auto" } },
+    h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "#f3e3bd", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" },
+      h("path", { d: "M4 9h4l5-4v14l-5-4H4z" }), on ? h("path", { d: "M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" }) : h("path", { d: "M17 9l5 6M22 9l-5 6" })));
+}
+function ylFx(canvas) {
+  const ctx = canvas.getContext("2d"), P = [];
+  let raf = 0, alive = true, W = 0, H = 0;
+  const fit = () => { const r = window.devicePixelRatio || 1; W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * r; canvas.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); };
+  fit();
+  const COLORS = ["#f2c879", "#ffe9b8", "#f08a7e", "#e9d9b0", "#fff4dc", "#d9a441"];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const api = {
+    get W() { return W; }, get H() { return H; },
+    burst(x, y, o) { o = o || {}; const n = o.n || 70, col = o.color || pick(COLORS), sp = o.speed || 3.4;
+      for (let i = 0; i < n; i++) { const a = Math.PI * 2 * i / n + Math.random() * .08, v = sp * (.6 + Math.random() * .55);
+        P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .011 + Math.random() * .008, c: Math.random() < .25 ? "#fff8e6" : col, r: 1.4 + Math.random(), px: x, py: y }); }
+      P.push({ k: "flash", x, y, life: 1, dec: .06, r: (o.n || 70) * .9 });
+      if (o.boom !== false) ylBoom(o.vol == null ? Math.min(1, n / 110) : o.vol); },
+    rocket(x0, y1, o) { P.push({ k: "rk", x: x0, y: H + 10, ty: y1, vy: -(6 + Math.random() * 2), o: o || {}, life: 1 }); },
+    spark(x, y, n) { for (let i = 0; i < (n || 4); i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, v = 1 + Math.random() * 2.2;
+      P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .04 + Math.random() * .03, c: pick(["#fff4dc", "#ffd27a", "#ff9f5a"]), r: 1 + Math.random() * .8, px: x, py: y }); } },
+    confetti(n) { for (let i = 0; i < (n || 90); i++) P.push({ k: "cf", x: Math.random() * W, y: -20 - Math.random() * H * .5, vx: (Math.random() - .5) * .8, vy: 1.2 + Math.random() * 1.6,
+      rot: Math.random() * 6, vr: (Math.random() - .5) * .25, w: 5 + Math.random() * 5, hh: 3 + Math.random() * 4, c: pick(["#d9a441", "#f2c879", "#fff1c9", "#c8424a", "#e9d9b0"]), life: 1 }); },
+    envelopes(x, y, n, cb) { for (let i = 0; i < n; i++) P.push({ k: "env", x: x + (Math.random() - .5) * 30, y, vx: (i - (n - 1) / 2) * 1.1 + (Math.random() - .5) * .6, vy: -1.5 - Math.random(), life: 1, rot: (Math.random() - .5) * .6, vr: (Math.random() - .5) * .02, s: 0 }); if (cb) setTimeout(cb, 2100); },
+    smoke(x, y) { for (let i = 0; i < 14; i++) P.push({ k: "sm", x: x + (Math.random() - .5) * 60, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * .3, vy: -.35 - Math.random() * .4, r: 8 + Math.random() * 10, life: .55 + Math.random() * .3 }); },
+    stop() { alive = false; cancelAnimationFrame(raf); }
+  };
+  const tick = () => {
+    if (!alive) return;
+    ctx.clearRect(0, 0, W, H);
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i];
+      if (p.k === "rk") { p.y += p.vy; p.vy *= .985; ctx.fillStyle = "#ffe9b8"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, 7); ctx.fill(); api.spark(p.x, p.y + 4, 1);
+        if (p.y <= p.ty) { P.splice(i, 1); api.burst(p.x, p.y, p.o); } continue; }
+      if (p.k === "sm") { p.x += p.vx; p.y += p.vy; p.r += .25; p.life -= .006; if (p.life <= 0) { P.splice(i, 1); continue; }
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, "rgba(200,195,190," + (.22 * p.life) + ")"); g.addColorStop(1, "rgba(200,195,190,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); continue; }
+      if (p.k === "flash") { p.life -= p.dec; if (p.life <= 0) { P.splice(i, 1); continue; } const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, "rgba(255,240,200," + (.55 * p.life) + ")"); g.addColorStop(1, "rgba(255,240,200,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); continue; }
+      if (p.k === "s") { p.px = p.x; p.py = p.y; p.x += p.vx; p.y += p.vy; p.vx *= .97; p.vy = p.vy * .97 + .045; p.life -= p.dec; if (p.life <= 0) { P.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life); ctx.strokeStyle = p.c; ctx.lineWidth = p.r; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p.px - p.vx * 2, p.py - p.vy * 2); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1; continue; }
+      if (p.k === "cf") { p.x += p.vx + Math.sin(p.y / 30) * .4; p.y += p.vy; p.rot += p.vr; if (p.y > H + 20) { P.splice(i, 1); continue; }
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.abs(Math.cos(p.rot * 2))); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.hh / 2, p.w, p.hh); ctx.restore(); continue; }
+      if (p.k === "env") { p.x += p.vx; p.y += p.vy; p.vy += .06; p.vx *= .99; p.rot += p.vr; p.s = Math.min(1, p.s + .05); if (p.y > H * .62) p.life -= .04; if (p.life <= 0) { P.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = p.life; ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.s, p.s); ctx.fillStyle = "#f7efe0"; ctx.shadowColor = "rgba(255,220,150,.6)"; ctx.shadowBlur = 10; ctx.fillRect(-15, -10, 30, 20); ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(120,90,50,.45)"; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-15, -10); ctx.lineTo(0, 1); ctx.lineTo(15, -10); ctx.stroke(); ctx.fillStyle = "#b3262d"; ctx.beginPath(); ctx.arc(0, 1, 3, 0, 7); ctx.fill(); ctx.restore(); }
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+  return api;
+}
+function YlFxLayer({ onReady, z }) {
+  const ref = useRef(null);
+  useEffect(() => { const fx = ylFx(ref.current); onReady && onReady(fx); return () => fx.stop(); }, []);
+  return h("canvas", { ref, "aria-hidden": "true", style: { position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: z || 1 } });
+}
+// 零点：23:59:57 倒数到 00:00:00，年份翻页，炸开，火星落成信封。done 后整层淡掉
+function YlMidnight({ year, count, onDone, onLand }) {
+  const [sec, setSec] = useState(57), [flip, setFlip] = useState(false), [out, setOut] = useState(false);
+  const fx = useRef(null);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  useEffect(() => {
+    if (ylReduced()) { onLand && onLand(); onDone && onDone(); return; }
+    const T = [];
+    T.push(setTimeout(() => setSec(58), 800), setTimeout(() => setSec(59), 1600), setTimeout(() => { setSec(60); setFlip(true); }, 2400));
+    T.push(setTimeout(() => { const f = fx.current; if (!f) return; f.burst(f.W / 2, f.H * .34, { n: 110, speed: 4.2, color: "#f2c879" });
+      setTimeout(() => f.burst(f.W * .22, f.H * .22, { n: 60, color: "#f08a7e" }), 380); setTimeout(() => f.burst(f.W * .8, f.H * .26, { n: 60, color: "#e9d9b0" }), 620);
+      setTimeout(() => f.envelopes(f.W / 2, f.H * .36, Math.max(1, Math.min(6, count || 1))), 700); }, 2550));
+    // onLand：火星信封落到底、这一层开始淡的那一下，信箱里的信封接着从上面落进来（她 2026-12-26「信落下的一刻没衔接上信封出现」）
+    T.push(setTimeout(() => { setOut(true); onLand && onLand(); }, 4500), setTimeout(() => onDone && onDone(), 5200));
+    return () => T.forEach(clearTimeout);
+  }, []);
+  const clock = sec >= 60 ? "00:00:00" : "23:59:" + sec;
+  const y0 = String(year), y1 = String(year + 1);
+  const digit = (a, b, i) => h("span", { key: i, style: { position: "relative", display: "inline-block", width: "0.62em", height: "1.15em", perspective: 400 } },
+    h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(#1d1f27,#15161c)", borderRadius: 6, boxShadow: "0 4px 12px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.05)" } }, a === b || !flip ? a : b),
+    a !== b ? h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(#22242d,#191a21)", borderRadius: 6, transformOrigin: "50% 50%", backfaceVisibility: "hidden",
+      transform: flip ? "rotateX(-180deg)" : "none", transition: "transform .55s cubic-bezier(.5,0,.3,1)" } }, a) : null,
+    h("span", { style: { position: "absolute", left: 0, right: 0, top: "50%", height: 1, background: "rgba(0,0,0,.5)" } }));
+  return ReactDOM.createPortal(h("div", { "data-wk": "yearlettermidnight", onPointerDown: ylAudioUnlock, style: { position: "fixed", inset: 0, zIndex: 99990, background: "radial-gradient(120% 80% at 50% 10%, #1b1d26 0%, #0b0c10 60%, #050506 100%)",
+      opacity: out ? 0 : 1, transition: "opacity .6s ease", pointerEvents: out ? "none" : "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-start", paddingTop: "24vh" } },
+    h(YlFxLayer, { onReady: f => { fx.current = f; }, z: 2 }), h(YlSoundBtn),
+    h("div", { style: { position: "relative", zIndex: 3, fontFamily: F_DISPLAY, color: "#f3e3bd", fontSize: fz(56), letterSpacing: ".04em", display: "flex", gap: 6 } }, y0.split("").map((d, i) => digit(d, y1[i] || d, i))),
+    h("div", { style: { position: "relative", zIndex: 3, marginTop: 18, fontFamily: "ui-monospace, Menlo, monospace", color: sec >= 60 ? "#ffd98a" : "rgba(243,227,189,.6)", fontSize: fz(18), letterSpacing: ".25em", transition: "color .3s" } }, clock),
+    h("div", { style: { position: "relative", zIndex: 3, marginTop: 10, fontFamily: F_DISPLAY, color: "#f6e2b4", fontSize: fz(15), letterSpacing: ".3em", opacity: flip ? 1 : 0, transition: "opacity .8s .3s" } }, "新年快乐")), document.body);
+}
+// 拆封：信封浮到正中 → 一串火花沿封口烧过去 → 砰 → 封口翻开，等他写的时候天上一朵朵小烟花 → 写好了信纸滑出来、彩纸落下
+//   start：点下去就调用的那件事（拆信要他现写）；拿到结果才放最后一段
+// 信封那一套画法（拆封、收起共用）：信纸夹在封盖和信封身之间——封盖翻开在最后面、信纸在中间、信封身（口袋）在最前面，
+//   信纸看起来是从口里抽出来的（她 2026-12-26「看起来信从背面出来的」：原来翻开的封盖压在信纸上面）
+function ylEnvArt(o) {
+  return h("div", { ref: o.ref, style: { position: "relative", zIndex: 2, width: 270, height: 170, transform: o.outer || "none", opacity: o.outerO == null ? 1 : o.outerO, transition: o.outerT || "transform .5s cubic-bezier(.2,1.2,.4,1), opacity .4s", perspective: 700 } },
+    // 封盖：翻开时转到上面、排在最后
+    h("div", { style: { position: "absolute", left: 0, right: 0, top: 30, height: 80, transformOrigin: "50% 0", transform: o.flapOpen ? "rotateX(180deg)" : "none", transition: "transform .6s cubic-bezier(.5,0,.3,1)", zIndex: o.flapOpen ? 0 : 3 } },
+      h("svg", { viewBox: "0 0 100 40", preserveAspectRatio: "none", style: { width: "100%", height: "100%", display: "block", filter: "drop-shadow(0 2px 2px rgba(0,0,0,.12))" } },
+        h("path", { d: "M0 0 L100 0 L50 38 Z", fill: o.flapOpen ? "#efe3cd" : "#f4ead8", stroke: "rgba(120,90,50,.25)", strokeWidth: .5, vectorEffect: "non-scaling-stroke" }))),
+    // 信纸：在封盖前面、信封身后面
+    h("div", { style: { position: "absolute", left: 16, right: 16, top: 10, height: 134, zIndex: 1, background: "#fbf6ec", borderRadius: 3, boxShadow: "0 2px 6px rgba(0,0,0,.15)",
+        transform: o.letter || "translateY(24px)", opacity: o.letterO == null ? 1 : o.letterO, transition: o.letterT || "transform .6s ease", overflow: "hidden" } },
+      [0, 1, 2, 3].map(i => h("div", { key: i, style: { position: "absolute", left: 16, right: 16, top: 22 + i * 16, height: 1, background: "rgba(120,90,50,.15)" } })),
+      o.ink ? h("div", { style: { position: "absolute", left: 16, top: 16, height: 2, background: "#5b4636", borderRadius: 2, animation: "ylink 2.4s ease-in-out infinite" } }) : null),
+    // 信封身（口袋）：最前面
+    h("div", { style: { position: "absolute", inset: 0, top: 30, zIndex: 2, background: "linear-gradient(160deg,#fbf6ec,#efe4d0)", borderRadius: 6, boxShadow: "0 14px 34px rgba(0,0,0,.45)" } },
+      h("svg", { viewBox: "0 0 100 60", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%" } },
+        h("path", { d: "M0 0 L50 34 L100 0 M0 60 L42 30 M100 60 L58 30", fill: "none", stroke: "rgba(120,90,50,.2)", strokeWidth: .6, vectorEffect: "non-scaling-stroke" }))),
+    h("div", { style: { position: "absolute", top: 30 + 66, left: "50%", width: (100 * (o.fuse || 0)) + "%", maxWidth: "100%", height: 2, transform: "translateX(-50%)", background: "linear-gradient(90deg,rgba(60,30,20,.7),rgba(255,200,120,.9) 50%,rgba(60,30,20,.7))", zIndex: 4, opacity: o.showFuse ? 1 : 0, transition: "opacity .2s" } }),
+    h("div", { style: { position: "absolute", left: "50%", top: 30 + 66, width: 40, height: 40, marginLeft: -20, marginTop: -20, zIndex: 5, borderRadius: "48% 52% 50% 46%",
+        background: "radial-gradient(circle at 35% 30%, #d8545a, #a3242a 55%, #6f1418)", boxShadow: "0 3px 8px rgba(0,0,0,.35)", display: "flex", alignItems: "center", justifyContent: "center",
+        transform: o.flapOpen ? "scale(1.4)" : "none", opacity: o.flapOpen ? 0 : 1, transition: "transform .35s, opacity .35s" } },
+      o.c ? h(Avatar, { character: o.c, size: 28, radius: 999 }) : null));
+}
+// 收起：信纸从上面落回信封、封盖合上、封蜡重新盖好，信封往下沉、淡掉，最后一点烟慢慢散
+function YlClosing({ c, onDone }) {
+  const [stage, setStage] = useState("drop");
+  const fx = useRef(null), env = useRef(null);
+  useEffect(() => {
+    if (ylReduced()) { onDone && onDone(); return; }
+    const T = [setTimeout(() => setStage("in"), 60), setTimeout(() => setStage("shut"), 760), setTimeout(() => setStage("away"), 1450),
+      setTimeout(() => { const f = fx.current, b = env.current && env.current.getBoundingClientRect(); if (f && b) f.smoke(b.left + b.width / 2, b.top + b.height * .6); }, 1500),
+      setTimeout(() => onDone && onDone(), 2400)];
+    return () => T.forEach(clearTimeout);
+  }, []);
+  const open = stage === "drop" || stage === "in";
+  return ReactDOM.createPortal(h("div", { "data-wk": "yearletterclosing", style: { position: "fixed", inset: 0, zIndex: 99990, background: stage === "away" ? "rgba(6,6,9,0)" : "rgba(6,6,9,.6)", transition: "background .9s", display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" } },
+    h(YlFxLayer, { onReady: f => { fx.current = f; }, z: 3 }),
+    ylEnvArt({ ref: env, c, flapOpen: open, outer: stage === "away" ? "scale(.55) translateY(140px)" : "scale(1)", outerO: stage === "away" ? 0 : 1, outerT: "transform .9s cubic-bezier(.5,0,.6,1), opacity .8s .1s",
+      letter: stage === "drop" ? "translateY(-210px) scale(1.1)" : open ? "translateY(-10px)" : "translateY(24px)", letterO: stage === "drop" ? 0 : 1, letterT: "transform .65s cubic-bezier(.3,.8,.3,1), opacity .3s" })), document.body);
+}
+function YlOpening({ c, start, onDone, onFail }) {
+  const [stage, setStage] = useState("lift"), [fuse, setFuse] = useState(0), [err, setErr] = useState("");
+  const fx = useRef(null), env = useRef(null), ready = useRef(false), wait = useRef(0);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const who = c ? (c.remark || c.name) : "TA";
+  useEffect(() => {
+    let dead = false; const T = [];
+    const p = Promise.resolve().then(start).then(() => { ready.current = true; }, e => { if (!dead) { setErr(String((e && e.message) || e).slice(0, 60)); setStage("fail"); } });
+    if (ylReduced()) { p.then(() => { if (!dead && ready.current) onDone && onDone(); }); return () => { dead = true; }; }
+    T.push(setTimeout(() => setStage("fuse"), 500));
+    // 火花沿封口走：从封蜡往两边，按帧挪
+    const t0 = Date.now() + 500; let rf = 0;
+    const run = () => { if (dead) return; const k = Math.min(1, Math.max(0, (Date.now() - t0) / 1300)); setFuse(k);
+      const f = fx.current, b = env.current && env.current.getBoundingClientRect();
+      if (f && b && k > 0 && k < 1) { const cy = b.top + b.height * .565, half = b.width / 2 * k; f.spark(b.left + b.width / 2 - half, cy, 3); f.spark(b.left + b.width / 2 + half, cy, 3); }
+      if (k < 1) rf = requestAnimationFrame(run);
+      else { if (f && b) f.burst(b.left + b.width / 2, b.top + b.height * .565, { n: 90, speed: 3.8, color: "#ffd27a" }); setStage("open");
+        // 等他落笔：天上不时开一朵小烟花，写好了就收
+        const loop = () => { if (dead) return; if (ready.current) { setStage("slide"); T.push(setTimeout(() => { const g = fx.current; if (g) g.confetti(110); }, 380), setTimeout(() => { if (!dead) onDone && onDone(); }, 1250)); return; }
+          const g = fx.current; if (g) g.rocket(g.W * (.2 + Math.random() * .6), g.H * (.12 + Math.random() * .16), { n: 50, speed: 2.6, vol: .3 }); wait.current = setTimeout(loop, 900); };
+        T.push(setTimeout(loop, 700)); } };
+    rf = requestAnimationFrame(run);
+    return () => { dead = true; cancelAnimationFrame(rf); T.forEach(clearTimeout); clearTimeout(wait.current); };
+  }, []);
+  const lifted = stage !== "lift";
+  return ReactDOM.createPortal(h("div", { "data-wk": "yearletteropening", "data-stage": stage, style: { position: "fixed", inset: 0, zIndex: 99990, background: "rgba(6,6,9,.78)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column" } },
+    h(YlFxLayer, { onReady: f => { fx.current = f; }, z: 3 }), h(YlSoundBtn),
+    ylEnvArt({ ref: env, c, fuse, showFuse: stage === "fuse", ink: stage === "open", flapOpen: stage === "open" || stage === "slide",
+      outer: lifted ? "scale(1)" : "scale(.7) translateY(30px)", outerO: lifted ? 1 : .4,
+      // 没拆封的时候信纸整张藏在信封里（她 2026-12-26「信封没开封还是露出信纸」）
+      letter: stage === "slide" ? "translateY(-190px) scale(1.15)" : stage === "open" ? "translateY(-26px)" : "translateY(24px)", letterO: stage === "slide" ? 0 : 1,
+      letterT: stage === "slide" ? "transform .9s cubic-bezier(.3,.8,.3,1), opacity .5s .55s" : "transform .6s ease" }),
+    h("div", { style: { position: "relative", zIndex: 4, marginTop: 34, fontFamily: F_DISPLAY, color: "#f6e2b4", fontSize: fz(14), letterSpacing: ".2em", minHeight: 22, opacity: stage === "open" ? 1 : 0, transition: "opacity .5s" } }, who + " 正在落笔"),
+    stage === "fail" ? h("div", { style: { position: "relative", zIndex: 4, marginTop: 14, textAlign: "center" } },
+      h("div", { style: { fontFamily: F_BODY, color: "#ffd2c4", fontSize: fz(12.5) } }, "没写出来：" + err),
+      h("button", { type: "button", onClick: () => onFail && onFail(err), style: { marginTop: 12, padding: "8px 20px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, "知道了")) : null), document.body);
+}
+// 信纸展开时后面落一阵金色彩纸（不挡字、几秒就停）
+function YlConfettiOnce() {
+  const [on, setOn] = useState(!ylReduced());
+  useEffect(() => { if (!on) return; const t = setTimeout(() => setOn(false), 4200); return () => clearTimeout(t); }, []);
+  return on ? ReactDOM.createPortal(h(YlFxLayer, { onReady: f => setTimeout(() => f.confetti(60), 250), z: 99991 }), document.body) : null;
+}
+function useYearLetters() {
+  const [, setN] = useState(0);
+  useEffect(() => { const on = () => setN(x => x + 1); window.addEventListener("yearletter-changed", on); return () => window.removeEventListener("yearletter-changed", on); }, []);
+  return window.__yearLetter || null;
+}
+// 一张信纸（她 2026-12-25「ui 能不能弄好看点」）：纸色和字体跟情侣空间写信同一套（letterPaper / letterFontCss，选中才拉完整字体，
+//   不再用那支只拉了几个字的手写体——一句里一半手写一半宋体）；横格只铺正文、跟行高对齐；顶上一枚印着 TA 的封蜡；
+//   信里自己落了款就不再补一行
+function YearLetterSheet({ title, body, who, year, onClose, font, paper, character, postYear, yid }) {
+  useEffect(() => { ylFestiveCss(); }, []);
+  // 收起：信纸先折回去再关（她 2026-12-26 新年动画）
+  const [folding, setFolding] = useState(false), [closing, setClosing] = useState(false);
+  // 收起（她 2026-12-26「收回去的动画也做一下」）：信纸先折起来，再落回信封、封好、沉下去、烟散掉
+  const fold = () => { if (folding) return; if (ylReduced()) { onClose && onClose(); return; } setFolding(true); setTimeout(() => setClosing(true), 380); };
+  // 存图（她 2026-12-26「这个信能弄个保存吗」）：跟情侣空间情书右上角那颗同一套（loadShotLib + saveImgOriginal），整张信纸一张长图；按钮自己不画进去
+  const sheetRef = useRef(null);
+  const [shotBusy, setShotBusy] = useState(false);
+  const saveShot = async () => {
+    const el = sheetRef.current; if (!el || shotBusy) return;
+    setShotBusy(true);
+    try {
+      const lib = await loadShotLib();
+      const url = await lib.domToPng(el, { width: el.clientWidth, height: el.scrollHeight, scale: 2, backgroundColor: getComputedStyle(el).backgroundColor || "#fff",
+        filter: n => !(n && n.getAttribute && n.getAttribute("data-yl-noshot")),
+        style: { height: el.scrollHeight + "px", maxHeight: "none", overflow: "visible", animation: "none", borderRadius: "0" } });
+      const ok = window.saveImgOriginal && await window.saveImgOriginal(url, "年末的信-" + String(who || "TA").slice(0, 12).replace(/[\\/:*?"<>|]/g, ""));
+      if (!ok) throw new Error("没存下来，再点一次");
+    } catch (er) { if (typeof window.__toast === "function") window.__toast("存图失败：" + ((er && er.message) || er)); }
+    finally { setShotBusy(false); }
+  };
+  const pp = (typeof letterPaper === "function" && paper ? letterPaper(paper) : null) || { bg: YL_PAPER.bg, ink: YL_PAPER.ink, line: YL_PAPER.line };
+  const fc = (typeof letterFontCss === "function" && font ? letterFontCss(font) : "") || "'Noto Serif SC','Songti SC',serif";
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const LH = 34;
+  // 一句话被半路换了行（她 2026-12-25 截图「你的阿／屿」「2027年也请多指／教啦，姐姐。」）：上一行没落在标点上、下一行又很短，就接回去
+  const glue = x => String(x || "").trim().split("\n").reduce((a, l) => {
+    const prev = a.length ? a[a.length - 1] : "", t = l.trim();
+    if (prev.trim() && t && t.length <= 6 && !/^\d/.test(t) && !/[。！？!?…，,、：:；;」』”"’）)~～—-]$/.test(prev.trim())) { a[a.length - 1] = prev + t; return a; }
+    a.push(l); return a; }, []).join("\n");
+  // 开着双语时模型照公共格式把每句写成「原文 | 中文」（她 2026-12-25 截图：整封信里竖线左右混着摆、没有翻译键）：
+  //   拆成原文一份、中文一份，交给 transShow 带上翻译键；两边一样的（落款「木津灯 | 木津灯」）只留一份
+  // 竖线算不算「原文 | 译文」：左边得真是外文（有字母、假名、谚文、西里尔），右边的长度也得跟左边对得上；
+  //   左边是中文、或者左边一个词右边一大段中文（「Mary | 哎呀这个月真的是……」）就是正文里本来的竖线，原样留着
+  const biPair = (l, r) => { const L = String(l), R = String(r);
+    const fo = (L.match(/[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff]/g) || []).length; if (!fo) return false;
+    // 左边大半是汉字、又没有假名（中文句子里夹了个外文词）＝不是一句外文原文
+    const han = (L.match(/[\u4e00-\u9fff]/g) || []).length, kana = /[\u3040-\u30ff]/.test(L), lat = (L.match(/[A-Za-z\u0400-\u04ff\uac00-\ud7af]/g) || []).length;
+    if (!kana && han > lat / 4) return false;
+    const lu = (L.match(/[\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff]/g) || []).length + (L.match(/[A-Za-z\u0400-\u04ff]/g) || []).length / 4;
+    const ru = (R.match(/[\u4e00-\u9fff]/g) || []).length;
+    return !(ru > 12 && ru > lu * 4); };
+  // 一段里好几句各带一根竖线（她 2026-12-25 截图：「原文一。 | 中文一。原文二…… | 中文二。原文三…… | 中文三」）：
+  //   中间那几截是「上一句的中文 + 下一句的原文」，从中文句号后面紧跟外文字母的地方切开，一截一截配回去
+  const FO_START = /[。！？…][”」』）)]*\s*(?=[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff])/;
+  const biLine = l => {
+    const ps = l.split(/\s*[|｜]\s*/);
+    if (ps.length < 2 || !ps[0].trim()) return null;
+    if (ps.length === 2) { if (ps[0].trim() === ps[1].trim()) return { o: ps[0], z: ps[0], same: true }; return biPair(ps[0], ps[1]) ? { o: ps[0], z: ps[1] } : null; }
+    const o = [ps[0]], z = [];
+    for (let i = 1; i < ps.length - 1; i++) { const m = ps[i].match(FO_START); if (!m) return null; const cut = m.index + m[0].length; z.push(ps[i].slice(0, cut).trim()); o.push(ps[i].slice(cut)); }
+    z.push(ps[ps.length - 1]);
+    if (!o.every((x, k) => biPair(x, z[k]))) return null;
+    const sep = /[A-Za-z]/.test(o.join("")) ? " " : "";
+    return { o: o.map(x => x.trim()).join(sep), z: z.join("") };
+  };
+  // 中文信里夹一两个外文口头禅、模型照双语格式给它挂了竖线（她 2026-12-25 截图「Methinks | 我琢磨着，时间过得……」「Nay | 不然，……」）：
+  //   竖线右边就是这句的中文，接着往下写的正文也在右边——口头禅那一两个词让给右边，句子完整
+  const loneWord = l => l.replace(/(^|[，,。！？\s])([A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)\s*[|｜]\s*(?=[\u4e00-\u9fff])/g, "$1");
+  const biSplit = x => { const o = [], z = []; let hit = false;
+    String(x || "").split("\n").map(l => (biLine(l) ? l : loneWord(l))).forEach(l => { const r = biLine(l);
+      if (!r) { o.push(l); z.push(l); return; }
+      if (!r.same) hit = true; o.push(r.o); z.push(r.z); });
+    return hit ? { o: o.join("\n"), z: z.join("\n") } : { o: o.join("\n"), z: "" }; };
+  const _bb = biSplit(body), _tt = biSplit(title);
+  const txt = glue(_bb.o), txtZh = _bb.z ? glue(_bb.z) : "";
+  const ttl = _tt.o.trim(), ttlZh = _tt.z.trim();
+  // 信里自己落了款就不再补：末尾一段全是短行（「你的阿屿／2027年1月」这种）也算落过了，不只认全名
+  const lastPara = txt.slice(txt.lastIndexOf("\n\n") + 2).split("\n").filter(l => l.trim());
+  const signed = (!!who && txt.split("\n").slice(-3).some(l => l.indexOf(who) >= 0 || (character && character.name && l.indexOf(character.name) >= 0)))
+    || (txt.indexOf("\n\n") >= 0 && lastPara.length > 0 && lastPara.length <= 3 && lastPara.every(l => l.trim().length <= 14 && !/[。！？!?]$/.test(l.trim())));
+  return h("div", { ref: sheetRef, "data-wk": "yearlettersheet", onClick: e => e.stopPropagation(), style: { position: "relative", width: "100%", maxWidth: 360, maxHeight: "80vh", overflowY: "auto", background: pp.bg, color: pp.ink,
+      borderRadius: 4, padding: 0, boxShadow: "0 24px 60px rgba(0,0,0,.38), inset 0 0 0 1px rgba(0,0,0,.04)", transformOrigin: "50% 0", animation: folding ? "ylfold .45s ease-in both" : "ylunfold .85s cubic-bezier(.25,.9,.3,1) both",
+      backgroundImage: "radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.55), transparent 60%), radial-gradient(90% 60% at 100% 100%, rgba(0,0,0,.05), transparent 70%)" } },
+    h(YlConfettiOnce),
+    closing ? h(YlClosing, { c: character, onDone: () => onClose && onClose() }) : null,
+    // 边框和梅枝跟着整封信的高度走（原来只有一屏高，信一长就停在半中间）：外层负责滚，这一层撑满内容
+    h("div", { style: { position: "relative", paddingBottom: 78 } },
+    // 内框：一道细线压在纸边里面，像信笺印好的边
+    h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 10, border: "1px solid " + pp.line, borderRadius: 2, pointerEvents: "none" } }),
+    // 过年的样子：右下角一枝淡淡的梅，封蜡旁一枚新年邮戳
+    h("svg", { "aria-hidden": "true", viewBox: "0 0 80 60", style: { position: "absolute", right: 12, bottom: 12, width: 96, height: 72, opacity: .28, transform: "scaleX(-1)", pointerEvents: "none" } },
+      h("path", { d: "M0 58 C18 50 26 40 34 30 C40 22 48 18 58 14 M26 40 C30 46 38 48 44 47 M40 24 C42 18 40 12 36 8", fill: "none", stroke: "#5b4636", strokeWidth: 1.4, strokeLinecap: "round" }),
+      [[58, 14, 4], [36, 8, 3.4], [44, 47, 3.6], [34, 30, 3], [48, 19, 2.6]].map(([x, y, r], i) => h("circle", { key: i, cx: x, cy: y, r, fill: "#c8424a" }))),
+    postYear ? h("div", { style: { position: "absolute", right: 26, top: 26 } }, h(YlPostmark, { year: postYear, size: 50, color: pp.ink, rot: 12 })) : null,
+    h("button", { type: "button", "data-wk": "yearlettershot", "data-yl-noshot": "1", "aria-label": "这封信存成图", onClick: saveShot, disabled: shotBusy, className: "active:opacity-50 disabled:opacity-40",
+      style: { position: "absolute", left: 18, top: 18, zIndex: 2, minWidth: 36, height: 32, padding: "0 6px", background: "transparent", border: "none", color: pp.ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(12) } }, shotBusy ? "…" : "存图"),
+    h("div", { style: { position: "relative", padding: "30px 26px 0", textAlign: "center" } },
+      // 头像只压一道跟纸同色的细边（她 2026-12-25「头像框那个红好丑」）
+      character ? h("div", { "data-wk": "yearletterseal", style: { width: 50, height: 50, margin: "0 auto", borderRadius: 999, padding: 3, border: "1px solid " + pp.line, background: "rgba(255,255,255,.4)" } },
+        h(Avatar, { character: character, size: 42, radius: 999 })) : null,
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(9.5), letterSpacing: ".34em", opacity: .55, marginTop: character ? 12 : 0 } }, (year ? year + " · " : "") + "年末的信"),
+      ttl ? h("div", { style: { fontFamily: fc, fontSize: fz(20), marginTop: 8, lineHeight: 1.45, wordBreak: "break-word" } }, transShow(ttl, ttlZh || undefined)) : null,
+      h("div", { "aria-hidden": "true", style: { display: "flex", alignItems: "center", gap: 8, justifyContent: "center", margin: "14px auto 6px", width: "60%" } },
+        h("span", { style: { flex: 1, height: 1, background: pp.line } }), h("span", { style: { width: 5, height: 5, transform: "rotate(45deg)", border: "1px solid " + pp.line } }), h("span", { style: { flex: 1, height: 1, background: pp.line } }))),
+    // 正文：横格跟行高一个数，字落在线上
+    h("div", { style: { position: "relative", margin: "0 26px", fontFamily: fc, fontSize: fz(15.5), lineHeight: LH + "px", whiteSpace: "pre-wrap", wordBreak: "break-word",
+        backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent " + (LH - 1) + "px, " + pp.line + " " + (LH - 1) + "px, " + pp.line + " " + LH + "px)", backgroundAttachment: "local" } }, transShow(txt, txtZh || undefined)),
+    signed ? null : h("div", { style: { position: "relative", margin: "10px 26px 0", fontFamily: fc, fontSize: fz(15.5), textAlign: "right" } }, (who || "TA")),
+    yid ? h(YearLetterExtras, { yid, pp, fc, who: who || "TA" }) : null,
+    onClose ? h("div", { "data-yl-noshot": "1", style: { position: "relative", textAlign: "center", marginTop: 20 } }, h("button", { type: "button", "data-wk": "yearletterclose", onClick: fold, className: "active:opacity-70",
+      style: { padding: "8px 26px", borderRadius: 999, border: "1px solid " + pp.line, background: "rgba(255,255,255,.35)", color: pp.ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".2em" } }, "收好")) : null));
+}
+// 一个信封：封着的点了才写；写着的转圈；写好的点开看
+function YearLetterEnvelope({ c, it, year, onRead, small, openWith }) {
+  const YL = useYearLetters();
+  const [err, setErr] = useState(""), [opening, setOpening] = useState(false);
+  useEffect(() => { ylFestiveCss(); }, []);
+  const st = (it && it.status) || "sealed", done = st === "done";
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const go = async () => {
+    if (done) { onRead && onRead(); return; }
+    if (st === "writing" || (!YL && !openWith) || opening) return;
+    setErr("");
+    // 点引线拆封（她 2026-12-26 新年动画）：仪式那一层自己去调 YL.open，写好了才放信纸出来
+    ylAudioUnlock(); setOpening(true);
+  };
+  const H = small ? 136 : 124;
+  const who = c.remark || c.name;
+  // 过年寄来的一封信（她 2026-12-24「好土啊这是啥红包吗」）：米白纸信封、一根红绳、红火漆压着 TA、一角梅枝、生肖小邮票
+  const zodiac = "猴鸡狗猪鼠牛虎兔龙蛇马羊"[((year + 1) % 12 + 12) % 12];
+  const ceremony = opening ? h(YlOpening, { c, start: openWith || (() => YL.open(c.id, year)), onDone: () => { setOpening(false); onRead && onRead(); }, onFail: e => { setOpening(false); setErr(String(e || "").slice(0, 40)); } }) : null;
+  return h(React.Fragment, null, ceremony, h("button", { type: "button", "data-wk": "yearletterenv", "data-state": st, onClick: go, className: "active:opacity-85",
+      style: { position: "relative", display: "block", width: small ? 210 : "100%", height: H, border: "none", borderRadius: 6, padding: 0, cursor: "pointer", overflow: "hidden",
+        background: done ? "linear-gradient(160deg,#ece4d6,#ddd2c0)" : "linear-gradient(160deg,#fbf6ec 0%,#f3eadb 60%,#e8dcc6 100%)",
+        boxShadow: "0 8px 20px rgba(0,0,0,.35)" } },
+    // 信封口：一道浅浅的折痕
+    h("svg", { "aria-hidden": "true", viewBox: "0 0 100 50", preserveAspectRatio: "none", style: { position: "absolute", left: 0, top: 0, width: "100%", height: "52%" } },
+      h("path", { d: "M0 0 L50 46 L100 0", fill: "rgba(120,90,50,.06)", stroke: "rgba(120,90,50,.22)", strokeWidth: .8, vectorEffect: "non-scaling-stroke" })),
+    // 左下一枝梅
+    h("svg", { "aria-hidden": "true", viewBox: "0 0 80 60", style: { position: "absolute", left: 0, bottom: 0, width: small ? 84 : 78, height: small ? 63 : 58, opacity: done ? .55 : .9 } },
+      h("path", { d: "M0 58 C18 50 26 40 34 30 C40 22 48 18 58 14 M26 40 C30 46 38 48 44 47 M40 24 C42 18 40 12 36 8", fill: "none", stroke: "#5b4636", strokeWidth: 1.6, strokeLinecap: "round" }),
+      [[58, 14, 4], [36, 8, 3.4], [44, 47, 3.6], [34, 30, 3], [48, 19, 2.6], [20, 47, 2.4]].map(([x, y, r], i) => h("g", { key: i },
+        h("circle", { cx: x, cy: y, r, fill: "#c8424a" }), h("circle", { cx: x, cy: y, r: r * .35, fill: "#f3d38a" })))),
+    // 红绳：一横一竖，交在封蜡底下
+    h("div", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, top: "47%", height: 2, marginTop: -1, background: done ? "#c98b8b" : "#b3262d" } }),
+    h("div", { "aria-hidden": "true", style: { position: "absolute", top: 0, bottom: 0, left: "50%", width: 2, marginLeft: -1, background: done ? "#c98b8b" : "#b3262d" } }),
+    // 右上：生肖邮票 + 邮戳
+    h("div", { "aria-hidden": "true", style: { position: "absolute", right: 14, top: 12, width: 24, height: 28, background: "#fff", outline: "2px dotted #fff", outlineOffset: 1, boxShadow: "0 0 0 3px rgba(0,0,0,.04)",
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "#b3262d", fontFamily: F_DISPLAY, lineHeight: 1 } },
+      h("span", { style: { fontSize: fz(13) } }, zodiac), h("span", { style: { fontSize: fz(6), marginTop: 2, color: "#8a6a4a" } }, String(year + 1))),
+    h("div", { style: { position: "absolute", right: 30, top: 18, opacity: .8 } }, h(YlPostmark, { year: year + 1, size: small ? 38 : 34, color: "#6f5a48", rot: -10 })),
+    // 红火漆，压着 TA
+    h("div", { "data-wk": "yearletterseal", style: { position: "absolute", left: "50%", top: "47%", transform: "translate(-50%,-50%)", width: small ? 46 : 44, height: small ? 46 : 44, borderRadius: "48% 52% 50% 46%",
+        background: done ? "transparent" : "radial-gradient(circle at 35% 30%, #d8545a, #a3242a 55%, #6f1418)", border: done ? "1px dashed #b3262d" : "none",
+        boxShadow: done ? "none" : "0 3px 8px rgba(0,0,0,.3), inset 0 -2px 3px rgba(0,0,0,.25)", display: "flex", alignItems: "center", justifyContent: "center" } },
+      h(Avatar, { character: c, size: small ? 32 : 30, radius: 999 })),
+    h("div", { style: { position: "absolute", right: 12, bottom: 9, textAlign: "right", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: "#5b4636", letterSpacing: ".06em" } },
+      st === "writing" ? who + " 正在落笔…" : err ? "没写出来：" + err : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who)));
+}
+// 信封里夹着的那几样 ＋ 拆开以后另外再要的三样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：
+//   一个字（印章）、夹进去的小东西（点一下翻到背面）、明年想一起做的事（点「好呀」存成约定）、新年签；
+//   底下三颗：拍一张新年合照、给我做个小东西、写一首歌，各花一次调用，做好了存在这封信上
+function YearLetterExtras({ yid, pp, fc, who }) {
+  const YL = useYearLetters();
+  const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [planOpen, setPlanOpen] = useState(false), [repErr, setRepErr] = useState("");
+  if (!YL || !yid) return null;
+  const it = typeof YL.item === "function" ? YL.item(yid.year, yid.cid) : (((YL.load()[yid.year] || {}).items || {})[yid.cid] || {});
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const T = v => (typeof transShow === "function" ? transShow(v) : v);
+  const ink = pp.ink, line = pp.line;
+  const box = { position: "relative", margin: "16px 26px 0", padding: "12px 14px", border: "1px solid " + line, borderRadius: 6, background: "rgba(255,255,255,.28)" };
+  const lab = t => h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .6, marginBottom: 8 } }, t);
+  const go = async kind => { if (busy) return; setBusy(kind); setErr(""); try { await YL.extra(yid.year, yid.cid, kind); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } };
+  const ok = it.plansOk || [];
+  // 盖章重画（她 2026-12-26「这个盖章有点太方了」）：圆形朱文印，外粗内细两道圈、墨色不匀、年份沿着上沿走一圈，斜着盖
+  const sealYear = String((it.yr || (typeof yid.year === "number" ? yid.year : "")) || "").slice(0, 4);
+  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .86, overflow: "visible" } },
+    h("defs", null, h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
+    h("circle", { cx: 40, cy: 40, r: 35, fill: "none", stroke: "#a8323a", strokeWidth: 3.4, strokeDasharray: "62 2.5 40 1.5 90 3", strokeLinecap: "round" }),
+    h("circle", { cx: 40, cy: 40, r: 30.5, fill: "none", stroke: "#a8323a", strokeWidth: 1, opacity: .75 }),
+    sealYear ? h("text", { fill: "#a8323a", style: { fontFamily: F_BODY, fontSize: 7, letterSpacing: 2.4 } }, h("textPath", { href: "#ylsealarc-" + yid.cid, startOffset: "50%", textAnchor: "middle" }, sealYear)) : null,
+    h("text", { x: 40, y: 51, textAnchor: "middle", fill: "#a8323a", style: { fontFamily: F_DISPLAY, fontSize: 29, fontWeight: 600 } }, String(it.word).slice(0, 2)),
+    h("circle", { cx: 58, cy: 63, r: 1.6, fill: "#a8323a", opacity: .5 }), h("circle", { cx: 20, cy: 22, r: 1.1, fill: "#a8323a", opacity: .4 })) : null;
+  return h("div", { "data-wk": "yearletterextras" },
+    // 那个字盖在随信那张小卡片的角上（她 2026-12-26「这个字压在随信上面，不要单独了」）；没有小卡片才单独盖一枚
+    it.word && !it.keepsake ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } }, wordSeal) : null,
+    // 每样长成它自己像的那样东西（她 2026-12-26「另外几样长啥样…做的样式好不好看」→ 改吧）：不再一律套同一种框
+    it.keepsake ? h("div", { style: { position: "relative", display: "flex", justifyContent: "flex-start", margin: "22px 30px 0", perspective: 800 } },
+      it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute", zIndex: 2, left: "calc(min(250px, 78%) - 34px)", top: -16, pointerEvents: "none" } }, wordSeal) : null,
+      h("button", { type: "button", "data-wk": "yearletterkeepsake", onClick: () => setFlip(v => !v), "aria-label": flip ? "翻回正面" : "翻到背面",
+        style: { position: "relative", width: "min(250px, 78%)", minHeight: 120, padding: 0, border: "none", background: "none", transform: "rotate(-3deg)" } },
+        // 翻面不用 3D（她 2026-12-26 存图里背面是镜像反过来的：存图那一套不认 backface）：只画当前那一面，换面时横着收一下再展开
+        h("div", { key: flip ? "b" : "f", style: { position: "relative", minHeight: 120, padding: "16px 16px 14px", boxSizing: "border-box", background: flip ? "#fbf7ef" : "#fffdf8", border: "1px solid rgba(0,0,0,.08)", borderRadius: 3,
+            boxShadow: "0 6px 14px rgba(60,40,20,.14), 0 1px 2px rgba(60,40,20,.12)", textAlign: "left", color: ink, animation: "ylFlipIn .35s ease-out" } },
+          h("style", null, "@keyframes ylFlipIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}"),
+          h("div", { style: { position: "absolute", top: -9, left: "50%", width: 54, height: 18, marginLeft: -27, background: "rgba(214,196,160,.55)", transform: "rotate(2deg)" } }),
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10), letterSpacing: ".3em", opacity: .5, marginBottom: 8 } }, flip ? "背面" : "随信夹着"),
+          h("div", { style: { fontFamily: fc, fontSize: fz(flip ? 14 : 16.5), lineHeight: 1.65 } }, T(flip ? (it.keepsake.back || "（背面什么也没写）") : it.keepsake.name)),
+          flip ? null : h("div", { style: { position: "absolute", right: 12, bottom: 9, fontFamily: F_BODY, fontSize: fz(10), opacity: .4 } }, "翻过来 ↻")))) : null,
+    (it.plans || []).length ? h("div", { "data-wk": "yearletterplans", style: { margin: "22px 30px 0", color: ink } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55, marginBottom: 6 } }, "明年想和你做的事"),
+      it.plans.map((t, i) => { const on = ok.indexOf(i) >= 0;
+        return h("button", { key: i, type: "button", disabled: on, onClick: () => YL.plan(yid.year, yid.cid, i), "data-on": on ? "1" : "0", className: "active:opacity-60",
+            style: { display: "flex", alignItems: "flex-start", gap: 10, width: "100%", padding: "7px 0", border: "none", borderBottom: "1px solid " + line, background: "none", textAlign: "left", color: ink } },
+          h("span", { style: { position: "relative", flexShrink: 0, width: 16, height: 16, marginTop: 4, border: "1.5px solid " + ink, borderRadius: 2, opacity: on ? 1 : .7 } },
+            on ? h("svg", { viewBox: "0 0 20 20", style: { position: "absolute", left: -2, top: -6, width: 22, height: 22 } }, h("path", { d: "M3 11 L8 16 L18 2", fill: "none", stroke: "#a8323a", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round" })) : null),
+          h("span", { style: { flex: 1, fontFamily: fc, fontSize: fz(15), lineHeight: 1.6 } }, T(t))); }),
+      h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), opacity: .5, marginTop: 6 } }, ok.length ? "勾上的记成你们说好的事，" + who + " 会记得" : "想一起做的就勾上，" + who + " 会记得")) : null,
+    it.fortune ? h("div", { "data-wk": "yearletterfortune", style: { display: "flex", flexDirection: "column", alignItems: "center", margin: "24px 26px 0", color: ink } },
+      h("div", { style: { position: "relative", minWidth: 92, padding: "16px 20px 18px", boxSizing: "border-box", background: "linear-gradient(#fbf3e4,#f3e6cf)", border: "1px solid rgba(120,80,40,.22)", borderRadius: "4px 4px 2px 2px", boxShadow: "0 4px 10px rgba(60,40,20,.12)", display: "flex", flexDirection: "column", alignItems: "center" } },
+        h("div", { style: { width: 10, height: 10, borderRadius: 5, border: "1px solid rgba(120,80,40,.35)", marginBottom: 10 } }),
+        it.fortune.level ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(17), color: "#a8323a", letterSpacing: ".15em", marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid rgba(168,50,58,.25)" } }, T(it.fortune.level)) : null,
+        h("div", { style: { fontFamily: fc, fontSize: fz(14), lineHeight: 1.9, writingMode: "vertical-rl", whiteSpace: "pre-line", maxHeight: 300, letterSpacing: ".12em" } }, T(it.fortune.poem))),
+      it.fortune.read ? h("div", { style: { fontFamily: fc, fontSize: fz(13.5), lineHeight: 1.75, marginTop: 12, opacity: .85, textAlign: "center", maxWidth: 280 } }, T(it.fortune.read)) : null) : null,
+    it.photo && (it.photo.imgKey || it.photo.imgUrl) ? h("div", { "data-wk": "yearletterphoto", style: { margin: "24px 26px 0", color: ink } },
+      h("div", { style: { padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(-1deg)" } },
+        it.photo.imgKey ? h(GoodsPic, { imgKey: it.photo.imgKey, style: { width: "100%", display: "block" } }) : h("img", { src: it.photo.imgUrl, alt: "", style: { display: "block", width: "100%" } })),
+      // 他是怎么想这张的（她 2026-12-26「合照也很敷衍」→ 照片底下能看到他的想法，能换个想法重拍）
+      // 默认收着（她 2026-12-26「相片这些字能不能可以收起来」），点一下才展开
+      it.photoPlan && it.photoPlan.scene ? h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterphotoplantoggle", onClick: () => setPlanOpen(v => !v), className: "active:opacity-60",
+        style: { display: "block", marginTop: 10, padding: 0, border: "none", background: "none", color: ink, opacity: .55, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, planOpen ? "收起" : "他是怎么想这张的") : null,
+      it.photoPlan && it.photoPlan.scene && planOpen ? h("div", { "data-wk": "yearletterphotoplan", style: { fontFamily: fc, fontSize: fz(12.5), lineHeight: 1.7, opacity: .75, marginTop: 6 } },
+        T(it.photoPlan.scene), it.photoPlan.his ? h("div", null, who + "：", T(it.photoPlan.his)) : null, it.photoPlan.mine ? h("div", null, "你：", T(it.photoPlan.mine)) : null) : null,
+      h("div", { "data-yl-noshot": "1", className: "flex flex-wrap", style: { gap: 8, marginTop: 8 } },
+        [["photo", "重拍"], ["photoNew", "换个想法重拍"]].map(([k, zh]) => h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",
+          style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(11.5) } }, busy === k ? "在拍…" : zh)))) : null,
+    it.zine ? h("div", { "data-wk": "yearletterzine", "data-yl-noshot": "1", style: { position: "relative", margin: "26px 30px 0", padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(1.2deg)", color: ink } },
+      h("div", { style: { position: "absolute", top: -8, right: 26, width: 50, height: 16, background: "rgba(214,196,160,.55)", transform: "rotate(-4deg)", zIndex: 1 } }),
+      h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "zineLs", v) })) : null,
+    // 小报和小东西在小窗里跑，存图时画不出来（她 2026-12-26 存出来是一大片白）：存图跳过这两块
+    it.report ? h("div", { "data-wk": "yearletterreport", "data-yl-noshot": "1", style: { position: "relative", margin: "26px 30px 0", padding: 8, background: "#fff", boxShadow: "0 6px 16px rgba(60,40,20,.16)", transform: "rotate(-1deg)", color: ink } },
+      h("div", { style: { position: "absolute", top: -8, left: 26, width: 50, height: 16, background: "rgba(214,196,160,.55)", transform: "rotate(3deg)", zIndex: 1 } }),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55, margin: "2px 0 6px" } }, "年度小报"),
+      h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr, fileName: "年度小报", ls: it.reportLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "reportLs", v) }),
+      h("div", { "data-yl-noshot": "1", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" } },
+        repErr ? h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), color: "#a4442e", flex: "1 1 100%", wordBreak: "break-all" } }, "这页有地方坏了：" + repErr) : null,
+        h("button", { type: "button", "data-wk": "yearletterreportfix", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
+          onClick: async () => { if (busy) return; setBusy("fix"); setErr(""); try { await YL.extra(yid.year, yid.cid, "reportFix", repErr); setRepErr(""); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } },
+          style: { padding: 0, border: "none", background: "none", color: ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, busy === "fix" ? "在修…" : repErr ? "让他修一下" : "有地方点不动？让他修一下"),
+        // 重做一张（她 2026-12-26「能不能搞个重写小报，不想每次都要多一次调用写信」）：只重做小报，信和别的都不动
+        // 只在试写里有（她 2026-12-26「年末的信就不用了」）
+        yid.year !== "try" ? null : h("button", { type: "button", "data-wk": "yearletterreportredo", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
+          onClick: () => { setRepErr(""); go("report"); },
+          style: { padding: 0, border: "none", background: "none", color: ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, busy === "report" ? "在重做…" : "重做一张"))) : null,
+    // 他造的那个 app：在造物集里，这里一张小卡片指过去
+    it.gift && it.gift.appId ? h("div", { "data-wk": "yearlettergift", style: { margin: "26px 30px 0", padding: "14px 16px", border: "1.5px solid " + ink, borderRadius: 14, color: ink, background: "rgba(255,255,255,.35)", transform: "rotate(-.8deg)" } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55 } }, "给你造的 app"),
+      h("div", { style: { fontFamily: fc, fontSize: fz(18), marginTop: 6 } }, T(it.gift.name || "没起名")),
+      it.gift.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(12), opacity: .7, marginTop: 4, lineHeight: 1.6 } }, T(it.gift.desc)) : null,
+      h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .5, marginTop: 6 } }, "放在造物集里了，主屏最后一页也有它的图标"),
+      h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearlettergiftopen", className: "active:opacity-60",
+        onClick: async () => {
+          // 认 app 还在不在直接看造物集那张单子（她 2026-12-26「退出重开显示已经删掉了」：重开后造物集还没载进来，原来拿没载的当成删了；
+          //   window.MakerApp 是懒加载先挂的占位，不能拿它当「已经载好」）
+          const has = (loadJSON("x_makerApps", []) || []).some(x => x && x.id === it.gift.appId);
+          if (!has) { setErr("这个 app 在造物集里已经删掉了"); return; }
+          try { if (window.LazyMods && !window.Maker) await window.LazyMods.load("maker"); } catch (e) {}
+          window.__openSub = { screen: "maker", sub: it.gift.appId }; if (typeof window.__goScreen === "function") window.__goScreen("maker"); },
+        style: { marginTop: 10, minHeight: 36, padding: "0 16px", borderRadius: 999, border: "none", background: ink, color: pp.paper || "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, "打开")) : null,
+    it.song ? h("div", { "data-wk": "yearlettersong", style: { margin: "26px 30px 0", color: ink } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .55 } }, "写给你的歌"),
+      h("div", { style: { fontFamily: fc, fontSize: fz(18), marginTop: 6 } }, "《", T(it.song.title || "无题"), "》"),
+      it.song.style ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .55, margin: "2px 0 10px" } }, T(it.song.style)) : null,
+      h("div", { style: { fontFamily: fc, fontSize: fz(14.5), lineHeight: 2, whiteSpace: "pre-line", paddingLeft: 12, borderLeft: "2px solid " + line } }, T(String(it.song.lyrics || "").replace(/\\n/g, "\n"))),
+      it.score ? h("div", { "data-wk": "yearletterscore", style: { marginTop: 14, color: ink } }, h(MusicScorePlayer, { score: it.score, title: "他编的曲", compact: true }))
+        : h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "score", disabled: !!busy, onClick: () => go("score"), className: "active:opacity-60 disabled:opacity-40",
+          style: { marginTop: 12, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "score" ? "在写谱…" : "让他编个曲"),
+      it.sung ? h("div", { "data-wk": "yearlettersung", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + line, color: ink } }, lab("他唱给你听"), h(SungAudio, { k: it.sung, title: it.song.title }))
+        : (typeof window.__singReady === "function" && window.__singReady() ? h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "sing", disabled: !!busy, onClick: () => go("sing"), className: "active:opacity-60 disabled:opacity-40",
+          style: { marginTop: 10, marginLeft: 8, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "sing" ? "在唱，要等一两分钟…" : "让他唱出来") : null)) : null,
+    yid.cid !== "__yldemo" && typeof YL.missing === "function" && YL.missing(it).length ? h("div", { "data-yl-noshot": "1", style: { textAlign: "center", margin: "14px 22px 0" } },
+      h("button", { type: "button", "data-wk": "yearletterfill", disabled: !!busy, onClick: async () => { if (busy) return; setBusy("fill"); setErr(""); try { await YL.fill(yid.year, yid.cid); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } }, className: "active:opacity-60 disabled:opacity-40",
+        style: { minHeight: 36, padding: "0 16px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "fill" ? "在补…" : "信封里好像还漏了几样，补上")) : null,
+    yid.cid === "__yldemo" ? null : h("div", { "data-yl-noshot": "1", className: "flex flex-wrap justify-center", style: { gap: 8, margin: "18px 22px 0" } },
+      [["photo", "拍一张新年合照", it.photo], ["report", "做一张年度小报", it.report], ["app", "给我造个 app", it.gift], ["song", "给我写一首歌", it.song]].map(([k, zh, has]) => has ? null :
+        h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",
+          style: { minHeight: 36, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === k ? (k === "app" ? "在造，要等一会儿…" : k === "report" ? "在排版…" : "在做…") : zh))),
+    err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", textAlign: "center", marginTop: 6 } }, err) : null);
+}
+// ── 编曲（她 2026-12-26「不做唱出来，就是根据歌词曲风做编曲」→ A：他写谱，app 自己演奏）──────────────
+//   谱的格式：{ bpm, meter, key, chordInst, melodyInst, bass, drums, sections:[{ name, bars, chords:[每小节一个], melody:"E4:1 G4:0.5 R:0.5 …" }] }
+//   合成全在手机里（Web Audio），不接外部接口、不花钱；听起来像八音盒或电子琴，不是真乐队
+// 唱出来的那一首：音频在 aud 库里，按钥匙取出来放；能存到手机
+function SungAudio({ k, title }) {
+  const [url, setUrl] = useState(""), [blob, setBlob] = useState(null), [gone, setGone] = useState(false);
+  useEffect(() => { let u = "", live = true;
+    (async () => {
+      let b = null;
+      try { b = await idbAudioGet(k); } catch (e) {}
+      if (!b) { try { b = await idbAudGet(k); } catch (e) {} }   // 最早几天试的那几首存在语音库里
+      if (!b && typeof remoteMediaGet === "function") { b = await remoteMediaGet("songs", k); if (b) idbAudioPut(k, b).catch(() => {}); }
+      if (!live) return; if (!b) { setGone(true); return; }
+      u = URL.createObjectURL(b); setUrl(u); setBlob(b);
+    })();
+    return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [k]);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  if (!url) return h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .6 } }, gone ? "这首的音频没找到：本机没有，云上也没有" : "在取这首…");
+  // 存到手机：手机上弹分享面板（iPhone 选「存储到文件」），不支持的再走下载
+  const save = async () => {
+    const name = (title || "这首歌").replace(/[\\/:*?"<>|]/g, "") + ".mp3";
+    try { const f = new File([blob], name, { type: "audio/mpeg" }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: title || "" }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  };
+  return h("div", { "data-wk": "sungaudio" },
+    h("audio", { controls: true, src: url, style: { width: "100%" } }),
+    h("div", { className: "flex items-center", style: { gap: 12, marginTop: 4 } },
+      h("button", { type: "button", "data-wk": "sungsave", onClick: save, className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: fz(11.5), opacity: .75, color: "inherit", background: "none", border: "none", padding: 0, textDecoration: "underline" } }, "存到手机"),
+      h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .55 } }, "一起听「TA 写的歌」里也有这首")));
+}
+// 多加十种（她 2026-12-26「和弦和旋律能不能多加几种选择」）：都是振荡器拼的，听着像那个乐器，不是录音
+const SCORE_INST = ["piano", "epiano", "guitar", "harp", "strings", "pad", "organ", "accordion", "marimba", "musicbox", "bell", "kalimba", "flute", "violin", "clarinet", "whistle", "synth"];
+const SCORE_INST_ZH = { piano: "钢琴", epiano: "电钢琴", guitar: "吉他", harp: "竖琴", strings: "弦乐", pad: "铺底", organ: "风琴", accordion: "手风琴", marimba: "马林巴", musicbox: "八音盒", bell: "钟琴", kalimba: "拇指琴", flute: "长笛", violin: "小提琴", clarinet: "单簧管", whistle: "口哨", synth: "合成器" };
+const SCORE_NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function scoreMidi(name) { const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(String(name || "").trim()); if (!m) return null; return 12 * (Number(m[3]) + 1) + SCORE_NOTE[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0); }
+function scoreChord(sym, oct) {
+  const m = /^([A-G])([#b]?)([^/]*)/.exec(String(sym || "").trim()); if (!m) return null;
+  const root = 12 * ((oct || 4) + 1) + SCORE_NOTE[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0), q = m[3] || "";
+  let iv = /^(m|min)(?!aj)/.test(q) ? [0, 3, 7] : /dim/.test(q) ? [0, 3, 6] : /aug|\+/.test(q) ? [0, 4, 8] : /sus2/.test(q) ? [0, 2, 7] : /sus/.test(q) ? [0, 5, 7] : [0, 4, 7];
+  if (/maj7|M7/.test(q)) iv = iv.concat([11]); else if (/7/.test(q)) iv = iv.concat([10]);
+  if (/9/.test(q)) iv = iv.concat([14]);
+  return { root, notes: iv.map(x => root + x) };
+}
+// 伴奏怎么弹、鼓怎么打：他按段挑（她 2026-12-26「再编了个恋爱感听起来跟之前的基本上一模一样」——原来所有歌都是同一种八分分解和弦＋同一套鼓，只有音不一样）
+//   arp 分解和弦 / strum 每拍扫一下 / block 整小节长和弦 / ballad 低音起头往上分解 / pulse 八分连拍 / sparse 一、三拍各一下 / waltz 三拍子嘭恰恰
+const SCORE_PLAY = ["arp", "strum", "block", "ballad", "pulse", "sparse", "waltz"];
+const SCORE_DRUMS = ["none", "soft", "beat", "brush", "half", "four"];
+function scoreNormalize(raw) {
+  const d = raw && typeof raw === "object" ? raw : {};
+  const pickInst = (v, dft) => SCORE_INST.indexOf(String(v || "")) >= 0 ? String(v) : dft;
+  const out = { bpm: Math.max(50, Math.min(160, Math.round(Number(d.bpm) || 84))), meter: Number(d.meter) === 3 ? 3 : 4, key: String(d.key || "").slice(0, 8),
+    chordInst: pickInst(d.chordInst, "piano"), melodyInst: pickInst(d.melodyInst, "musicbox"), bass: d.bass !== false, drums: SCORE_DRUMS.indexOf(d.drums) >= 0 ? d.drums : "soft", play: SCORE_PLAY.indexOf(d.play) >= 0 ? d.play : "arp", sections: [] };
+  let total = 0;
+  (Array.isArray(d.sections) ? d.sections : []).forEach(sec => {
+    if (!sec || total >= 64) return;
+    const chords = (Array.isArray(sec.chords) ? sec.chords : String(sec.chords || "").split(/\s+/)).map(x => String(x || "").trim()).filter(x => scoreChord(x));
+    if (!chords.length) return;
+    const parse = str => String(str || "").split(/\s+/).map(tk => { const m = /^([A-Ga-gR][#b]?-?\d?):([\d.]+)$/.exec(tk); if (!m) return null; const beats = Math.max(.25, Math.min(8, Number(m[2]) || 1));
+      return /^R/i.test(m[1]) ? { r: true, beats } : (scoreMidi(m[1]) != null ? { midi: scoreMidi(m[1]), beats } : null); }).filter(Boolean);
+    // 按句写的谱（她 2026-12-26「歌词和编曲怎么感觉各写各的」）：每一句词带自己那段旋律，拼成整段，记下每句从第几拍开始，播放时好亮那一句
+    let melody = [], lines = [];
+    if (Array.isArray(sec.lines) && sec.lines.length) {
+      let at = 0;
+      sec.lines.forEach(ln => { if (!ln) return; const text = String(ln.lyric || ln.text || "").trim().slice(0, 60), mel = parse(ln.melody);
+        if (!text && !mel.length) return; lines.push({ text, at }); mel.forEach(x => { melody.push(x); at += x.beats; }); });
+    } else melody = parse(sec.melody);
+    const beatsNeed = melody.reduce((a, x) => a + x.beats, 0);
+    let bars = Math.max(1, Math.min(24, Math.max(Math.round(Number(sec.bars) || chords.length), Math.ceil(beatsNeed / out.meter))));
+    bars = Math.min(bars, 64 - total); if (bars < 1) return; total += bars;
+    const full = Array.from({ length: bars }, (_, i) => chords[i % chords.length]);
+    out.sections.push({ name: String(sec.name || "").slice(0, 12) || "一段", bars, chords: full, melody, lines,
+      play: SCORE_PLAY.indexOf(sec.play) >= 0 ? sec.play : "", drums: SCORE_DRUMS.indexOf(sec.drums) >= 0 ? sec.drums : "" });
+  });
+  return out.sections.length ? out : null;
+}
+// 一个音：几种乐器都是振荡器＋包络＋滤波凑出来的
+function scoreVoice(ac, dest, inst, midi, t, dur, vel) {
+  const f = 440 * Math.pow(2, (midi - 69) / 12), g = ac.createGain(); g.connect(dest);
+  const osc = (type, freq, det) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = freq; if (det) o.detune.value = det; return o; };
+  const lp = cut => { const b = ac.createBiquadFilter(); b.type = "lowpass"; b.frequency.value = cut; b.connect(g); return b; };
+  let os = [], end;
+  // 持续音的几种共用一个包络：起音 a、保持、松开 rel
+  const sustain = (a, rel, lv) => { end = t + dur + rel; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * lv, t + a); g.gain.setValueAtTime(vel * lv, t + Math.max(a, dur)); g.gain.linearRampToValueAtTime(0, end); };
+  const vib = (o, rate, depth, from) => { const l = osc("sine", rate), lg = ac.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * depth, t + (from || .25)); l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + .6); };
+  if (inst === "epiano") {
+    const g2 = ac.createGain(); g2.gain.value = .3; g2.connect(g); os = [osc("sine", f), osc("sine", f * 2.001)]; os[0].connect(g); os[1].connect(g2);
+    const trem = osc("sine", 4.5), tg = ac.createGain(); tg.gain.value = vel * .08; trem.connect(tg); tg.connect(g.gain); trem.start(t); trem.stop(t + dur + 1.6);
+    end = t + Math.min(2.4, dur + 1); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .55, t + .01); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "harp") {
+    const fl = lp(3200); os = [osc("triangle", f), osc("sine", f * 2)]; os.forEach(o => o.connect(fl)); end = t + 2.2;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .5, t + .003); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "organ") {
+    os = [osc("sine", f), osc("sine", f * 2), osc("sine", f * 3), osc("sine", f / 2)]; const gs = [.5, .3, .15, .25]; os.forEach((o, i) => { const x = ac.createGain(); x.gain.value = gs[i]; o.connect(x); x.connect(g); }); sustain(.02, .08, .45);
+  } else if (inst === "accordion") {
+    const fl = lp(2400); os = [osc("sawtooth", f, -9), osc("square", f, 9)]; os.forEach(o => o.connect(fl)); sustain(.06, .12, .22);
+  } else if (inst === "marimba") {
+    const g2 = ac.createGain(); g2.gain.value = .12; g2.connect(g); os = [osc("sine", f), osc("sine", f * 4)]; os[0].connect(g); os[1].connect(g2); end = t + .55;
+    g.gain.setValueAtTime(vel * .7, t); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "kalimba") {
+    const g2 = ac.createGain(); g2.gain.value = .2; g2.connect(g); os = [osc("sine", f), osc("sine", f * 5.4)]; os[0].connect(g); os[1].connect(g2); end = t + 1.4;
+    g.gain.setValueAtTime(vel * .65, t); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "violin") {
+    const fl = lp(3000); os = [osc("sawtooth", f)]; os[0].connect(fl); vib(os[0], 5.6, .007, .3); sustain(.12, .2, .32);
+  } else if (inst === "clarinet") {
+    const fl = lp(1800); os = [osc("square", f)]; os[0].connect(fl); vib(os[0], 4.8, .003, .4); sustain(.05, .1, .28);
+  } else if (inst === "whistle") {
+    os = [osc("sine", f * 2)]; os[0].connect(g); vib(os[0], 6, .008, .15); sustain(.04, .08, .4);
+  } else if (inst === "synth") {
+    const fl = lp(2200); os = [osc("sawtooth", f, -6), osc("square", f, 6)]; os.forEach(o => o.connect(fl)); sustain(.01, .15, .25);
+  } else if (inst === "strings" || inst === "pad") {
+    const fl = lp(inst === "pad" ? 1200 : 2000); os = [osc(inst === "pad" ? "triangle" : "sawtooth", f, -7), osc(inst === "pad" ? "triangle" : "sawtooth", f, 7)]; os.forEach(o => o.connect(fl));
+    const a = inst === "pad" ? .45 : .2; end = t + dur + .4;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .5, t + a); g.gain.setValueAtTime(vel * .5, t + Math.max(a, dur)); g.gain.linearRampToValueAtTime(0, end);
+  } else if (inst === "flute") {
+    os = [osc("sine", f)]; const lfo = osc("sine", 5.2), lg = ac.createGain(); lg.gain.value = f * .006; lfo.connect(lg); lg.connect(os[0].frequency); lfo.start(t); lfo.stop(t + dur + .3);
+    os[0].connect(g); end = t + dur + .15;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .55, t + .07); g.gain.setValueAtTime(vel * .55, t + dur); g.gain.linearRampToValueAtTime(0, end);
+  } else if (inst === "bell" || inst === "musicbox") {
+    const g2 = ac.createGain(); g2.gain.value = .25; g2.connect(g); os = [osc("sine", f), osc("sine", f * (inst === "bell" ? 2.76 : 4))]; os[0].connect(g); os[1].connect(g2);
+    const dec = inst === "bell" ? 2.4 : 1.1; end = t + dec;
+    g.gain.setValueAtTime(vel * .6, t); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "guitar") {
+    const fl = lp(2600); os = [osc("sawtooth", f)]; os[0].connect(fl); end = t + Math.min(1.6, dur + .9);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .35, t + .004); g.gain.exponentialRampToValueAtTime(.0008, end);
+  } else if (inst === "bass") {
+    const fl = lp(500); os = [osc("triangle", f)]; os[0].connect(fl); end = t + dur;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .8, t + .01); g.gain.setValueAtTime(vel * .7, t + dur * .7); g.gain.linearRampToValueAtTime(0, end);
+  } else {   // piano
+    const g2 = ac.createGain(); g2.gain.value = .18; g2.connect(g); os = [osc("triangle", f), osc("sine", f * 2)]; os[0].connect(g); os[1].connect(g2); end = t + Math.min(2, dur + .6);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * .55, t + .006); g.gain.exponentialRampToValueAtTime(.0008, end);
+  }
+  os.forEach(o => { o.start(t); o.stop(end + .05); });
+}
+function scoreDrum(ac, dest, kind, t) {
+  const g = ac.createGain(); g.connect(dest);
+  if (kind === "kick") { const o = ac.createOscillator(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + .15); o.connect(g); g.gain.setValueAtTime(.7, t); g.gain.exponentialRampToValueAtTime(.001, t + .22); o.start(t); o.stop(t + .25); return; }
+  const len = kind === "snare" ? .16 : .05, buf = ac.createBuffer(1, Math.floor(ac.sampleRate * len), ac.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  const n = ac.createBufferSource(), bp = ac.createBiquadFilter(); n.buffer = buf; bp.type = kind === "snare" ? "bandpass" : "highpass"; bp.frequency.value = kind === "snare" ? 1800 : 7000;
+  n.connect(bp); bp.connect(g); g.gain.setValueAtTime(kind === "snare" ? .35 : .12, t); g.gain.exponentialRampToValueAtTime(.001, t + len); n.start(t); n.stop(t + len);
+}
+// 把整首排进时间线；回来的是每一小节从第几秒开始（给播放器标「现在弹到哪儿」）
+function scorePlay(ac, sc, opts) {
+  const master = ac.createGain(), comp = ac.createDynamicsCompressor(); master.gain.value = .6; master.connect(comp); comp.connect(ac.destination);
+  const beat = 60 / sc.bpm, bar = beat * sc.meter, t0 = ac.currentTime + .15, marks = [];
+  const cInst = (opts && opts.chordInst) || sc.chordInst, mInst = (opts && opts.melodyInst) || sc.melodyInst;
+  const pad = ["strings", "pad", "organ", "accordion"].indexOf(cInst) >= 0;
+  let t = t0;
+  sc.sections.forEach((sec, si) => {
+    const secStart = t, play = sec.play || sc.play || "arp", drums = sec.drums || sc.drums || "soft";
+    sec.chords.forEach((sym, bi) => {
+      const bt = secStart + bi * bar, ch = scoreChord(sym, 3) || scoreChord("C", 3), N = ch.notes; marks.push({ t: bt - t0, si, bi });
+      const v = (n, at, d, vel) => scoreVoice(ac, master, cInst, n, at, d, vel);
+      const all = (at, d, vel, spread) => N.forEach((n, i) => v(n + 12, at + i * (spread || 0), d, vel));
+      if (pad || play === "block") all(bt, bar * .96, .18);
+      else if (play === "strum") for (let k = 0; k < sc.meter; k++) all(bt + k * beat, beat * .9, k === 0 ? .2 : .14, .018);
+      else if (play === "pulse") for (let k = 0; k < sc.meter * 2; k++) all(bt + k * beat / 2, beat * .4, k % 2 ? .1 : .15);
+      else if (play === "sparse") for (let k = 0; k < sc.meter; k += 2) all(bt + k * beat, beat * 1.9, .17, .03);
+      else if (play === "waltz") { v(N[0], bt, beat * .9, .24); for (let k = 1; k < sc.meter; k++) N.slice(1).forEach(n => v(n + 12, bt + k * beat, beat * .8, .13)); }
+      else if (play === "ballad") { const up = [N[0], N[2] || N[0] + 7, N[0] + 12, (N[1] || N[0] + 4) + 12]; for (let k = 0; k < sc.meter; k++) v(up[k % up.length] + (k ? 12 : 0), bt + k * beat, beat * 1.6, k ? .15 : .24); }
+      else for (let k = 0; k < sc.meter * 2; k++) { const n = N[k % N.length] + 12 + (k >= N.length ? 12 * (k % 2) : 0); v(n, bt + k * beat / 2, beat / 2, k === 0 ? .26 : .17); }
+      if (sc.bass) { const step = play === "pulse" ? 1 : 2; for (let k = 0; k < sc.meter; k += step) scoreVoice(ac, master, "bass", (k && step === 1 && k % 2 ? (N[2] || ch.root + 7) : ch.root) - 12, bt + k * beat, beat * step * .9, .5); }
+      if (drums !== "none") for (let k = 0; k < sc.meter; k++) {
+        const bk = bt + k * beat;
+        if (drums === "four") { scoreDrum(ac, master, "kick", bk); if (k % 2) scoreDrum(ac, master, "snare", bk); scoreDrum(ac, master, "hat", bk + beat / 2); continue; }
+        if (drums === "half") { if (k === 0) scoreDrum(ac, master, "kick", bk); if (k === 2) scoreDrum(ac, master, "snare", bk); scoreDrum(ac, master, "hat", bk); continue; }
+        if (drums === "brush") { scoreDrum(ac, master, "hat", bk); scoreDrum(ac, master, "hat", bk + beat * .66); if (k === 0) scoreDrum(ac, master, "kick", bk); continue; }
+        if (k === 0 || (drums === "beat" && k === 2)) scoreDrum(ac, master, "kick", bk);
+        if (drums === "beat" && (k === 1 || k === 3)) scoreDrum(ac, master, "snare", bk);
+        scoreDrum(ac, master, "hat", bk); if (drums === "beat") scoreDrum(ac, master, "hat", bk + beat / 2);
+      }
+    });
+    let mt = secStart; const secEnd = secStart + sec.bars * bar;
+    sec.melody.forEach(nt => { const d = nt.beats * beat; if (mt >= secEnd) return; if (!nt.r) scoreVoice(ac, master, mInst, nt.midi, mt, Math.min(d, secEnd - mt) * .95, .42); mt += d; });
+    t = secEnd;
+  });
+  const lineMarks = [];
+  { let st = t0; sc.sections.forEach((sec, si) => { (sec.lines || []).forEach((ln, li) => lineMarks.push({ t: st - t0 + ln.at * beat, si, li })); st += sec.bars * bar; }); }
+  return { marks, lineMarks, total: t - t0, t0 };
+}
+const SCORE_SILENT = "data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+// 整首离线渲染成 wav（22.05kHz 单声道 16 位），返回 { url, r }；r 是 scorePlay 给的小节时间表
+async function scoreRender(sc, opts) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return null;
+  const sr = 22050, secs = sc.sections.reduce((a, x) => a + x.bars, 0) * sc.meter * 60 / sc.bpm + 2.5;
+  const ac = new OAC(1, Math.ceil(sr * secs), sr);
+  const r = scorePlay(ac, sc, opts);
+  const buf = await new Promise((res, rej) => { const p = ac.startRendering(); if (p && p.then) p.then(res, rej); else ac.oncomplete = e => res(e.renderedBuffer); });
+  const d = buf.getChannelData(0), n = d.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return { url: URL.createObjectURL(new Blob([ab], { type: "audio/wav" })), r };
+}
+function MusicScorePlayer({ score, title, compact }) {
+  const [more, setMore] = useState(!compact);
+  const [on, setOn] = useState(false), [pos, setPos] = useState(null), [cInst, setCInst] = useState(""), [mInst, setMInst] = useState("");
+  const ref = useRef(null), cache = useRef({});
+  const [prep, setPrep] = useState(false);
+  // 先把整首离线渲染成一段 wav，再用 <audio> 放（她 2026-12-26「编曲怎么又没声音了，进度也没有」）：
+  //   手机上现场合成的 AudioContext 时常起不来（停在 suspended，时间不走、也没声），
+  //   <audio> 跟语音消息走同一条路，静音键、媒体通道都已经处理过。渲染好的按乐器组合留着，再放不用重渲
+  const stop = () => { const r = ref.current; ref.current = null; if (r) { cancelAnimationFrame(r.raf); try { r.el.pause(); } catch (e) {} } setOn(false); setPrep(false); setPos(null); };
+  useEffect(() => () => { stop(); Object.values(cache.current).forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) {} }); }, []);
+  const sc = score && score.sections ? score : null;
+  if (!sc) return null;
+  const play = () => {
+    stop();
+    // 在点按的那一下就把 <audio> 放起来（先放一小段静音），iPhone 才认这是她点的，后面换成渲染好的那段照样能放
+    const el = new Audio(); el.setAttribute("playsinline", ""); el.src = SCORE_SILENT; try { const pp = el.play(); pp && pp.catch && pp.catch(() => {}); } catch (e) {}
+    const st = { el, raf: 0 }; ref.current = st; setOn(true);
+    (async () => {
+      const ck = (cInst || sc.chordInst) + "|" + (mInst || sc.melodyInst);
+      let got = cache.current[ck];
+      if (!got) {
+        setPrep(true);
+        try { got = await scoreRender(sc, { chordInst: cInst, melodyInst: mInst }); } catch (e) { got = null; }
+        if (got) cache.current[ck] = got;
+      }
+      if (ref.current !== st) return;
+      setPrep(false);
+      if (!got) { stop(); return; }
+      el.src = got.url; el.currentTime = 0;
+      try { await el.play(); } catch (e) { if (ref.current === st) stop(); return; }
+      el.onended = () => { if (ref.current === st) stop(); };
+      const r = got.r;
+      const tick = () => { if (ref.current !== st) return; const t = el.currentTime - r.t0;
+        let cur = null; for (const m of r.marks) { if (m.t <= t) cur = m; else break; } let ln = null; for (const m of (r.lineMarks || [])) { if (m.t <= t) ln = m; else break; }
+        setPos({ si: cur ? cur.si : -1, bi: cur ? cur.bi : -1, lsi: ln ? ln.si : -1, li: ln ? ln.li : -1, p: Math.max(0, Math.min(1, t / r.total)) }); st.raf = requestAnimationFrame(tick); };
+      st.raf = requestAnimationFrame(tick);
+    })();
+  };
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const sel = (v, set, dft, wk) => h("select", { "data-wk": wk, value: v || dft, onChange: e => { set(e.target.value); if (on) setTimeout(play, 0); }, style: { minHeight: 30, padding: "0 6px", borderRadius: 8, border: "1px solid currentColor", background: "transparent", color: "inherit", fontFamily: F_BODY, fontSize: fz(11.5), opacity: .85 } },
+    SCORE_INST.map(k => h("option", { key: k, value: k }, SCORE_INST_ZH[k])));
+  return h("div", { "data-wk": "scoreplayer", style: { fontFamily: F_BODY } },
+    h("div", { className: "flex items-center", style: { gap: 10 } },
+      h("button", { type: "button", "data-wk": "scoreplay", onClick: on ? stop : play, className: "active:opacity-60", "aria-label": on ? "停" : "听",
+        style: { width: 40, height: 40, borderRadius: 999, border: "1.5px solid currentColor", background: "transparent", color: "inherit", fontSize: fz(14), flexShrink: 0 } }, on ? (prep ? "…" : "■") : "▶"),
+      h("div", { className: "flex-1 min-w-0" },
+        title ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(14.5) } }, typeof transShow === "function" ? transShow(title) : title) : null,
+        h("div", { style: { fontSize: fz(11), opacity: .65, marginTop: 2 } }, prep ? "在准备，等一两秒…" : "♩=" + sc.bpm + (sc.key ? " · " + sc.key + " 调" : "") + " · " + sc.meter + "/4"),
+        h("div", { style: { height: 3, borderRadius: 2, background: "rgba(0,0,0,.08)", marginTop: 6, overflow: "hidden" } }, h("div", { style: { width: ((pos && pos.p) || 0) * 100 + "%", height: "100%", background: "currentColor", opacity: .6 } })))),
+    // 歌词跟着唱到哪句亮哪句：信里（compact）上面已经抄着整首词，这里只亮正在唱的那一句；试听里整首列出来
+    (() => { const has = sc.sections.some(x => (x.lines || []).length); if (!has) return null;
+      const T = v => (typeof transShow === "function" ? transShow(v) : v);
+      if (compact) { const sec = pos && pos.lsi >= 0 ? sc.sections[pos.lsi] : null, ln = sec ? sec.lines[pos.li] : null;
+        return on && ln && ln.text ? h("div", { "data-wk": "scorelyric", style: { marginTop: 8, fontSize: fz(14), textAlign: "center", fontWeight: 600 } }, T(ln.text)) : null; }
+      return h("div", { "data-wk": "scorelyrics", style: { marginTop: 10, maxHeight: 220, overflowY: "auto" } }, sc.sections.map((sec, si) => (sec.lines || []).length ? h("div", { key: si, style: { marginBottom: 8 } },
+        h("div", { style: { fontSize: fz(10.5), opacity: .5, marginBottom: 2 } }, T(sec.name)),
+        sec.lines.map((ln, li) => { const cur = pos && pos.lsi === si && pos.li === li;
+          return h("div", { key: li, style: { fontSize: fz(13.5), lineHeight: 1.7, opacity: cur ? 1 : .55, fontWeight: cur ? 600 : 400, transition: "opacity .2s" } }, T(ln.text)); })) : null)); })(),
+    // compact（年末的信里）：只露播放键，换乐器和和弦格点「展开」才出来
+    compact ? h("button", { type: "button", "data-wk": "scoremore", onClick: () => setMore(v => !v), className: "active:opacity-60",
+      style: { marginTop: 6, padding: 0, border: "none", background: "none", color: "inherit", opacity: .55, fontSize: fz(11), textDecoration: "underline" } }, more ? "收起" : "展开：换乐器、看和弦") : null,
+    !more ? null : h(Fragment, null,
+    h("div", { className: "flex flex-wrap items-center", style: { gap: 6, marginTop: 10, fontSize: fz(11.5) } },
+      h("span", { style: { opacity: .6 } }, "和弦"), sel(cInst, setCInst, sc.chordInst, "scorechordinst"), h("span", { style: { opacity: .6, marginLeft: 6 } }, "旋律"), sel(mInst, setMInst, sc.melodyInst, "scoremelodyinst")),
+    h("div", { style: { marginTop: 10 } }, sc.sections.map((sec, si) => h("div", { key: si, style: { marginBottom: 8 } },
+      h("div", { style: { fontSize: fz(11), opacity: .6, marginBottom: 4 } }, typeof transShow === "function" ? transShow(sec.name) : sec.name),
+      h("div", { className: "flex flex-wrap", style: { gap: 4 } }, sec.chords.map((c, bi) => { const cur = pos && pos.si === si && pos.bi === bi;
+        return h("span", { key: bi, style: { minWidth: 34, textAlign: "center", padding: "3px 6px", borderRadius: 6, border: "1px solid " + (cur ? "currentColor" : "rgba(0,0,0,.12)"), fontSize: fz(12), fontWeight: cur ? 600 : 400, background: cur ? "rgba(0,0,0,.06)" : "transparent" } }, c); }))))),
+    h("div", { style: { fontSize: fz(10.5), opacity: .5, marginTop: 4 } }, "手机自己弹的，听起来像八音盒或电子琴")));
+}
+if (typeof window !== "undefined") { window.MusicScorePlayer = MusicScorePlayer; window.scoreNormalize = scoreNormalize; window.__scorePlayForTest = scorePlay; }
+// 设置·动 里的「编曲试听」（她 2026-12-26「再给我个单独开口试一下效果」）：挑一个人、写歌词和曲风，让他写谱、马上听
+function ComposeTrySetting() {
+  const t = useTheme();
+  const YL = useYearLetters();
+  const list = YL && typeof YL.chatted === "function" ? YL.chatted() : [];
+  const [who, setWho] = useState(""), [title, setTitle] = useState(""), [style, setStyle] = useState(""), [lyrics, setLyrics] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [sc, setSc] = useState(null);
+  const [singBusy, setSingBusy] = useState(false), [sung, setSung] = useState(""), [singErr, setSingErr] = useState("");
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const c = list.find(x => x.id === who);
+  const go = async () => { if (!c || busy || typeof window.__composeScore !== "function") return; setBusy(true); setErr(""); setSc(null);
+    try { const r = await window.__composeScore(c.id, { title, style, lyrics }); if (!title.trim() && r.title) setTitle(r.title); if (!lyrics.trim() && r.lyrics) setLyrics(r.lyrics); if (!style.trim() && r.style) setStyle(r.style); setSc(r); } catch (e) { setErr(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(false); } };
+  const inp = { width: "100%", marginTop: 6, padding: "8px 10px", borderRadius: 8, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: fz(13), outline: "none" };
+  return h("div", { "data-wk": "composetry", style: { margin: "14px 0", padding: 14, borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), color: t.ink } }, "编曲试听（测试）"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginTop: 3, lineHeight: 1.5 } }, "挑一个人，歌名、曲风、歌词想写就写，空着的他来写，再写一份谱，手机自己弹给你听。花一次调用。"),
+    h("div", { className: "flex", style: { gap: 8, overflowX: "auto", marginTop: 10, paddingBottom: 2 } },
+      list.length ? list.map(x => h("button", { key: x.id, type: "button", onClick: () => setWho(x.id), className: "active:opacity-70",
+        style: { flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, opacity: who === x.id ? 1 : .55 } },
+        h(Avatar, { character: x, size: 36 }), h("span", { style: { fontFamily: F_BODY, fontSize: fz(10.5), color: t.sub } }, x.remark || x.name)))
+        : h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog } }, "还没有跟谁聊过天")),
+    h("input", { "data-wk": "input", value: title, onChange: e => setTitle(e.target.value), placeholder: "歌名（可空）", style: inp }),
+    h("input", { "data-wk": "input", value: style, onChange: e => setStyle(e.target.value), placeholder: "曲风一句话（可空）", style: inp }),
+    h("textarea", { "data-wk": "input", value: lyrics, onChange: e => setLyrics(e.target.value), placeholder: "歌词（可空，空着他来写）", rows: 5, style: Object.assign({}, inp, { resize: "vertical" }) }),
+    h("button", { type: "button", "data-wk": "composego", onClick: go, disabled: !c || busy, className: "active:opacity-70 disabled:opacity-40",
+      style: { marginTop: 10, padding: "8px 16px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(13) } }, busy ? (c ? (c.remark || c.name) + " 在写谱…" : "在写…") : c ? "让 " + (c.remark || c.name) + " 编曲" : "先挑一个人"),
+    err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, err) : null,
+    sc ? h("div", { style: { marginTop: 12, color: t.ink } }, h(MusicScorePlayer, { score: sc, title: title || "无题" })) : null,
+    typeof window.__singReady === "function" && window.__singReady() ? h("div", { style: { marginTop: 14, paddingTop: 10, borderTop: "1px dashed " + t.line } },
+      h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, lineHeight: 1.5 } }, "唱出来：把上面的歌词和曲风交给 MiniMax，出一首有人唱的，自动收进一起听的「TA 写的歌」。要先在设置里填过 MiniMax 密钥（语音、视频、图像任一处），按 MiniMax 那边计费，一首要等一两分钟。"),
+      h("button", { type: "button", "data-wk": "singgo", disabled: singBusy || !(lyrics.trim() || c), onClick: async () => { setSingBusy(true); setSingErr(""); setSung("");
+          try { let o = { title, style, lyrics };
+            if (!lyrics.trim()) { o = await window.__writeSongText(c && c.id, o); setTitle(o.title); setStyle(o.style); setLyrics(o.lyrics); }
+            setSung(await window.__singSong(Object.assign({}, o, { gender: c ? c.gender : "", who: c ? (c.remark || c.name) : "" }))); } catch (e) { setSingErr(String((e && e.message) || e).slice(0, 160)); } finally { setSingBusy(false); } }, className: "active:opacity-70 disabled:opacity-40",
+        style: { marginTop: 8, padding: "8px 16px", borderRadius: 10, border: "1px solid " + t.ink, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }, singBusy ? "在唱，要等一两分钟…" : "唱出来"),
+      // 唱出来没成的原因就写在这颗键底下（她 2026-12-26「点唱出来一下就恢复原样没反应了」：原因原来写在上面编曲那儿，看不见）
+      singErr ? h("div", { "data-wk": "singerr", style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6, lineHeight: 1.5, wordBreak: "break-all" } }, singErr) : null,
+      sung ? h("div", { style: { marginTop: 10, color: t.ink } }, h(SungAudio, { k: sung, title: title || "试听" })) : null) : null);
+}
+// 设置·动 里「试写一封年末的信」（她 2026-12-26「把试写信再放出来，我这次要看全貌」）：
+//   挑一个人写一封完整的（信纸、夹着的几样、能再要的三样都在），存在试写那一格，不进信箱和时刻，点「好呀」不记成真约定
+function YearLetterTrySetting() {
+  const t = useTheme();
+  const YL = useYearLetters();
+  const list = YL && typeof YL.chatted === "function" ? YL.chatted() : [];
+  const [who, setWho] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [open, setOpen] = useState(false);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const c = list.find(x => x.id === who);
+  const it = c && YL && typeof YL.item === "function" ? YL.item("try", c.id) : {};
+  const done = !!(it && it.status === "done");
+  const go = async () => { if (!c || busy) return; setBusy(true); setErr("");
+    try { await YL.tryWrite(c.id); setOpen(true); } catch (e) { setErr(String((e && e.message) || e).slice(0, 80)); } finally { setBusy(false); } };
+  const btn = on => ({ marginTop: 10, marginRight: 8, padding: "8px 16px", borderRadius: 10, border: on ? "none" : "1px solid " + t.ink, background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: fz(13) });
+  return h("div", { "data-wk": "yearlettertry", style: { margin: "14px 0", padding: 14, borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), color: t.ink } }, "试写一封年末的信（测试）"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginTop: 3, lineHeight: 1.5 } }, "挑一个人，看一封完整的年末的信长什么样：信纸、夹着的几样、底下能再要的合照、小报、歌都在。写一封花一次调用，再要的那几样另算。试写的不进信箱和时刻，点「好呀」也不会记成真的约定。"),
+    h("div", { className: "flex", style: { gap: 8, overflowX: "auto", marginTop: 10, paddingBottom: 2 } },
+      list.length ? list.map(x => h("button", { key: x.id, type: "button", onClick: () => setWho(x.id), className: "active:opacity-70",
+        style: { flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, opacity: who === x.id ? 1 : .55 } },
+        h(Avatar, { character: x, size: 36 }), h("span", { style: { fontFamily: F_BODY, fontSize: fz(10.5), color: t.sub } }, x.remark || x.name)))
+        : h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog } }, "还没有跟谁聊过天")),
+    h("div", null,
+      done ? h("button", { type: "button", "data-wk": "yearlettertryopen", onClick: () => setOpen(true), className: "active:opacity-70", style: btn(true) }, "打开看") : null,
+      h("button", { type: "button", "data-wk": "yearlettertrygo", onClick: go, disabled: !c || busy, className: "active:opacity-70 disabled:opacity-40", style: btn(!done) },
+        busy ? (c ? (c.remark || c.name) + " 在写…" : "在写…") : !c ? "先挑一个人" : done ? "重写一封" : "让 " + (c.remark || c.name) + " 试写一封"),
+      done ? h("button", { type: "button", onClick: () => YL.tryClear(c.id), className: "active:opacity-70", style: Object.assign(btn(false), { border: "none", opacity: .6 }) }, "删掉试写") : null),
+    err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", marginTop: 6 } }, err) : null,
+    open && done ? appDialogPortal(h(YearLetterSheet, { yid: { year: "try", cid: c.id }, postYear: it.yr ? it.yr + 1 : 0, title: it.title, body: it.body, who: c.remark || c.name, character: c, font: it.font, paper: it.paper, year: it.label || "试写", onClose: () => setOpen(false) }),
+      () => setOpen(false), "yearletter") : null);
+}
+// 设置·动 里「看新年动画（假的信）」（她 2026-12-26「给一个开口给我看动画，塞一个假数据的信进来看完整的」）：
+//   零点倒数 → 信箱里一封假信 → 点引线拆封（假装他写三秒）→ 展开一封写好的假信；全程不花调用、不碰真信
+const YL_DEMO_CHAR = { id: "__yldemo", name: "示例", remark: "示例" };
+function ylDemoItem() {
+  return { status: "done", yr: 2026, label: "2026年", paper: "cream", title: "给你",
+    body: "新年快乐。\n\n这是一封假的信，只是让你看看拆信的样子：零点的钟、引线、烟花、信纸一折一折展开。真的信要等一月一号他自己来写。\n\n这一年谢谢你。明年也请多指教。\n\n——示例",
+    word: "暖", keepsake: { name: "一张褪色的电影票根", back: "那场烂片我其实一直在看你。" },
+    plans: ["开春去湖边走一走", "一起学会做一道菜", "找个周末什么都不干"], plansOk: [],
+    fortune: { level: "上吉", poem: "雪落无声处\n灯火有人等\n来年春水暖\n同舟不问程", read: "意思就是，明年也得我陪着你。" },
+    song: { title: "余温", style: "慢板抒情，木吉他", lyrics: "锅里的余温还没散\n窗外落了一层白\n你靠过来的时候\n整个冬天都慢下来" } };
+}
+function YlDemoSetting() {
+  const t = useTheme();
+  const [stage, setStage] = useState(""), [mid, setMid] = useState(false);   // stage: box | read
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const go = () => { const v = loadJSON("x_yearLetterTry", null) || {}; saveJSON("x_yearLetterTry", { items: { ...(v.items || {}), [YL_DEMO_CHAR.id]: ylDemoItem() } }); ylAudioUnlock(); setStage(""); setMid(true); };
+  const it = stage === "read" ? ((loadJSON("x_yearLetterTry", {}) || {}).items || {})[YL_DEMO_CHAR.id] : null;
+  return h("div", { "data-wk": "yearletterdemo", style: { margin: "14px 0", padding: 14, borderRadius: 14, border: "1px solid " + t.line, background: t.bg2 } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), color: t.ink } }, "看新年动画（测试）"),
+    h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginTop: 3, lineHeight: 1.5 } }, "放一遍收信、拆信的整套动画，里面是一封写好的假信，不花调用，也不碰真的信。"),
+    h("button", { type: "button", "data-wk": "yearletterdemogo", onClick: go, className: "active:opacity-70",
+      style: { marginTop: 10, padding: "8px 16px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(13) } }, "放一遍"),
+    mid ? h(YlMidnight, { year: 2026, count: 1, onLand: () => setStage("box"), onDone: () => setMid(false) }) : null,
+    stage === "box" ? appDialogPortal(h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", alignItems: "center" } },
+        h(YlNightSky),
+        h("div", { style: { position: "relative", zIndex: 1, color: "#f6e2b4", fontFamily: F_DISPLAY, fontSize: fz(17), marginBottom: 14 } }, "有 1 封信寄到了"),
+        h("div", { style: { position: "relative", zIndex: 1, width: "100%", animation: "yldrop .9s cubic-bezier(.3,.9,.4,1) .1s both" } },
+          h(YearLetterEnvelope, { c: YL_DEMO_CHAR, it: { status: "sealed" }, year: 2026, openWith: () => new Promise(r => setTimeout(r, 3500)), onRead: () => setStage("read") }))),
+      () => setStage(""), "yearletter") : null,
+    stage === "read" && it ? appDialogPortal(h(YearLetterSheet, { yid: { year: "try", cid: YL_DEMO_CHAR.id }, postYear: 2027, title: it.title, body: it.body, who: "示例", character: YL_DEMO_CHAR, font: "", paper: it.paper, year: "2026年", onClose: () => setStage("") }),
+      () => setStage(""), "yearletter") : null);
+}
+if (typeof window !== "undefined") window.YlDemoSetting = YlDemoSetting;
+// 情侣空间「我们的情书」里那一排：这个人写过的每年那封，读年末的信那一份（不另存）；开空间之前写的也在
+function YearLetterShelf({ c }) {
+  const t = useTheme();
+  const YL = useYearLetters();
+  const [reading, setReading] = useState(null);
+  if (!YL || !c) return null;
+  const all = YL.load() || {};
+  const ys = Object.keys(all).map(Number).filter(y => all[y] && all[y].items && all[y].items[c.id]).sort((a, b) => b - a);
+  if (!ys.length) return null;
+  const rd = reading != null ? (all[reading].items || {})[c.id] : null;
+  return h("div", { "data-wk": "yearlettershelf", style: { marginBottom: 18 } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: ".3em", color: t.fog, marginBottom: 8 } }, "年末的信"),
+    h("div", { style: { display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 } },
+      ys.map(y => h("div", { key: y, style: { flexShrink: 0 } },
+        h(YearLetterEnvelope, { c, it: all[y].items[c.id], year: y, small: true, onRead: () => setReading(y) }),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, textAlign: "center", marginTop: 5 } }, (all[y].items[c.id].label || (typeof YL.label === "function" ? YL.label(y, c.id) : y + "年")))))),
+    rd && rd.status === "done" ? appDialogPortal(h(YearLetterSheet, { yid: { year: reading, cid: c.id }, postYear: reading + 1, title: rd.title, body: rd.body, who: c.remark || c.name, character: c, font: rd.font, paper: rd.paper, year: rd.label || reading, onClose: () => setReading(null) }),
+      () => setReading(null), "yearletter") : null);
+}
+if (typeof window !== "undefined") { window.YearLetterShelf = YearLetterShelf; window.YearLetterTrySetting = YearLetterTrySetting; }
+// 私聊里那一张：跟主屏信箱同一封
+function YearLetterCard({ m, character }) {
+  const YL = useYearLetters();
+  const [read, setRead] = useState(false);
+  const it = YL ? ((YL.load()[m.year] || {}).items || {})[character.id] : null;
+  const done = it && it.status === "done";
+  return h("div", { className: "py-2 flex justify-center" },
+    h(YearLetterEnvelope, { c: character, it: it || (m.opened ? { status: "done" } : null), year: m.year, small: true, onRead: () => setRead(true) }),
+    read && (done || m.opened) ? appDialogPortal(h(YearLetterSheet, { yid: m.year ? { year: m.year, cid: character.id } : null, postYear: (m.year || 0) + 1, title: (it && it.title) || m.title, body: (it && it.body) || m.content, who: character.remark || character.name, character: character, font: (it && it.font) || m.font, paper: (it && it.paper) || m.paper, year: (it && it.label) || m.year, onClose: () => setRead(false) }), () => setRead(false)) : null);
+}
+// 主屏信箱：跨年后头一次打开就盖上来；「稍后再看」收起，右上留一颗小信箱，没拆完就一直在
+function YearLetterBox({ characters }) {
+  const YL = useYearLetters();
+  const [reading, setReading] = useState(null);   // { year, id }
+  const [midSeen, setMidSeen] = useState(() => loadJSON("x_ylMidnight", {}) || {}), [landed, setLanded] = useState(false);
+  if (!YL) return null;
+  // 各人跟着各人的钟过年（她 2026-12-24）：同一时候可能有好几年的信，按年分组摆
+  const all = YL.load(), byId = id => (characters || []).find(c => c && c.id === id);
+  const groups = Object.keys(all).map(Number).sort((a, b) => b - a).map(k => all[k]).filter(v => v && Object.keys(v.items || {}).some(byId))
+    .map(v => ({ v, ids: Object.keys(v.items).filter(byId) }));
+  if (!groups.length) return null;
+  const leftOf = g => g.ids.filter(id => g.v.items[id].status !== "done").length;
+  const open = groups.filter(g => !g.v.dismissed), left = groups.filter(g => !g.v.quiet).reduce((n, g) => n + leftOf(g), 0);
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  if (!open.length) return left ? ReactDOM.createPortal(h("button", { type: "button", "data-wk": "yearletterbadge", onClick: () => groups.forEach(g => { if (leftOf(g)) YL.reopen(g.v.year); }), "aria-label": "年末的信",
+      style: { position: "fixed", left: 14, top: "calc(env(safe-area-inset-top, 0px) + 22px)", zIndex: 930, width: 46, height: 46, borderRadius: 999, border: "none",
+        background: YL_PAPER.bg, boxShadow: "0 6px 16px rgba(60,40,20,.25)", display: "flex", alignItems: "center", justifyContent: "center" } },
+      h("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: YL_PAPER.seal, strokeWidth: 1.6 }, h("rect", { x: 3, y: 6, width: 18, height: 13, rx: 2 }), h("path", { d: "M3.5 7l8.5 6 8.5-6" })),
+      h("span", { style: { position: "absolute", top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 999, background: YL_PAPER.seal, color: "#fff", fontFamily: F_BODY, fontSize: fz(10), lineHeight: "18px", padding: "0 5px" } }, left),
+      // ❌：这一年的小信封不再挂（信还在私聊、情侣空间里）
+      h("span", { role: "button", "aria-label": "不再显示", "data-wk": "yearletterbadgex", onClick: e => { e.stopPropagation(); groups.forEach(g => { if (!g.v.quiet) YL.quiet(g.v.year); }); },
+        style: { position: "absolute", left: -6, bottom: -6, width: 20, height: 20, borderRadius: 999, background: "rgba(40,40,40,.72)", display: "flex", alignItems: "center", justifyContent: "center" } },
+        h("svg", { width: 9, height: 9, viewBox: "0 0 10 10", stroke: "#fff", strokeWidth: 1.6, strokeLinecap: "round" }, h("path", { d: "M2 2l6 6M8 2l-6 6" })))), document.body) : null;
+  const rd = reading && all[reading.year] && all[reading.year].items[reading.id];
+  const total = open.reduce((n, g) => n + g.ids.length, 0);
+  const dismissAll = () => open.forEach(g => YL.dismiss(g.v.year));
+  const labelOf = g => { const one = g.v.items[g.ids[0]] || {}; const same = g.ids.every(id => (g.v.items[id] || {}).label === one.label); return same && one.label ? one.label : g.v.year + "年"; };
+  // 零点那一段：每一年的信箱第一次弹出来时放一遍（她 2026-12-26 新年动画），放过就记下
+  const midYear = open.map(g => g.v.year).find(y => !midSeen[y]);
+  const midnight = midYear != null ? h(YlMidnight, { year: midYear, count: total, onLand: () => setLanded(true), onDone: () => { const n = { ...midSeen }; open.forEach(g => { n[g.v.year] = 1; }); saveJSON("x_ylMidnight", n); setMidSeen(n); } }) : null;
+  return h(React.Fragment, null, midnight, appDialogPortal(h("div", { "data-wk": "yearletterbox", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 380, maxHeight: "86vh", display: "flex", flexDirection: "column", alignItems: "stretch" } },
+      h(YlNightSky),
+      rd && rd.status === "done" ? h(YearLetterSheet, { yid: { year: reading.year, cid: reading.id }, postYear: reading.year + 1, title: rd.title, body: rd.body, who: (byId(reading.id) || {}).remark || (byId(reading.id) || {}).name, character: byId(reading.id), font: rd.font, paper: rd.paper, year: rd.label || reading.year, onClose: () => setReading(null) })
+      : h(React.Fragment, null,
+        h("div", { style: { position: "relative", zIndex: 1, textAlign: "center", color: "#fff", marginBottom: 16 } },
+          h("div", { "data-yl-anim": "1", style: { fontFamily: F_DISPLAY, fontSize: fz(30), letterSpacing: ".08em", fontWeight: 600,
+            background: "linear-gradient(105deg, #b8913f 20%, #fff1c9 45%, #d9b46a 60%, #b8913f 80%)", backgroundSize: "220% 100%", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent",
+            animation: "ylshine 5s ease-in-out infinite" } }, (open.length === 1 ? open[0].v.year + " → " + (open[0].v.year + 1) : "新年快乐")),
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(17), marginTop: 8, color: "#f6e2b4" } }, "有 " + total + " 封信寄到了"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), opacity: .75, marginTop: 4 } }, "点哪封就拆哪封，拆的时候 TA 才落笔")),
+        h("div", { "data-wk": "yearlettergrid", style: { position: "relative", zIndex: 1, overflowY: "auto", padding: 2 } },
+          open.map(g => h("div", { key: g.v.year, "data-wk": "yearlettergroup", style: { marginBottom: 14 } },
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10), letterSpacing: ".3em", color: YL_GOLD, textAlign: "center", marginBottom: 8 } }, "— " + labelOf(g) + " 的信 —"),
+            h("div", { style: { display: "grid", gridTemplateColumns: g.ids.length > 1 ? "1fr 1fr" : "1fr", gap: 12 } },
+              g.ids.map((id, k) => {
+                // 单数封时最后一封落在中间，不孤零零靠左
+                const lone = g.ids.length > 1 && g.ids.length % 2 === 1 && k === g.ids.length - 1;
+                // 零点那段放着时信封先藏着，火星落下来那一下再一封封从上面落进来
+                const fall = midYear != null ? (landed ? { animation: "yldrop .9s cubic-bezier(.3,.9,.4,1) " + (k * .12) + "s both" } : { opacity: 0 }) : null;
+                return h("div", { key: id, style: Object.assign({}, lone ? { gridColumn: "1 / -1", justifySelf: "center", width: "calc(50% - 6px)" } : {}, fall || {}) },
+                  h(YearLetterEnvelope, { c: byId(id), it: g.v.items[id], year: g.v.year, onRead: () => setReading({ year: g.v.year, id }) })); }))))),
+        h("button", { type: "button", "data-wk": "yearletterlater", onClick: dismissAll, className: "active:opacity-70",
+          style: { position: "relative", zIndex: 1, alignSelf: "center", marginTop: 6, padding: "9px 22px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, open.some(leftOf) ? "稍后再看" : "都看完了"))),
+    () => (rd ? setReading(null) : dismissAll()), "yearletter"));
 }
 // 生日前几天 Ta 偷偷准备的那份：封着的信封，生日当天才能拆，拆开进线下
 function BdayPlanCard({ m, character, onOpen }) {
@@ -18656,8 +19897,9 @@ function TransferCard({
   const t = useTheme();
   const pending = m.status === "pending";
   const canAct = pending && m.dir === "toMe"; // 我是收款方，可操作
-  const statusLabel = m.receiptCard ? (m.status === "accepted" ? "已收款" : "已退还")
-    : m.status === "accepted" ? "已收款" : m.status === "returned" ? "已退回" : m.dir === "toChar" ? "等待 TA 接受" : "待接收";
+  // 房里发的（play，她 2026-12-21）：状态后面标一句，跟主聊天里真走钱包的分得开
+  const statusLabel = (m.receiptCard ? (m.status === "accepted" ? "已收款" : "已退还")
+    : m.status === "accepted" ? "已收款" : m.status === "returned" ? "已退回" : m.dir === "toChar" ? "等待 TA 接受" : "待接收") + (m.play ? " · 这间房里的" : "");
   // 这张纸自己的颜色：它是一张纸，不跟主题走（同礼物盒 / 情书 / 亲属卡）
   const PAPER = "#fbf7ee", PAPER_D = "#f3ebdc", RULE = "rgba(70,52,28,.16)";
   const INK = "#3a3025", FADE = "rgba(58,48,37,.52)";
@@ -18949,7 +20191,8 @@ function UnblockReqCard({ m, character, onRespond, onRetry, busy }) {
   const nm = (character && character.remark) || (character && character.name) || "TA";
   const fromChar = m.from === "char";
   const pending = m.status === "pending";
-  const body = fromChar ? (m.reason || "想和你和好") : (m.plea || "希望你能解除拉黑");
+  // TA 写的申请理由也挂翻译（她 2026-12-23「解除拉黑那块是不是没有挂翻译键」）；她自己写的那份照原样
+  const body = fromChar ? (typeof transShow === "function" ? transShow(m.reason || "想和你和好", m.reasonZh) : (m.reason || "想和你和好")) : (m.plea || "希望你能解除拉黑");
   // 生成失败（她 2026-10-20：「发拉黑解除申请生成失败没办法重试」）：卡上摆一颗「再试一次」，照原话重发，不用重打
   // 早先卡死在「等待回应」的（那时候失败了也不改状态）：这会儿没在生成就直接给（她 2026-10-20 截图：等了两分钟也没按钮）；还在生成的等满五分钟才给
   if (!fromChar && (m.status === "failed" || (pending && (busy ? Date.now() - Number(m.retryTs || m.ts || 0) > 300000 : Date.now() - Number(m.retryTs || m.ts || 0) > 15000)))) {
@@ -19011,6 +20254,7 @@ function CGlyph({ k, size = 24, color = "#1b1a17" }) {
     camcorder: [R(3, 7, 12.5, 10, 2.4), P("M15.5 11.6l5.5-3.1v7l-5.5-3.1z")],
     mobile: [R(7, 2.5, 10, 19, 2.4), P("M11 18.5h2")],
     halfwin: [R(4, 3, 16, 18, 2.4), P("M4 12.5h16"), P("M10 16.5h4")],
+    maker: [P("M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5z"), P("M8.5 8.5h.01")],
     clock: [C(12, 12, 8.6), P("M12 7.3V12l3.2 1.9")],
     magnifier: [C(10.8, 10.8, 6.4), P("M15.4 15.4L20.5 20.5")],
     grid: [R(4, 4, 7, 7, 1.6), R(13, 4, 7, 7, 1.6), R(4, 13, 7, 7, 1.6), R(13, 13, 7, 7, 1.6)],
@@ -19613,6 +20857,20 @@ function stateTplRoll(charSettings, lastId) {
   // 纯随机，可以连着出同一张（她 2026-12-16「只有三个不就是轮换了吗」：原来不许跟上一轮重样，三张里每轮只剩两张可抽，像在轮流）
   return box[Math.floor(Math.random() * box.length)];
 }
+// 群里这一轮给某个成员用哪张（她 2026-12-22「群里心声卡不能做盲盒吗 而且没设的时候也不会用自己的」）：
+//   群开了盲盒就从群的盲盒抽 → 群写了一张就用群那张（没带栏就借他自己那套的栏） → 都没有就照他私聊：开了盲盒各抽各的，没开就他那张。
+//   返回 { tpl, id }：id 是抽中的那张（记到这一轮心声上，往回翻照它），没抽就是 null
+function stateTplPickGroup(groupSettings, charSettings, lastId) {
+  const gs = groupSettings || {};
+  const gr = stateTplRoll(gs, lastId);
+  if (gr) return { tpl: gr.tpl, id: gr.id, from: "groupbox" };
+  const own = stateTplFor(charSettings);
+  const g = cleanStateTpl(gs.stateTpl);
+  if (g && String(g.html || "").trim()) return { tpl: { html: g.html, fields: (g.fields && g.fields.length) ? g.fields : ((own && own.fields) || []) }, id: null, from: "group" };
+  const r = stateTplRoll(charSettings, lastId);
+  if (r) return { tpl: r.tpl, id: r.id, from: "ownbox" };
+  return { tpl: own, id: null, from: "own" };
+}
 // 这一轮那张：记着 tplId 就照它，那张后来从盲盒或架子上拿掉了就退回平常那套
 function stateTplForTurn(charSettings, tplId) {
   if (tplId) { const hit = stateTplShelf().find(x => x.id === tplId); const c = hit && cleanStateTpl(hit.tpl); if (c) return c; }
@@ -19874,7 +21132,7 @@ function StateTplEditor({ value, onChange, group, fileBase, box, onBox, boxOff, 
       h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" },
         onChange: e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; readTextFileGuarded(f, "这不像 HTML 文件，换一份 .html 或 .txt").then(txt => { if (txt != null) { takeHtml(txt); if (window.__toast) window.__toast("导进来了"); } }); } })),
     h(StateTplShelf, { cur: v, onApply: tpl => onChange({ html: tpl.html || "", fields: Array.isArray(tpl.fields) ? tpl.fields : [] }) }),
-    !group && onBox ? h(StateTplBoxPick, { box: box || [], onBox, boxOff: !!boxOff, onBoxOff }) : null,
+    onBox ? h(StateTplBoxPick, { box: box || [], onBox, boxOff: !!boxOff, onBoxOff }) : null,
     !group && onInline ? h("div", { "data-wk": "statetplinlineset", className: "flex items-center", style: { gap: 10, marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
       h("div", { style: { flex: 1, minWidth: 0 } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "每轮显示在聊天里"),
@@ -20119,13 +21377,13 @@ function StateCard({
       else if (k === "delThought") { if (onDelThought && a != null) onDelThought(a); }
       else if (k === "play" || k === "pause" || k === "next") { if (onSong) onSong(k, a); }
     };
-    const chip = (label, fn, wk2) => h("button", { "data-wk": wk2, onClick: fn, className: "active:opacity-70",
+    const chip = (label, fn, wk) => h("button", { "data-wk": wk, onClick: fn, className: "active:opacity-70",
       style: { padding: "6px 14px", borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", boxShadow: "0 2px 8px rgba(0,0,0,.15)" } }, label);
     const needGaze = gazeOn && window.GazePage && !has("gaze"), needHist = hist.length > 0 && !has("history");
     return h(CenterCard, { onClose: onClose, wk: "statecard", bare: true },
       h(StateTplCard, { tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct, whole: true }),
       has("close") ? null : h("button", { "data-wk": "statewholeclose", onClick: onClose, "aria-label": "关闭", className: "active:opacity-70",
-        style: { position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontSize: 15, lineHeight: "30px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.15)", zIndex: 2 } }, "×"),
+        style: { position: "absolute", top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: "rgba(255,255,255,.88)", color: "#333", fontSize: "calc(15px * var(--app-fs, 1))", lineHeight: "30px", textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.15)", zIndex: 2 } }, "×"),
       (needGaze || needHist) ? h("div", { "data-wk": "statewholebar", className: "flex justify-center", style: { gap: 8, marginTop: 10, flexShrink: 0 } },
         needGaze ? chip("Ta 眼里", () => setPage("gaze"), "statewholegaze") : null,
         needHist ? chip("翻旧的 · " + hist.length, () => setShowHist(true), "statewholehist") : null) : null);
@@ -20809,6 +22067,7 @@ function offRoundTag(sess) {
   return n ? " · 第 " + n + " 轮" : "";
 }
 function OfflineMode({
+  stateInline,   // (turnId) → 这一拍那张心声卡（线下设置开了「每一拍附心声卡」才有）
   onStopGen, onForward, fwdChars, fwdGroups,
   char,
   room,
@@ -20911,6 +22170,7 @@ function OfflineMode({
   const [sFace, setSFace] = useState(os.font && typeof os.font === "object" ? os.font : { body: "", display: "" });   // 这个人线下的字
   const [sNoShot, setSNoShot] = useState(!!os.noAutoShot);   // 关掉他顺手拍照（她 2026-10-17）
   const [sOpts, setSOpts] = useState(!!os.replyOpts);
+  const [sCardIn, setSCardIn] = useState(os.stateCardInline === true);   // 每一拍后面附那张心声卡（她 2026-12-21，默认关）
   const [sShowTh, setSShowTh] = useState(os.hideThought !== true);   // 线下卡下面那行心声显不显示（群友 2026-10-30「想许愿能关闭心声，尤其是线下的」）：只管显示，TA 照常写、状态卡照常有   // 每一拍后给几个回应选项（群友 2026-10-16「懒人从选项里选，勤劳人关掉自己写」）
   // 同一行档位尺写了三份（v63.43 收成一处 PersRow）
   const persRow = (label, val, set, opts) => h(PersRow, { label: label, val: val, set: set, opts: opts });
@@ -20955,7 +22215,7 @@ function OfflineMode({
     h(Head, { zh: offSetTab ? (offSetPages.find(x => x.key === offSetTab) || {}).title || "线下设置" : "线下设置",
       bg: "transparent",
       onBack: () => { if (offSetTab) { setOffSetTab(""); setOffSec(""); } else setSetOpen(false); },
-      right: h("button", { onClick: () => { onSaveSettings({ hideThought: !sShowTh, noAutoShot: sNoShot, presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, looseOld: sLoose, writeOnce: sOnce, memN: sMemN, onlineCtxN: sOnlineN, rawBeats: sRawN, selfP: sSelf, userP: sUser, describeMe: sDesc, tastePace: sTastePace, tasteFocus: sTasteFocus, tasteDensity: sTasteDensity, bg: sBg, customCSS: sCss, fontSize: sFont, font: (window.FontChoice ? window.FontChoice.clean(sFace, ((window.ThemeStudio && window.ThemeStudio.current()) || {}).customFonts) : sFace), replyOpts: sOpts }); onChangeStyle && onChangeStyle({ styleKey, presetOn, presetId, stylePrompt: (curStyle && curStyle.prompt) || "", taste: { pace: sTastePace, focus: sTasteFocus, density: sTasteDensity } }); setSetOpen(false); } }, h(ICheck, { size: 19, color: t.ink })) }),
+      right: h("button", { onClick: () => { onSaveSettings({ hideThought: !sShowTh, stateCardInline: sCardIn, noAutoShot: sNoShot, presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, looseOld: sLoose, writeOnce: sOnce, memN: sMemN, onlineCtxN: sOnlineN, rawBeats: sRawN, selfP: sSelf, userP: sUser, describeMe: sDesc, tastePace: sTastePace, tasteFocus: sTasteFocus, tasteDensity: sTasteDensity, bg: sBg, customCSS: sCss, fontSize: sFont, font: (window.FontChoice ? window.FontChoice.clean(sFace, ((window.ThemeStudio && window.ThemeStudio.current()) || {}).customFonts) : sFace), replyOpts: sOpts }); onChangeStyle && onChangeStyle({ styleKey, presetOn, presetId, stylePrompt: (curStyle && curStyle.prompt) || "", taste: { pace: sTastePace, focus: sTasteFocus, density: sTasteDensity } }); setSetOpen(false); } }, h(ICheck, { size: 19, color: t.ink })) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 18px 40px" } },
       !offSetTab && h(SettingCatalog, { pages: offSetPages, onOpen: k => { setOffSetTab(k); setOffSec(""); } }),
       offShow("scene", "bg", "场景背景图",
@@ -21014,6 +22274,13 @@ function OfflineMode({
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.sub } }, "显示心声"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.5 } }, "关：每一拍底下那行「心声」不再显示。TA 心里照样在想，点头像的状态卡里还看得到。")),
       h(Toggle, { on: sShowTh, onChange: () => setSShowTh(v => !v) }))),
+      // 心声卡（她 2026-12-21「线下也可以 html 心声卡」）：跟线上同一张（他聊天设置「衣」里写的、存的、盲盒），开了每一拍正文后面附一张
+      offShow("pers", "statecard", "每一拍附心声卡",
+    h("div", { "data-wk": "offstatecardset", className: "flex items-center justify-between pt-5" },
+      h("div", { className: "pr-3" },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.sub } }, "每一拍附心声卡"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.5 } }, "开：每一拍正文后面附一张他自己写的 HTML 心声卡（他聊天设置「衣」里那张，盲盒也照抽），那行灰字心声就不重复显示。没写过 HTML 卡的不出。点头像弹出来的也是这张。")),
+      h(Toggle, { on: sCardIn, onChange: () => setSCardIn(v => !v) }))),
       offShow("bring", "mem", "关联记忆条数",
     h("div", { className: "pt-5" },
       h("div", { className: "flex items-baseline justify-between mb-1" },
@@ -21248,7 +22515,7 @@ function OfflineMode({
     h("div", { ref: scroller, "data-wk": "offbody", className: "flex-1 overflow-y-auto px-4 py-3", onScroll: e => { const el = e.target; if (el.scrollTop < 320) offGrow(); if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) offDown(); }, style: Number(os.fontSize) ? { "--off-fs": Number(os.fontSize) + "px" } : undefined },
       h(ChatJumpArrows, { scroller, t, onTop: () => offReveal(0), onBottom: offLatest }),
       msgs.length === 0 && !sending && h("div", { className: "text-center mt-10", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "场景已布置好，说点什么或让 Ta 先开口。"),
-      msgs.map((m, i) => i < offWin || i > offEnd ? null : offPickCard(h(OffCard, { key: m.id || i, m: m, msgIndex: i, t: t, char: char, meProfile: profile, hideThought: !!(settings && settings.hideThought), editable: !pick, sending: sending, showReason: showReason, onEdit: onEditMsg, onReroll: onRerollMsg, onDelete: onDelMsg, onSaveExample: onSaveExample, onPinShike: onPinShike ? () => setPick([i]) : null, onOpenState: onOpenState }), i, pick, setPick, t)),
+      msgs.map((m, i) => i < offWin || i > offEnd ? null : offPickCard(h(OffCard, { key: m.id || i, m: m, msgIndex: i, t: t, char: char, meProfile: profile, stateCardEl: stateInline && m.role === "char" && m.turnId ? stateInline(m.turnId) : null, hideThought: !!(settings && settings.hideThought), editable: !pick, sending: sending, showReason: showReason, onEdit: onEditMsg, onReroll: onRerollMsg, onDelete: onDelMsg, onSaveExample: onSaveExample, onPinShike: onPinShike ? () => setPick([i]) : null, onOpenState: onOpenState }), i, pick, setPick, t)),
       // 回应选项：最后一拍是 TA 的、而且带着选项才出（开关关了模型就不写，旧的那几拍本来就没有）
       (() => { const lm = msgs[msgs.length - 1]; const ops = !sending && !pick && !oocMode && !narrMode && lm && lm.role === "char" && Array.isArray(lm.replyOpts) ? lm.replyOpts : [];
         return ops.length ? h("div", { "data-wk": "offreplyopts", className: "flex flex-col", style: { gap: 6, margin: "4px 0 10px" } },
@@ -21669,7 +22936,7 @@ function SelfieBubble({ m, inOff }) {
   // 所有非正常态都用这个卡片：说清人话原因 + 带上这张图本来拍的是什么
   const note = txt => h("div", { style: Object.assign({}, box, { padding: "14px 16px" }) },
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.55, color: t.fog } }, "📷 " + txt),
-    m.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, opacity: 0.65, marginTop: 5 } }, "（本来想拍：" + m.desc + "）") : null,
+    m.desc ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, opacity: 0.65, marginTop: 5 } }, "（本来想拍：", transShow(m.desc), "）") : null,
     // 没拍成的原因：原样留着（图像 API 那头说了什么），对着它才知道是模型名、额度、审核还是参考照的事
     m.failed && m.failErr ? h("div", { "data-wk": "photofailerr", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", lineHeight: 1.5, color: "#9b5f6d", marginTop: 6, wordBreak: "break-all" } }, "原因：" + m.failErr) : null);
   if (m.pending) {
@@ -21896,7 +23163,7 @@ function OffPickBar({ t, pick, setPick, onPin, fwd }) {
       h("button", { onClick: () => { if (pick.length) { onPin(pick.slice().sort((a, b) => a - b)); setPick(null); } }, disabled: !pick.length, className: "disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "收进时刻"),
       fwd && fwd.onForward ? h("button", { "data-wk": "offselfwd", "aria-label": "转发", title: "转发", onClick: () => pick.length && setFwdPick(true), disabled: !pick.length, className: "disabled:opacity-40 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "转发") : null)));
 }
-function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenState, onEdit, onReroll, onRerollOne, onDelete, onSaveExample, onPinShike, editable, photoEditable, sending, onOpenState, showReason, hideThought }) {
+function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenState, stateCardEl, onEdit, onReroll, onRerollOne, onDelete, onSaveExample, onPinShike, editable, photoEditable, sending, onOpenState, showReason, hideThought }) {
   const [editing, setEditing] = useState(false);
   const [txt, setTxt] = useState(m.content || "");
   const [photoView, setPhotoView] = useState(null);   // 点开那张照片：大图／描述／存到手机
@@ -21982,6 +23249,9 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
     const rule = () => h("span", { className: "flex-1", style: { height: 1, background: "linear-gradient(90deg, transparent, " + offA(t.tint, offDark(t) ? 0.55 : 0.42) + ", transparent)" } });
     const head = (editable || timeEl) ? h("div", { className: "flex items-center justify-end gap-3", style: { marginBottom: 4 } }, timeEl || null, editable ? actions : null) : null;
     if (editing) return h("div", { className: "my-3" }, head, editBox);
+    // 「你换上了……」那句能留能删（她 2026-12-24「有时候只是想换拍照不想他顺手写进下一轮」）：删了 TA 就不知道，这一场拍照照样穿那身
+    const drop = m.wear === "me" && editable && onDelete ? h("div", { style: { textAlign: "center" } }, h("button", { "data-wk": "offweardrop", onClick: () => { onDelete(m.id, msgIndex); window.__toast && window.__toast("删了，拍照还是穿这身"); }, className: "active:opacity-50",
+      style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, minHeight: 36, padding: "0 12px", textDecoration: "underline", textUnderlineOffset: 3 } }, "只拍照穿，删掉这句")) : null;
     return h("div", { className: "my-3.5", "data-wk": "offnarr", "data-short": nShort ? "1" : "0" }, head,
       nShort
         ? h("div", { className: "flex items-center gap-3" }, rule(),
@@ -21995,7 +23265,7 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
             h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc((var(--off-fs, 14px) - 1px) * var(--app-fs, 1))", letterSpacing: 1, lineHeight: 1.85, color: t.fog, whiteSpace: "pre-wrap", padding: "0 6px" } },
               offSplit(nText).map((x, i) => x.k === "prose" ? x.s
                 : h("span", { key: i, style: { color: offReadable(t.tint, t.bg), fontWeight: 600 } }, x.s))),
-            h("div", { className: "flex", style: { marginTop: 8 } }, rule())));
+            h("div", { className: "flex", style: { marginTop: 8 } }, rule())), drop);
   }
   return h("div", { className: "my-2.5", "data-wk": "offmsg", "data-me": isUser ? "1" : "0", "data-kind": m.kind || "text" },
     // 思考链画在这一拍的【上面】，和单聊同一个位置、同一个组件：一行字加箭头，没有框。
@@ -22032,7 +23302,8 @@ function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenSta
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog } }, castPick.c.name + " · 心声 "),
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontStyle: "italic", lineHeight: 1.6, color: t.fog } }, castPick.x.thought ? h(TransText, { text: castPick.x.thought, ink: t.fog, inline: true, size: 12.5, noModel: true }) : "这一段没在心里多想什么"),
         (onOpenState && (!canOpenState || canOpenState(castPick.c))) ? h("button", { onClick: () => onOpenState(castPick.c), className: "active:opacity-60 ml-2", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub, textDecoration: "underline", minHeight: 40 } }, "状态卡") : null) : null,
-      (!isUser && m.thought && !hideThought) && h("div", { "data-wk": "offthought", className: "mt-3 pl-3", style: { borderLeft: `2px solid ${t.line}` } },
+      stateCardEl ? h("div", { "data-wk": "offstatecard", className: "mt-3" }, stateCardEl) : null,
+      (!isUser && m.thought && !hideThought && !stateCardEl) && h("div", { "data-wk": "offthought", className: "mt-3 pl-3", style: { borderLeft: `2px solid ${t.line}` } },
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog } }, "心声 "),
         h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontStyle: "italic", lineHeight: 1.6, color: t.fog } }, h(TransText, { text: m.thought, ink: t.fog, inline: true, size: 12.5, noModel: true }))),
       (!isUser && (m.cot || m.cotRequested)) ? h(CotReveal, { cot: m.cot, requested: m.cotRequested }) : null));
@@ -22081,6 +23352,7 @@ function OfflineLengthModeSection({ value, onChange, loose, onLoose }) {
       h(Toggle, { on: loose !== false, onChange: () => onLoose(loose === false) })) : null);
 }
 function GroupOfflineMode({
+  stateInline,   // (m) → 这个人这一拍那张心声卡（群线下设置开了才有）
   onStopGen, onForward, fwdChars, fwdGroups,
   group,
   profile,
@@ -22150,6 +23422,7 @@ function GroupOfflineMode({
   // 写法（她 2026-10-08）：一人一拍＝原来那样；整段小说＝一次一整段、全员一起写，各人心声照常挂在这一段上
   const [sWriteMode, setSWriteMode] = useState(os.writeMode === "novel" ? "novel" : "beats");
   const [sNoShot, setSNoShot] = useState(!!os.noAutoShot);   // 关掉他们顺手拍照（她 2026-10-17）
+  const [sCardIn, setSCardIn] = useState(os.stateCardInline === true);   // 每一拍附心声卡（她 2026-12-21「都做了」）
   const [sShowTh, setSShowTh] = useState(os.hideThought !== true);   // 显示心声（她 2026-10-30「群见面也加个开关吧」）：只管显示
   const [sMemN, setSMemN] = useState(os.memN != null ? os.memN : 6);
   const [sOnlineN, setSOnlineN] = useState(os.onlineCtxN != null ? os.onlineCtxN : 10);
@@ -22272,7 +23545,7 @@ function GroupOfflineMode({
     h(Head, { zh: gSetTab ? (gSetPages.find(x => x.key === gSetTab) || {}).title || "线下设置" : "线下设置",
       bg: "transparent",
       onBack: () => { if (gSetTab) { setGSetTab(""); setGSec(""); } else setSetOpen(false); },
-      right: h("button", { onClick: () => { onSaveSettings && onSaveSettings({ hideThought: !sShowTh, noAutoShot: sNoShot, presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, looseOld: sLoose, writeMode: sWriteMode, memN: sMemN, onlineCtxN: sOnlineN, bg: sBg, font: (window.FontChoice ? window.FontChoice.clean(sFace, ((window.ThemeStudio && window.ThemeStudio.current()) || {}).customFonts) : sFace), describeMe: sDesc, tastePace: sTastePace, tasteFocus: sTasteFocus, tasteDensity: sTasteDensity }); onChangeStyle && onChangeStyle({ styleKey, presetOn, presetId, stylePrompt: (curStyle && curStyle.prompt) || "", taste: { pace: sTastePace, focus: sTasteFocus, density: sTasteDensity } }); setSetOpen(false); }, className: "active:opacity-60" }, h(ICheck, { size: 19, color: t.ink })) }),
+      right: h("button", { onClick: () => { onSaveSettings && onSaveSettings({ hideThought: !sShowTh, stateCardInline: sCardIn, noAutoShot: sNoShot, presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, looseOld: sLoose, writeMode: sWriteMode, memN: sMemN, onlineCtxN: sOnlineN, bg: sBg, font: (window.FontChoice ? window.FontChoice.clean(sFace, ((window.ThemeStudio && window.ThemeStudio.current()) || {}).customFonts) : sFace), describeMe: sDesc, tastePace: sTastePace, tasteFocus: sTasteFocus, tasteDensity: sTasteDensity }); onChangeStyle && onChangeStyle({ styleKey, presetOn, presetId, stylePrompt: (curStyle && curStyle.prompt) || "", taste: { pace: sTastePace, focus: sTasteFocus, density: sTasteDensity } }); setSetOpen(false); }, className: "active:opacity-60" }, h(ICheck, { size: 19, color: t.ink })) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 18px 40px" } },
       !gSetTab && h(SettingCatalog, { pages: gSetPages, onOpen: k => { setGSetTab(k); setGSec(""); },
         note: "保存后下次开场生效" }),
@@ -22295,6 +23568,12 @@ function GroupOfflineMode({
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "显示心声"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.55 } }, "关：每一拍底下那行「心声」不再显示（整段小说里点头像也不露）。他们心里照样在想，状态卡里还看得到。")),
       h(Toggle, { on: sShowTh, onChange: () => setSShowTh(v => !v) }))),
+      gShow("scene", "statecard", "每一拍附心声卡",
+    h("div", { "data-wk": "offstatecardset", className: "flex items-center justify-between pt-5" },
+      h("div", { className: "pr-3" },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "每一拍附心声卡"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.55 } }, "开：每个人那一拍后面附一张 HTML 心声卡——群设置里写了群的心声卡就用群的，没写就用各人自己聊天设置里那张；都没写的人不出。那行灰字心声就不重复显示。")),
+      h(Toggle, { on: sCardIn, onChange: () => setSCardIn(v => !v) }))),
       gShow("scene", "autoshot", "他们会不会自己拍照",
     h("button", { "data-wk": "offautoshot", "data-on": sNoShot ? "0" : "1", onClick: () => setSNoShot(v => !v), className: "w-full pt-5 flex items-center justify-between active:opacity-70", style: { gap: 12, textAlign: "left" } },
       h("div", null,
@@ -22402,7 +23681,7 @@ function GroupOfflineMode({
     h("div", { ref: scroller, "data-wk": "offbody", className: "flex-1 overflow-y-auto px-4 py-3", onScroll: e => { const el = e.target; if (el.scrollTop < 320) offGrow(); if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) offDown(); } },
       h(ChatJumpArrows, { scroller, t, onTop: () => offReveal(0), onBottom: offLatest }),
       msgs.length === 0 && !sending && h("div", { className: "text-center mt-10", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "场景已布置好，说点什么或让他们先开口。"),
-      msgs.map((m, i) => i < offWin || i > offEnd ? null : offPickCard(h(OffCard, { key: m.id || i, m: m, msgIndex: i, t: t, clockId: group && group.id ? "g:" + group.id : undefined, hideThought: !!(settings && settings.hideThought), members: members, meProfile: profile, editable: !pick, sending: sending, showReason: showReason, onEdit: onEditMsg, onReroll: onRerollMsg, onRerollOne: onRerollOne, onDelete: onDelMsg, onSaveExample: onSaveExample, onPinShike: onPinShike ? () => setPick([i]) : null, onOpenState: offOpenState, canOpenState: offCanPeek }), i, pick, setPick, t)),
+      msgs.map((m, i) => i < offWin || i > offEnd ? null : offPickCard(h(OffCard, { key: m.id || i, m: m, msgIndex: i, t: t, stateCardEl: stateInline && m.role !== "user" && m.turnId ? stateInline(m) : null, clockId: group && group.id ? "g:" + group.id : undefined, hideThought: !!(settings && settings.hideThought), members: members, meProfile: profile, editable: !pick, sending: sending, showReason: showReason, onEdit: onEditMsg, onReroll: onRerollMsg, onRerollOne: onRerollOne, onDelete: onDelMsg, onSaveExample: onSaveExample, onPinShike: onPinShike ? () => setPick([i]) : null, onOpenState: offOpenState, canOpenState: offCanPeek }), i, pick, setPick, t)),
       !sending && !pick && rerollNav && onRerollFlip ? h(RerollNav, { nav: rerollNav, onFlip: onRerollFlip, pad: "2px 0 8px" }) : null,
       sending && h("div", { className: "flex mt-3 justify-center items-center gap-2" }, h(TypingDots, { color: t.fog }), onStopGen && h(GenStopX, { onStop: onStopGen }))),
     pick ? h(OffPickBar, { t, pick, setPick, onPin: idx => onPinShike(idx.map(k => msgs[k])), fwd: onForward ? { chars: fwdChars, groups: fwdGroups, onForward: (idx, d, mode) => onForward(idx.map(k => msgs[k]).filter(Boolean), d, mode) } : null }) : h("div", { "data-wk": "offcomposer", className: "flex items-center gap-2 px-3 py-2.5 shrink-0", style: { background: t.bg2, borderTop: `1px solid ${t.line}`, paddingBottom: COMPOSER_PAD_BOTTOM, marginBottom: kbLift, transition: "margin-bottom .18s ease" } },
@@ -22492,6 +23771,7 @@ function GroupThread({
   onOpenStyleLab,
   apiProfiles,     // 群设置里挑这个群单独走哪条线路
   onShootMe,      // 生成我的自拍（群友 2026-11-04 许愿）：(scene, third)
+  onShootOther,   // 生成别的（她 2026-12-21「群聊也加上」）：(画什么)
   onSuggestName,
   onDrawTitles,
   lucky,
@@ -22864,6 +24144,12 @@ function GroupThread({
     if (groupPhotoMode === "selfme") {
       if (!v) { toast && toast("写一句：你在哪、在干嘛、想拍成什么样"); return; }
       onShootMe && onShootMe(v, gSelfThird);
+      setPhotoText(""); setPhotoOpen(false);
+      return;
+    }
+    if (groupPhotoMode === "other") {
+      if (!v) { toast && toast("写一句拍什么：风景、猫、吃的……"); return; }
+      onShootOther && onShootOther(v);
       setPhotoText(""); setPhotoOpen(false);
       return;
     }
@@ -23288,24 +24574,6 @@ function GroupThread({
           onClick: selMode ? () => toggleSel(i) : undefined,
           style: { maxWidth: "78%", borderRadius: 12, outline: selMode && selIds.includes(i) ? "2px solid " + t.tint : "none", outlineOffset: 2 } }, h(FileCard, { m: m })));
     }
-    if (m.kind === "photo") {
-      const pMine = m.role === "user";
-      const pCh = m.senderId ? memberById(m.senderId) : null;
-      return h("div", { key: i, className: "flex py-1 " + (pMine ? "justify-end" : "items-start gap-2 justify-start") },
-        !pMine && pCh ? h(Avatar, { character: pCh, size: 36, radius: 10 }) : null,
-        h("div", {
-          onTouchStart: selMode ? undefined : () => startPress(i), onTouchEnd: endPress,
-          onMouseDown: selMode ? undefined : () => startPress(i), onMouseUp: endPress, onMouseLeave: endPress,
-          style: {
-            maxWidth: "72%", borderRadius: 12,
-            outline: selMode && selIds.includes(i) ? "2px solid " + t.tint : "none",
-            outlineOffset: 2
-          }
-        },
-          // 群里得看得出是谁发的——名字跟别的气泡一个位置
-          !pMine && m.senderName ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, m.senderName, gRoleTag(m)) : null,
-          h(PhotoCard, { m: m, mine: pMine, onOpen: selMode ? () => toggleSel(i) : () => setGPhotoView(m) })));
-    }
     const isU = m.role === "user";
     const c = m.senderId ? memberById(m.senderId) : null;
     // ⚠️原来这儿手写了一份「要不要显示时间戳、写成什么」，跟单聊那份各写各的：
@@ -23389,8 +24657,8 @@ function GroupThread({
         userSelect: "none",
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none"
-      }, (cardLayout(m.content) || {}).bubble)
-    }, cardLayout(m.content) ? null : bubbleSticker(isU), msgStickEl(m, isU), m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
+      }, (cardLayout(m.content) || {}).bubble, m.kind === "photo" ? PHOTO_SKIN : null)
+    }, cardLayout(m.content) || m.kind === "photo" ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "photo" && !m.recalled ? h(PhotoCard, { m: m, mine: isU, onOpen: selMode ? () => toggleSel(i) : () => setGPhotoView(m) }) : m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
   }).flatMap((row, i) => {
     // 思考链画在这一组回复的上方（和单聊、线下同一个组件、同一个位置）。
     // 群聊一次调用写完所有人，所以它挂在这一轮最先冒出来的那条上（v56.75）。
@@ -23609,7 +24877,7 @@ function GroupThread({
     onClick: submitPhoto
   }, h(ISend, { size: 18, color: t.ink }))),
     h("div", { "data-wk": "block", className: "flex gap-2 mb-3", style: { background: t.bg, borderRadius: 11, padding: 4 } },
-      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : [])].map(([id, label]) => h("button", {
+      [["real", "发送真照片"], ["describe", "只发文字描述"], ...(onShootMe ? [["selfme", "生成我的自拍"]] : []), ...(onShootOther ? [["other", "生成别的"]] : [])].map(([id, label]) => h("button", {
         key: id, "data-on": groupPhotoMode === id ? "1" : "0", onClick: () => setGroupPhotoMode(id), className: "flex-1 active:opacity-75",
         style: { padding: "8px 5px", borderRadius: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: groupPhotoMode === id ? 700 : 400, color: groupPhotoMode === id ? t.bg2 : t.fog, background: groupPhotoMode === id ? t.ink : "transparent" }
       }, pickMark(groupPhotoMode === id, label)))),
@@ -23617,6 +24885,7 @@ function GroupThread({
     h("input", { "data-wk": "input", value: photoText, onChange: e => setPhotoText(e.target.value), placeholder: groupPhotoMode === "real" ? "可以顺手说一句（选填）" : groupPhotoMode === "selfme" ? "你在哪、在干嘛、想拍成什么样" : "描述照片里有什么（必填，不会上传图片）", className: "w-full outline-none px-4 py-3 rounded-xl", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: "1px solid " + t.line } }),
     groupPhotoMode !== "real" && h(PhotoPromptChips, { value: photoText, onPick: setPhotoText }),
     groupPhotoMode === "describe" && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "群成员只会收到文字描述；不会读取或上传真实照片。"),
+    groupPhotoMode === "other" && h("div", { "data-wk": "shoototherhint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "照你这一句画一张照片以你的名义发进群：风景、猫猫狗狗、吃的、窗外都行，画面里不画人。花一次生图。"),
     groupPhotoMode === "selfme" && h(SelfMeAngle, { third: gSelfThird, onPick: setGSelfThird, t }),
     groupPhotoMode === "selfme" && h("div", { "data-wk": "selfmehint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "照「我」那页（这个群用的那张面具）的外貌或参考照画你自己，花一次出图；画好了以你的名义发进群，大家看得到。")
   ), callLogOpen && h(CallLogSheet, { calls: (messages || []).filter(x => x.kind === "callend"), chars: characters, clockId: group && group.id ? "g:" + group.id : null, onClose: () => setCallLogOpen(false) }), searchOpen && h(ChatSearchSheet, { messages, chars: characters, archCount: archCount, loadArch: onLoadOlder ? () => onLoadOlder("g_" + group.id) : null, onClose: () => setSearchOpen(false), onLocate: i => { setSearchOpen(false); revealMsg(i); setTimeout(() => locateMsgIn(ref.current, i, messages, archCount > 0, { start: winStartRef.current }), 160); } }), voiceMsgOpen && h(Sheet, { onClose: () => setVoiceMsgOpen(false) },
@@ -24086,6 +25355,10 @@ function LuckyCharsPanel({ lucky, clockId, onDrawLucky, onPickLucky, busy, setBu
             ? h("button", { "data-wk": "gluckyagain", onClick: () => onPickLucky && onPickLucky("again"), className: "w-full active:opacity-70",
                 style: { marginTop: 8, minHeight: 40, borderRadius: 10, border: "1px dashed #d9902b", background: "transparent", color: "#a8641a", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } },
                 "不喜欢这张，从剩下的再翻一张（不花调用）") : null,
+          (lk.seen || []).length ? h("div", { "data-wk": "gluckyseen", className: "pt-4" },
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "见过 · " + lk.seen.length + " 个 · 翻开过没选的，以后抽卡有机会再翻到"),
+            h("div", { className: "flex flex-wrap", style: { gap: 6 } }, lk.seen.slice().reverse().map((w, k) => h("span", { key: k, "data-wk": "gluckyseenword",
+              style: { padding: "4px 10px", borderRadius: 999, border: "1px dashed #d9902b88", color: "#a8641a", opacity: .8, fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))" } }, w)))) : null,
           book.length ? h("div", { "data-wk": "gluckybook", className: "pt-4" },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "收藏本 · " + book.length + " 个 · 点一个挂在名字旁边" + (lk.word ? "，再点一下换回正在点的「" + lk.word + "」" : "")),
             h("div", { className: "flex flex-wrap", style: { gap: 6 } }, book.slice().reverse().map((b, i) => { const on = lk.wear === b.word && !lk.hideBadge;
@@ -24227,6 +25500,9 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
   const [gCss, setGCss] = useState(gs.customCSS || "");
   // 这个群的心声卡（她 2026-12-10「群聊也要可以 html」）：群里点成员头像弹的那张，写了就用这一张；栏还是各人自己那套里加的
   const [gStateTpl, setGStateTpl] = useState(() => cleanStateTpl(gs.stateTpl) || { html: "", fields: [] });
+  // 群也能开心声卡盲盒（她 2026-12-22）：跟单聊同一套字段名 stateTplBox／stateTplBoxOff，抽卡走同一个 stateTplRoll
+  const [gStateTplBox, setGStateTplBox] = useState(() => Array.isArray(gs.stateTplBox) ? gs.stateTplBox : []);
+  const [gStateTplBoxOff, setGStateTplBoxOff] = useState(() => !!gs.stateTplBoxOff);
   // 预览台：设置先不画（组件不卸载，草稿都在），真群聊铺上这份没存的；回程条跟单聊、主题工作台同一个 ThemePeekBar
   const [gPeek, setGPeek] = useState(false);
   const gPeekGo = () => { if (window.__previewGroupLook) window.__previewGroupLook({ layout: gLayout, customCSS: gCss }); setGPeek(true); };
@@ -24241,7 +25517,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
   const [gSecOpen, setGSecOpenS] = useState(() => { try { return localStorage.getItem("x_gsetSec") || ""; } catch (e) { return ""; } });
   const setGSecOpen = v => { setGSecOpenS(v); try { localStorage.setItem("x_gsetSec", v); } catch (e) {} };
   // 分组跟下面那几张单独的卡长一个样（她 2026-11-20「你这弄的好看吗」：一半是光秃秃的一行字、一半是带色块的卡）：同一张卡、同一枚色块字
-  const G_SEC = { "群和成员": ["群", "#c0904f"], "他们怎么聊": ["聊", "#687f73"], "记得什么": ["记", "#6693c7"] };
+  const G_SEC = { "群和成员": ["群", "#c0904f"], "他们怎么聊": ["聊", "#687f73"], "记得什么": ["记", "#6693c7"], "长什么样": ["衣", "#9b7bc4"] };
   const gSection = (title, sub, ...kids) => {
     const on = gSecOpen === title, mk = G_SEC[title] || [title.slice(0, 1), "#8a8f99"], tint = mk[1];
     return h("div", { "data-wk": "gsetsection", "data-on": on ? "1" : "0", style: { marginTop: 8 } },
@@ -24275,7 +25551,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
   //   跟单聊设置同一个形状：portal 出去铺满、紧凑顶栏、正文自己滚。
   return ReactDOM.createPortal(h("div", { "data-wk": "gsetpage", "data-page": "1", ref: pageShellPin, className: "h-full flex flex-col", style: pageShellStyle(240, { background: t.bg }) },
     h(Head, { bg: "transparent", zh: "群聊设置", sub: group && group.name ? group.name : undefined, onBack: onClose,
-      right: h("button", { onClick: () => { onSave({ apiId: gApiId, offlineApiId: gOffApiId, onlinePresetOn: gPresetOn, onlinePresetId: gPresetId, actLong: gActLong, keepRerolls: gKeepRerolls, memoryInterop: interop, privateCtxN: privN, preJoinN: preJoinN, ctxN: ctxN, sumThresh: sumThresh, sumBuffer: sumBuffer, selfP: selfP, userP: userP, describeMe: describeMe, showMyAvatar: showMyAvatar, showMyName: showMyName, showTime: showTime, timeSec: timeSec, showRead: showRead, chatBg: chatBg, chatBgFx: chatBgFx, autoChat: autoChat, autoChatMin: autoChatMin, autoChatRounds: autoChatRounds, autoChatMaxMsg: autoChatMaxMsg, autoChatResetHours: autoChatResetHours, drama: gDrama, defaultOffline: gDefaultOffline, actDesc: gActDesc, actPerson: gActPerson, userPerson: gUserPerson, name: gName, nameBy: gNameBy, titles: Object.fromEntries(Object.entries(gTitles).map(([k, v]) => [k, String(v || "").trim().slice(0, 12)]).filter(x => x[1])), owner: gOwner, admins: gAdmins.filter(x => x !== gOwner), mutes: gMutes, avatarImage: gAvatar, myAvatar: gMyAv || "", maskId: gMask, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }); onClose(); } }, h(ICheck, { size: 19, color: t.ink })) }),
+      right: h("button", { onClick: () => { onSave({ apiId: gApiId, offlineApiId: gOffApiId, onlinePresetOn: gPresetOn, onlinePresetId: gPresetId, actLong: gActLong, keepRerolls: gKeepRerolls, memoryInterop: interop, privateCtxN: privN, preJoinN: preJoinN, ctxN: ctxN, sumThresh: sumThresh, sumBuffer: sumBuffer, selfP: selfP, userP: userP, describeMe: describeMe, showMyAvatar: showMyAvatar, showMyName: showMyName, showTime: showTime, timeSec: timeSec, showRead: showRead, chatBg: chatBg, chatBgFx: chatBgFx, autoChat: autoChat, autoChatMin: autoChatMin, autoChatRounds: autoChatRounds, autoChatMaxMsg: autoChatMaxMsg, autoChatResetHours: autoChatResetHours, drama: gDrama, defaultOffline: gDefaultOffline, actDesc: gActDesc, actPerson: gActPerson, userPerson: gUserPerson, name: gName, nameBy: gNameBy, titles: Object.fromEntries(Object.entries(gTitles).map(([k, v]) => [k, String(v || "").trim().slice(0, 12)]).filter(x => x[1])), owner: gOwner, admins: gAdmins.filter(x => x !== gOwner), mutes: gMutes, avatarImage: gAvatar, myAvatar: gMyAv || "", maskId: gMask, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }), stateTplBox: gStateTplBox, stateTplBoxOff: !!gStateTplBoxOff }); onClose(); } }, h(ICheck, { size: 19, color: t.ink })) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pt-3", style: { paddingBottom: "calc(env(safe-area-inset-bottom) + 28px)" } },
 
     // ⚠️原来一整条从上滚到底，什么都挨着（她 2026-09-30：「看起来有点乱，分成一个个框」）——
@@ -24463,7 +25739,9 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
           h("button", { key: "go" + String(o.v), "data-wk": "gsrouteoff", "data-on": gOffApiId === o.v ? "1" : "0", onClick: () => setGOffApiId(o.v), className: "active:opacity-70",
             style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", padding: "6px 12px", borderRadius: 999, background: gOffApiId === o.v ? t.ink : "transparent", color: gOffApiId === o.v ? t.bg2 : t.fog, border: "1px solid " + (gOffApiId === o.v ? t.ink : t.line) } }, o.t)))) : null,
     ),
-    gCard({ title: "这个群长什么样", char: "衣", tint: "#9b7bc4", state: (chatBg ? "有背景图 · " : "") + "已读 " + gOnOff(showRead) + " · 时间戳 " + gOnOff(showTime) }, null,
+    // 原来一张卡从背景装到心声卡，点开要一直滑（她 2026-12-21「美化那一块太长了能不能分多几个版块」）：收成一组，里面按管什么分四张
+    gSection("长什么样", "背景和显示 · 排版 · 整套和 CSS · 心声卡",
+    gCard({ title: "背景和显示", char: "衣", tint: "#9b7bc4", state: (chatBg ? "有背景图 · " : "") + "已读 " + gOnOff(showRead) + " · 时间戳 " + gOnOff(showTime) }, null,
     h("div", { className: "flex items-center justify-between pt-5" },
       h("div", { className: "pr-3" },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.sub } }, "群聊背景"),
@@ -24483,20 +25761,22 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
     gKeepRerolls ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, margin: "-2px 0 6px", lineHeight: 1.7 } },
       "重 Roll 不扔上一轮，最后一条底下左右翻着挑，最多留 5 版；每个人的心情、心声、动作、穿着、好感跟着那一版走。有转账、红包、照片这类真落了东西的那一版不留。") : null,
     dispRow("外语气泡显示「译」键（所有聊天通用）", transOn, v => { const nv = typeof v === "function" ? v(transKeyOn()) : !!v; setTransOn(nv); setTransKeyOn(nv); }),
-    h("div", { style: { marginTop: 18, paddingTop: 10, borderTop: "1px dashed " + t.line, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "排版 · 气泡怎么摆"),
+    h(OnlineMediaSettings, null)),
+    gCard({ title: "排版 · 气泡怎么摆", char: "排", tint: "#5f8f9a", state: "头像 · 气泡 · 间距" }, null,
     h(ChatLayoutFields, { layout: gLayout, setLayout: setGLayout, taName: "群成员", group: true, members: members.map(c => ({ id: c.id, name: c.remark || c.name })), meNote: "（上面要打开「显示我的头像」才看得见）", onPeek: gPeekGo }),
+    ),
+    gCard({ title: "整套美化 · CSS", char: "式", tint: "#b07a9e", state: gCss ? "写了 CSS" : "没写 CSS" }, "导入导出整套、存本机，或者只给这个群写 CSS。",
     h(ChatLookPack, { group: true, fileBase: (group && group.name) || "群聊",
       getLook: () => ({ chatBg, layout: gLayout, customCSS: gCss, stateTpl: cleanStateTpl({ html: gStateTpl.html, fields: gStateTpl.fields || [] }) }),
       onApply: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || "");
         if (L.stateTpl && cleanStateTpl(L.stateTpl)) setGStateTpl({ html: cleanStateTpl(L.stateTpl).html, fields: [] }); } }),   // 整套替换，同单聊；心声卡带了才换
     h(ChatCssFields, { css: gCss, setCSS: setGCss, fileBase: (group && group.name) || "群聊", onPeek: gPeekGo, page: "gthread", title: "只给这个群写 CSS" }),
-    h("div", { style: { marginTop: 18, paddingTop: 10, borderTop: "1px dashed " + t.line, fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "心声卡 · 群里点成员头像"),
-    h(StateTplEditor, { value: gStateTpl, onChange: setGStateTpl, group: true }),
     group ? h(LookUndoRow, { count: () => (window.__lookCount ? window.__lookCount("group", group.id) : {}),
       step: dir => (window.__lookStep ? window.__lookStep("group", group.id, dir) : null),
       toast: window.__toast,
-      onDone: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || ""); } }) : null,
-    h(OnlineMediaSettings, null)),
+      onDone: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || ""); } }) : null),
+    gCard({ title: "心声卡 · 群里点成员头像", char: "心", tint: "#c48a6a", state: gStateTplBox.length && !gStateTplBoxOff ? "盲盒 · " + gStateTplBox.length + " 张" : gStateTpl.html ? "用这个群自己写的" : "没写，用各人自己的" }, null,
+    h(StateTplEditor, { value: gStateTpl, onChange: setGStateTpl, group: true, box: gStateTplBox, onBox: setGStateTplBox, boxOff: gStateTplBoxOff, onBoxOff: setGStateTplBoxOff }))),
     gSection("记得什么", "世界书 · 记忆库 · 群规矩",
     // 世界书只给这个群（群友 2026-11-16 许愿：群里的小房间单独绑世界书，玩平行世界那间要一整套世界观）
     loreEntries && onLoreBulk ? gCard({ title: "世界书 · 只给这个群", char: "书", tint: "#8a6f4e", state: (() => { const n = loreEntries.filter(e => e && (e.groupIds || []).includes(group.id)).length; return n ? "绑了 " + n + " 条" : "没单独绑"; })() }, null,
@@ -26526,7 +27806,7 @@ function ChatImportBox({ cNm, onRead, onApply, list, onDrop }) {
   return h("div", { className: "pt-6", "data-wk": "csimport" },
     h(Eyebrow, { style: { marginBottom: 6 } }, "导入聊天记录"),
     h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, marginBottom: 8, lineHeight: 1.5 } }, "把别处跟 " + cNm + " 的聊天记录（txt、pdf、docx）导进来。导之前先去 设置 → 数据 → 导入与导出 → 导出全部数据 存一份备份。"),
-    h("input", { ref: fileRef, type: "file", accept: ".txt,.pdf,.docx,.md,text/plain,application/pdf", style: { display: "none" }, onChange: pick }),
+    h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: pick }),
     !parsed ? h("button", { "data-wk": "csimportpick", disabled: !!busy, onClick: () => fileRef.current && fileRef.current.click(), className: "w-full rounded-xl py-3 active:opacity-70", style: { border: "1px solid " + t.line, color: t.ink, fontFamily: F_DISPLAY, fontSize: fs(14) } }, busy === "read" ? "在读……" : "选一份文件")
     : h("div", { "data-wk": "csimportpreview", style: { padding: "12px 14px", borderRadius: 12, background: t.bg2, border: "1px solid " + t.line } },
       h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.ink, marginBottom: 8 } }, "拆出 " + parsed.msgs.length + " 条" + (parsed.byModel ? "（格式认不出，模型帮着拆的，可能有出入）" : "") + "。哪个是你？"),
@@ -26629,6 +27909,7 @@ function ChatSettings({
   //   在这儿存一次之后，就以这一个为准。
   const [callAuto, setCallAuto] = useState(settings.callAuto == null ? callAutoVoice() : !!settings.callAuto);
   const [callStream, setCallStream] = useState(!!settings.callStream);
+  const [callIdle, setCallIdle] = useState(Number(settings.callIdle) || 0);
   // 动描（她 2026-09-09）：设一次就不动的那种，所以住这儿、不占顶栏。
   const [actDesc, setActDesc] = useState(!!settings.actDesc);
   const [keepRerolls, setKeepRerolls] = useState(settings.keepRerolls === true); // 重 Roll 留着旧的那几版（默认关）
@@ -27077,6 +28358,7 @@ function ChatSettings({
       //   之后再关全局开关，这个人还照抄下来的那份念。现在只有她在这一页真改过、跟全局不一样了才记成他自己的
       callAuto: settings.callAuto == null && callAuto === callAutoVoice() ? undefined : callAuto,
       callStream,
+      callIdle,
       actPerson,
       userPerson,
       timeAwareMode,
@@ -27610,7 +28892,18 @@ function ChatSettings({
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "流式字幕"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } },
         "TA 说的话一个字一个字铺在屏幕中间，跟着这一句的语音走；换一句就把上一句换掉，TA 不说话时中间什么都没有。挂断之后照常有逐字记录。")),
-    h(Toggle, { on: callStream, onChange: v => setCallStream(v), color: t.tint })) : null),
+    h(Toggle, { on: callStream, onChange: v => setCallStream(v), color: t.tint })) : null,
+  // 安静多久 TA 自己先说（她 2026-12-25）：开关一拨先给 3 分钟，底下再挑
+  h("div", { className: "flex items-center justify-between pt-4" },
+    h("div", { style: { paddingRight: 12 } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "没人说话时 TA 先开口"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } },
+        "语音、视频挂着，安静够了这么久，TA 自己先说话，说一回花一次调用。连着三回你都没应，就改成半小时一回。群通话里不会。")),
+    h(Toggle, { on: callIdle > 0, onChange: () => setCallIdle(v => v > 0 ? 0 : 3), color: t.tint })),
+  callIdle > 0 ? h("div", { "data-wk": "callidle", className: "flex flex-wrap gap-2", style: { marginTop: 10 } }, [1, 2, 3, 5, 10, 15, 30].map(function (n) {
+    const on = callIdle === n;
+    return h("button", { key: n, "aria-pressed": on, onClick: function () { setCallIdle(n); }, className: "active:opacity-60",
+      style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", padding: "6px 14px", minHeight: 36, borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.fog } }, n + " 分钟"); })) : null),
   show("look", { title: "线上带不带动作", ...sec("actdesc") }, h("div", { className: "flex items-center justify-between pt-5" },
     h("div", { style: { paddingRight: 12 } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "动描（括号里那一行）"),

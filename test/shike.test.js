@@ -103,7 +103,7 @@ test("聊天长按能「收进时刻」；快到的日子递进提示词", () =>
   assert.match(app, /if \(act === "shike"\) \{ pinToShike\(activeChar\.id, m\); return; \}/);
   assert.match(app, /saveJSON\("x_shikePins", all\);/);
   assert.match(app, /shikeNote: \(!char\.npc && window\.ShikeKit/);
-  assert.match(eng, /if \(!ctx\.notRoleplay && ctx\.shikeNote\) parts\.push\("【快到的日子】"/);
+  assert.match(eng, /if \(!ctx\.notRoleplay && ctx\.shikeNote\) parts\.push\(\(.*"【偶尔想起的旧事】" : "【快到的日子】"\) \+ ctx\.shikeNote\)/);
 });
 
 test("那天的照片当卡面", () => {

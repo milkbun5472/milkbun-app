@@ -25,9 +25,9 @@ const run = (results, opts) => {
   // quietNow：免打扰时段那道闸（v75.906，app.js 里就是一个读 x_quiet 的函数）；这儿不在免打扰里
   // 主动那一路先问睡没睡（v75.904）：PROACTIVE_SLEEP_OK 名单、characters、sleepPhaseOf 都是 app.js 里的；这儿人醒着
   // 拉黑/删好友那道闸（blocksRef、bgJob、sendFriendReq、toast 也是 app.js 里的）；这儿没拉黑
-  const box = new Function("_replyTurn", "quietNow", "PROACTIVE_SLEEP_OK", "characters", "sleepPhaseOf", "blocksRef", "bgJob", "sendFriendReq", "toast", wrap + "\nreturn replyNow;")(
+  const box = new Function("_replyTurn", "quietNow", "PROACTIVE_SLEEP_OK", "characters", "sleepPhaseOf", "blocksRef", "bgJob", "sendFriendReq", "toast", "callTalkable", "callQuietWait", wrap + "\nreturn replyNow;")(
     async (cid, text, mode, o) => { calls.push({ text, o }); return results[calls.length - 1]; }, () => false, [], [{ id: "c1" }], () => "awake",
-    { current: {} }, undefined, () => false, () => {});
+    { current: {} }, undefined, () => false, () => {}, () => false, async () => false);   // 这儿没在打电话
   return box("c1", "她说的那句", null, opts).then(r => ({ r, calls }));
 };
 
@@ -73,7 +73,7 @@ test("提前退出一律 null，不是 false", () => {
   assert.match(A, /if \(opts\.proactive && !autoRefreshOn\("proactive", charId\)\) return null;/);
   // 她 2026-10-02：新认识的人也能先开口——空聊天框不再拦（原来这里是「先发条消息再让 TA 回复」+ return null）
   assert.match(A, /const firstWord = !opts\.proactive && history\.length === 0;/);
-  assert.match(A, /if \(Date\.now\(\) - _lastTs < 12 \* 60000\) return null;/);
+  assert.match(A, /if \(Date\.now\(\) - _lastTs < 12 \* 60000 && !callTalkable\(charId, chatKey\)\) return null;/);
   // v68.18：那条失败提示改走公共的 failureNotice（形状和群聊统一），但「报错之后
   // return null、不当成空轮再烧一次钱」这件事一个字没变。
   assert.match(A, /turnId: "e_" \+ Date\.now\(\) \}\)\]?\);\n\s*return null;/, "报错也被当成空轮就会重烧一次钱");

@@ -36,7 +36,7 @@ assert.match(src, /const sys = companionHead\(p\.ctxFor, char\)/);
 assert.match(src, /if \(mode === "reply"\) \{ while \(past\.length && past\[past\.length - 1\]\.role === "user" && !past\[past\.length - 1\]\.frame\) past\.pop\(\); \}/);
 assert.match(src, /else if \(mode === "frame" && past\.length && past\[past\.length - 1\]\.role === "user"\) past\.pop\(\);/);
 assert.ok(!/maxTokens:\s*\d/.test(src), "调用处又自己写了上限：一律用公共值 MAX_OUT（施工规则/max-tokens-floor.md）");
-assert.match(src, /imageDataUrls: frameUrl \? \[frameUrl\] : undefined/, "截的那一帧没发出去");
+assert.match(src, /imageDataUrls: frameUrl \|\| seen \? \[frameUrl \|\| seen\] : undefined/, "截的那一帧没发出去");
 // 自己开口可以不开口（不强制）
 assert.match(src, /没什么想说的就给空数组/);
 // 4. 片子本体不进云：视频和字幕在 IndexedDB，localStorage 只有小卡

@@ -110,6 +110,7 @@
     }
     if (activeSession) await activeSession.cancel();
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+    if (opts.onStream) opts.onStream(stream);   // 要留下原声的那种（造物集录一段）自己接一份，不另开麦克风
     const ctx = new AudioCtx();
     await ctx.resume();
     const source = ctx.createMediaStreamSource(stream);
@@ -206,7 +207,7 @@
         const observations = baselineReady ? compareToBaseline(features, p.samples) : [];
         // 只留数字轮廓；不留声音、不留逐字稿。极端短/几乎全静音的样本不进基线。
         const valid = features.duration >= 0.8 && features.pauseRatio < 0.92 && features.volume > 0.004;
-        if (valid) {
+        if (valid && !opts.noProfile) {
           p.samples.push(features);
           p.samples = p.samples.slice(-MAX_SAMPLES);
           writeProfile(p, opts.ownerKey);

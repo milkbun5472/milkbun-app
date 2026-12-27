@@ -40,7 +40,21 @@
   //   ASK 里多一条没人用的垃圾，而 me.soft 悄悄退回老说法——提示词就这么变回去了，
   //   界面上一点看不出来。所以闸要对着这一种：ASK 里不许有 KEYS 没有的 key。
   Object.keys(ASK).forEach(k => { if (!KEYS[k]) throw new Error("发给模型那套说法里，这个 key 打错了：" + k); });
-  const load = () => { try { return JSON.parse(localStorage.getItem("x_gaze") || "{}"); } catch (e) { return {}; } };
+  // 栏名被抄在正文前面（她 2026-12-25 截图：「我们的相处方式(us.how)：完全没法按部就班……」）：提示词里那一栏写成「名字(us.how)」，
+  //   模型偶尔连它一起交回来。只削这一块自己的名字／代号，而且后面真跟着冒号才算；正文里正常提到这几个字不动
+  const HEAD = {};
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  Object.keys(KEYS).forEach(k => {
+    const nm = [KEYS[k], ASK[k]].map(esc).join("|"), id = esc(k);
+    HEAD[k] = new RegExp("^\\s*[【\\[「*]*\\s*(?:(?:" + nm + ")\\s*(?:[(（]\\s*" + id + "\\s*[)）])?|[(（]?" + id + "[)）]?)\\s*[】\\]」*]*\\s*[:：]\\s*\\**\\s*");
+  });
+  const bareText = (k, v) => { const t = String(v == null ? "" : v); return HEAD[k] ? t.replace(HEAD[k], "") : t; };
+  // 已经存下的（连历次旧版）读出来时也削一遍，下次有改动就跟着存干净
+  const load = () => { let d; try { d = JSON.parse(localStorage.getItem("x_gaze") || "{}"); } catch (e) { return {}; }
+    Object.keys(d || {}).forEach(c => { const box = d[c]; if (!box || typeof box !== "object") return;
+      Object.keys(box.blocks || {}).forEach(k => { const b = box.blocks[k]; if (b && typeof b.text === "string") b.text = bareText(k, b.text) || b.text; });
+      (Array.isArray(box.hist) ? box.hist : []).forEach(x => { if (x && typeof x.old === "string") x.old = bareText(x.k, x.old) || x.old; }); });
+    return d || {}; };
   // 落本机之后顺手把【改动的那个人】那一行推上 grown 表（见 js/grown-sync.js）。
   // ⚠️推失败绝不影响本机这一份——它只是多一道保险，不是主路。
   const persist = (d, touched) => {
@@ -65,7 +79,7 @@
   function apply(charId, side, block, text) {
     const k = side + "." + block;
     if (!KEYS[k]) return false;
-    const t = String(text || "").trim().slice(0, 400);
+    const t = bareText(k, text).trim().slice(0, 400);
     if (!t) return false;
     if (PLACEHOLDER[t.replace(/[·、，。\s]/g, "")]) return false;   // 把说明抄回来了，不算写
     const d = load(); const box = boxOf(d, charId);
@@ -166,7 +180,7 @@
     const k = normKey(imp.side, imp.block);
     if (!k) return false;
     const old = boxOf(load(), charId).blocks[k];
-    if (typeof imp.text === "string" && old && old.text === imp.text.trim().slice(0, 400)) return markChecked(charId, k);
+    if (typeof imp.text === "string" && old && old.text === bareText(k, imp.text).trim().slice(0, 400)) return markChecked(charId, k);
     return apply(charId, k.slice(0, k.indexOf(".")), k.slice(k.indexOf(".") + 1), imp.text);
   }
   // 只记录模型明确交回的复看结果；省略字段不写存档，也不算漏答。
@@ -400,7 +414,7 @@
       const k = side + "." + b;
       if (!KEYS[k]) return;
       const old = boxOf(load(), charId).blocks[k];
-      if (g[b] === null || (typeof g[b] === "string" && old && old.text === g[b].trim().slice(0, 400))) markChecked(charId, k);
+      if (g[b] === null || (typeof g[b] === "string" && old && old.text === bareText(k, g[b]).trim().slice(0, 400))) markChecked(charId, k);
       else if (typeof g[b] === "string" && apply(charId, side, b, g[b])) n++;
     }); });
     const d = load(); const box = boxOf(d, charId);

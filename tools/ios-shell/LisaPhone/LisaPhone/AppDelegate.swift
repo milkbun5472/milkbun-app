@@ -79,6 +79,12 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     // ⚠️没有这条声明的旧壳一申请镜头，iOS 会当场把 App 杀掉——所以网页只认这个牌子，不靠猜。
     let caps = WKUserScript(source: "window.__qqShellCaps={camera:true};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
     webView.configuration.userContentController.addUserScript(caps)
+    // 电量（2026-12-27）：苹果的网页读不到，壳替它读。网页那头照标准的 navigator.getBattery 用，不用另写一套
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    webView.configuration.userContentController.addUserScript(WKUserScript(source: Self.batteryJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    for name in [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification, UIApplication.didBecomeActiveNotification] {
+      NotificationCenter.default.addObserver(self, selector: #selector(pushBattery), name: name, object: nil)
+    }
     webView.navigationDelegate = self
     webView.uiDelegate = self
     // （真声通话麦克风放行见下方 requestMediaCapturePermissionFor 代理方法）
@@ -105,6 +111,24 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     ])
     webView.load(homeRequest())
   }
+
+  // 第一次量到电量之前，getBattery 一直等着，不拿假数字回话
+  static let batteryJS = """
+  (function(){var L=[],ok,ready=new Promise(function(r){ok=r}),b={level:1,charging:false,
+  addEventListener:function(n,f){L.push([n,f])},removeEventListener:function(n,f){L=L.filter(function(x){return x[0]!==n||x[1]!==f})}};
+  window.__qqBattery=function(l,c){var a=b.level!==l,d=b.charging!==c;b.level=l;b.charging=c;ok(b);
+  L.slice().forEach(function(x){if((x[0]==='levelchange'&&a)||(x[0]==='chargingchange'&&d)){try{x[1]({target:b})}catch(e){}}})};
+  Object.defineProperty(navigator,'getBattery',{configurable:true,value:function(){return ready}})})();
+  """
+
+  @objc private func pushBattery() {
+    let d = UIDevice.current
+    guard d.batteryLevel >= 0 else { return }   // 模拟器、刚开始监听时是 -1
+    let charging = d.batteryState == .charging || d.batteryState == .full
+    webView?.evaluateJavaScript("window.__qqBattery&&window.__qqBattery(\(d.batteryLevel),\(charging))", completionHandler: nil)
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { pushBattery() }
 
   // 后台被 iOS 杀掉 WebView 内容进程 → 回前台自动复活,别让她对着白屏(2026-08-21 她抓的「几秒就重置」)
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }

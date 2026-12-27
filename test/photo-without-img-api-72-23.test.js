@@ -50,7 +50,7 @@ test("画不出像素就落成只有描述的那一张，而不是什么都不�
   assert.match(app, /const _gCanDraw = gPhotoScene && gPhotoKind/, "群聊那条判断没了");
   assert.match(app, /kind: "photo", descOnly: true, noDrawWhy: photoNoDrawWhy\(spk(?:, gPhotoKind)?\), desc: gPhotoScene/, "群聊没落成同一张卡");
   // ⚠️「没外貌也没参考照就不画人」那条老规矩不许被顺手撤掉
-  assert.match(app, /photoKind === "view" \|\| photoKind === "part" \|\| \(photoKind === "me" \? canShootMe\(charId\) : \(char\.appearance \|\| char\.refPhoto\)\)/, "没脸可锁还硬画的老毛病回来了");
+  assert.match(app, /photoKind === "view" \|\| photoKind === "part" \|\| photoKind === "art" \|\| \(photoKind === "me" \? canShootMe\(charId\) : \(char\.appearance \|\| char\.refPhoto\)\)/, "没脸可锁还硬画的老毛病回来了");
 });
 
 test("他得记得自己真发过，别下一轮说「我还没拍」", () => {
@@ -59,14 +59,10 @@ test("他得记得自己真发过，别下一轮说「我还没拍」", () => {
 });
 
 test("群里那张卡不能再写死靠右", () => {
-  // 原来 justify-end + mine:true——群里只有她会发图那会儿是对的，现在角色也发
-  const i = comp.indexOf('if (m.kind === "photo") {\n      const pMine = m.role === "user";');
-  assert.ok(i > 0, "群里那张照片卡还是老写法");
-  const seg = comp.slice(i, i + 1200);
-  assert.match(seg, /const pMine = m\.role === "user";/, "没按 role 判是谁发的");
-  assert.match(seg, /!pMine && pCh \? h\(Avatar/, "角色发的那张没有头像");
-  assert.match(seg, /!pMine && m\.senderName/, "群里看不出这张是谁发的");
-  assert.ok(!/mine: true/.test(seg), "还写死 mine: true");
+  // 群聊那一份跟单聊同一种写法：谁发的由 isU 定，头像和名字走群里公共那套
+  const hits = comp.match(/h\(PhotoCard, \{ m: m, mine: isU, onOpen: selMode \? \(\) => toggleSel\(i\) : \(\) => setGPhotoView\(m\) \}\)/g) || [];
+  assert.equal(hits.length, 1, "群里那张照片卡没按谁发的分左右");
+  assert.doesNotMatch(comp, /h\(PhotoCard, \{ m: m, mine: true/, "还写死 mine: true");
 });
 
 test("那张卡本来就画得出「没有像素」的样子——这次只是接上它", () => {

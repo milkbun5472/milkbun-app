@@ -404,6 +404,7 @@ test("⑦ 去向这道闸是真的：没勾 chat 的词条不许混进来", () =
   vm2.runInContext([
     grab("function loreScopeOn(e, scope)", "\n}"),
     grab("function loreKeywordHit(e, text)", "\n}"),
+    grab("function loreCmp(a, b)", "\n}"),
     grab("function selectLore(entries, opts)", "\n}"),
     grab("function loreText(entries, opts)", "\n}"),
     grab("function loreLine(e)", "\n}"),

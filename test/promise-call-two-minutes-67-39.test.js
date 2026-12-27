@@ -93,7 +93,7 @@ test("约回不再压在「允许 TA 主动发消息」那个开关上", () => {
 test("响铃那一支排在「她正看着这个聊天」前面（她就坐在那儿等电话）", () => {
   const pi = app.indexOf("// ── 约回（v56.49）");
   const seg = strip(app.slice(pi, app.indexOf("      try {\n        for (const c of characters) {", pi)));
-  assert.ok(seg.indexOf('if (pm.via === "voice"') < seg.indexOf("viewRef.current.charId === pm.charId"),
+  assert.ok(seg.indexOf('if (pm.via === "voice"') < seg.indexOf("chatOpenNow(pm.charId)"),
     "响铃被那道防双发的闸挡住了——拖过 20 分钟就变成一条未接来电");
 });
 

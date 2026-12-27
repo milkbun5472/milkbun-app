@@ -46,14 +46,22 @@
     ((d && d.texts) || []).slice(0, 6).forEach(tx => {
       // 卡上只印原文（「原文 | 中文」的中文放到看的时候底下那条译文里）；字再长也缩到卡里，不出边（她 2026-11-14「太长了截断了，没有翻译」）
       const raw0 = String((tx && (tx.t || tx.text)) || "").trim(), sp = typeof splitBilingual === "function" ? splitBilingual(raw0) : null;
-      const t = String(sp && sp.zh ? sp.text : raw0).trim().slice(0, 40); if (!t) return;
+      // 长度按宽度算（群友 2026-12-21：英文一句被截在「…and st」）：中文 40 个字的宽度，英文字母只算半个，一句英文能放到 80 来个字母
+      const t0 = String(sp && sp.zh ? sp.text : raw0).trim(); if (!t0) return;
+      const cw = c => /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF\u3000-\u303F]/.test(c) ? 1 : 0.55;
+      let t = "", acc = 0; for (const c of Array.from(t0)) { acc += cw(c); if (acc > 40) break; t += c; }
+      if (t.length < t0.length) t = t.replace(/\s+\S*$/, "") || t;   // 截也截在词与词之间
       // 光给 maxW 不够（她 2026-11-15「为啥没修好」）：字以 x 为中心画，x 靠边时两侧剩的地方很窄，原来又把 maxW 保底成 240，照样冲出卡边；
       //   而且只靠缩字号，一长句会缩成一排小米粒。现在：一行放不下就按字数折成几行往下排；每一行再把 x 往中间挪到整行放得下为止
       const size = num(tx.size, 36, 180, 80), y0 = num(tx.y, 0.2, 0.93, 0.5) * H, per = Math.max(4, Math.floor((W - EDGE * 2) / (size * 1.02)));
-      const chars = Array.from(t), lines = [];
-      for (let i = 0; i < chars.length; i += per) lines.push(chars.slice(i, i + per).join(""));
+      // 折行按宽度、按词（英文一个词不劈开：原来按「每行几个字」硬切，per/son、s/ide 就是这么来的）；中文照旧一个字一个字排
+      const units = x => Array.from(x).reduce((n, c) => n + cw(c), 0);
+      const toks = t.match(/[A-Za-z0-9'’\-.,!?;:]+\s*|\s+|[\s\S]/g) || [], lines = [];
+      let cur = "";
+      toks.forEach(tk => { if (cur && units((cur + tk).trimEnd()) > per) { lines.push(cur.trimEnd()); cur = tk.replace(/^\s+/, ""); } else cur += tk; });
+      if (cur.trim()) lines.push(cur.trimEnd());
       lines.forEach((ln, k) => {
-        const fx = fitX(num(tx.x, 0.08, 0.92, 0.5) * W, Array.from(ln).length * size * 1.02);
+        const fx = fitX(num(tx.x, 0.08, 0.92, 0.5) * W, units(ln) * size * 1.02);
         free.push({ type: "text", text: ln, maxW: 2 * Math.min(fx, W - fx) - EDGE, x: fx, y: Math.min(H * 0.95, y0 + (k - (lines.length - 1) / 2) * size * 1.25), size,
           color: (bg === "night" && dark(hex(tx.color))) ? "#f3eee8" : (hex(tx.color) || (bg === "night" ? "#f3eee8" : "#2b2b2b")), font: fonts.indexOf(tx.font) >= 0 ? tx.font : font, r: num(tx.r, -20, 20, 0), s: 1 });
       });

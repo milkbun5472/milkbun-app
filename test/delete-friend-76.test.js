@@ -26,7 +26,7 @@ test("他也能删她：拉黑那一套照用，标 cut:del；求的是好友申
   assert.match(app, /const _cut = parsed\.unfriend === true && !sideRoom;/);
   assert.match(app, /if \(b\.theyBlocked && b\.cut === "del"\) return "【你把 Ta 删了好友】"/);
   assert.match(app, /content: \(bk\.cut === "del" \? "\[好友申请\] " : "\[解除拉黑申请\] "\)/);
-  assert.match(c, /bk\.cut === "del" \? "TA 把你删了" : "TA 把你拉黑了"/);
+  assert.match(c, /bk\.theyBlocked \? \(bk\.cut === "del" \? .*把你删了.*把你拉黑了/);
 });
 test("有一方删了好友，朋友圈互相看不到", () => {
   assert.match(app, /const friendCut = id => \{ const b = \(blocksRef\.current \|\| \{\}\)\[id\] \|\| \{\}; return !!\(b\.deleted \|\| \(b\.theyBlocked && b\.cut === "del"\)\); \};/);

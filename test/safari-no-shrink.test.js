@@ -6,5 +6,5 @@ const path = require("node:path");
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 test("viewport 带 shrink-to-fit=no；html/body/#root 横向裁掉", () => {
   assert.match(html, /<meta name="viewport" content="[^"]*shrink-to-fit=no/);
-  assert.match(html, /html, body, #root \{ max-width: 100vw; overflow-x: clip; \}/);
+  assert.match(html, /html, body, #root \{ overflow-x: clip; \}/); assert.doesNotMatch(html, /#root \{ max-width: 100vw/);
 });

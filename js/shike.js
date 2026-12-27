@@ -11,12 +11,12 @@
 // ============================================================
 (function () {
   const vd = (ts, id) => typeof vDate === "function" ? vDate(ts, id) : new Date(ts);   // 时刻是故事里的日子：照那个人那只钟
-  const { g, useState, useMemo, DAY, dayKey, startOf, MEET_KEY, meetStart, momentsFor, MomentArt, upcoming } = (typeof window !== "undefined" ? window : globalThis).ShikeCore;
-  const COVER_KEY = "x_shikeCover";
+  const { g, useState, useMemo, DAY, dayKey, startOf, MEET_KEY, meetStart, meetVStart, usStart, vtOf, momentsFor, MomentArt, upcoming } = (typeof window !== "undefined" ? window : globalThis).ShikeCore;
+  const COVER_KEY = "x_shikeCover", COVER_PICK = "__cover__";
 
   // ── 界面 ───────────────────────────────────────────────────
   const loadCovers = () => { try { return (typeof loadJSON === "function" ? loadJSON(COVER_KEY, {}) : {}) || {}; } catch (e) { return {}; } };
-  const KIND_ZH = { meet: "认识", us: "我们", bday: "生日", fest: "节日", first: "第一次", pin: "收着的", kept: "TA 存的", manual: "我开的", group: "群里", world: "那天的世界" };
+  const KIND_ZH = { meet: "认识", us: "我们", bday: "生日", fest: "节日", first: "第一次", pin: "收着的", kept: "TA 存的", manual: "我开的", group: "群里", world: "那天的世界", letter: "年末的信" };
   // 时刻卡的底图：那天的照片（自拍在 IDB 图库里，用 useIdbImgUrl 取；她发的照片是 iv_ 门牌）
   // 时刻的图点开看大图、存到手机（她 2026-10-16）：黑底整屏、整张不裁，点空白处关
   function MomentArtBig({ img, onClose, onSave }) {
@@ -31,12 +31,11 @@
 
   // 卡面底下那一行：认识几天、在一起几天（跟时刻同一份算法，不另算一套）
   function daysLine(c, ctx) {
-    const now = startOf(ctx.now || Date.now()), chat = (ctx.chats || {})[c.id] || [];
-    const first = meetStart(c, ctx);
+    const now = startOf(vtOf(ctx.now || Date.now(), c.id)), first = meetVStart(c, ctx);   // 照 TA 那只钟数
     const cp = (ctx.couples || {})[c.id];
     const bits = [];
     if (first) bits.push("认识 " + (Math.round((now - startOf(first)) / DAY) + 1) + " 天");
-    if (cp && cp.status === "together" && cp.since) bits.push((window.spaceLover && !window.spaceLover(cp) ? window.spaceRel(cp).space + " " : "在一起 ") + (Math.round((now - startOf(cp.since)) / DAY) + 1) + " 天");
+    if (cp && cp.status === "together" && cp.since) bits.push((window.spaceLover && !window.spaceLover(cp) ? window.spaceRel(cp).space + " " : "在一起 ") + (Math.round((now - startOf(usStart(cp, c.id, ctx.now))) / DAY) + 1) + " 天");
     return bits.join(" · ");
   }
 
@@ -92,13 +91,15 @@
       try {
         const data = typeof resizeImageFile === "function" ? await resizeImageFile(f, 1400, 0.9) : null;
         const k = data && typeof imgToVault === "function" ? await imgToVault(data) : data;
-        if (k) setArt(cur.id, m.key, k);
+        // 封面也能自己贴（她 2026-12-23「时刻封面改不了」：原来只有生成和用回头像）
+        if (k && m === COVER_PICK) setCover(cur.id, k); else if (k) setArt(cur.id, m.key, k);
       } catch (err) { props.toast && props.toast("没贴上：" + String((err && err.message) || err).slice(0, 80)); }
     };
     const [idx, setIdx] = useState(0);
     // 收着的那些在这儿改（总结、删、自己开一张）后要重算，pinTick 就是那一下
     const [pinTick, setPinTick] = useState(0);
     const [rawOpen, setRawOpen] = useState({});
+    const [ylRead, setYlRead] = useState(null);   // 时刻里点开的那封年末的信 { year, cid }
     const [summing, setSumming] = useState("");
     const [creating, setCreating] = useState(null);
     const ctx = { chats: props.chats, lib: props.memLib, couples: props.couples, profile: props.profile, uName, offlines: props.offlines, calendar: props.calendar,
@@ -109,7 +110,10 @@
     const editGroupPins = fn => { const all = (typeof loadJSON === "function" ? loadJSON("x_shikeGroupPins", []) : []) || []; try { saveJSON("x_shikeGroupPins", fn(all)); } catch (e) {} setPinTick(x => x + 1); };
     const editPins = (cid, fn) => { const all = (typeof loadJSON === "function" ? loadJSON("x_shikePins", {}) : {}) || {}; all[cid] = fn(all[cid] || []); try { saveJSON("x_shikePins", all); } catch (e) {} setPinTick(x => x + 1); };
     const all = useMemo(() => {
-      const m = {}; chars.forEach(c => { m[c.id] = momentsFor(c, ctx); }); return m;
+      // 自己冒出来的那些（不是她收的）也能删（群友 2026-12-27「系统生成的时刻无法删除」）：它们是每次照聊天、记忆现算的，
+      //   删不掉源头，就把这一张的 key 记进 x_shikeHidden，算出来以后不摆
+      const hid = (typeof loadJSON === "function" ? loadJSON("x_shikeHidden", {}) : {}) || {};
+      const m = {}; chars.forEach(c => { const gone = new Set(hid[c.id] || []); m[c.id] = momentsFor(c, ctx).filter(x => !(x && !x.pinId && !x.gpinId && gone.has(x.key))); }); return m;
       // eslint-disable-next-line
     }, [chars.length, props.chats, props.memLib, props.couples, props.calendar, props.groupChats, pinTick]);
     const cur = chars.find(c => c.id === openId);
@@ -162,7 +166,8 @@
       finally { setSumming(""); }
     };
     const dropPin = m => {
-      const go = () => m.gpinId ? editGroupPins(list => list.filter(p => p.id !== m.gpinId)) : editPins(cur.id, list => list.filter(p => p.id !== m.pinId));
+      const go = () => m.gpinId ? editGroupPins(list => list.filter(p => p.id !== m.gpinId)) : m.pinId ? editPins(cur.id, list => list.filter(p => p.id !== m.pinId))
+        : (() => { const hid = (typeof loadJSON === "function" ? loadJSON("x_shikeHidden", {}) : {}) || {}; hid[cur.id] = Array.from(new Set((hid[cur.id] || []).concat([m.key]))); try { saveJSON("x_shikeHidden", hid); } catch (e) {} setPinTick(x => x + 1); })();
       if (typeof requestAppConfirm === "function") requestAppConfirm("删掉这张时刻？", "只删这张卡，聊天记录不动。", go, "删掉"); else go();
     };
     const saveCreate = () => {
@@ -185,7 +190,7 @@
         return await new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = url; });
       } catch (e) { return null; }
     };
-    const wrap = (ctx2, text, maxW) => { const out = []; let line = ""; for (const ch of String(text)) { if (ch === "\n" || ctx2.measureText(line + ch).width > maxW) { out.push(line); line = ch === "\n" ? "" : ch; } else line += ch; } if (line) out.push(line); return out; };
+    const wrap = (ctx2, text, maxW) => { if (typeof canvasWrap === "function") return canvasWrap(ctx2, text, maxW).filter((l, i, a) => l || i < a.length - 1); const out = []; let line = ""; for (const ch of String(text)) { if (ch === "\n" || ctx2.measureText(line + ch).width > maxW) { out.push(line); line = ch === "\n" ? "" : ch; } else line += ch; } if (line) out.push(line); return out; };
     const exportLong = async (c, items) => {
       if (exporting) return;
       setExporting(true);
@@ -287,10 +292,12 @@
             h("div", { "data-wk": "shikenote", className: "min-h-0", style: { maxHeight: "20%", flexShrink: 1, overflowY: "auto", background: "rgba(0,0,0,.28)", border: "1px solid rgba(255,255,255,.18)",
               borderRadius: 12, padding: "8px 12px", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" } },
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 2, color: "rgba(255,255,255,.65)", marginBottom: 5 } },
-                rawOpen[m.key] ? "原话" : m.what.kind === "mem" ? "那天记下的事" : m.what.kind === "chat" ? "那天你们说的话" : m.what.kind === "summary" ? "那一段" : m.what.kind === "pin" ? "收着的原话" : "那一天"),
+                rawOpen[m.key] ? "原话" : m.what.kind === "mem" ? "那天记下的事" : m.what.kind === "chat" ? "那天你们说的话" : m.what.kind === "summary" ? "那一段" : m.what.kind === "pin" ? "收着的原话" : m.what.kind === "letter" ? "信的开头" : "那一天"),
               ((rawOpen[m.key] && m.raw) ? m.raw : m.what.lines).length
                 ? ((rawOpen[m.key] && m.raw) ? m.raw : m.what.lines).map((x, k) => h("div", { key: k, style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", lineHeight: 1.6, color: "rgba(255,255,255,.95)", marginBottom: 4, whiteSpace: "pre-wrap" } }, x))
                 : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: "rgba(255,255,255,.7)" } }, "那天没留下记录。"),
+              m.kind === "letter" ? h("button", { "data-wk": "shikeyl", onClick: () => setYlRead({ year: m.ylYear, cid: cur.id }), className: "active:opacity-60",
+                style: { marginTop: 6, padding: "4px 12px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "读这封信") : null,
               // 「让 TA 说说」（她 2026-10-03 点的第 5 条）：TA用自己的口气回忆这一天，点了才调一次
               (notes[cur.id] || {})[m.key] ? h("div", { "data-wk": "shikesay", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed rgba(255,255,255,.3)" } },
                 h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 2, color: "rgba(255,255,255,.65)", marginBottom: 6 } }, (cur.remark || cur.name) + " 说"),
@@ -309,7 +316,7 @@
                ((arts[cur.id] || {})[m.key] || m.img) ? ["看大图", () => setBig({ img: (arts[cur.id] || {})[m.key] ? { ref: arts[cur.id][m.key] } : m.img, name: (cur.remark || cur.name) + "·" + m.title })] : null,
                ["贴图", () => { pickFor.current = m; fileRef.current && fileRef.current.click(); }],
                (arts[cur.id] || {})[m.key] ? ["拿掉图", () => setArt(cur.id, m.key, null)] : null,
-               (m.pinId || m.gpinId) ? ["删掉", () => dropPin(m)] : null,
+               ["删掉", () => dropPin(m)],
                ["收起", () => setActsOpen(o => Object.assign({}, o, { [m.key]: false }))]
               ].filter(Boolean).map((a, k) => h(React.Fragment, { key: k },
                 k ? h("span", { style: { color: "rgba(255,255,255,.35)", margin: "0 8px", fontSize: "calc(11px * var(--app-fs, 1))" } }, "·") : null,
@@ -328,6 +335,8 @@
       };
       return h("div", { className: "h-full flex flex-col", "data-wk": "shikedetail", style: Object.assign({ position: "relative" }, shell(t)) },
         h("input", { ref: fileRef, type: "file", accept: "image/*", onChange: onFile, style: { display: "none" } }),
+        ylRead && typeof YearLetterSheet === "function" && window.__yearLetter ? (() => { const it = ((window.__yearLetter.load()[ylRead.year] || {}).items || {})[ylRead.cid];
+          return it ? appDialogPortal(h(YearLetterSheet, { yid: ylRead, postYear: ylRead.year + 1, title: it.title, body: it.body, who: cur.remark || cur.name, character: cur, font: it.font, paper: it.paper, year: it.label || ylRead.year, onClose: () => setYlRead(null) }), () => setYlRead(null), "yearletter") : null; })() : null,
         big ? h(MomentArtBig, { img: big.img, onClose: () => setBig(null), onSave: async () => {
           const ref = big.img.imgKey || big.img.ref;
           const ok = typeof saveImgOriginal === "function" ? await saveImgOriginal(ref, big.name) : false;
@@ -344,6 +353,7 @@
             [props.onGenCover ? [busy === cur.id ? "正在画封面…" : (covers[cur.id] ? "重画封面" : "生成封面"), () => gen(cur)] : null,
              // 封面存到手机（群友 2026-12-13「时刻生成的封面图也能保存」）：存的是画出来的那张原图
              covers[cur.id] ? ["存封面", async () => { let ok = false; try { ok = typeof saveImgOriginal === "function" && await saveImgOriginal(covers[cur.id], (cur.name || "时刻") + "-封面"); } catch (e) {} if (!ok && props.toast) props.toast("没存成，图可能已经不在了"); }] : null,
+             ["贴一张当封面", () => { pickFor.current = COVER_PICK; fileRef.current && fileRef.current.click(); }],
              covers[cur.id] ? ["用回头像", () => setCover(cur.id, null)] : null,
              ["开一张时刻", () => setCreating({ date: dayKey(Date.now()), title: "", text: "" })],
              list.length ? [exporting ? "正在拼…" : "存成长图", () => exportLong(cur, all[cur.id] || [])] : null,

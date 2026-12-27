@@ -10,7 +10,7 @@ test("这个站不锁脸：开了就只发文字、一次请求、没开的站�
   assert.ok(/if \(hasRef && a0\.noRef\) \{\s*const out = await generateSelfieImage\(prompt, null, inner\);/.test(top), "开了就不带参考照、只走一次");
   assert.ok(/out\.degraded = "site-no-ref"/.test(top));
   assert.ok(/打开「这个站不锁脸」/.test(top), "没开的站报错里带出路");
-  assert.ok(/noRef: false \};/.test(eng), "默认关");
+  assert.ok(/noRef: false(, naiArtist: "")? \};/.test(eng), "默认关");
   assert.ok(/h\(Toggle, \{ on: !!c\.noRef, onChange: \(\) => set\(\{ noRef: !c\.noRef \}\) \}\)/.test(scr));
   assert.ok(!/没锁脸/.test(comp) && !/noLock/.test(app), "她 2026-10-05：不要「没锁脸」的标注");
 });

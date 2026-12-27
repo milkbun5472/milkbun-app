@@ -148,7 +148,7 @@ console.log("sim del+narrate ok");
   if (!/\\"art\\":/.test(s) || !/g\.art/.test(a) || !/saveImg: k =>/.test(a)) throw new Error("画风和存图");
   console.log("sim pics ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
-  if (!/withChat: !!cfg\.withChat/.test(s) || !/const tail = g\.withChat \?/.test(a) || !/里面的事是另一个世界的，不搬进这一局/.test(a)) throw new Error("带最近聊天的开关");
+  if (!/withChat: !!cfg\.withChat/.test(s) || !/withChat: g\.withChat,/.test(a) || !/const tail = o\.withChat \?/.test(a) || !/里面的事是另一个世界的，不搬进这一局/.test(a)) throw new Error("带最近聊天的开关");
   console.log("sim withChat ok"); }
 { const s = require("fs").readFileSync(__dirname + "/../js/sim.js", "utf8"), a = require("fs").readFileSync(__dirname + "/../js/app.js", "utf8");
   if (!/h\(Portrait, \{ g, props, name: MEPIC/.test(s) || !/if \(o\.me\) \{/.test(a)) throw new Error("我的立绘");

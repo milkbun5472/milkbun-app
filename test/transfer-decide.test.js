@@ -16,7 +16,7 @@ test("收不收不再掷骰子——Math.random 那两处都没了", () => {
 });
 
 test("转出去只是挂着，不自己触发一轮回复", () => {
-  const i = app.indexOf("const sendTransfer = (charId, amount, note, extra)");
+  const i = app.indexOf("const sendTransfer = (charId, amount, note, extra, key)");
   const seg = app.slice(i, app.indexOf("\n  };", i));
   assert.doesNotMatch(seg, /setTimeout/, "转完不该再安排任何自动动作");
   assert.match(seg, /"转账已发出，等 TA 点开"\);/);  // 红包（2026-10-23）走同一条，只换了那句提示
@@ -44,7 +44,7 @@ test("表态了才结算，省略就继续挂着", () => {
   assert.ok(i > 0, "没接结算");
   const seg = app.slice(i, i + 500);
   assert.match(seg, /parsed\.transferAccept === true \|\| parsed\.transferAccept === false/, "只认真的 true/false，省略不动");
-  assert.match(seg, /respondTransfer\(charId, _pendingTf\.tid, parsed\.transferAccept === true\)/);
+  assert.match(seg, /respondTransfer\(charId, _pendingTf\.tid, parsed\.transferAccept === true, sideRoom \? chatKey : undefined\)/);
 });
 
 test("群里同样接上，而且只结算转给他本人那一笔", () => {

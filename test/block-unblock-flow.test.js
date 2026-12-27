@@ -99,3 +99,7 @@ test("她拉黑他时自己也能说：打的字先落进聊天，他读到再�
   // 挂不挂只在 pChat 一处认，认的是 theyBlocked（他拉黑她），她拉黑他时她的话照样送得到
   assert.match(app, /if \(n\.length > pl\.length && \(blocksRef\.current\[id\] \|\| \{\}\)\.theyBlocked\) \{/, "她拉黑他时她发的话是送得到的");
 });
+test("TA 写的解除拉黑申请理由走 transShow，有译键（2026-12-23）", () => {
+  const c = require("fs").readFileSync(require("path").join(__dirname, "..", "js/components.js"), "utf8");
+  assert.ok(c.includes('const body = fromChar ? (typeof transShow === "function" ? transShow(m.reason || "想和你和好", m.reasonZh)'));
+});

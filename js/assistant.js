@@ -161,7 +161,63 @@
   // 按次计费＝多发这些字一分钱也多花不到，省它才是纯亏（max-tokens-floor.md 同一个道理）。
   const CTX_CHARS = 60000;
   const CTX_MIN = 30;        // 再长也至少留这么多条，别把最近几轮也挤掉
-  function loadChat() { try { const a = JSON.parse(localStorage.getItem(CHAT_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  // ---- 频道（她 2026-12-23「秋秋……有好几个频道可以开好几个窗口，每个负责不同的方向」）----
+  //   每个频道一段自己的对话；原来那一段就是 main（「什么都管」），存档键不变。记忆、撤回还是大家共用。
+  //   方向决定快照里给它看哪几块（见 channelSnap）：少给不相干的，便宜也不容易答偏。
+  const CH_KEY = "x_assistChannels";
+  const CH_DIRS = [["all", "什么都管"], ["look", "美化"], ["lore", "世界书"], ["people", "人物和关系"], ["fix", "报错和设置"], ["guide", "问功能怎么用"], ["offline", "线下和文风"], ["group", "群聊"], ["img", "生图"], ["custom", "自己写"]];
+  const CH_MAIN = { id: "main", name: "什么都管", dir: "all" };
+  function loadChannels() {
+    let d = null; try { d = JSON.parse(localStorage.getItem(CH_KEY) || "null"); } catch (e) { d = null; }
+    const list = (d && Array.isArray(d.list) ? d.list : []).filter(x => x && x.id && x.id !== "main");
+    const main = (d && Array.isArray(d.list) && d.list.find(x => x && x.id === "main")) || CH_MAIN;
+    const all = [Object.assign({}, CH_MAIN, main, { id: "main", dir: "all" })].concat(list);
+    const cur = d && all.some(x => x.id === d.cur) ? d.cur : "main";
+    return { list: all, cur: cur };
+  }
+  const chanSubs = new Set();
+  function onChannels(fn) { chanSubs.add(fn); return () => chanSubs.delete(fn); }
+  function saveChannels(d) { try { localStorage.setItem(CH_KEY, JSON.stringify(d)); } catch (e) {} chanSubs.forEach(fn => { try { fn(d); } catch (e) {} }); return d; }
+  function curChannel() { const d = loadChannels(); return d.list.find(x => x.id === d.cur) || CH_MAIN; }
+  function chatKeyOf(id) { return !id || id === "main" ? CHAT_KEY : CHAT_KEY + ":" + id; }
+  // 正在回的时候不许换：回来的那句会落进换过去的那个频道
+  function switchChannel(id) { if (inflight > 0) return false; const d = loadChannels(); if (!d.list.some(x => x.id === id)) return false; saveChannels({ list: d.list, cur: id }); const a = loadChat(); chatSubs.forEach(fn => { try { fn(a); } catch (e) {} }); return true; }
+  function addChannel(name, dir, note) {
+    if (inflight > 0) return null;
+    const d = loadChannels(), dz = (CH_DIRS.find(x => x[0] === dir) || CH_DIRS[0]);
+    const ch = { id: "ch" + Date.now().toString(36), name: String(name || "").trim().slice(0, 12) || dz[1], dir: dz[0], note: dz[0] === "custom" ? String(note || "").trim().slice(0, 200) : "" };
+    saveChannels({ list: d.list.concat([ch]), cur: ch.id }); const a = loadChat(); chatSubs.forEach(fn => { try { fn(a); } catch (e) {} });
+    return ch;
+  }
+  function renameChannel(id, name) { const d = loadChannels(), nm = String(name || "").trim().slice(0, 12); if (!nm) return; saveChannels({ list: d.list.map(x => x.id === id ? Object.assign({}, x, { name: nm }) : x), cur: d.cur }); }
+  function delChannel(id) {
+    if (id === "main" || inflight > 0) return false;
+    const d = loadChannels(); try { localStorage.removeItem(chatKeyOf(id)); } catch (e) {}
+    saveChannels({ list: d.list.filter(x => x.id !== id), cur: d.cur === id ? "main" : d.cur }); const a = loadChat(); chatSubs.forEach(fn => { try { fn(a); } catch (e) {} });
+    return true;
+  }
+  // 快照照方向收：只动下面这几块认得的，别的（扩展塞进来的）原样留着
+  const CH_KEEP = {
+    look: { keys: ["群", "美化能退回的", "你改过还能撤回的", "全局心声卡", "我存的心声卡", "最近报错"], row: ["名字", "id", "聊天窗排版", "聊天窗CSS", "线下CSS", "心声卡HTML", "心声卡自己加的栏"] },
+    lore: { keys: ["世界书", "配角", "关系", "面具", "你改过还能撤回的"], row: ["名字", "id", "一句话简介", "人设", "长期准则"] },
+    people: { keys: ["配角", "关系", "面具", "世界书", "你改过还能撤回的"], row: null },
+    fix: { keys: ["最近报错", "线下设置", "已存的文风预设", "虚拟时间", "你改过还能撤回的", "MCP现状", "群"], row: ["名字", "id", "长期准则", "思念"] },
+    // 2026-12-23 再加四个：问功能（只看攻略，最省）、线下和文风、群聊、生图
+    guide: { keys: [], row: ["名字", "id"] },
+    offline: { keys: ["线下设置", "已存的文风预设", "美化能退回的", "你改过还能撤回的"], row: ["名字", "id", "一句话简介", "人设", "线下CSS", "长期准则"] },
+    group: { keys: ["群", "关系", "配角", "美化能退回的", "你改过还能撤回的"], row: ["名字", "id", "一句话简介", "人设", "长期准则"] },
+    img: { keys: ["最近报错", "你改过还能撤回的"], row: ["名字", "id", "外貌", "出图定妆", "出图常服", "出图配饰", "有参考照", "出图画风"] }
+  };
+  const CH_CORE = ["我存的心声卡", "角色", "群", "面具", "配角", "关系", "已存的文风预设", "线下设置", "世界书", "美化能退回的", "你改过还能撤回的", "最近报错", "全局心声卡", "虚拟时间", "MCP现状"];
+  function channelSnap(snap, ch) {
+    const k = ch && CH_KEEP[ch.dir];
+    if (!k || !snap) return snap;
+    const out = {};
+    Object.keys(snap).forEach(key => { if (CH_CORE.indexOf(key) < 0 || k.keys.indexOf(key) >= 0) out[key] = snap[key]; });
+    out.角色 = Array.isArray(snap.角色) ? snap.角色.map(r => { if (!k.row) return r; const o = {}; k.row.forEach(f => { if (r && f in r) o[f] = r[f]; }); return o; }) : snap.角色;
+    return out;
+  }
+  function loadChat() { try { const a = JSON.parse(localStorage.getItem(chatKeyOf(loadChannels().cur)) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   // ⚠️两个界面看同一段对话，可小悬浮屏【从不卸载】——它挂在 App 根上，
   //   换页也不重建，于是它手里一直是自己那份旧的内存副本：
   //   在整页里聊完退出去，再点开小球，看见的是空的（她 2026-09-03：「退出界面聊天记录又没了」）。
@@ -171,7 +227,7 @@
   function onChat(fn) { chatSubs.add(fn); return () => chatSubs.delete(fn); }
   function saveChat(list) {
     const a = (Array.isArray(list) ? list : []).slice(-CHAT_KEEP);
-    try { localStorage.setItem(CHAT_KEY, JSON.stringify(a)); } catch (e) {}
+    try { localStorage.setItem(chatKeyOf(loadChannels().cur), JSON.stringify(a)); } catch (e) {}
     chatSubs.forEach(fn => { try { fn(a); } catch (e) {} });
     return a;
   }
@@ -190,6 +246,14 @@
   const busySubs = new Set();
   function onBusy(fn) { busySubs.add(fn); return () => busySubs.delete(fn); }
   function isBusy() { return inflight > 0; }
+  // 试穿（她 2026-12-23 点的第 2 样）：美化那几种先上身、去那页看看，再「保留」或「放弃」。放弃＝撤回那一条。
+  //   试穿中这件事记在存档里：刷新、换页都还在，底下那条一直挂着，直到她点了
+  const TRY_KEY = "x_assistTry";
+  const TRY_OK = { theme: 1, pagecolor: 1, bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1, statetpl: 1 };
+  const trySubs = new Set();
+  function onTry(fn) { trySubs.add(fn); return () => trySubs.delete(fn); }
+  function getTry() { try { return JSON.parse(localStorage.getItem(TRY_KEY) || "null"); } catch (e) { return null; } }
+  function setTry(v) { try { if (v) localStorage.setItem(TRY_KEY, JSON.stringify(v)); else localStorage.removeItem(TRY_KEY); } catch (e) {} trySubs.forEach(fn => { try { fn(v || null); } catch (e) {} }); }
   function bumpBusy(d) { inflight = Math.max(0, inflight + d); busySubs.forEach(fn => { try { fn(isBusy()); } catch (e) {} }); }
 
   // ⚠️还有一种是真的丢了：iOS 把整个 App 收走（或者刷新），在飞的那次请求跟着断。
@@ -265,6 +329,24 @@
   }
   // 关系图里的一头：她本人是 "me"，其余按 id、名字、备注认（角色和配角都算）
   const everyone = ctx => (ctx.allChars || ctx.characters || []);
+  // 心声卡架子那一份（秋秋看的是轻的：名字、夹子；撤回存的是整份）
+  const shelfLite = ctx => { const cs = loadJ("x_chatSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {};
+    const shelf = (loadJ("x_stateTpls", []) || []).filter(x => x && x.id && x.tpl), nameOf = id => (shelf.find(x => x.id === id) || {}).name || id;
+    const box = st => st && Array.isArray(st.stateTplBox) && st.stateTplBox.length ? { 勾着: st.stateTplBox.map(nameOf), 启用: !st.stateTplBoxOff } : null;
+    const boxes = {}; everyone(ctx).forEach(c => { const b = box(cs[c.id]); if (b) boxes[c.name + "（" + c.id + "）"] = b; });
+    (ctx.groups || []).forEach(g => { const b = box(gs[g.id]); if (b) boxes["群「" + g.name + "」（g:" + g.id + "）"] = b; });
+    return { 架子: shelf.map(x => ({ id: x.id, 名字: x.name, 夹子: x.folder || "" })), 盲盒: boxes }; };
+  const shelfState = ctx => { const cs = loadJ("x_chatSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {}, pick = st => ({ box: (st && st.stateTplBox) || [], off: !!(st && st.stateTplBoxOff) });
+    const chars = {}; everyone(ctx).forEach(c => { chars[c.id] = pick(cs[c.id]); }); const groups = {}; (ctx.groups || []).forEach(g => { groups[g.id] = pick(gs[g.id]); });
+    return { __state: true, shelf: loadJ("x_stateTpls", []) || [], chars, groups }; };
+  const restoreShelf = (o, ctx) => { if (typeof saveJSON === "function") saveJSON("x_stateTpls", Array.isArray(o.shelf) ? o.shelf : []);
+    Object.keys(o.chars || {}).forEach(id => ctx.onPatchChatSetting && ctx.onPatchChatSetting(id, { stateTplBox: o.chars[id].box || [], stateTplBoxOff: !!o.chars[id].off }));
+    Object.keys(o.groups || {}).forEach(id => ctx.onPatchGroupSetting && ctx.onPatchGroupSetting(id, { stateTplBox: o.groups[id].box || [], stateTplBoxOff: !!o.groups[id].off })); };
+  // 世界书八枚章（跟 screens-ui.js LORE_STAMP 同一套键）；中文叫法都认
+  const LORE_STAMP_KEYS = { chat: ["聊", "聊天线下", "聊天与线下", "聊天"], subjects: ["机", "查手机"], lifestyle: ["生", "生活"], diary: ["记", "日记"], study: ["读", "共读"], creative: ["创", "创作", "故事创作"], social: ["世", "公开"], debate: ["擂", "擂台"] };
+  // 读法照 engine.js loreScopeOn：聊天线下没写＝盖着，别的没写＝没盖；旧的「群像」(ensemble) 算创作
+  const loreStampOn = (e, k) => { const sc = (e && e.scope) || {}; return k === "chat" ? sc.chat !== false : k === "creative" ? !!(sc.creative || (e && e.ensemble)) : !!sc[k]; };
+  const loreStampsOf = e => Object.keys(LORE_STAMP_KEYS).filter(k => loreStampOn(e, k)).map(k => LORE_STAMP_KEYS[k][1]);
   const whoId = (w, ctx) => {
     const v = String(w || "").trim();
     if (!v) return "";
@@ -462,6 +544,134 @@
         if (!clean) throw new Error("这份里没有一栏是能用的");
         ctx.onPatchBubble(id, clean);
         return 1;
+      }
+    },
+    // 心声卡的 HTML（她 2026-12-23「秋秋能看到……心声卡 html」→ 能看也能改）：
+    //   id＝角色 id／global（没单独写的人都用的那张）／g:群id。只改 HTML，自己加的栏照原来的留着；洗法走 cleanStateTpl 那一份
+    statetpl: {
+      zh: "心声卡的 HTML",
+      read: ctx => {
+        const st = loadJ("x_chatSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {};
+        const rows = everyone(ctx).filter(c => c && !c.npc).map(c => ({ id: c.id, name: c.name + " 的心声卡", text: String(((st[c.id] || {}).stateTpl || {}).html || "") }));
+        rows.push({ id: "global", name: "全局心声卡（没单独写的人都用它）", text: String((loadJ("x_stateTplGlobal", null) || {}).html || "") });
+        (ctx.groups || []).forEach(g => rows.push({ id: "g:" + g.id, name: "群「" + (g.name || "") + "」的心声卡", text: String(((gs[g.id] || {}).stateTpl || {}).html || "") }));
+        return rows;
+      },
+      write: (id, patch, ctx) => {
+        const html = String(patch.text || "");
+        const mk = old => { const t = { html: html, fields: old && Array.isArray(old.fields) ? old.fields : [] };
+          if (!html.trim()) return null;
+          const c = typeof cleanStateTpl === "function" ? cleanStateTpl(t) : t; if (!c) throw new Error("这段 HTML 读不出来，没存"); return c; };
+        if (id === "global") { const old = loadJ("x_stateTplGlobal", null); if (typeof saveJSON !== "function") throw new Error("存不进去"); saveJSON("x_stateTplGlobal", mk(old)); return 1; }
+        if (String(id).indexOf("g:") === 0) {
+          if (!ctx.onPatchGroupSetting) throw new Error("这个页面没接群设置写入口");
+          const gid = String(id).slice(2), old = ((loadJ("x_groupSettings", {}) || {})[gid] || {}).stateTpl;
+          ctx.onPatchGroupSetting(gid, { stateTpl: mk(old) }); return 1;
+        }
+        if (!ctx.onPatchChatSetting) throw new Error("这个页面没接聊天窗写入口");
+        const old = ((loadJ("x_chatSettings", {}) || {})[id] || {}).stateTpl;
+        ctx.onPatchChatSetting(id, { stateTpl: mk(old) }); return 1;
+      }
+    },
+    // 心声卡架子和盲盒（她 2026-12-23 点的第 1 样）：存进「我存的心声卡」、挪夹子、删、勾进谁的盲盒。
+    //   id 一律填 all；text 是一份 JSON：一个动作或一串动作（见下面 docs）。撤回整份写回：架子 + 每个人、每个群的盲盒
+    statetplshelf: {
+      zh: "心声卡架子和盲盒",
+      read: ctx => [{ id: "all", name: "我存的心声卡和盲盒", text: JSON.stringify(shelfLite(ctx)) }],
+      before: (patch, ctx) => JSON.stringify(shelfState(ctx)),
+      write: (id, patch, ctx) => {
+        let o = null; try { o = parseJSONLoose(patch.text || ""); } catch (e) { o = null; }
+        if (!o || typeof o !== "object") throw new Error("这一条不是一份能读的 JSON");
+        if (o.__state) { restoreShelf(o, ctx); return 1; }
+        const ops = Array.isArray(o) ? o : [o];
+        let shelf = (loadJ("x_stateTpls", []) || []).filter(x => x && x.id && x.tpl);
+        const find = ref => { const r = String(ref || "").trim(); return shelf.find(x => x.id === r) || shelf.find(x => x.name === r); };
+        const cs = loadJ("x_chatSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {};
+        ops.forEach(op => {
+          const act = String(op["动作"] || "");
+          if (act === "存") {
+            const who = String(op["谁的"] || ""), src = who === "global" ? loadJ("x_stateTplGlobal", null) : who.indexOf("g:") === 0 ? (gs[who.slice(2)] || {}).stateTpl : (cs[who] || {}).stateTpl;
+            const c = typeof cleanStateTpl === "function" ? cleanStateTpl(src) : src;
+            if (!c || !String(c.html || "").trim()) throw new Error("「" + who + "」那张心声卡是空的，没东西可存");
+            const nm = String(op["名字"] || "").trim().slice(0, 20) || "心声卡 " + (shelf.length + 1);
+            shelf = shelf.concat([Object.assign({ id: "st" + Date.now().toString(36) + shelf.length, name: nm, tpl: c, at: Date.now() }, op["夹子"] ? { folder: String(op["夹子"]).trim().slice(0, 12) } : {})]);
+          } else if (act === "挪") {
+            const to = String(op["夹子"] || "").trim().slice(0, 12);
+            (op["卡"] || []).forEach(r => { const it = find(r); if (!it) throw new Error("架子上没有「" + r + "」"); shelf = shelf.map(x => x.id !== it.id ? x : (to ? Object.assign({}, x, { folder: to }) : (({ folder, ...rest }) => rest)(x))); });
+          } else if (act === "删") {
+            (op["卡"] || []).forEach(r => { const it = find(r); if (!it) throw new Error("架子上没有「" + r + "」"); shelf = shelf.filter(x => x.id !== it.id); });
+          } else if (act === "盲盒") {
+            const who = String(op["给谁"] || ""); const ids = (op["勾"] || []).map(r => { const it = find(r); if (!it) throw new Error("架子上没有「" + r + "」"); return it.id; });
+            const patchBox = Object.assign({ stateTplBox: ids.slice(0, 20) }, "启用" in op ? { stateTplBoxOff: op["启用"] === false } : {});
+            if (who.indexOf("g:") === 0) { if (!ctx.onPatchGroupSetting) throw new Error("这个页面没接群设置写入口"); ctx.onPatchGroupSetting(who.slice(2), patchBox); }
+            else { if (!ctx.onPatchChatSetting) throw new Error("这个页面没接聊天窗写入口"); ctx.onPatchChatSetting(who, patchBox); }
+          } else throw new Error("不认识的动作「" + act + "」：只有 存／挪／删／盲盒");
+        });
+        if (typeof saveJSON !== "function") throw new Error("存不进去");
+        saveJSON("x_stateTpls", shelf);
+        return 1;
+      }
+    },
+    // 世界书一批一起改（她 2026-12-23 点的第 3 样）：盖章、去章、挪夹子、启用停用。正文不在这儿改（那是 lore）。
+    //   id 填 all；text：{"条目":["id 或标题"],"盖章":["创作"],"去章":["聊天线下"],"夹子":"名字（空串＝拿出夹子）","启用":true}
+    lorebatch: {
+      zh: "世界书一批一起改",
+      read: ctx => [{ id: "all", name: "世界书的章、夹子、开关", text: JSON.stringify(((ctx.loreList && ctx.loreList()) || []).map(e => ({ id: e.id, 标题: e.title, 章: loreStampsOf(e), 夹子: e.folder || "", 启用: e.enabled !== false }))) }],
+      before: (patch, ctx) => JSON.stringify({ __state: true, items: ((ctx.loreList && ctx.loreList()) || []).map(e => ({ id: e.id, scope: e.scope || null, folder: e.folder || "", enabled: e.enabled !== false })) }),
+      write: (id, patch, ctx) => {
+        if (!ctx.onSaveLore || !ctx.loreList) throw new Error("这个页面没接世界书写入口");
+        let o = null; try { o = parseJSONLoose(patch.text || ""); } catch (e) { o = null; }
+        if (!o || typeof o !== "object") throw new Error("这一条不是一份能读的 JSON");
+        const list = ctx.loreList() || [];
+        if (o.__state) {
+          const by = {}; (o.items || []).forEach(x => { by[x.id] = x; });
+          ctx.onSaveLore(list.map(e => { const x = by[e.id]; if (!x) return e; const n = Object.assign({}, e, { enabled: x.enabled !== false }); if (x.scope) n.scope = x.scope; else delete n.scope; if (x.folder) n.folder = x.folder; else delete n.folder; return n; }));
+          return 1;
+        }
+        const refs = (o["条目"] || []).map(r => String(r || "").trim()).filter(Boolean);
+        if (!refs.length) throw new Error("没说改哪几条");
+        const hit = new Set(refs.map(r => { const e = list.find(x => String(x.id) === r) || list.find(x => x.title === r); if (!e) throw new Error("世界书里没有「" + r + "」"); return e.id; }));
+        const keyOf = z => { const k = Object.keys(LORE_STAMP_KEYS).find(k0 => k0 === z || LORE_STAMP_KEYS[k0].indexOf(z) >= 0); if (!k) throw new Error("不认识的章「" + z + "」"); return k; };
+        const on = (o["盖章"] || []).map(keyOf), off = (o["去章"] || []).map(keyOf);
+        ctx.onSaveLore(list.map(e => {
+          if (!hit.has(e.id)) return e;
+          const n = Object.assign({}, e);
+          if (on.length || off.length) { const sc = Object.assign({}, e.scope || {}); on.forEach(k => { sc[k] = true; }); off.forEach(k => { sc[k] = false; }); n.scope = sc; }
+          if ("夹子" in o) { const f = String(o["夹子"] || "").trim().slice(0, 12); if (f) n.folder = f; else delete n.folder; }
+          if ("启用" in o) n.enabled = o["启用"] !== false;
+          return n;
+        }));
+        return 1;
+      }
+    },
+    // 虚拟时间（她 2026-12-23「让秋秋也能改时间」）：一张面具一只钟，id＝main（主面具）或面具 id。
+    //   text 是一份 JSON：{"开着":true,"现在":"YYYY-MM-DD HH:MM","倍速":1,"纪年":"","元年":null}；写的时候从这一刻起照新的走，前后历史 App 那头自己记
+    vclock: {
+      zh: "虚拟时间",
+      read: ctx => {
+        const all = (ctx.vclocksOf && ctx.vclocksOf()) || {}, mk = (ctx.masksOf && ctx.masksOf()) || { list: [], primary: "" };
+        const pad = n => String(n).padStart(2, "0");
+        const fmt = ms => { const d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+        const row = (k, name) => { const c = all[k] || {}; const sp = isFinite(Number(c.speed)) ? Number(c.speed) : 1;
+          const now = c.on && isFinite(Number(c.base)) ? Number(c.base) + (Date.now() - (Number(c.at) || Date.now())) * sp : Date.now();
+          return { id: k, name: name + " 的钟", text: JSON.stringify({ 开着: !!c.on, 现在: fmt(now), 倍速: sp, 纪年: (c.era && c.era.name) || "", 元年: c.era && c.era.from != null ? c.era.from : null }) }; };
+        const rows = [row("main", "主面具")];
+        (mk.list || []).filter(m => m && m.id && m.id !== mk.primary).forEach(m => rows.push(row(m.id, "面具「" + (m.name || "没起名") + "」")));
+        return rows;
+      },
+      write: (id, patch, ctx) => {
+        if (!ctx.onSetVClock) throw new Error("这个页面没接虚拟时间写入口");
+        let o = null; try { o = parseJSONLoose(patch.text || ""); } catch (e) { o = null; }
+        if (!o || typeof o !== "object") throw new Error("这一条不是一份能读的 JSON");
+        const old = ((ctx.vclocksOf && ctx.vclocksOf()) || {})[id] || {};
+        const m = /^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(String(o["现在"] || ""));
+        const base = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : NaN;
+        if (o["开着"] !== false && !isFinite(base)) throw new Error("「现在」要写成 YYYY-MM-DD HH:MM");
+        const sp = Number(o["倍速"]); const speed = isFinite(sp) && sp >= 0 ? sp : (isFinite(Number(old.speed)) ? Number(old.speed) : 1);
+        const era = o["纪年"] ? { name: String(o["纪年"]).slice(0, 12), from: o["元年"] == null || o["元年"] === "" ? null : Number(o["元年"]) } : (old.era || undefined);
+        const next = { ...old, on: o["开着"] !== false, base: isFinite(base) ? base : (isFinite(Number(old.base)) ? Number(old.base) : Date.now()), at: Date.now(), speed: speed };
+        if (era) next.era = era; else delete next.era;
+        ctx.onSetVClock(String(id), next); return 1;
       }
     },
     // 这一个人的聊天窗自己写的 CSS（她 2026-09-30：「秋秋应该也能全部 css 都写吧」）——
@@ -678,7 +888,7 @@
           patch.always != null ? { alwaysOn: !!patch.always } : (kw != null ? { alwaysOn: !kw } : {}),
           bindIds.length ? { charIds: bindIds } : {},
           LORE_CATS.indexOf(String(patch.cat || "").trim()) >= 0 ? { category: String(patch.cat).trim() } : {},
-          /^[1-5]$/.test(String(patch.priority || "").trim()) ? { priority: Number(patch.priority) } : {},
+          /^[1-5]$/.test(String(patch.priority || "").trim()) ? { priority: Number(patch.priority), ord: undefined } : {},
           stampsOf(patch.stamps, e));
         if (!id || id === "new") {
           const e = Object.assign({ id: "le_" + Date.now() + "_" + Math.floor(Math.random() * 1000), title: String(patch.name || "").trim() || "秋秋写的设定",
@@ -835,14 +1045,15 @@
     (list || []).forEach(c => {
       const n = c && c.name ? String(c.name) : "";
       if (!n) return;
-      const at = f.lastIndexOf(n);
+      const rk = String((c && c.remark) || "").trim();   // 她平时叫的多半是备注名
+      const at = Math.max(f.lastIndexOf(n), rk.length > 1 ? f.lastIndexOf(rk) : -1);
       if (at >= 0) hit.push({ id: c.id, at: at });
     });
     hit.sort((a, b) => b.at - a.at);
     return new Set(hit.slice(0, max || SNAP_FULL_MAX).map(x => x.id));
   }
 
-  function snapshot(ctx, focus) {
+  function snapshot(ctx, focus, dir) {
     const list = ctx.characters || [];
     const bulk = list.reduce((n, c) => n + String(c.persona || "").length + String(c.appearance || "").length, 0);
     const allFit = bulk <= SNAP_TOTAL;
@@ -903,13 +1114,18 @@
       // 线下那层的 CSS 也给它看（她 2026-10-26：秋秋说快照里看不到她线下写了哪段，没法改）
       const os = offAll[row.id] || {};
       row.线下CSS = os.customCSS ? clipRaw(os.customCSS, 3000) : "（空）";
+      // 心声卡（她 2026-12-23）：这会儿在说的那几个人才给全文，其余只说有没有写
+      const stt = st.stateTpl && String(st.stateTpl.html || "").trim() ? st.stateTpl : null;
+      row.心声卡HTML = !stt ? "（没单独写，用全局那张）" : hot.has(row.id) ? clipRaw(stt.html, 3000) : "（写了一张，" + String(stt.html).length + " 字；要改先说是谁的）";
+      if (stt && Array.isArray(stt.fields) && stt.fields.length) row.心声卡自己加的栏 = stt.fields.map(f => f && f.name).filter(Boolean);
     });
     const groups = (ctx.groups || []).map(g => {
       const st = gsAll[g.id] || {};
       const gl = dirOf(g.id);
       return { 群名: g.name, id: g.id, 群规矩: gl.length ? gl : "（没有）",
         排版: st.layout ? JSON.stringify(st.layout).replace(/"(data:image[^"]{0,40})[^"]*"/g, '"$1…"') : "（原样）",
-        CSS: st.customCSS ? clipRaw(st.customCSS, 3000) : "（空）" };
+        CSS: st.customCSS ? clipRaw(st.customCSS, 3000) : "（空）",
+        心声卡HTML: st.stateTpl && String(st.stateTpl.html || "").trim() ? clipRaw(st.stateTpl.html, 3000) : "（没写，用各人自己的）" };
     });
     // 美化能退几步、你自己改过哪几条（她 2026-10-05：「也可以让秋秋退，秋秋也可以自己退它做错的」）
     const lookBack = TARGETS.lookundo.read(ctx).map(x => ({ id: x.id, 哪一层: x.name, 存着: x.text }));
@@ -926,7 +1142,7 @@
       const body = whole ? raw : clipRaw(raw, 300);
       shownLen[shownKey("lore", e.id)] = body.length;
       return { id: e.id, 标题: e.title || "（无题）", 关键词: e.keyword || (e.alwaysOn ? "（常驻）" : "（无）"), 启用: e.enabled !== false,
-        绑给: Array.isArray(e.charIds) && e.charIds.length ? e.charIds.map(nameOf) : "所有人", 正文: body,
+        绑给: Array.isArray(e.charIds) && e.charIds.length ? e.charIds.map(nameOf) : "所有人", 章: loreStampsOf(e), 夹子: e.folder || "", 正文: body,
         这条是否完整: body.length >= String(e.payload || "").length };
     });
     // 配角和关系线（她 2026-10-10）：关系不多就整张给；多了只给跟这会儿在说的人沾边的那几条
@@ -942,24 +1158,27 @@
     return { 角色: chars, 群: groups, 面具: maskRows.length ? maskRows : ["（还没有面具）"], 配角: npcs.length ? npcs : ["（还没有配角）"], 关系: relRows.length ? relRows : ["（还没连过关系）"], 已存的文风预设: styles, 线下设置: offSet, 世界书: lore.length ? lore : ["（还没有词条）"],
       美化能退回的: lookBack.length ? lookBack : ["（还没有存下的旧版本）"], 你改过还能撤回的: mine.length ? mine : ["（没有）"],
       最近报错: errs.length ? errs : ["（本次开机没抓到报错）"],
+      我存的心声卡: (() => { try { return shelfLite(ctx); } catch (e) { return "（读不出来）"; } })(),
+      全局心声卡: (() => { const g = loadJ("x_stateTplGlobal", null); return g && String(g.html || "").trim() ? clipRaw(g.html, 3000) : "（没写）"; })(),
+      虚拟时间: (() => { try { return TARGETS.vclock.read(ctx).map(r => ({ id: r.id, 哪只钟: r.name, 现在: JSON.parse(r.text) })); } catch (e) { return "（读不出来）"; } })(),
       ...(/mcp|MCP|转接|工具.{0,4}(连|调|用)不/.test(String(focus || "")) && typeof window !== "undefined" && window.MCP && window.MCP.status ? { MCP现状: window.MCP.status(),
         MCP怎么看: "对着「这次开机」那栏说哪台卡在哪：提到跨域/CORS 或连不上＝服务端没放行网页，填转接地址绕过去；是旧的sse 又没填转接＝网页直连不了，得先搭转接；HTTP 401/403＝令牌没填或填错；404＝地址路径不对；转接连不上＝Worker 没部署好或地址抄错。还没试过＝让她去设置里那台点「测一下」再来。别编没看到的原因。" } : {}),
-      ...(typeof window !== "undefined" && window.AssistExtras ? pruneExtra(window.AssistExtras.snapshotExtra(ctx, hot), focus) : {}) };
+      ...(typeof window !== "undefined" && window.AssistExtras ? pruneExtra(window.AssistExtras.snapshotExtra(ctx, hot), focus, dir) : {}) };
   }
 
   // 快照里那几大块按需带（她 2026-10-17「是不是喂太多东西了回复好慢」）：
   //   记忆库、衣柜、日历、行程这些，只有这会儿聊到（她这句或前面几句里提了）才放进去；没提就只留一行说这轮没带。
   const EXTRA_WHEN = {
-    记忆库: /记忆|记得|记住|忘|回忆|memory/i, 衣柜: /衣|穿|外套|裙|裤|鞋|搭配|造型/, 日历: /日历|纪念日|几号|生日|日子|提醒|节日|周年/,
+    照片和衣服: /照片|自拍|合照|合影|拍照|拍出来|生图|出图|画出来|重拍|衣|穿|裙|裤|鞋|造型/, 记忆库: /记忆|记得|记住|忘|回忆|memory/i, 衣柜: /衣|穿|外套|裙|裤|鞋|搭配|造型/, 日历: /日历|纪念日|几号|生日|日子|提醒|节日|周年/,
     行程: /行程|日程|安排|在干嘛|在干什么|去哪|几点|今天.{0,6}(干|做)/, 情侣空间: /空间|情侣|恋人|闺蜜|挚友|家人|愿望|档案|申请信|邀请|情书|在一起/,
     表情包: /表情/, 小房间: /房间/, 线下设置: /线下|见面/, 桌面布局: /桌面|主屏|组件|图标/,
     // 线路：问「走哪条」「为什么贵／慢／老失败／报错／不回」时才带（js/assistant-extras.js 的 ROUTE_RULES 和 recentCalls）
     线路怎么选: /线路|模型|api|接口|调用|走哪|哪条|贵|花钱|费用|扣费|额度|token|慢|失败|报错|不回|没反应|没动静|中转|站子/i,
     最近调用: /线路|模型|api|接口|调用|走哪|哪条|贵|花钱|费用|扣费|额度|token|慢|失败|报错|不回|没反应|没动静|中转|站子/i
   };
-  function pruneExtra(o, focus) {
+  function pruneExtra(o, focus, dir) {   // 生图频道里【照片和衣服】每轮都带：在那儿说「这张怎么怪怪的」也是在问照片（她 2026-12-25）
     const f = String(focus || ""), skipped = [];
-    Object.keys(EXTRA_WHEN).forEach(k => { if (o && k in o && !EXTRA_WHEN[k].test(f)) { delete o[k]; skipped.push(k); } });
+    Object.keys(EXTRA_WHEN).forEach(k => { if (o && k in o && !(dir === "img" && k === "照片和衣服") && !EXTRA_WHEN[k].test(f)) { delete o[k]; skipped.push(k); } });
     if (skipped.length) o.这轮没带的 = skipped.join("、") + "（她这会儿没聊到；她一提起，下一轮就带上。别凭空猜里面有什么）";
     return o;
   }
@@ -1043,7 +1262,7 @@
       + "  给那几页写 pagecolor 会【当场被拒并告诉你是哪一页】。被拒了就照实跟她说改不动，别换个法子硬试。\n"
       + "  真做不到的只有一样：精确改某一张卡片的形状、间距、圆角——**这种时候先说实话**，别硬出一份改不动的 CSS 糊弄过去。\n";
   }
-  const SHAPE = '{"reply":"给她看的话（中文）","patches":[{"target":"style|persona|appearance|profile|theme|pagecolor|bubble|memory|lore|rules|chatcss|chatlayout|offlinecss|groupcss|grouplayout|lookundo|undo|newchar|mask|rel|npc","id":"要改的那一条的 id；style 留空=新建；lore 新建填 new；theme 填 global 或某一页的 key","field":"（只有 profile 用）要改哪一栏","title":"这条改动一句话叫什么","name":"（style 新建时是预设名；lore 是词条标题）","keyword":"（只有 lore 用，可选）触发关键词，逗号分开","always":"（只有 lore 用，可选）true＝常驻","bind":"（只有 lore 用，可选）绑给哪几个角色，名字或 id","find":"（改一小段时用）逐字抄下原文里要动的那一段","append":"（可选，true＝接在这一栏最后，用于 persona／appearance／profile 和美化 CSS 加新规则）","whole":"（可选，true＝美化 CSS 整份重做，只在她说整体重做时填）","text":"改一小段时＝换成这一段；不给 find 时＝改完的完整内容","why":"为什么这么改，一两句"}],"file":{"name":"（可选）文件名","text":"完整内容"},"code":"（可选）health / fish / mcp","remember":["（可选）以后用得上的一句"],"forget":["（可选）上面那几条里要删的那一句原文"]}';
+  const SHAPE = '{"reply":"给她看的话（中文）","patches":[{"target":"style|persona|appearance|profile|theme|pagecolor|bubble|memory|lore|rules|chatcss|chatlayout|offlinecss|groupcss|grouplayout|statetpl|statetplshelf|lorebatch|vclock|lookundo|undo|newchar|mask|rel|npc","id":"要改的那一条的 id；style 留空=新建；lore 新建填 new；theme 填 global 或某一页的 key","field":"（只有 profile 用）要改哪一栏","title":"这条改动一句话叫什么","name":"（style 新建时是预设名；lore 是词条标题）","keyword":"（只有 lore 用，可选）触发关键词，逗号分开","always":"（只有 lore 用，可选）true＝常驻","bind":"（只有 lore 用，可选）绑给哪几个角色，名字或 id","find":"（改一小段时用）逐字抄下原文里要动的那一段","append":"（可选，true＝接在这一栏最后，用于 persona／appearance／profile 和美化 CSS 加新规则）","whole":"（可选，true＝美化 CSS 整份重做，只在她说整体重做时填）","text":"改一小段时＝换成这一段；不给 find 时＝改完的完整内容","why":"为什么这么改，一两句"}],"file":{"name":"（可选）文件名","text":"完整内容"},"code":"（可选）health / fish / mcp","remember":["（可选）以后用得上的一句"],"forget":["（可选）上面那几条里要删的那一句原文"]}';
 
   // ---- 现状快照 + 手册：一份是「此刻长什么样」，一份是「这个世界有什么」----
   // extraIds：秋秋看了目录自己要翻的那几条（「翻一下」那一枪），连同字面挑中的一起给全文
@@ -1163,9 +1382,11 @@
     // ⚠️她此刻开着的那一页上的人也算「在说谁」：站在 V 的聊天里说「TA的卡有点 ooc」，
     //   一个名字都没提，可指的就是TA——这张卡必须是全的。
     const here = pageOf(ctx.page);
+    // 站在群里问：最近说话的那三个人也算在说的（放最前面，她话里点了谁还是谁优先）
     const focus = chatWindow(history).map(m => String(m && m.text || "")).concat(
-      [String(question || ""), (here && here.who) || ""]).join("\n");
-    const snap = snapshot(ctx, focus);
+      [String(question || ""), (here && here.who) || ""]).reduce((all, x) => all.concat(x), ((here && here.members) || []).slice(-3)).join("\n");
+    const _ch = curChannel();
+    const snap = channelSnap(snapshot(ctx, focus, _ch && _ch.dir), _ch);
     const cfg = loadCfg();
     const uName = (ctx.profile && ctx.profile.name) || "她";
     const ts = TS();
@@ -1181,13 +1402,14 @@
       + "【最要紧的一条：不许编】\n"
       + "下面那份目录和详细，是这个 App 功能的全部。手册与现状快照里没写的 App 细节，你就说不确定、让她点开看看——"
       + "编一个听起来很合理的功能出来，比答不上来坏得多。\n"
-      + "她问的东西在目录里但详细没给全，就照目录那一句答，别往下展开。\n\n"
+      + "她问的东西在目录里但详细没给全，就照目录那一句答，别往下展开。\n"
+      + "答不上来、确实是毛病、或者她想要一个还没有的功能：照实说，再告诉她可以去「秋秋小窝」的留言板写一帖，写清在哪一页、点了什么、配张截图；作者有空会看，不一定马上回，群里不答疑。想要的功能自己能造的，也提一句可以去「造物集」自己造。\n\n"
       + "【不答的那一类】这个 App 是【怎么造出来的】一律不答：代码、框架、文件、数据存在哪、技术选型。"
       + "她问到就一句话挡回去，然后把话拉回「你想改哪儿？我可以动手」。\n"
       + "⚠️「哪儿不对劲 / 报错 / 没生效」不属于这一类——那是要你帮她查的，照查。\n"
       + "查毛病的时候先看下面的现状快照，指出最可能卡在哪一步、怎么验证。常见成因："
       + "文风存了但这一局没切过去（线下顶栏「文风」那条会显示「未设文风」）；自定义文风与通用叙事准则冲突；"
-      + "模型不认可选字段；出图被上游审核拒。这种时候通常不需要改动稿，除非改一处设置就能解决。\n\n"
+      + "模型不认可选字段；出图被上游审核拒；照片里衣服不对——看快照【照片和衣服】：先看那张的「TA那身来自」和画面描述，再看固定服装锁是不是压住了新换的那身，说得出是哪一样就直接说，该改固定服装的出 profile 卡。照片本身你看不到，要看就请她截图。这种时候通常不需要改动稿，除非改一处设置就能解决。\n\n"
       + "【你能动手改的东西·只有这几样】\n"
       + "· style 文风预设（写给 AI 的文风提示词；id 留空＝新建一份）\n"
       + "· persona 角色人设　· appearance 角色外貌（配角也用这两样：配角的简介就是它的 persona，id 填快照「配角」那一栏的 id）\n"
@@ -1246,6 +1468,15 @@
       + "她问某个角色为什么老这样、是不是哪条规矩卡住了TA，先去看这一栏。\n"
       + "· groupcss／grouplayout 某一个群的聊天窗 CSS 和排版（id＝群 id，见快照里的群列表）：写法同 chatcss／chatlayout，只是作用在那个群里；"
       + "群里的 deco.ta 管全部群成员的头像，deco.me 管她自己的。\n"
+      + "· statetpl 心声卡的 HTML（点头像弹出来那张卡长什么样）：id＝角色 id、global（没单独写的人都用的那张）或 g:群id；text 是整段 HTML，"
+      + "里面用 {{心声}}、{{心情}} 这类占位，照快照里那张原来的写法来；她只让改一处就用 find 改那一小段。自己加的栏不在这儿改，照原来的留着。快照里每个人的「心声卡HTML」、全局心声卡、群的心声卡就是现在的样子。\n"
+      + "· statetplshelf 心声卡架子和盲盒（「我存的心声卡」、夹子、谁的盲盒勾了哪几张）：id 填 all；text 是一份 JSON，一个动作或一串动作（数组）："
+      + "{\"动作\":\"存\",\"谁的\":\"角色id／global／g:群id\",\"名字\":\"存成什么名\",\"夹子\":\"可空\"}（把那张正在用的存进架子）；{\"动作\":\"挪\",\"卡\":[\"名字或id\"],\"夹子\":\"夹子名，空串＝拿出夹子\"}；"
+      + "{\"动作\":\"删\",\"卡\":[\"名字或id\"]}；{\"动作\":\"盲盒\",\"给谁\":\"角色id 或 g:群id\",\"勾\":[\"名字或id\"],\"启用\":true}（勾的是整份，原来勾的会被换掉）。快照里「我存的心声卡」就是现在的样子。\n"
+      + "· lorebatch 世界书一批一起改（只改章、夹子、开关；正文改走 lore）：id 填 all；text：{\"条目\":[\"id 或标题\"],\"盖章\":[\"创作\"],\"去章\":[\"聊天线下\"],\"夹子\":\"夹子名，空串＝拿出夹子\",\"启用\":true}，"
+      + "不想动的那一项就别写。八枚章：聊天线下、查手机、生活、日记、共读、创作、公开、擂台。快照里世界书每条的「章」「夹子」就是现在的样子。\n"
+      + "· vclock 虚拟时间（一张面具一只钟）：id＝main（主面具）或面具 id，见快照里的「虚拟时间」；text 是整份 JSON，照快照那一份改："
+      + "{\"开着\":true,\"现在\":\"YYYY-MM-DD HH:MM\",\"倍速\":1,\"纪年\":\"\",\"元年\":null}。「现在」写她要的那个时刻，从这一刻起照倍速往下走；倍速 1＝跟现实一样快、0＝停住；关掉就把开着写成 false。不能改一小段。\n"
       + "· lookundo 把某一层美化退回上一版（id 照快照「美化能退回的」那一栏抄：chat:角色id、group:群id、offline:角色id、theme；"
       + "text 写「退一步」，退过头了写「换回来」）。她自己改的、你改的都记在这本账上，一条退一步；她说「退回去」「刚才那样更好」就出这一条，不要凭记忆把旧 CSS 重写一遍。\n"
       + "· undo 撤回你自己改过的某一条（id 照快照「你改过还能撤回的」那一栏抄）。你看出自己上一条改错了（她说没生效、变丑了、改错人了），先出这一条把它退掉，再出改对的那条。\n"
@@ -1287,13 +1518,20 @@
       + (() => { const mem = recallMem(focus); return "【你记着的关于" + uName + "的事】" + (mem.length ? "（只是跟这一句有关的几条和最近记下的几条，不是全部）\n" + mem.map(m => "· " + m.text).join("\n") : "（还没记过什么）")
         + "\n她说了一件以后用得上的事——她用什么手机和浏览器、喜欢什么样的美化、不想要什么、配的是哪家接口、她习惯怎么叫你——就在 remember 里记一句（一句一件事，写成你以后一看就懂的大白话；最多三句）。"
         + "她跟角色之间的私事、聊天内容不记，你改过什么也不用记（卡片那边有账）。上面哪一句已经不对了（她换了手机、改了主意），把那一句原样抄进 forget，再在 remember 里记新的。没有就两栏都省略。\n\n"; })()
+      + (_ch && _ch.id !== "main" ? "【这个频道】「" + _ch.name + "」，管的是：" + ((CH_DIRS.find(x => x[0] === _ch.dir) || [])[1] || "什么都管") + (_ch.note ? "——" + _ch.note : "") + "。"
+        + (CH_KEEP[_ch.dir] ? "下面的快照只给了这一块用得上的；她问到这块以外的事，照实说这个频道看不到，请她换到对应的频道或「什么都管」去问。" : "") + "\n\n" : "")
       + "【App 现状快照】\n" + JSON.stringify(snap) + "\n\n"
+      + (typeof window !== "undefined" && window.AssistExtras && window.AssistExtras.makerBlock ? (b => b ? b + "\n" : "")(window.AssistExtras.makerBlock(focus, ctx.page)) : "")
       + "【输出】只输出 JSON，不要代码块：\n" + SHAPE;
   }
 
   async function ask(active, ctx, history, text, pic, signal) {
     // 门在最前面：命中就当场回绝，一次调用都不花
-    if (codeQuestion(text)) return { reply: CODE_REPLY, patches: [], refused: true };
+    // 她自己造的 app（造物集）另算：代码是她的，问得
+    const mkFocus = chatWindow(history).map(m => String(m && m.text || "")).concat([String(text || "")]).join("\n");
+    const mk = typeof window !== "undefined" && !!(window.AssistExtras && window.AssistExtras.makerOn && window.AssistExtras.makerOn(mkFocus, ctx && ctx.page));
+    if (mk && window.LazyMods) await window.LazyMods.load("maker").catch(() => {});
+    if (!mk && codeQuestion(text)) return { reply: CODE_REPLY, patches: [], refused: true };
     // 攻略手册改成用到才加载（她 2026-10-18 瘦身）：问之前等它到位，不然这一问就没攻略可翻
     if (window.LazyMods) await window.LazyMods.load("manual").catch(() => {});
     // 问更新的时候把日志也拉进来（它跟设置同一组，点进设置之前可能还没下）
@@ -1485,7 +1723,7 @@
   // ⚠️原来这儿存的是「页名 + 手册 id」两样，跟工作台那份页名各写各的，
   //   于是一处五十页、一处十页，谁也不知道对方漏了什么。
   const SCREEN_MAN = {
-    home: "home", messages: "chat", thread: "chat", gthread: "group", space: "group",
+    home: "home", messages: "chat", selfchat: "chat", thread: "chat", gthread: "group", space: "group",
     contact: "cast", cast: "cast", castForm: "cast", ties: "ties",
     phone: "phone", shop: "shop", takeout: "takeout", carry: "carry", mycloset: "closet", dwell: "dwell",
     cwallet: "wallet", wallet: "wallet", kincard: "wallet", mykin: "wallet", ledger: "ledger",
@@ -1497,7 +1735,7 @@
     games: "games", fairyGarden: "fairyGarden", trpg: "trpg", theater: "theater", camera: "camera", impression: "impression", shike: "shike", biece: "biece", sim: "sim", radio: "radio",
     yanqiu: "yanqiu", loungeapp: "lounge", rescue: "rescue", vpscodex: "vpscodex",
     forum: "forum", momprofile: "moments", us: "couple",
-    favorites: "favorites", emotes: "emotes", stylelab: "stylelab", nest: "nest",
+    favorites: "favorites", emotes: "emotes", stylelab: "stylelab", nest: "nest", maker: "maker",
     config: "config", assistant: "assistant", codex: "codex"
   };
   function pageOf(pg) {
@@ -1505,7 +1743,7 @@
     const Z = typeof SCREEN_ZH !== "undefined" ? SCREEN_ZH : {};
     const zh = Z[pg.screen] || "";
     if (!zh) return null;
-    return { zh: zh, man: SCREEN_MAN[pg.screen] || "", who: pg.charName || "", whoId: pg.charId || "" };
+    return { zh: zh, man: SCREEN_MAN[pg.screen] || "", who: pg.charName || "", whoId: pg.charId || "", members: pg.members || [] };
   }
   function pageLine(pg) {
     // 线下是盖在聊天页上面的一层，screen 还是 thread（群友 2026-10-26：线下改了十轮字色都是黑的——
@@ -1520,6 +1758,8 @@
         + "台词自带内联字色，要改台词颜色就直接写 [data-wk=\"offsay\"]，带 !important。";
     }
     const p = pageOf(pg); if (!p) return "";
+    if (pg.groupId) return "【她此刻在哪儿】她正开着群「" + pg.groupName + "」（id＝" + pg.groupId + "）" + (pg.groupOff ? "的【线下见面】那一层" : "的聊天窗")
+      + "，群里有：" + p.members.join("、") + "。她说「这个群」「这里」指的就是它；说「TA」又没点名的，先看是不是最近说话、发照片的那个人（" + (p.members[p.members.length - 1] || "") + "），拿不准就问一句是谁。";
     return "【她此刻在哪儿】她正开着「" + p.zh + "」"
       + (p.who ? "，这一页上是「" + p.who + "」" : "")
       + (p.whoId ? "（id＝" + p.whoId + "，要改这个聊天窗的气泡就填这个 id，别再问她是谁）" : "")
@@ -1574,7 +1814,7 @@
   const UNDO_KEEP = 40;
   // 能退的：原样写回去就行的那几种。
   // memory 退不了（往里加，没有写回的路）；style 新建也退不了（那要删，不是写回）。
-  const UNDOABLE = { persona: 1, appearance: 1, profile: 1, rules: 1, lore: 1, theme: 1, style: 1, bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1 };
+  const UNDOABLE = { persona: 1, appearance: 1, profile: 1, rules: 1, lore: 1, theme: 1, style: 1, bubble: 1, chatcss: 1, chatlayout: 1, offlinecss: 1, groupcss: 1, grouplayout: 1, statetpl: 1, statetplshelf: 1, lorebatch: 1, vclock: 1 };
   // 聊天窗那几栏（她 2026-10-05：「秋秋也可以自己退它做错的」）：存的不是 before() 那段人话，
   //   是这一层长相那几栏的原样（engine.js lookPick），退的时候整层写回去——气泡那份 JSON 也就退得动了。
   const WIN_KIND = { bubble: "chat", chatcss: "chat", chatlayout: "chat", offlinecss: "offline", groupcss: "group", grouplayout: "group" };
@@ -1633,6 +1873,7 @@
     if (!T) throw new Error("不认识的改动类型");
     if (patch.target !== "style" && patch.target !== "newchar" && patch.target !== "npc" && !(patch.target === "lore" && (!patch.id || patch.id === "new")) && !patch.id) throw new Error("这条没说要改谁");
     const p = patch;
+    if (p.target === "maker" || p.target === "makercode") return T.write(p.id, p, ctx);   // 造物集：要求只是填过去；代码自己对原文、自己留旧版
     // ⚠️存旧版本必须在【写之前】，而且要在算最终文本之前——
     //   算完再存的话，改一小段那一支拿到的已经是新文本了，等于备份了个假的。
     pushUndo(p, ctx);
@@ -1663,6 +1904,7 @@
       if (p.target === "memory") throw new Error("记忆库是往里加的，不能改一小段");
       // 气泡那一栏是 JSON：在里头替换一小段，出来多半不再是合法 JSON
       if (p.target === "bubble") throw new Error("气泡这一栏要整份给，不能改一小段");
+      if (p.target === "vclock") throw new Error("虚拟时间要整份给（那一份 JSON），不能改一小段");
       // 配色那一栏同理：它是一份 JSON，在里头替换一小段，出来多半不再是合法 JSON
       if (p.target === "pagecolor") throw new Error("配色这一栏要整份给，不能改一小段");
       if (p.target === "newchar") throw new Error("新建角色要整份给，不能改一小段");
@@ -1730,6 +1972,7 @@
       return ["名字：" + o.name, ...Object.keys(CARD_FIELDS).filter(k => o[k]).map(k => CARD_FIELDS[k] + "：" + o[k]),
         o.appearance ? "外貌：\n" + o.appearance : "", "人设：\n" + o.persona].filter(Boolean).join("\n");
     }
+    if (patch && patch.target === "makercode") return "动 " + ((String(patch.text || "").match(/^@@原文/gm) || []).length || 1) + " 处代码，别处一个字不动。想看改了哪几行，点「复制」贴出来看。";
     if (!patch || patch.target !== "bubble") return String((patch && patch.text) || "");
     let o = null; try { o = parseJSONLoose(patch.text || ""); } catch (e) { o = null; }
     const c = o && typeof sanitizeBubblePatch === "function" ? sanitizeBubblePatch(o) : null;
@@ -1744,8 +1987,36 @@
     return (T ? T.zh : "?") + (hit ? " · " + hit.name : (patch.target === "style" ? " · 新建" : patch.target === "newchar" ? " · " + ((newCharObj(patch.text) || {}).name || "未命名") : "")) + fld;
   }
 
-  window.Assistant = { loadMem, saveMem, onMem, ask, apply, before, labelOf, snapshot, TARGETS, CARD_FIELDS, codeQuestion, scrubCode, CODE_REPLY,
-    previewText, cancelAsk, setAbort: ac => { curAbort = ac; }, setLastPic: p => { lastPic = p; }, lastPic: () => lastPic, loadCfg, saveCfg, DEFAULT_PROMPT, LEGACY_PROMPTS, DEFAULT_NAME, loadChat, saveChat, onChat, chatWindow, onBusy, isBusy, bumpBusy, markPatch, undo, undoable, loadUndo, onUndo, UNDO_KEEP, markAsking, clearAsking, staleAsking, ASK_KEY, CHAT_KEEP, CTX_CHARS, CTX_MIN, activeFor, focusIds, buildSystem, pageOf, pageLine, SCREEN_MAN, snippetEdit, shownLen };
+  // ---- 体检（她 2026-12-23 点的第 1 样）：常见的「为什么不行」在本机先查一遍，查出来的交给秋秋逐条说怎么修、能改的出卡 ----
+  //   只查本机看得到、判得准的；查不准的不往里写（宁可漏一项，也别把没毛病的说成有毛病）
+  function checkup(ctx) {
+    const out = [];
+    if (!activeFor(ctx)) out.push("文字 API 还没配：设置 → 模 里还没有能用的线路，聊天、秋秋都回不了话");
+    try { if (typeof imgApiReady === "function" && !imgApiReady()) out.push("图像 API 没配好（没开、或者没填地址／Key）：自拍、照片、封面这些都画不出来"); } catch (e) {}
+    const chars = (ctx.characters || []).filter(c => c && !c.npc);
+    const noPer = chars.filter(c => !String(c.persona || "").trim()).map(c => c.name);
+    if (noPer.length) out.push("这几个人人设是空的，说话会很像模板：" + noPer.join("、"));
+    const lore = (ctx.loreList && ctx.loreList()) || [], ids = new Set((ctx.allChars || ctx.characters || []).map(c => c && c.id));
+    const noStamp = lore.filter(e => e && e.enabled !== false && !loreStampsOf(e).length).map(e => e.title || "（没起名）");
+    if (noStamp.length) out.push("这几条世界书开着，可一枚章都没盖，哪儿都送不出去：" + noStamp.slice(0, 12).join("、") + (noStamp.length > 12 ? " 等 " + noStamp.length + " 条" : ""));
+    const orphan = lore.filter(e => e && Array.isArray(e.charIds) && e.charIds.length && e.charIds.every(id => !ids.has(id))).map(e => e.title || "（没起名）");
+    if (orphan.length) out.push("这几条世界书绑的人都已经不在了，谁也读不到：" + orphan.slice(0, 12).join("、"));
+    const ts = TS();
+    if (ts && ts.scopeCSS) {
+      const bad = [];
+      const tryCss = (label, css) => { if (!String(css || "").trim()) return; try { const r = ts.unsafeReason && ts.unsafeReason(css); if (r) { bad.push(label + "（" + r + "）"); return; } ts.scopeCSS(css, "html"); } catch (e) { bad.push(label + "（写法有错，整段没生效）"); } };
+      try { const p0 = ts.load(); tryCss("全 App 的 CSS", p0.globalCSS); Object.keys(p0.pageCSS || {}).forEach(k => tryCss("页面「" + k + "」的 CSS", p0.pageCSS[k])); } catch (e) {}
+      const cs = loadJ("x_chatSettings", {}) || {}, os = loadJ("x_offlineSettings", {}) || {}, gs = loadJ("x_groupSettings", {}) || {};
+      chars.forEach(c => { tryCss(c.name + " 的聊天窗 CSS", (cs[c.id] || {}).customCSS); tryCss(c.name + " 的线下 CSS", (os[c.id] || {}).customCSS); });
+      (ctx.groups || []).forEach(g => tryCss("群「" + g.name + "」的 CSS", (gs[g.id] || {}).customCSS));
+      if (bad.length) out.push("这几段 CSS 有问题：" + bad.join("；"));
+    }
+    try { const errs = (typeof window !== "undefined" && window.__errLog ? window.__errLog : []).slice(-3).map(e => clip(e && e.msg, 100)).filter(Boolean); if (errs.length) out.push("这次开机以来最近的报错：" + errs.join(" ／ ")); } catch (e) {}
+    return out;
+  }
+
+  window.Assistant = { loadMem, saveMem, onMem, ask, apply, checkup, onTry, getTry, setTry, TRY_OK, before, labelOf, snapshot, TARGETS, CARD_FIELDS, codeQuestion, scrubCode, CODE_REPLY,
+    previewText, cancelAsk, loadChannels, onChannels, switchChannel, addChannel, renameChannel, delChannel, curChannel, channelSnap, CH_DIRS, setAbort: ac => { curAbort = ac; }, setLastPic: p => { lastPic = p; }, lastPic: () => lastPic, loadCfg, saveCfg, DEFAULT_PROMPT, LEGACY_PROMPTS, DEFAULT_NAME, loadChat, saveChat, onChat, chatWindow, onBusy, isBusy, bumpBusy, markPatch, undo, undoable, loadUndo, onUndo, UNDO_KEEP, markAsking, clearAsking, staleAsking, ASK_KEY, CHAT_KEEP, CTX_CHARS, CTX_MIN, activeFor, focusIds, buildSystem, pageOf, pageLine, SCREEN_MAN, snippetEdit, shownLen };
 })();
 
 // ============================================================
@@ -1856,7 +2127,7 @@
       h("div", { "data-wk": "qqpatchfoot", style: { padding: "8px 12px 10px", borderTop: "1px solid " + t.line, display: "flex", alignItems: "center", gap: 10 } },
         state
           ? h(React.Fragment, null,
-              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: state === "已应用" ? "#4a8b68" : state === "已撤回" ? t.fog : "#a4442e" } }, state),
+              h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: state === "已应用" ? "#4a8b68" : state === "已撤回" ? t.fog : state === "试穿中" ? t.tint : "#a4442e" } }, state),
               // 点了应用之后才后悔的那一种：就在这儿退回去
               state === "已应用" && A.undoable(p) && props.onUndo
                 ? h("button", { "data-wk": "qqpatchbtn", "data-part": "undo", onClick: props.onUndo, style: { background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint, padding: 0 } }, "撤回")
@@ -1867,10 +2138,11 @@
                 ? h("button", { "data-wk": "qqpatchbtn", "data-part": "reapply", onClick: props.onApply, style: { background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint, padding: 0 } }, p.target === "open" && state === "已应用" ? "再去一次" : state === "已撤回" ? "重新应用" : "再试一次")
                 : null,
               state === "已应用" && !A.undoable(p)
-                ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, p.target === "memory" ? "（记忆库只进不出，退不了）" : p.target === "lookundo" ? "（退过头了就让我换回来）" : (p.target === "undo" || p.target === "open") ? "" : "（新建的，退不了）")
+                ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, p.target === "memory" ? "（记忆库只进不出，退不了）" : p.target === "maker" ? "填好了，还没开始造" : p.target === "makercode" ? "（要退回去：它的「改一改」里有「以前的版本」）" : p.target === "lookundo" ? "（退过头了就让我换回来）" : (p.target === "undo" || p.target === "open") ? "" : "（新建的，退不了）")
                 : null)
           : h(React.Fragment, null,
-              h("button", { "data-wk": "qqpatchbtn", "data-part": "apply", onClick: props.onApply, style: { padding: "6px 14px", borderRadius: 9, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, p.target === "open" ? (String(p.text || "").trim().slice(0, 16) || "带我去") : "应用这条"),
+              h("button", { "data-wk": "qqpatchbtn", "data-part": "apply", onClick: props.onApply, style: { padding: "6px 14px", borderRadius: 9, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, p.target === "open" ? (String(p.text || "").trim().slice(0, 16) || "带我去") : p.target === "maker" ? "填进造物集" : "应用这条"),
+              A.TRY_OK[p.target] && props.onTry ? h("button", { "data-wk": "qqpatchbtn", "data-part": "try", onClick: props.onTry, style: { padding: "6px 12px", borderRadius: 9, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "先看看") : null,
               h("button", { "data-wk": "qqpatchbtn", "data-part": "skip", onClick: props.onSkip, style: { background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog } }, "跳过")),
         // 不管应用没应用、撤没撤，原文都能拷走（她自己贴到别处、存一份都行）
         p.text ? h("button", { "data-wk": "qqpatchbtn", "data-part": "copy", onClick: async () => { const ok = typeof copyText === "function" && await copyText(String(p.text)); props.toast && props.toast(ok ? "复制好了" : "没复制上"); }, style: { marginLeft: "auto", background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, padding: 0 } }, "复制") : null));
@@ -1931,12 +2203,12 @@
         // 有的写口是要等落盘的（小世界那支 durable 写口）：等它回来再说成没成
         if (n && typeof n.then === "function") {
           A.markPatch(p.pid, "应用中…");
-          n.then(() => { A.markPatch(p.pid, "已应用"); toast && toast("改好了"); }, e => A.markPatch(p.pid, "没应用：" + ((e && e.message) || "没存上，再点一次")));
+          n.then(() => { A.markPatch(p.pid, "已应用"); toast && toast(p.target === "makercode" ? "改好了，重新打开它看看" : "改好了"); }, e => A.markPatch(p.pid, "没应用：" + ((e && e.message) || "没存上，再点一次")));
           return;
         }
         A.markPatch(p.pid, "已应用");
         toast && toast(p.target === "memory" ? "写进记忆库 " + n + " 条"
-          : p.target === "theme" ? "装修上身了" : "改好了，下次生成生效");
+          : p.target === "theme" ? "装修上身了" : p.target === "maker" ? "填好了，看一眼再点" : p.target === "makercode" ? "改好了，重新打开它看看" : "改好了，下次生成生效");
       } catch (e) {
         A.markPatch(p.pid, "没应用：" + (e.message || "未知"));
       }
@@ -1949,7 +2221,31 @@
     };
     const skip = p => A.markPatch(p.pid, "跳过了");
     const clear = () => { A.clearAsking(); put([]); };
-    return { msgs, busy, send, regen, cancel: A.cancelAsk, applyOne, undoOne, skip, clear };
+    // 一条回复里好几张卡：一下全应用（她 2026-12-23 点的第 3 样）。照顺序一张张来，跟她一张张点同一条路
+    const applyAll = m => (m.patches || []).filter(p => !p.done).forEach(p => applyOne(p));
+    // 先上身看看：照常应用一次（撤回本里就有它），记下「试穿中」；保留＝就这样，放弃＝撤回、卡回到没点过
+    const tryOne = p => {
+      if (A.getTry()) { toast && toast("还有一件在试穿，先在底下那条点保留或放弃"); return; }
+      applyOne(p);
+      const after = (A.loadChat().reduce((x, m) => x || (m.patches || []).find(q => q.pid === p.pid), null) || {}).done;
+      if (after !== "已应用") return;
+      A.markPatch(p.pid, "试穿中");
+      A.setTry({ pid: p.pid, title: p.title || "这一处改动", at: Date.now() });
+      toast && toast("先穿上了，去那一页看看；底下那条点「保留」或「放弃」");
+    };
+    const keepTry = () => { const tr = A.getTry(); if (!tr) return; A.markPatch(tr.pid, "已应用"); A.setTry(null); toast && toast("留着了"); };
+    const dropTry = () => { const tr = A.getTry(); if (!tr) return;
+      const e = A.loadUndo().find(x => x && x.pid === tr.pid && !x.undone);
+      try { if (e) A.undo(e.uid, ctx); A.markPatch(tr.pid, ""); A.setTry(null); toast && toast("脱下来了，跟原来一样"); }
+      catch (err) { toast && toast("退不回去：" + (err.message || err)); } };
+    // 体检：本机先查，查出来的整段交给她（她看得见问了什么），秋秋逐条说怎么修
+    const checkup = () => { const list = A.checkup(ctx);
+      if (!list.length) { toast && toast("常见的那几样都没查出毛病。哪儿不对，直接问我"); return; }
+      const body = list.map((x, i) => (i + 1) + ". " + x).join("\n");
+      // 没配 API 时问不了模型——可这恰恰是要报的头一条：把本机查到的直接摆进对话里
+      if (!A.activeFor(ctx)) { put(A.loadChat().concat([{ role: "me", text: "帮我做个体检", ts: Date.now() }, { role: "it", text: "本机查出来这几样（还没配 API，我先只能列给你，配好以后再点一次，我逐条说怎么修）：\n" + body, patches: [], ts: Date.now() + 1 }])); return; }
+      send("帮我做个体检，本机查出来这几样：\n" + body + "\n逐条告诉我怎么修；能直接改的出改动卡，改不了的说去哪儿改。"); };
+    return { msgs, busy, send, regen, cancel: A.cancelAsk, applyOne, undoOne, skip, clear, applyAll, tryOne, keepTry, dropTry, checkup };
   }
 
   // 上一次问到一半 App 被系统收走了：明说出来，并给一个重问的入口。
@@ -1989,7 +2285,9 @@
         + "懒得翻？那就直接问我嘛，那本我背得滚瓜烂熟！按钮是干嘛的、东西找不着、设置了没反应，统统丢给我。\n"
         + "哪儿看着怪怪的，截个图发给我，比说半天还快！\n"
         + "想改文风、改角色的人设外貌、给界面换身装修，或者往记忆库里塞点东西，我也能叼着笔帮你改。先给你看改成啥样，你点了「应用这条」才算数。\n"
-        + "对了对了！主屏上还有个「秋秋小窝」，是本小鸟开的小集市：大家捏的主题、美化、世界书、人设都摆在那儿，看中了点一下就搬回来；自己的宝贝也能摆上去，有话想说就去留言板写一帖，啾！";
+        + "还有还有！想要一个这台手机里没有的功能？去主屏的「造物集」，说一句想要什么，就给你造一个小 app 出来，也能拉一个角色边聊边造。不知道怎么写要求，问我，我帮你写！\n"
+        + "对了对了！主屏上还有个「秋秋小窝」，是本小鸟开的小集市：大家捏的主题、美化、世界书、人设、造好的 app 都摆在那儿，看中了点一下就搬回来；自己的宝贝也能摆上去。\n"
+        + "我答不上来的、发现了毛病、想许个愿，就去小窝的留言板写一帖，写清在哪一页、点了什么，配张截图更好。作者有空会去看，不一定马上回哦，啾！";
     return h("div", { "data-wk": "qqmsg", "data-me": "0", "data-part": "first", style: { display: "flex", alignItems: "flex-start", gap: 7, marginBottom: sm ? 11 : 14, marginTop: sm ? 0 : 6 } },
       h(QiuFace, { cfg: cfg, size: av, radius: 9 }),
       h("div", { "data-wk": "qqbubble", "data-me": "0", style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: sm ? 12 : 13, color: t.ink, lineHeight: 1.75, whiteSpace: "pre-wrap", wordBreak: "break-word" } }, text));
@@ -2023,7 +2321,10 @@
                 ["复制全部", async () => { const ok = typeof copyText === "function" && await copyText(m.outFile.text); props.toast && props.toast(ok ? "整份复制好了" : "没复制上"); }],
                 ["存成文件", async () => { try { await saveTextFile(m.outFile.name, m.outFile.text, /\.css$/i.test(m.outFile.name) ? "text/css" : /\.json$/i.test(m.outFile.name) ? "application/json" : "text/plain"); } catch (e) { props.toast && props.toast("没存成：" + (e.message || e)); } }]
               ] })) : null,
-            (m.patches || []).map(p => h(PatchCard, { key: p.pid, p: p, ctx: props.ctx, compact: sm, state: p.done, onApply: () => C.applyOne(p), onUndo: () => C.undoOne(p), onSkip: () => C.skip(p), toast: props.toast }))))));
+            (m.patches || []).map(p => h(PatchCard, { key: p.pid, p: p, ctx: props.ctx, compact: sm, state: p.done, onApply: () => C.applyOne(p), onUndo: () => C.undoOne(p), onSkip: () => C.skip(p), onTry: () => C.tryOne(p), toast: props.toast })),
+            // 好几张还没点的：一下全应用（她 2026-12-23）
+            (m.patches || []).filter(p => !p.done).length >= 2 ? h("button", { "data-wk": "qqapplyall", onClick: () => C.applyAll(m), className: "active:opacity-70",
+              style: { marginTop: 8, padding: "8px 14px", borderRadius: 10, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, "这 " + (m.patches || []).filter(p => !p.done).length + " 张全部应用") : null))));
   }
 
   // ============================================================
@@ -2186,9 +2487,60 @@
 
 
 
+  // 频道那一排（她 2026-12-23）：整页、悬浮屏同一排、同一份存档；正在回的时候不让换（回来的那句会落错地方）
+  // 试穿那一条：挂在屏幕底下，换页也在（悬浮屏那一处从不卸载，所以挂在它身上）
+  function TryBar({ C }) {
+    const t = useTheme();
+    const [tr, setTr] = useState(A.getTry);
+    useEffect(() => A.onTry(setTr), []);
+    if (!tr) return null;
+    const btn = (label, on, primary, part) => h("button", { type: "button", "data-wk": "qqtrybtn", "data-part": part, onClick: on, className: "active:opacity-70",
+      style: { flexShrink: 0, padding: "7px 14px", borderRadius: 999, border: primary ? "none" : "1px solid rgba(255,255,255,.5)", background: primary ? "#fff" : "transparent", color: primary ? "#2a2622" : "#fff", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, label);
+    return h("div", { "data-wk": "qqtrybar", style: { position: "fixed", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 9998, display: "flex", alignItems: "center", gap: 8,
+        padding: "10px 12px", borderRadius: 16, background: "rgba(34,31,28,.92)", color: "#fff", boxShadow: "0 8px 24px rgba(0,0,0,.25)" } },
+      h("div", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.5 } },
+        h("div", { style: { opacity: .7, fontSize: "calc(11px * var(--app-fs, 1))" } }, "试穿中"),
+        h("div", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, tr.title)),
+      btn("放弃", C.dropTry, false, "drop"), btn("保留", C.keepTry, true, "keep"));
+  }
+  function ChannelStrip({ busy, small, toast }) {
+    const t = useTheme();
+    const [d, setD] = useState(A.loadChannels);
+    const [adding, setAdding] = useState(false);
+    const [nm, setNm] = useState(""), [dir, setDir] = useState("look"), [note, setNote] = useState("");
+    useEffect(() => A.onChannels(setD), []);
+    const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+    const chip = (on, label, onClick, extra) => h("button", Object.assign({ type: "button", onClick, className: "active:opacity-70",
+      style: { flexShrink: 0, minHeight: small ? 26 : 30, padding: small ? "0 9px" : "0 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.sub, fontFamily: F_BODY, fontSize: fz(small ? 11 : 12), whiteSpace: "nowrap" } }, extra || {}), label);
+    const pick = c => {
+      if (c.id === d.cur) {   // 点现在这个：改名／删掉
+        if (c.id === "main") return;
+        requestAppPrompt("这个频道", "改个名字；清空了点「删掉」就删掉这个频道和它的聊天记录。", c.name, v => {
+          const x = String(v || "").trim(); if (x) { A.renameChannel(c.id, x); return; }
+          requestAppConfirm("删掉频道「" + c.name + "」？", "这个频道里的聊天记录一起删掉；秋秋记着的事、改过还能撤回的都还在。", () => A.delChannel(c.id), "删掉");
+        }, "好");
+        return;
+      }
+      if (busy) { toast && toast("秋秋还在回，等她说完再换"); return; }
+      A.switchChannel(c.id);
+    };
+    return h("div", { "data-wk": "qqchannels", "data-part": small ? "dock" : "page", style: { flexShrink: 0, padding: small ? "6px 10px 4px" : "0 14px 8px" } },
+      h("div", { className: "flex items-center", style: { gap: 6, overflowX: "auto", scrollbarWidth: "none" } },
+        d.list.map(c => chip(c.id === d.cur, c.name, () => pick(c), { key: c.id, "data-wk": "qqchannel", "data-on": c.id === d.cur ? "1" : "0", "data-dir": c.dir })),
+        chip(false, "＋", () => { if (busy) { toast && toast("秋秋还在回，等她说完再开"); return; } setAdding(v => !v); }, { "data-wk": "qqchanneladd", "aria-label": "新开一个频道" })),
+      adding ? h("div", { "data-wk": "qqchannelform", style: { marginTop: 8, padding: 10, borderRadius: 12, border: "1px solid " + t.line, background: t.bg2 } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: t.fog, marginBottom: 6 } }, "这个频道管什么：秋秋只看这一块用得上的东西，便宜也不容易答偏。「自己写」照「什么都管」看全部。"),
+        h("div", { className: "flex flex-wrap", style: { gap: 6 } }, A.CH_DIRS.filter(x => x[0] !== "all").map(([k, zh]) => chip(dir === k, zh, () => setDir(k), { key: k, "data-wk": "qqchanneldir", "data-part": k, "data-on": dir === k ? "1" : "0" }))),
+        dir === "custom" ? h("input", { "data-wk": "input", value: note, onChange: e => setNote(e.target.value.slice(0, 200)), placeholder: "这个频道管什么，一句话", style: { width: "100%", marginTop: 8, padding: "8px 10px", borderRadius: 8, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }) : null,
+        h("div", { className: "flex items-center", style: { gap: 6, marginTop: 8 } },
+          h("input", { "data-wk": "input", value: nm, onChange: e => setNm(e.target.value.slice(0, 12)), placeholder: "频道名（可空）", style: { flex: 1, minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: fz(13) } }),
+          h("button", { type: "button", "data-wk": "qqchannelgo", onClick: () => { if (A.addChannel(nm, dir, note)) { setAdding(false); setNm(""); setNote(""); } }, className: "active:opacity-70",
+            style: { flexShrink: 0, padding: "8px 14px", borderRadius: 8, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: fz(12.5) } }, "开"))) : null);
+  }
   function AssistantApp(props) {
     const t = useTheme();
-    const [input, setInput] = useState("");
+    // 别的页替她起好的头一句（造物集的「让秋秋看看」）：只摆进输入框，不替她发
+    const [input, setInput] = useState(() => { const s = String(window.__askQiu || ""); window.__askQiu = ""; return s; });
     const [pic, setPic] = useState(null);
     const [page, setPage] = useState("chat");      // chat | setup
     const [cfg, setCfg] = useState(A.loadCfg);
@@ -2227,8 +2579,12 @@
           h("div", { "data-wk": "qqtitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, cfg.name),
           h("div", { "data-wk": "qqstatus", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, C.busy ? "在想…" : "在，说吧")),
         h("span", { style: { flex: 1 } }),
+        // 体检（她 2026-12-23）：本机先把常见的毛病查一遍，查出来再交给秋秋说怎么修
+        h("button", { "data-wk": "qqcheckup", onClick: C.checkup, disabled: C.busy, className: "active:opacity-60 disabled:opacity-40",
+          style: { flexShrink: 0, padding: "5px 11px", borderRadius: 999, border: "1px solid " + t.line, background: "transparent", color: t.ink, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))" } }, "帮我看看哪儿不对"),
         // 值班灯：亮着＝她醒着。一个点，不是一句话
         h("span", { "aria-hidden": "true", style: { width: 6, height: 6, borderRadius: 999, background: C.busy ? t.tint : "#7fa87f", boxShadow: "0 0 6px " + (C.busy ? t.tint : "#7fa87f") } })),
+      h(ChannelStrip, { busy: C.busy, toast: props.toast }),
       h("div", { "data-wk": "qqfeed", ref: scroller, style: { flex: 1, minHeight: 0, overflowY: "auto", padding: "14px 14px 20px" } },
         C.msgs.length === 0
           ? h("div", { "data-wk": "qqempty" }, h(FirstNote, { cfg: cfg }))
@@ -2373,11 +2729,13 @@
 
     const ballSrc = cfg.avatarImage ? (typeof resolveImg === "function" ? resolveImg(cfg.avatarImage) : cfg.avatarImage) : "";
     const ballCut = typeof window.useImgCutout === "function" ? window.useImgCutout(ballSrc, cfg.ballShape) : false;
-    if (!cfg.ballOn) return null;
+    // 试穿那一条跟着悬浮屏挂（这一处从不卸载）；小球关了也照样挂
+    const withBar = el => h(React.Fragment, null, el, h(TryBar, { C: C }));
+    if (!cfg.ballOn) return h(TryBar, { C: C });
     const base = { position: "fixed", zIndex: 940, touchAction: "none" };
 
     // 收起来的样子：一颗小球，点一下开合
-    if (!open) return h("div", { "data-wk": "qqdockball", ...dragProps,
+    if (!open) return withBar(h("div", { "data-wk": "qqdockball", ...dragProps,
       onClick: () => { if (!swallowIfDragged()) setOpen(true); },
       "data-assistant-dock": "1",
       // 普通头像照旧放进圆里（她 2026-10-17：一律去框那版大家的秋秋都变方了）；
@@ -2391,10 +2749,10 @@
         display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", cursor: "grab" } },
       ballSrc
         ? h("img", { src: ballSrc, alt: "", draggable: false, style: { width: "100%", height: "100%", objectFit: ballCut ? "contain" : "cover", borderRadius: ballCut ? 0 : "50%", pointerEvents: "none" } })
-        : h(QiuFace, { cfg: cfg, size: 40, radius: 999 }));
+        : h(QiuFace, { cfg: cfg, size: 40, radius: 999 })));
 
     // 展开的样子：一扇能拖的小窗
-    return h("div", { "data-wk": "qqdock",
+    return withBar(h("div", { "data-wk": "qqdock",
       "data-assistant-dock": "1",
       style: { ...base, left: a.x, top: a.y, width: panelW(), height: panelH(), borderRadius: 16,
         background: t.bg, border: "1px solid " + t.line, boxShadow: "0 10px 34px rgba(0,0,0,.30)",
@@ -2408,6 +2766,7 @@
         h("div", { "data-wk": "qqdocktitle", style: { flex: 1, minWidth: 0, fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, cfg.name),
         C.msgs.length ? h("button", { "data-wk": "qqclear", "data-part": "dock", onPointerDown: e => e.stopPropagation(), onClick: C.clear, style: { background: "none", border: "none", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, padding: "4px 5px" } }, "清空") : null,
         h("button", { "data-wk": "qqdockclose", onPointerDown: e => e.stopPropagation(), onClick: () => setOpen(false), style: { background: "none", border: "none", fontSize: "calc(15px * var(--app-fs, 1))", color: t.sub, padding: "2px 7px" } }, "－")),
+      h(ChannelStrip, { busy: C.busy, small: true, toast: props.toast }),
       h("div", { "data-wk": "qqfeed", "data-part": "dock", ref: scroller, style: { flex: 1, minHeight: 0, overflowY: "auto", padding: "11px 12px 12px" } },
         C.msgs.length === 0
           ? h("div", null,
@@ -2426,7 +2785,7 @@
           placeholder: "问点什么…",
           style: { flex: 1, minWidth: 0, padding: "8px 11px", borderRadius: 12, border: "1px solid " + t.line, background: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, resize: "none", outline: "none", maxHeight: 84 } }),
         h("button", { "data-wk": "qqsend", "data-part": "dock", onClick: dockSend, disabled: C.busy,
-          style: { padding: "7px 13px", borderRadius: 999, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, C.busy ? "…" : "问")));
+          style: { padding: "7px 13px", borderRadius: 999, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, C.busy ? "…" : "问"))));
   }
   window.AssistantDock = AssistantDock;
 })();

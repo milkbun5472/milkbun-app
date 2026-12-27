@@ -9,7 +9,7 @@ const grab = (src, a, b, why) => { const i = src.indexOf(a), j = src.indexOf(b, 
 // 把钱包那几个真函数抠出来跑（不碰 React）
 function makeWallet(store, chars) {
   const src = [
-    grab(app, "  const debtSig = d =>", "  const genWalletProfile = async char =>", "walletDebts"),
+    grab(app, "  const debtSig = d =>", "  const genWalletProfile = async (char, wish) =>", "walletDebts"),
     grab(app, "  const walletDebtPeer = who =>", "  // 生成某天的日常消费", "settleDebt")
   ].join("\n");
   const st = { w: JSON.parse(JSON.stringify(store)), toasts: [] };

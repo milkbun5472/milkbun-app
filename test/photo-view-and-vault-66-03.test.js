@@ -81,10 +81,10 @@ test("聊天发图不再必须有脸：多一种【画面里没有人】的", ()
   //   kind 问的是【我在发什么】（一只手的照片说成 self 从他的角度不算错），
   //   拍板的那一格得换成一个关于【画面】的是非题。
   assert.match(eng, /kind 填 none 时一律 false/);
-  assert.match(app, /\["self", "other", "duo", (?:"me", )?"view", "part", "none"\]\.includes/);
+  assert.match(app, /\["self", "other", "duo", (?:"me", )?"view", "part", "none"(?:, "art")?\]\.includes/);
   // 执行时 view 绕开「有脸」那道闸，人像那几种照旧要
   // v72.23：这个条件挪进了 _canDraw（画不出像素就落成只有描述的那一张），判据一字未改
-  assert.match(app, /&& \(photoKind === "view" \|\| photoKind === "part" \|\| \(photoKind === "me" \? canShootMe\(charId\) : \(char\.appearance \|\| char\.refPhoto\)\)\);/);
+  assert.match(app, /&& \(photoKind === "view" \|\| photoKind === "part" \|\| (?:photoKind === "art" \|\| )?\(photoKind === "me" \? canShootMe\(charId\) : \(char\.appearance \|\| char\.refPhoto\)\)\);/);
 });
 
 // 提示词那条路她试了两版都没治住：他在气泡里自己说「刚出炉的纯风景」，

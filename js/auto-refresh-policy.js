@@ -44,6 +44,8 @@
     // 今日签（她 2026-10-05）：TA 每天早上按你的星座替你抽一张签发到私聊。默认关，想要的自己开、自己挑谁
     { id: "astroSign", group: "social", title: "今日签", sub: "TA 每天替你抽一张签发到私聊（按你的星座和当天）", globalDefault: false, charDefault: false },
     { id: "react", group: "social", title: "顺手点评", sub: "你记完一笔账、勾掉一条提醒时TA搭一句", globalDefault: true, charDefault: true },
+    // 造物集里她开了「每天备一份」的那几个 app（她 2026-12-24）：开关在各个 app 里，这儿只有总闸
+    { id: "maker", group: "content", title: "造物集·每天备一份", sub: "你开过的那几个 app，每天在后台写好新的一份", globalDefault: true, charDefault: true, noChars: true },
     // 下面两样是按「群」「这一场」开的，不按人：设置里只有总闸，细的开关留在各自页面里
     { id: "groupChat", group: "social", title: "群里自己聊", sub: "群成员在你不说话时自己接着聊", globalDefault: true, charDefault: true, noChars: true },
     { id: "listen", group: "social", title: "一起听时开口", sub: "一起听歌时TA一首歌最多自己说一句", globalDefault: true, charDefault: true, noChars: true },

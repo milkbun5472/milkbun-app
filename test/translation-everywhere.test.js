@@ -14,6 +14,10 @@ const SYS = new Set("name label zh _zh en id emoji icon time t n g s k l r v a l
 const RE = /\}\s*\}\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+([a-zA-Z_$][\w$]*))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
 // 不走 transShow 的几处（给自定义组件当参数、不是直接出屏的那几格）：文件 + 表达式
 const ALLOW = new Set([
+  // 秋秋试穿那条上的改动标题：秋秋自己起的中文标签，不是角色写给她看的话（2026-12-24）
+  "assistant.js tr.title",
+  // 别册「只用我挑的」那张单子里的世界书条目名：她自己起的名字，不是谁写给她看的字（2026-12-23）
+  "biece.js e.title",
   // 月度回顾考场柱上的百分数（2026-12-17）
   "study.js x.pct",
   // 查词结果里的读音（音标、假名、拼音）：照原样念的，不该翻（2026-12-17）
@@ -45,6 +49,7 @@ test("出屏：像是人写的字一律过 transShow", () => {
 //   `{ key: k }, x.字段)`、`...}) },\n x.字段 || "—")` 这种一个花括号的写法扫不到——周刊回答、吵架立场牌就是这么漏的。
 //   合并样式的 Object.assign({…}, sk.shell) 不是出屏的字，自动跳过；剩下真不是写给她看的，写进 ALLOW2 并写清为什么
 const ALLOW2 = new Set([
+  "assistant.js tr.title",      // 秋秋试穿那条上的改动标题（秋秋自己起的中文标签）
   "study.js x.pct",            // 月度回顾的百分数
   "study.js look.r.reading",    // 查词的读音：音标/假名/拼音，原样
   "components.js m.replyTo",     // 引用条：被引用的那条原话自己有译文，引用条只摆原样
@@ -58,6 +63,7 @@ const ALLOW2 = new Set([
   "netroom.js part.before",      // 传给写记忆那个函数的参数，不出屏
   "fanfic.js r.author",          // 同人文作者名
   "ledger.js props.submitLabel", // 记账提交键自己的字
+  "components.js document.body", // 新年动画把烟花那层挂到 body 上（createPortal 的第二个参数），不是字
 ]);
 const RE3 = /\}\s*\)?\s*,\s*((?:[a-zA-Z_$][\w$]*\.)+([a-zA-Z_$][\w$]*))(?:\s*\|\|\s*"[^"]*")?\s*\)/g;
 test("出屏：一个花括号那种写法（{ key }, x.字段）也要过 transShow", () => {
@@ -94,7 +100,7 @@ test("写字：角色亲口写的推演自动带双语规矩；规矩按「写�
 // 她 2026-11-29「你去全部看一遍收成公共的」：自己劈、自己挂「译」、自己调翻译的那几份（邮票剧情、今天的信、星座签）都收进 transShow 了。
 //   以后也只许这一条路：界面文件里不许再自己调 translateToZh、不许再自己画一颗「译」
 test("翻译只有一条出屏的路：transShow／TransText", () => {
-  const OK = new Set(["engine.js", "components.js", "app.js", "read.js"]);   // engine：翻译本体；components：TransText 本体；app：发消息那一刻补粤语译文（写进数据，不出屏）；read：划线收成闪卡时把中文意思写进卡背面（写进数据，不出屏）
+  const OK = new Set(["engine.js", "components.js", "app.js", "read.js", "gen-frame.js"]);   // gen-frame：造物集的小窗隔离着，用不了 transShow，自己画那颗「译」；挂不挂、译文从哪来仍走公共那份（maker-zh.js）。 engine：翻译本体；components：TransText 本体；app：发消息那一刻补粤语译文（写进数据，不出屏）；read：划线收成闪卡时把中文意思写进卡背面（写进数据，不出屏）
   const own = [];
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js"))) {
     if (OK.has(f)) continue;
@@ -111,4 +117,18 @@ test("推演那一类（钱包、网购单）也带双语规矩；钱包页出�
   assert.match(eng, /ctx\.notRoleplay \? "" : probeBiLine\(ctx\.char, probe\)/);
   const ui = fs.readFileSync(path.join(dir, "screens-ui.js"), "utf8"), j = ui.indexOf("function CharWallet("), w = ui.slice(j, ui.indexOf("\nfunction ", j + 10));
   assert.ok((w.match(/transShow\(/g) || []).length >= 7);
+});
+// 第三种漏法（2026-12-23 一轮扫出 17 处）：「「」+ x.字段 + 「」」拼成一串字塞进去，字段整个没过 transShow。
+//   字段名像是人写的话（下面这串）就要拆开写成 "「", transShow(x.字段), "」"
+const CAT_RE = /\}\s*\}\s*,\s*"[^"]{0,30}"\s*\+\s*((?:[a-zA-Z_$][\w$]*\.)+(tagline|wrongText|sign|wakeLine|editorNote|action|act|react|desc|note|remark|reason|say|thought|said|plea|quote|caption|comment|summary|gist)\b)/g;
+const CAT_ALLOW = new Set([
+  "screens-ui.js c.remark",   // 她给角色起的备注名，不是谁写给她看的话
+]);
+test("出屏：「」拼字段的写法也要过 transShow", () => {
+  const raw = [];
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".js") && x !== "assistant-manual.js")) {
+    const s = fs.readFileSync(path.join(dir, f), "utf8"); let m;
+    while ((m = CAT_RE.exec(s))) { const k = f + " " + m[1]; if (!CAT_ALLOW.has(k)) raw.push(k + "（第 " + s.slice(0, m.index).split("\n").length + " 行）"); }
+  }
+  assert.deepStrictEqual(raw, [], "拆开写成 \"「\", transShow(x.字段), \"」\"；真不是人写的话就加进 CAT_ALLOW 写清为什么");
 });

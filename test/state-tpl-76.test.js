@@ -93,7 +93,7 @@ test("头像递进心声卡：{{头像像素}}／{{头像}}／{{我的头像}}�
   assert.match(card, /const mine = useCardAvatar\(\/我的头像\/\.test\(html\) \? meAvatar : "", 240, 0\);/);
   assert.match(card, /\{ 头像像素: pix, 头像: big, 我的头像: mine \}/);
   // 「我」的头像从写聊天窗那一处的同一个顺序来：这个聊天单独设的，没有就是资料／面具那张
-  assert.match(app, /meAvatar: \(scc\.myChatAvatar && /);
+  assert.match(app, /meAvatar: meChatAvatarOf\(scc\.id\),/);
   assert.match(comp, /h\(StateTplCard, \{ tpl, character, state, mood: dm, affinity: aff, history: hist, meAvatar, onAct: onSong /);
 });
 

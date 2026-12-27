@@ -40,14 +40,10 @@ test("换人是一排脸，不是一行下划线文字", () => {
   assert.match(face, /few\.map\(\(x, i\)/);
 });
 
-test("情绪不再报数字——画在时间轴那颗点上", () => {
-  assert.ok(!/"情绪 " \+ \(\(e\.v \|\| 0\) > 0 \? "\+" : ""\)/.test(lib),
-    "「情绪 +4 · 强度 2」是把内部记分板端上桌");
-  const dot = lib.slice(lib.indexOf("const rated = typeof e.a === \"number\";"), lib.indexOf("index < list.length - 1"));
-  assert.match(dot, /const dia = rated \? 5 \+ a \* 1\.7 : 6/, "大小＝这件事有多重");
-  assert.match(dot, /v >= 2 \? "#c98a3c" : v <= -2 \? "#5f7c9a"/, "颜色＝当时的心情");
-  assert.match(dot, /border: rated \? "none" : "1px solid "/, "没评过情绪的要是空心的，一眼看得出");
-  assert.match(dot, /title: rated \?/, "数字仍要能查到，只是不摆在脸上");
+test("情绪不再报数字——画在便签上：纸色是心情、情绪重的占满一行", () => {
+  assert.ok(!/"情绪 " \+ \(\(e\.v \|\| 0\) > 0 \? "\+" : ""\)/.test(lib), "「情绪 +4 · 强度 2」是把内部记分板端上桌");
+  assert.match(lib, /const paper = v >= 2 \? "#fbf0d9" : v <= -2 \? "#e6edf3"/, "纸色＝当时的心情");
+  assert.match(lib, /const big = a >= 4;/, "情绪重的占满一行");
 });
 
 test("「快淡了」用的是真判据，不是另编一个分数", () => {

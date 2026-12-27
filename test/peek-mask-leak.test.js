@@ -20,7 +20,7 @@ test("其他几样也照面具挡：论坛评论、一起听、备忘录、手�
   assert.match(m, /p\.authorType === "me" && !maskTrace\(p\.title\)/);
   assert.match(m, /who = id => !id \|\| maskSet\.has\(String\(id\)\)/);
   assert.match(m, /\(d\.notes \|\| \[\]\)\.filter\(n => !maskTrace/);
-  assert.match(m, /\["__me"\] \|\| \[\]\)\.filter\(e => e && !maskTrace/);
+  assert.match(m, /\["__me"\] \|\| \[\]\)\.filter\(e => e && \(allMasks \|\| String\(e\.mask \|\| ""\) === maskKeyOf\(viewerId\)\) && !maskTrace/);   // 2026-12-27 手记按面具分开
   assert.match(A, /log: peekMaskView\(\) \? walletLog\.filter/);
   assert.match(A, /log: peekMaskView\(\) \? takeoutLog\.filter/);
   assert.match(A, /window\.__peekHide = null; window\.__peekMask = null;/);

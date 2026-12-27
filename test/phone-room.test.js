@@ -8,5 +8,5 @@ test("查手机能换到小房间里的他：按「人@房间」分开存、用�
   assert.match(app, /onGenApp: _v\(genPhoneApp\)/);
   for (const f of ["onTransferAs: _no(", "onWatchStart: _no(", "onDelFriend: _v(", "onRemark: _v(", "phoneChatKey(char)"]) assert.ok(app.includes(f), f);
   assert.match(app, /setSelPhone\(char\._realId \|\| char\.id\)/);
-  assert.match(ui, /"data-wk": "phoneroombtn"/); assert.match(ui, /roomPick && onPhoneRoom && h\(Sheet/);
+  assert.match(ui, /"data-wk": "phoneroombtn"/); assert.match(ui, /onPhoneRoom && \(phoneRooms \|\| \[\]\)\.length > 1 \? h\("div", \{ "data-wk": "phoneroompick"/);   // 2026-12-23 换房间挪进点头像那张
 });

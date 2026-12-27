@@ -995,7 +995,8 @@
     useEffect(() => { if (!g.helpSeen && !g.end) { patchOne(g.id, () => ({ helpSeen: true })); setSheet("help"); } }, []);
     useEffect(() => { if (g.wantUI && !g.ui && !g.uiTried && props.genUI) { patchOne(g.id, () => ({ uiTried: true })); genUI(); } }, []);
     const uiFail = msg => { patchOne(g.id, () => ({ uiMode: "builtin", uiErr: msg })); window.toast && toast("生成的界面没画出来，先用内置的：" + String(msg).slice(0, 120)); };
-    const doRemember = () => { if (!props.remember || g.remembered || !window.confirm("给这一局里的每个人记一条记忆？")) return; Promise.resolve(props.remember(g)).then(n => { if (n) { patchOne(g.id, () => ({ remembered: Date.now() })); window.toast && toast("记好了"); } }).catch(e => window.toast && toast("没记成：" + String(e && e.message || e).slice(0, 40))); };
+    const doRemember = () => { if (!props.remember || g.remembered) return; const go = () => Promise.resolve(props.remember(g)).then(n => { if (n) { patchOne(g.id, () => ({ remembered: Date.now() })); window.toast && toast("记好了"); } }).catch(e => window.toast && toast("没记成：" + String(e && e.message || e).slice(0, 40)));
+      requestAppConfirm("记住这一局？", "给这一局里的每个人记一条记忆。", go, "记住"); };   // 原来是浏览器自带的确认框，装到桌面以后点了没反应
     // 专属界面里点了排进去的事，界面自己不一定画出选中的样子（她 2026-12-13「点了看不出来有没有反应」）：这边统一冒一句
     const say = t => { if (window.toast) toast(t); };
     // 选项：没说第几场的，算界面眼下显示的那一场（不是「还没选的第一场」）——卡住时连点几下，原来会一场接一场全替她选掉

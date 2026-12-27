@@ -71,6 +71,14 @@
   // 撤掉口令：游标一起清掉，下次再填从那一刻重新算
   function forget() { ls.del(SEEN_KEY); ls.del(TOLD_KEY); newest = 0; }
 
+  // 「造物集」那一格要小窝那头也认了才摆出来：问一次墙，认了就记在这台手机上，往后不再问
+  const MAKER_KEY = "qq_nestMaker";
+  const makerOn = () => ls.get(MAKER_KEY) === "1";
+  async function makerReady() {
+    if (makerOn()) return true;
+    try { const r = await fetch(NEST + "/list?kind=maker&off=0"); if (!r.ok) return false; const d = await r.json(); if (!Array.isArray(d && d.items)) return false; ls.set(MAKER_KEY, "1"); return true; } catch (e) { return false; }
+  }
+
   const lastCheck = () => last;
-  g.NestWatch = { NEST, ADMIN_KEY, adminToken, check, markSeen, forget, lastCheck };
+  g.NestWatch = { NEST, ADMIN_KEY, adminToken, check, markSeen, forget, lastCheck, makerOn, makerReady };
 })(typeof window !== "undefined" ? window : globalThis);

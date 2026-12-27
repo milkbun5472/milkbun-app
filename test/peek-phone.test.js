@@ -233,7 +233,7 @@ test("翻手机：能单独藏某个人的聊天（列表里也不出现）；TA
   const c = fs.readFileSync(path.join(__dirname, "../js/components.js"), "utf8");
   assert.match(c, /onHandPhone\(peekAllow, peekHide, peekAllMasks\)/);
   assert.match(c, /window\.__peekHide\.has\(String\(it\.id\)\)/);
-  assert.match(a, /const peekPhoneMaterial = \(viewerId, allow, hideIds, maskIds\)/);
+  assert.match(a, /const peekPhoneMaterial = \(viewerId, allow, hideIds, maskIds, allMasks\)/);
   assert.match(a, /try \{ window\.__peekHide = null;[^}]*\} catch \(e\) \{\}/, "播完要清");
   assert.match(a, /askPhone:"开口那句话"=想看她的手机；/);
   assert.match(a, /kind: "askphone"/);
@@ -278,7 +278,7 @@ test("翻手机：置顶／取消置顶／删好友／拉黑／用她名义回�
   assert.match(a, /peekCutApply\(tgt\.id, step\.do, viewerId, vn\);/);
   assert.match(a, /if \(kind === "unfriend"\) setBlockFor\(id, \{ deleted: true, deletedTs: Date\.now\(\), reqs: \[\], lastWords: "", deletedBy: byId \|\| "", deletedByName: byName \|\| "" \}\);/);
   assert.ok(!/function PeekCutPage\(/.test(c) && !/h\(PeekCutPage/.test(a));
-  assert.match(c, /bk\.deletedByName \? "「" \+ bk\.deletedByName \+ "」翻你手机时删了 TA"/);
+  assert.match(c, /bk\.deletedByName \? "「" \+ bk\.deletedByName \+ "」翻你手机时删了 " \+/);
   assert.match(a, /pChat\(tgt\.id, p => \[\.\.\.p, \{ role: "user", content: step\.text, ts: Date\.now\(\), peekBy: viewerId \}\]\)/);
 });
 

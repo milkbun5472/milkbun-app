@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {app,engine,cut,fixture,wire,evaluate} = require('./_group-background-fixture.cjs');
-const read = cut(app,'  const onMeFor =','  const ctxFor =');
+const read = cut(app,'  const onMeFor =','\n');
 const format = cut(engine,'function onMeLine(','function buildBundle(');
 test('随身物共用读取真实 onMe 标记和写入端额度，库存变化立即生效',()=>{
   // toggleOnMe 的 patchInv(id,{onMe:!it.onMe}) 写入布尔标记，物品本身保留 id/name。
@@ -24,13 +24,13 @@ test('随身物共用读取真实 onMe 标记和写入端额度，库存变化�
 });
 for(const modeZh of ['语音通话','视频通话']) test('多人'+modeZh+'发送的 system 使用共用随身物，空库存无空段',async()=>{
   const env=wire(fixture()); let sent='';
-  Object.assign(env,{ON_ME_CAP:2,modeZh,uName:'读者',callMe:{},groupMaskNote:()=>'',cur:{groupId:'g'},hist:[],rels:{},loreRef:{current:[]},directives:{},
+  Object.assign(env,{ON_ME_CAP:2,modeZh,uName:'读者',callMe:{},groupMaskNote:()=>'',cur:{groupId:'g'},hist:[],rels:{},loreRef:{current:[]},loreLive:()=>[],makerNoteFor:()=>'',directives:{},
     groupPersonaBudget:()=>6000,directedRelationLines:()=>'',loreText:()=>'',gsFor:()=>({memoryInterop:false,privateCtxN:0}),
     primeQueryVec:async()=>{},memLibRef:{current:[]},splitGroupMemories:()=>({shared:[],perChar:{}}),groupParallel:()=>false,groupMemSplit:()=>({shared:[],perChar:{}}),groupRelLines:()=>'',formatMemLib:()=>'',
     memories:{},settingsFor:()=>({}),isBody:()=>false,noGaze:()=>false,memberPrivLines:(c,n)=>Number(n)>0?'私聊_'+c.id:'',// v76.761 起 crossRecentFor 两种用法：surfaces:["offline"] 是线下，surfaces:["group"] 是他在别的互通群聊的
     memCfgRef:{current:{}},crossRecentFor:(id,o)=>{const f=(o&&o.surfaces||['offline'])[0];/* v89.117 起私聊、线下、别的群并成一条时间线 */return f==='online'?'私聊_'+id+' 线下_'+id+' 别群_'+id:(f==='group'?'别群_':'线下_')+id;},groupContextRows:()=>[],
     PERSONA_EVOLVE_IDS:[],groupGrowthLine:()=>'',groupBans:()=>'',groupNoticeBlock:()=>'',callerIsChar:false,callerName:'',
-    PRIVATE_IS_BACKGROUND_NOT_AMMO:'',active:{},herLocalStr:()=>'测试时间',herPlaceNote:()=>'',meOfGroup:()=>({}),groupApiFor:()=>({}),callBiHint:'',callVoiceHint:'',cameraHint:'',cameraFrame:null,callAI:async(_api,sys)=>{sent=sys;return '[]';}});
+    PRIVATE_IS_BACKGROUND_NOT_AMMO:'',GROUP_VOICES:'',active:{},herLocalStr:()=>'测试时间',herPlaceNote:()=>'',meOfGroup:()=>({}),groupApiFor:()=>({}),callBiHint:'',callVoiceHint:'',cameraHint:'',cameraFrame:null,callAI:async(_api,sys)=>{sent=sys;return '[]';}});
   evaluate(require('node:fs').readFileSync('js/call-camera.js','utf8'),env,'window.CallCamera');
   env.window.Gaze={text:id=>'印象卡_'+id+'_完整末尾'};
   env.onMeLine=evaluate(format,env,'onMeLine');

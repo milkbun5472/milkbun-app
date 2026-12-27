@@ -6,7 +6,7 @@ test("她朋友圈的真图随评论那两枪送去：走公共读图口 expandM
   const h = app.slice(app.indexOf("const momUserMsg = async"), app.indexOf("const postUserMoment = async"));
   assert.match(h, /expandMessageImages\(\[\{ role: "user", content, _imageRefs: refs \}\]/);
   assert.match(app, /callAI\(policyApiFor\("moments", null, active\), system, await momUserMsg\(mom, "开始"\)/);
-  assert.match(app, /: await momUserMsg\(mom, more \? "生成这一轮新评论 JSON"/);
+  assert.match(app, /await momUserMsg\(mom, more \? "生成这一轮新评论 JSON"/);
   assert.ok(!/"（配了一张图片）"/.test(app), "还有一处只说配了图、图没送");
 });
 test("论坛：她发的帖、她开的楼里的真图，回帖那几枪都送去", () => {

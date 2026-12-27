@@ -333,6 +333,15 @@
     } catch (e) { return []; }
   };
 
+  // 造物集的 app 看账本（她 2026-12-23）：这个月每一类的合计，不带每一笔
+  window.ledgerMonthCats = function () {
+    try {
+      const d = loadData(), mk = thisMonthKey(), two = n => Math.round(n * 100) / 100;
+      return (d.settings.currencies || DEFAULT_CURS).map(c => { const s = summarize(d.txns || [], c.code, mk);
+        return { money: c.label || c.code, out: two(s.exp), in: two(s.inc), n: s.count, cats: s.catList.map(x => ({ name: x.name, amount: two(x.amount) })) }; }).filter(r => r.n > 0).map(({ n, ...r }) => r);
+    } catch (e) { return []; }
+  };
+
   // ============================================================
   // 事件判定（纯本地、零 API）：这笔账值不值得角色「自己注意到、主动开口」
   // 命中返回 {key,desc}，没命中返回 null——绝大多数账没事件，一分钱 API 不花

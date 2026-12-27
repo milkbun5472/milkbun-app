@@ -39,7 +39,7 @@ test("一次只摊开一段，收起来还看得见自己选了什么", () => {
    "section(\"look\", A.isWidget ? \"1\" : \"3\", \"什么样子\""]
     .forEach(x => assert.ok(PAGE.indexOf(x) > 0, "少了一段：" + x));
   assert.match(PAGE, /A\.isWidget \? null : section\("what"/, "组件档不该出现「是什么」");
-  assert.match(PAGE, /A\.isWidget \|\| A\.type === "spacer" \? null : section\("words"/, "组件和纯留白档不该出现「写什么」");
+  assert.match(PAGE, /A\.isWidget \|\| A\.type === "spacer" \|\| A\.type === "mkapp" \? null : section\("words"/, "组件和纯留白档不该出现「写什么」");
   // decorStep 初值是 "what"，组件档没有那一段——不折回来就会三段全收着，看着像坏了
   assert.match(PAGE, /var step = A\.isWidget && \(decorStep === "what" \|\| decorStep === "words"\) \? "look" : decorStep;/);
   // ⚠️收起来还显示当前选的是什么——只收不显等于把东西藏了

@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path");
 const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
 test("列表只给现在这个号的私信", () => {
   assert.match(app, /pms: \(forumPMs \|\| \[\]\)\.filter\(t => pmAcctOf\(t\) === pmAcctNow\(\)\)/);
-  assert.match(app, /const pmAcctNow = \(\) => forumMe\.using === "alt" \? "alt" : forumMaskNow\(\);/);
+  assert.match(app, /const pmAcctNow = \(\) => forumMe\.using === "alt" \? "alt:" \+ forumAltCur\(forumMe\) : forumMaskNow\(\);/);  // 小号有好几个，各看各的（2026-12-22）
 });
 test("开私信、刷私信都打上当前的号", () => {
   assert.equal((app.match(/\.\.\.pmAcctTag\(\)/g) || []).length, 3);

@@ -33,7 +33,7 @@ test("组件库只给还在用的那几种装饰，退役的三种不再出现�
   // v62.28 她 2026-09-04：「删吧宝宝」——信封／录音磁带／小物陈列盒退役。
   // 退役＝挑不到，不是抠掉：已经摆在桌面上的那几件还得画得出来，否则当场变白框。
   assert.match(library, /homeDecorPickable\(\)\.map/);
-  assert.match(comp, /const HOME_DECOR_RETIRED = \{ letter: 1, cassette: 1, trinket: 1 \}/);
+  assert.match(comp, /const HOME_DECOR_RETIRED = \{ letter: 1, cassette: 1, trinket: 1, mkapp: 1 \}/);
   for (const id of ["letter", "cassette", "trinket"]) {
     assert.match(comp, new RegExp(`if \\(item\\.type === "${id}"\\)`), `${id} 退役了也得留着渲染，老桌面不能变白框`);
   }

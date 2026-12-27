@@ -72,9 +72,10 @@ function wire(env) {
   env.wishFor = evaluate(cut(app, "  const wishFor =", "  const onMeFor ="), env, "wishFor");
   env.wishLine = evaluate(cut(engine, "function wishLine(", "function onMeLine("), env, "wishLine");
   env.memberPrivateContextFor = evaluate(cut(app, "  const memberPrivateContextFor =", "  // ---- 通话 / 视频"), env, "memberPrivateContextFor");
+  if (!env.makerNoteFor) env.makerNoteFor = () => "";
   env.gazeFor = evaluate(cut(app, "  const gazeFor =", "  const onMeFor ="), env, "gazeFor");
   env.inventoryRef = {current:[]}; env.ON_ME_CAP = 2;
-  env.onMeFor = evaluate(cut(app, "  const onMeFor =", "  const ctxFor ="), env, "onMeFor");
+  env.onMeFor = evaluate(cut(app, "  const onMeFor =", "\n") + "\n", env, "onMeFor");
   env.relationshipLineFor = evaluate(cut(app, '  const relationshipLineFor =', '  const blockChatKey ='), env, 'relationshipLineFor');
   env.groupBackgroundSegments = evaluate(formatter, env, 'groupBackgroundSegments');
   env.groupBackgroundFor = evaluate(collector, env, 'groupBackgroundFor');

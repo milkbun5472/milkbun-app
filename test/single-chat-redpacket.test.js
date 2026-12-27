@@ -6,8 +6,8 @@ const R = f => fs.readFileSync(path.join(__dirname, "../js", f), "utf8");
 const app = R("app.js"), comp = R("components.js"), ts = R("theme-studio.js");
 test("发红包就是带 packet 的转账，没开第二套记账", () => {
   // 第四个参数是亲属卡（她 2026-11-01）；红包还是同一个 sendTransfer 带 packet
-  assert.match(app, /onSendTransfer: \(amount, note, packet, kin\) => runRoomAction\(activeChar\.id, "transfer", \(\) => sendTransfer\(activeChar\.id, amount, note, packet \|\| kin \? \{ \.\.\.\(packet \? \{ packet: true \} : \{\}\)/);
-  assert.match(app, /postCharTransfer\(charId, Number\(parsed\.redPacket\.amount\), parsed\.redPacket\.note \|\| "", \{ packet: true \}\)/);
+  assert.match(app, /: sendTransfer\(activeChar\.id, amount, note, packet \|\| kin \? \{ \.\.\.\(packet \? \{ packet: true \} : \{\}\)/);   // 2026-12-21 房里那一支另走 play
+  assert.match(app, /postCharTransfer\(charId, Number\(parsed\.redPacket\.amount\), parsed\.redPacket\.note \|\| "", sideRoom \? \{ packet: true, play: true \} : \{ packet: true \}/);
   assert.doesNotMatch(app, /const sendRedPacketSingle|const respondPacket/);
 });
 test("她发来没拆的那一个，喂给他的那行不带金额", () => {

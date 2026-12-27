@@ -132,5 +132,5 @@ test("单聊：旁白、卡片这些行前面也补中间那行时间（她 2026
   const c = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "components.js"), "utf8");
   assert.match(c, /const soloStampWrap = \(row, el\) => \{/);
   assert.match(c, /if \(!el \|\| row\.part !== 0 \|\| \(el\.props && el\.props\["data-wk"\] === "msg"\)\) return out;/);
-  assert.match(c, /\}\)\.map\(_row => soloStampWrap\(_row, \(\(\{ m, i, part, last \}\) => \{/);
+  assert.match(c, /\}\)\.map\(_row => (?:_row\.card \? [\s\S]*? : )?soloStampWrap\(_row, \(\(\{ m, i, part, last \}\) => \{/);
 });

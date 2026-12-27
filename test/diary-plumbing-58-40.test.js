@@ -58,7 +58,7 @@ test("日记自己挑的世界书和随身物，瘦身之后要放回去", () =>
 // 她问「更新了一堆功能后喂给日记的要不要也更新」——身体读数是能对得上日期又免费的那一层
 test("那天的身体读数进了日记，而且取的是【那一天】那条", () => {
   const gen = grab(app, "  const genDiary = async (charId, opts = {})", "  const genDiaryCommentsFor", "genDiary");
-  assert.match(gen, /vitalsFor\(charId\)/, "没读身体那条线");
+  assert.match(gen, /\(phoneVitals \|\| \{\}\)\[charId\]/, "没读身体那条线");
   assert.match(gen, /x\.day === targetKey/, "没按目标那天挑——补写昨天的日记会拿到今天的读数");
   assert.ok(!/charData\[charId\]\.health|phonesRef[\s\S]{0,40}health/.test(gen),
     "直接读了手机里那份健康报告——那份是 ♻️「今天」，补写昨天会拿错一天");

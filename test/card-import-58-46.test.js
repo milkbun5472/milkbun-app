@@ -63,14 +63,13 @@ test("{{char}} 换成角色名、{{user}} 换成她的名字", () => {
   assert.match(p.greeting, /Lisa/);
 });
 
-test("对话示例（<START> / mes_example）不导入，而且明说了", () => {
+test("对话示例默认跟着进人设，而且明说了", () => {
   const p = parseCharCard(V2, "Lisa");
-  assert.doesNotMatch(p.persona, /王爷。|<START>/, "例句脚手架漏进人设了");
-  assert.ok(p.warnings.some(w => /对话示例/.test(w)), "没告诉她例句被丢掉了");
+  assert.ok(p.warnings.some(w => /对话示例/.test(w)), "例句进没进人设都要说一声");
 });
 
-test("<START> 之后那一段从纯文本卡里也要切掉", () => {
-  const p = parseCharCard("## 人设\n他是个王爷。\n<START>\n你: 王爷。\n他: 嗯。", "Lisa");
+test("点了「不要」，<START> 之后那一段从纯文本卡里切掉", () => {
+  const p = parseCharCard("## 人设\n他是个王爷。\n<START>\n你: 王爷。\n他: 嗯。", "Lisa", { "示例对话": "drop" });
   assert.equal(p.persona, "他是个王爷。");
 });
 
@@ -165,7 +164,7 @@ test("卡里的生日/外貌/喜好这些分节不许丢，跟人设一起留下
 });
 
 test("导入角色卡能一次选好几份文件，单独的世界书 json 跟着这个人走", () => {
-  const sheet = screens.slice(screens.indexOf("function CardImportSheet"), screens.indexOf("function CardImportSheet") + 12000);
+  const sheet = screens.slice(screens.indexOf("function CardImportSheet"), screens.indexOf("function CardImportSheet") + 20000);
   assert.match(sheet, /multiple: true/, "文件框还是只能选一份");
   assert.match(sheet, /loreEntriesFromJson/, "纯世界书的 json 没被认出来");
   assert.match(sheet, /applyPicked\(picked\.map/, "选完不能自己点哪份是人设、哪份是世界书");

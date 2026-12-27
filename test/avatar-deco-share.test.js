@@ -13,7 +13,7 @@ test("chatLookDecoOnly 只认「只有 layout.deco」的那种", () => {
   assert.equal(f({ layout: { deco: {} }, skin: "qq" }), null);
 });
 test("设置里能单独导出/导入；整套导入碰到它只合 deco；小窝也只合 deco", () => {
-  assert.match(c, /exportChatLook\(\{ layout: \{ deco: \{ \[k\]: d \} \} \}, who \+ "的头像框"\)/);
+  assert.match(c, /exportChatLook\(\{ layout: \{ deco: \{ \[k === "me" \? "me" : "ta"\]: d \} \} \}, who \+ "的头像框"\)/);
   assert.match(c, /const look = deco \? Object\.assign\(\{\}, cur0, \{ layout: Object\.assign\(\{\}, cur0\.layout \|\| \{\}, \{ deco:/);
   assert.match(nest, /if \(deco\) \{ props\.onPatchLook\(where, id, \{ __deco: deco \}\); return; \}/);
   assert.match(app, /patch = \{ layout: \{ \.\.\.L, deco: \{ \.\.\.\(L\.deco \|\| \{\}\), \.\.\.patch0\.__deco \} \} \};/);

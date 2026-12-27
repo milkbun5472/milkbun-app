@@ -32,7 +32,7 @@ test("结算时有「用哪张面具买」，只在有副面具时出现，点�
 // 第二步：外卖（跟购物同一个规矩、同一份面具名单）
 test("外卖：点单时选面具，吃完进「吃过的」带着面具，查手机按面具挡", () => {
   const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
-  assert.match(ui, /onOrder\(\{ shop: shop\.name, items: bagItems, remark, note: [^\n]*\}, mode, target, \{ mask: payMask \}\)/);
+  assert.match(ui, /onOrder\(\{ shop: shop\.name, items: bagItems, remark, note: [^\n]*\}, mode, target, \{ mask: payMask, kin: [^\n]*\}\)/);
   assert.match(ui, /"data-wk": "tkopaymaskitem"[^\n]*\n[^\n]*minHeight: 40/);
   assert.match(app, /addOrder\(\{ \.\.\.item, mask: payMask \}\)/);
   assert.match(app, /fromCharId: o\.fromCharId \|\| null, mask: orderMaskOf\(o\), ts: Date\.now\(\)/);
@@ -63,9 +63,9 @@ test("余额按面具分：主面具还是 x_wallet，副面具各一格 x_maskW
   assert.match(app, /saveJSON\("x_maskWallets", cur\)/);
   // 不许再拿主面具的钱去判副面具那一笔够不够
   assert.doesNotMatch(app, /if \(wallet < (total|a)\)/);
-  assert.match(app, /if \(balanceOf\(payMask\) < total\)/);
-  assert.match(app, /balanceOf\(maskKeyOf\(charId\)\) < a/);   // 刷亲属卡时查卡额度，不刷才查这张面具
-  assert.match(app, /balanceOf\(maskKeyOf\("g:" \+ groupId\)\) < a/);
+  assert.match(app, /if \(spendableOf\(payMask\) < total\)/);
+  assert.match(app, /spendableOf\(maskKeyOf\(charId\)\) < a/);   // 刷亲属卡时查卡额度，不刷才查这张面具
+  assert.match(app, /spendableOf\(maskKeyOf\("g:" \+ groupId\)\) < a/);
   // 换主面具钱跟着人走；删面具钱并回主面具
   assert.match(app, /if \(oldId\) mw\[oldId\] = Math\.round/);
   assert.match(app, /那边的钱并回来/);

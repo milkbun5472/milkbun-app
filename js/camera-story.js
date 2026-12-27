@@ -208,7 +208,7 @@
           h("button", { "data-wk": "moviebtn", "data-part": "saveposter", onClick: async () => { try { await saveBlob(await idbImgGet(mv.posterKey), mv.title + "-海报"); } catch (e) {} }, style: { border: "none", background: "transparent", color: th.accent, fontWeight: 600 } }, "存到手机")) : null,
         h("div", { key: "meta", "data-wk": "moviemeta", style: { fontSize: k.FS(12.5), color: th.ink, lineHeight: 1.8, padding: "4px 2px 0", textAlign: "center" } },
           mv.genre ? h("div", { style: { fontSize: k.FS(10.5), color: th.accent, letterSpacing: ".25em", marginBottom: 6 } }, mv.genre) : null,
-          mv.tagline ? h("div", { style: { fontSize: k.FS(14), fontWeight: 600, marginBottom: 8, fontFamily: "'Songti SC','Noto Serif SC',serif" } }, "「" + mv.tagline + "」") : null,
+          mv.tagline ? h("div", { style: { fontSize: k.FS(14), fontWeight: 600, marginBottom: 8, fontFamily: "'Songti SC','Noto Serif SC',serif" } }, "「", transShow(mv.tagline), "」") : null,
           h("div", { style: { fontSize: k.FS(11.5), color: th.sub, marginBottom: mv.synopsis ? 10 : 0 } },
             (mv.roles.length ? mv.roles : mv.ids.map(i => ({ who: nameOf(i), role: "" }))).map((r, j) => h("span", { key: j }, j ? "　·　" : "", h("span", { style: { color: th.ink } }, r.who), r.role ? " 饰 " + r.role.split(/[，,。（(]/)[0] : " 主演"))),
           mv.synopsis ? h("div", { style: { color: th.sub, textAlign: "left" } }, (typeof transShow === "function" ? transShow(mv.synopsis) : mv.synopsis)) : null),

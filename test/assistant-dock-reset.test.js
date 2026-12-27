@@ -25,10 +25,12 @@ function boot() {
     localStorage: {getItem:()=>{throw Error("legacy position read");},setItem:()=>{throw Error("position persisted");}},
     setInterval:()=>1,clearInterval:()=>{},vhOf:()=>844,safeBottom:()=>14,BALL:46,
     h:(type,props,...children)=>({type,props,children}),QiuFace:()=>null,
-    Bubbles:()=>null,StaleAsk:()=>null,F_BODY:"",F_DISPLAY:""
+    Bubbles:()=>null,StaleAsk:()=>null,F_BODY:"",F_DISPLAY:"",
+    // 2026-12-23 起悬浮屏外面包一层，带着试穿那一条（TryBar）
+    React:{Fragment:"Fragment"},TryBar:()=>null,ChannelStrip:()=>null
   };
   vm.createContext(context);vm.runInContext(component,context);
-  const render=()=>{si=0;ri=0;const tree=context.AssistantDock({});first=false;return tree;};
+  const render=()=>{si=0;ri=0;let tree=context.AssistantDock({});first=false;if(tree&&tree.type==="Fragment")tree=tree.children[0];return tree;};
   const tree=render(), cleanups=effects.map(fn=>fn()).filter(Boolean);
   return {tree,render,state,refs,events,winEvents,context,cleanups};
 }

@@ -104,7 +104,7 @@ test("六条链逐个点名走公共闸（少一处才红）", () => {
     ['pick("schedule|" + c.id + "|next", nextMon', "角色日程·排下周单独一格"],
     ['pick("schedule|" + c.id, thisMon', "角色日程·补本周"],
     ['window.AutoGate.run(j.gateKey, j.weekKey', "角色日程·跑"],
-    ['window.AutoGate.mark("schedule|" + c.id, schedMondayOf(today), ok)', "角色日程·她手动重排那一下"],
+    ['window.AutoGate.mark("schedule|" + c.id, schedMondayOf(keys[0]), ok)', "角色日程·她手动重排那一下"],
     ['window.AutoGate.due("phone|" + c.id, wk, { maxTries: 1 })', "查手机·闸"],
     ['window.AutoGate.claim("phone|" + due.id, wk)', "查手机·先占坑"]
   ];

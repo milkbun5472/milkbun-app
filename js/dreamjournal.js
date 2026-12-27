@@ -328,7 +328,7 @@
               // 签头上那个小孔和挂绳
               h("div", { "aria-hidden": "true", style: { position: "absolute", left: 13, top: 8, width: 5, height: 5,
                 borderRadius: 999, background: t.line } }),
-              h("div", { "data-wk": "djsigntitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(16.5px * var(--app-fs, 1))", color: pageColor("dreamjournal", "ink", "#2c2822"), lineHeight: 1.5, paddingLeft: 12 } }, "「" + x.sign + "」"),
+              h("div", { "data-wk": "djsigntitle", style: { fontFamily: F_DISPLAY, fontSize: "calc(16.5px * var(--app-fs, 1))", color: pageColor("dreamjournal", "ink", "#2c2822"), lineHeight: 1.5, paddingLeft: 12 } }, "「", transShow(x.sign), "」"),
               h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: pageColor("dreamjournal", "ink", "#8b8276"), marginTop: 7, paddingLeft: 12 } },
                 x.name + " · " + x.day + (x.dream ? "　为「" + x.dream.replace(/\s+/g, " ").slice(0, 14) + "…」写的" : "")))));
         })() :
@@ -366,7 +366,7 @@
                   className: "active:opacity-60", style: tap({ color: PINK, padding: "0 8px 0 0" }) },
                   openId === d.key ? "合上" : "展开这场梦"),
                 (d.motifs || []).length ? h("div", { "data-wk": "block", className: "flex flex-wrap", style: { gap: 6, marginTop: 8 } }, d.motifs.map(m => h("span", { "data-wk": "djmotif", key: m, style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.sub, background: t.bg2, border: "1px solid " + t.line, padding: "1px 8px", borderRadius: 999 } }, m))) : null,
-                d.wakeLine ? h("div", { "data-wk": "djwakeline", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 8, borderTop: "1px dashed " + t.line, paddingTop: 6 } }, "醒来TA大概会说：「" + d.wakeLine + "」") : null) : null)))); })()
+                d.wakeLine ? h("div", { "data-wk": "djwakeline", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 8, borderTop: "1px dashed " + t.line, paddingTop: 6 } }, "醒来TA大概会说：「", transShow(d.wakeLine), "」") : null) : null)))); })()
         ) : h(React.Fragment, null,
 
         // 母题仪表（潜意识词频）
@@ -416,7 +416,7 @@
               // 梦签：单独一行，像从解梦正文里撕下来的那一条（v61.47 起单独一个字段；
               // 旧记录没有这一栏，不显示就是了）
               it.sign ? h("div", { "data-wk": "djreadingsign", style: { marginTop: 9, paddingTop: 8, borderTop: "1px dashed rgba(111,103,150,.35)",
-                fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: pageColor("dreamjournal", "ink", "#5d5588"), letterSpacing: ".02em" } }, "「" + it.sign + "」") : null)) : null))))),
+                fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: pageColor("dreamjournal", "ink", "#5d5588"), letterSpacing: ".02em" } }, "「", transShow(it.sign), "」") : null)) : null))))),
       )
     );
   }

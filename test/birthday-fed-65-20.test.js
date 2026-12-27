@@ -45,7 +45,7 @@ test("这一行连今天离生日还有几天一起说", () => {
   assert.match(F.birthdayLine({ birthday: "1998-03-04" }, new Date("2026-09-09T12:00:00")), /今天离它还有 \d+ 天/);
   // ⚠️天数走 daysUntilBirthday，跟 dateNote 那两句同一个函数——各写一份迟早对不上
   const fn = engine.slice(engine.indexOf("function birthdayLine(char, now)"), engine.indexOf("\n// 生日写了年份时"));
-  assert.match(fn, /daysUntilBirthday\(bd, now \|\| new Date\(\)\)/);
+  assert.match(fn, /daysUntilBirthday\(bd, today\)/);
   // dateNote 那两句管的是【今天该怎么表现】，还在
   assert.match(app, /const cdu = daysUntilBirthday\(char && char\.birthday, today\)/);
   assert.match(app, /🎂 今天是你自己的生日/);

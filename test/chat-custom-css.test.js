@@ -109,7 +109,7 @@ test("头像框 / 挂件也能直接贴网上的图片地址", () => {
 
 test("群聊设置分成六个框，原来那些行都还在", () => {
   const g = comp.slice(comp.indexOf("function GroupSettingsSheet("), comp.indexOf("\nfunction NewGroupSheet"));
-  ["群名 · 成员", "记忆互通 · 他们自己聊", "怎么相处", "这个群长什么样", "记忆库 · 群规矩", "清掉"].forEach(x => assert.ok(g.includes('gCard({ title: "' + x + '"'), x));
+  ["群名 · 成员", "记忆互通 · 他们自己聊", "怎么相处", "背景和显示", "排版 · 气泡怎么摆", "整套美化 · CSS", "记忆库 · 群规矩", "清掉"].forEach(x => assert.ok(g.includes('gCard({ title: "' + x + '"'), x));
   // 长相跟单聊那叠卡一样：汉字索引牌 + 一行状态
   assert.match(g, /meta\.char\),/); assert.match(g, /meta\.state\)\),/);
   ["记忆互通", "群里自己聊起来", "默认进线下", "记忆上下文条数", "群聊背景", "清除聊天记录", "删除群聊"].forEach(x => assert.ok(g.includes(x), "丢了：" + x));
@@ -209,12 +209,12 @@ test("线下暂离的提醒都撤了（她：我知道我还在线下）", () =>
 test("从哪儿退下回回哪儿：线下「离开」记 offline、切回「说话」记 online；点进来 offline 且那场还在就回线下", () => {
   assert.match(app, /const LAST_PLACE_KEY = "x_chatLastPlace";/);
   // v74.547：回哪边看最晚那一条；一样晚才看上次停在哪
-  assert.match(app, /const backToScene = hasActive && placeByLatest\(list, chatsRef\.current\[cid\], lastPlaceOf\(cid\)\);/);
+  assert.match(app, /const backToScene = hasActive && placeByLatest\(list, chatsRef\.current\[\w+\], lastPlaceOf\(\w+\)\);/);
   assert.match(app, /const backToScene = hasActive && placeByLatest\(list, groupChatsRef\.current\[gid\], lastPlaceOf\("g:" \+ gid\)\);/);
   assert.match(app, /return offTs > onTs \|\| \(offTs === onTs && lastPlace === "offline"\);/);
   assert.match(app, /if \(!settingsFor\(cid\)\.defaultOffline && !backToScene\) return;/);
-  assert.match(app, /onExit: \(\) => \{ if \(offlineRoomId === "main" && offlineChar\) setLastPlace\(offlineChar\.id, "offline"\);/);
-  assert.match(app, /onClose: \(\) => \{ if \(offlineRoomId === "main" && offlineChar\) setLastPlace\(offlineChar\.id, "online"\);/);
+  assert.match(app, /onExit: \(\) => \{ if \(offlineChar\) setLastPlace\(activeOfflineScopeKey, "offline"\);/);
+  assert.match(app, /onClose: \(\) => \{ if \(offlineChar\) setLastPlace\(activeOfflineScopeKey, "online"\);/);
   assert.match(app, /onExit: \(\) => \{ if \(offlineGroup\) setLastPlace\("g:" \+ offlineGroup\.id, "offline"\);/);
 });
 

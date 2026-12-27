@@ -97,6 +97,7 @@
       "dateNote",       // 生日与纪念日
       "periodNote",     // 生理期——这一栏尤其不该漏
       "healthNote",     // 健康 app 里她让TA帮着盯的吃喝——跟生理期同一档私密
+      "makerNote",      // 她让TA知道的：在造物集自己造的 app 里做了什么
       "blockLine",      // 正被拉黑 / 刚解除拉黑——这说的正是「你们处到哪一步」
       "forumFollowNote", // 论坛上你俩互相关注着没有、闹别扭取关了没有——你们处到哪一步那种事，跟拉黑同一类
       "onMe",           // 她今天带着谁的东西出门
@@ -660,7 +661,8 @@
     return !room || room.main || !!(room.cognition && room.cognition[group]);
   }
   // 这些出口只实现了主线存档，不具备房间落点；提示和执行共用此表。
-  const MAIN_ONLY_FIELDS = ["moment", "momentComment", "transfer", "transferAccept", "gift", "takeout", "kinshipcard", "herkinspend", "shuaShare", "coupleInvite", "loveLetter", "whisper", "carve", "toGroup", "memo", "ledger", "health"];
+  // 转账、红包房里也能发（她 2026-12-21「小房间也搞可以转账，只不过没有额度不走钱包」）：卡落在房里、标 play，不动钱包
+  const MAIN_ONLY_FIELDS = ["moment", "momentComment", "gift", "takeout", "kinshipcard", "herkinspend", "shuaShare", "coupleInvite", "loveLetter", "whisper", "carve", "toGroup", "memo", "ledger", "health"];
   function allowsField(room, field) {
     return !room || room.main || !MAIN_ONLY_FIELDS.includes(field);
   }
@@ -870,6 +872,6 @@
     });
   }
 
-  return { ALT_KNOWS, altReveal, altOf, altHidesMe, altShowsMe, altTaFace, altProfile, altName, altCallName, altUnmask, canRead, allowsField, allows, visibleText, resumeLines, prepareStart, memCutoff, memBefore, memOnly, commitStart, messagesAfterClear, resetAfterClear, doorLine, STORAGE_KEY, SUMMARY_KEY, MAIN_ID, GROUPS, PRESETS, CTX_GATE, gateCtx, ROOM_SUM_THRESH, ROOM_SUM_BUFFER, ROOM_DIGEST_CAP, ROOM_DIGEST_MIN, ROOM_DIGEST_MAX, ROOM_DIGEST_STEP, digestCapOf, digestDue, digestMerge, MEM_KEY, memList, memCount, memAdd, memUpdate, memRemove, memDropRoom, memRecall, memAll, memAllIds, mainRoom, normalize, list, get, save, create, remove, chatKey, isSideKey, personFromKey, hydrateChats, readSummaries, addSummary, listSummaries, studySessionsFor, studyCounts, roomCounts, readBooksFor, canWrite, prompt, scenarioSetting,
+  return { readSummaries, ALT_KNOWS, altReveal, altOf, altHidesMe, altShowsMe, altTaFace, altProfile, altName, altCallName, altUnmask, canRead, allowsField, allows, visibleText, resumeLines, prepareStart, memCutoff, memBefore, memOnly, commitStart, messagesAfterClear, resetAfterClear, doorLine, STORAGE_KEY, SUMMARY_KEY, MAIN_ID, GROUPS, PRESETS, CTX_GATE, gateCtx, ROOM_SUM_THRESH, ROOM_SUM_BUFFER, ROOM_DIGEST_CAP, ROOM_DIGEST_MIN, ROOM_DIGEST_MAX, ROOM_DIGEST_STEP, digestCapOf, digestDue, digestMerge, MEM_KEY, memList, memCount, memAdd, memUpdate, memRemove, memDropRoom, memRecall, memAll, memAllIds, mainRoom, normalize, list, get, save, create, remove, chatKey, isSideKey, personFromKey, hydrateChats, readSummaries, addSummary, listSummaries, studySessionsFor, studyCounts, roomCounts, readBooksFor, canWrite, prompt, scenarioSetting,
     ROOM_FIC_CAP, pendingFicInvite, ficMarks, currentFicId, roomFicList, roomOfFic, ficTrack };
 });

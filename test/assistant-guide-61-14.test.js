@@ -243,7 +243,7 @@ test("设置页：名字、头像、主人格提示词、小球开关", () => {
   assert.match(src, /"主人格提示词"/);
   ["默认", "清空", "保存"].forEach(b => assert.ok(src.indexOf('btn("' + b + '"') > 0, "设置页缺了「" + b + "」"));
   assert.match(src, /put\(\{ ballOn: !cfg\.ballOn \}\)/, "小球没有开关");
-  assert.match(src, /if \(!cfg\.ballOn\) return null;/, "开关关了小球还在");
+  assert.match(src, /if \(!cfg\.ballOn\) return h\(TryBar, \{ C: C \}\);/, "开关关了小球还在（只剩试穿那一条，2026-12-23）");
   // 清空之后不许把默认那份又发回去
   // v62.05 这一句多了一层：她那份原样等于某一版旧默认（＝从没自己动过）时自动跟上新的。
   // 但「用 in 判、不用 ||」这个要害没变——她按清空存的是空串，走 || 会被当成没设过。

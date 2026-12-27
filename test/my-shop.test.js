@@ -23,11 +23,11 @@ test("商品图位不再把商品名印第二遍", () => {
   const i = screens.indexOf('className: "grid grid-cols-2 gap-2.5" }');
   assert.ok(i > 0, "找不到商品流");
   const seg = screens.slice(i, screens.indexOf('"data-wk": "shopgenbtn", "data-part": "more"', i));
-  assert.equal((seg.match(/it\.name/g) || []).length, 1, "商品名在一张卡里只该出现一次");
+  assert.equal((seg.replace(/(goodsPic|hasPic)\(it\.name\)/g, "").match(/it\.name/g) || []).length, 1, "商品名在一张卡里只该出现一次");
   assert.doesNotMatch(seg, /fontStyle: "italic"[^}]*\}\s*\}, it\.name\)/, "旧的斜体名字图位还在");
   // 图位改成从名字认出来的品类色
   assert.match(seg, /const c = shopTone\(it, gi\)/);
-  assert.match(seg, /c\.word \? h\("div"/, "品类标");
+  assert.match(seg, /c\.word && !hasPic\(it\.name\) \? h\("div"/, "品类标");
 });
 
 test("品类色是从商品名里认出来的，和随身物共用同一套认法", () => {
@@ -151,11 +151,11 @@ test("我的物品按【怎么来的】归组", () => {
   assert.ok(i > 0, "找不到我的物品");
   const seg = screens.slice(i, screens.indexOf("  // ---------- 商品详情", i));
   assert.match(seg, /const dreamy = it\.source === "dream";/);
-  assert.match(seg, /const k = dreamy \? "__dream:" \+ \(it\.dreamCharId \|\| ""\) : \(it\.fromCharId \|\| "__me"\);/, "梦中物品、角色礼物、自己购买必须分别归组");
+  assert.match(seg, /const k = dreamy \? "__dream:" \+ \(it\.dreamCharId \|\| ""\) : \(paid \? "__paid:" : ""\) \+ \(it\.fromCharId \|\| "__me"\);/, "梦中物品、角色礼物、自己购买必须分别归组");
   const dream = R("dream.js");
   assert.match(dream, /fromCharId: null, dreamCharId: s\.charId, dreamNote: k\.note \|\| "", source: "dream"/, "梦中物品字段以写入方为准");
   assert.match(seg, /groups\.sort\(\(a, b\) => \(a\.key === "__me" \? 1 : 0\)/, "自己买的该排最后——别人送的才是要一眼看见的");
-  assert.match(seg, /送的" : "自己买的"/);
+  assert.match(seg, /送的"\) : "自己买的"/);
   assert.match(seg, /const c = shopTone\(it, i\)/, "没有品类色");
   assert.match(seg, /grid grid-cols-3/, "还是一条条纯文字");
   assert.match(seg, /"×" \+ it\.qty/, "数量角标");

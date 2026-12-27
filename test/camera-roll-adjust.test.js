@@ -17,8 +17,8 @@ test("自己调：五根条拼成 CSS 串，只用逐像素兜底认得的那几
 });
 test("给TA看／一起逛：同一个 cameraLook，看图回 say(+caption)；发进聊天走 shareShotToChat，不当场替TA开口", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.match(app, /const cameraLook = async \(charId, img, kind, inPhoto(, prior)?\) =>/);
-  assert.match(app, /const cameraShare = async \(charId, blob, caption\) =>[\s\S]{0,400}return shareShotToChat\(char,/);
+  assert.match(app, /const cameraLook = async \(charId, img, kind, inPhoto(, prior)?(, art)?\) =>/);
+  assert.match(app, /const cameraShare = async \(charId, blob, caption(?:, art)?\) =>[\s\S]{0,800}return shareShotToChat\(char,/);
   assert.match(app, /onLook: cameraLook, onShare: cameraShare/);
   assert.match(cam, /const finalBlob = async \(\) => look && look\.caption \? await polaroid\(/);
   assert.match(cam, /if \(st\.say\) drawBubble\(ctx,/);
@@ -35,7 +35,7 @@ test("拍过的按角色分：画面里有谁写在键尾，开相机时读回�
   assert.match(cam, /ps\.map\(encodeURIComponent\)\.join\("~"\)/);
   assert.match(cam, /rest\.slice\(j \+ 1\)\.split\("~"\)/);
   assert.match(cam, /toRoll\(blob, "拍的", stickers\.map\(s => s\.pid\)\)/);
-  assert.match(cam, /toRoll\(job\.blob, "画的", genIds, genScene, true\)/);
+  assert.match(cam, /toRoll\(job\.blob, "画的", ids, genScene, true, art\)/);
   assert.ok(ts.includes('["camrollwho"') && cam.includes('"data-wk": "camrollwhoone"'));
 });
 test("旅行：一站一站寄；样子可以定也可以让TA挑；出发前选她去不去、记不记", () => {
@@ -70,7 +70,7 @@ test("电影和平行人生：入口、存档、出图接上；界面跟旅行�
   for (const f of ["moviePlan", "moviePoster", "movieScene", "worldsPlan", "worldCard"]) assert.match(app, new RegExp("const " + f + " = async"));
   assert.match(app, /onMoviePlan: moviePlan, onMoviePoster: moviePoster, onMovieScene: movieScene, onMoviePremiere: moviePremiere, onWorldsPlan: worldsPlan, onWorldCard: worldCard/);
   assert.match(app, /popts: \{ closet: "", editorial: "movie"/);
-  assert.match(app, /演员不一定演跟自己一样的人/); assert.match(app, /那个世界里的你可以是另一个年纪、另一种身份/); assert.match(app, /穿的是那个世界里他会穿的衣服/); assert.match(app, /const st = o\.costume \? \{ ...st0, wearing: "", wearingUpdatedAt: 0 \} : st0;/);
+  assert.match(app, /演员不一定演跟自己一样的人/); assert.match(app, /那个世界里的你可以是另一个年纪、另一种身份/); assert.match(app, /穿的是那个世界里他会穿的衣服/); assert.match(app, /const st = \(o\.costume \|\| lead\._sceneWear\) \? \{ ...st0, wearing: "", wearingUpdatedAt: 0 \} : st0;/);
   assert.match(app, /popts: \{ cinematic: true, closet: "", \.\.\.camShotOpts\(/);
   assert.match(app, /\.\.\.\(o\.popts \|\| \{\}\)/);
   assert.match(html, /data-lazy="camera" data-src="js\/camera-story\.js\?v=/);
@@ -112,7 +112,7 @@ test("旅行大家一起寄：一次调用写完每个人那几句", () => {
 });
 test("一起逛：一次可以说好几句、接着刚才说过的往下说；说过的记着能回看", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
-  assert.match(app, /const cameraLook = async \(charId, img, kind, inPhoto, prior\) =>/);
+  assert.match(app, /const cameraLook = async \(charId, img, kind, inPhoto, prior(?:, art)?\) =>/);
   assert.match(app, /schemaHint: live \? "\{\\"lines\\":\[\\"一句\\",\\"又一句\\"\]\}"/);
   assert.match(cam, /const d = await props\.onLook\(st\.pid, img, "live", false, prior\);/);
   assert.match(cam, /loadJSON\("x_camTalkLog", \[\]\)/);
@@ -134,7 +134,7 @@ test("平行人生：档案、通信、一天、见面、回到现在都接上�
 test("旅行：路上小意外、纪念品、回明信片、旅行手账、下一站接新旅行", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8"), trip = fs.readFileSync(path.join(__dirname, "..", "js", "camera-trip.js"), "utf8"), cm = fs.readFileSync(path.join(__dirname, "..", "js", "camera.js"), "utf8");
   assert.match(app, /const tripMore = async \(kind, trip, idx, extra\) =>/);
-  assert.match(app, /onTripCard: tripCard, onTripMore: tripMore/); assert.match(cm, /onTripMore: props\.onTripMore/);
+  assert.match(app, /onTripCard: tripCard,(?: onTripReshoot: tripReshoot,)? onTripMore: tripMore/); assert.match(cm, /onTripMore: props\.onTripMore/);
   assert.match(app, /mishap 写这一站路上碰上的一件计划外的小事/); assert.match(app, /souvenir 是你在这一站给/);
   assert.match(trip, /mishap: r\.mishap \|\| "", souvenir: r\.souvenir \|\| null/);
   assert.match(trip, /const nextTrip = \(\) =>/); assert.match(trip, /const sendAt = async idx =>/); assert.match(trip, /remember: false/); assert.ok(trip.includes('"data-part": "resend"'));
@@ -148,7 +148,7 @@ test("拍过的：可以多选删除、全选删除，走 App 确认框", () => 
 test("拍过的：整页相册（三列大图）、画的那张记着画面，能复制、照这句再画", () => {
   assert.match(cam, /if \(mode === "roll"\) return/);
   assert.match(cam, /gridTemplateColumns: "repeat\(3, 1fr\)"/);
-  assert.match(cam, /toRoll\(job\.blob, "画的", genIds, genScene, true\)/);
+  assert.match(cam, /toRoll\(job\.blob, "画的", ids, genScene, true, art\)/);
   assert.match(cam, /loadJSON\("x_camRollMeta", \{\}\)/);
   for (const k of ["rollopen", "copyprompt", "reuseprompt"]) { assert.ok(cam.includes('"data-part": "' + k + '"'), k); assert.ok(ts.includes(k), k); }
   assert.ok(ts.includes('["camprompt"'));

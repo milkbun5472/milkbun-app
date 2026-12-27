@@ -64,7 +64,7 @@
         if (!top || top.value !== "D2" || c.value !== "D2") throw new Error("罚牌中只能用 +2 继续叠加");
         p.hand.splice(idx, 1); state.discard.push(c); state.color = c.color; state.pendingDraw += 2; state.drawnUid = null;
         let note = p.name + " 叠加 " + describe(c) + "，累计 +" + state.pendingDraw;
-        if (p.hand.length === 1 && !a.uno) { draw(state, p, 2, random); note += "；忘喊 UNO，罚摸 2 张"; }
+        if (p.hand.length === 1 && !a.uno) { draw(state, p, 2, random); note += "；忘喊 UNO，罚摸 2 张"; } else if (p.hand.length === 1) note += "，喊了 UNO！";
         note = withSay(note, a); state.log.push({ kind: "play", player: p.key, text: note, code: c.code, delegated: !!a.delegated });
         if (!p.hand.length) { state.status = "finished"; state.winner = p.key; state.log.push({ kind: "finish", player: p.key, text: p.name + " 赢了！" }); return state; }
         state.turn = nextIndex(state); state.round++; return state;
@@ -109,7 +109,7 @@
     const priorColor = state.color;
     p.hand.splice(idx, 1); state.discard.push(c); state.color = c.color === "W" ? a.color : c.color; state.drawnUid = null;
     let note = p.name + " 出 " + describe(c) + (c.color === "W" ? "，改成" + LABEL[state.color] : "");
-    if (p.hand.length === 1 && !a.uno) { draw(state, p, 2, random); note += "；忘喊 UNO，罚摸 2 张"; }
+    if (p.hand.length === 1 && !a.uno) { draw(state, p, 2, random); note += "；忘喊 UNO，罚摸 2 张"; } else if (p.hand.length === 1) note += "，喊了 UNO！";
     note = withSay(note, a);
     state.log.push({ kind: "play", player: p.key, text: note, code: c.code, delegated: !!a.delegated });
     if (!p.hand.length) { state.status = "finished"; state.winner = p.key; state.log.push({ kind: "finish", player: p.key, text: p.name + " 赢了！" }); return state; }
