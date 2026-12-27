@@ -109,7 +109,7 @@ save(img, "hint")
 print("ok", sorted(os.listdir(OUT)))
 
 # 头像框：拱门形双金线，两侧各一枝月桂往上爬，底下一个红结；中间透明（盖在头像外面）
-FW, FH = 200, 232
+FW, FH = 184, 232
 random.seed(7); np.random.seed(7)
 P.set_size(FW, FH)
 img = P.paper(FW, FH, color=PAPER, grain=0, fibers=0)
@@ -119,7 +119,7 @@ def arch(r, dy=0):
 GL = dict(ink=(150, 116, 52), width=(2.6, 3.8), alpha=(200, 250), wobble=1.2, gaps=0.03, jitter=0.4, nib=True)
 img = P.pen_path(img, arch(rw + 6), overdraw=1, **GL)
 img = P.pen_path(img, arch(rw - 1), ink=(170, 136, 66), width=(1.2, 2.0), alpha=(160, 220), wobble=1.0, gaps=0.08)
-R2 = rw + 13
+R2 = rw + 8
 for side in (-1, 1):
     path = [(cx + side * R2, bot - 18 - i * 4) for i in range(int((bot - 18 - (top + R2)) / 4))]
     for i in range(0, 61, 3):
@@ -128,7 +128,7 @@ for side in (-1, 1):
     seg = [0.0]
     for i in range(1, len(path)):
         seg.append(seg[-1] + math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]))
-    n = 11
+    n = 13
     for k in range(n):
         want = seg[-1] * k / (n - 1)
         j = min(range(len(seg)), key=lambda q: abs(seg[q] - want))
@@ -137,8 +137,8 @@ for side in (-1, 1):
         tang = math.atan2(path[j2][1] - path[j1][1], path[j2][0] - path[j1][0])
         for off in (-1, 1):
             rot = tang + off * math.radians(38)
-            lx, ly = x + math.cos(rot) * 8, y + math.sin(rot) * 8
-            lf = P.ellipse_pts(lx, ly, 10, 4.2, n=16, rough=0.08, rot=rot)
+            lx, ly = x + math.cos(rot) * 5.5, y + math.sin(rot) * 5.5
+            lf = P.ellipse_pts(lx, ly, 7, 3, n=16, rough=0.08, rot=rot)
             img = P.wash(img, lf, LEAF, alpha=(120, 160), offset=(3, 2), feather=2, layers=2, edge=0.45, texture=0.4)
             img = P.pen_path(img, lf + [lf[0]], ink=(90, 92, 56), width=(1.1, 1.7), alpha=(150, 210), wobble=0.9, gaps=0.05)
     img = P.pen_path(img, path, ink=(110, 104, 60), width=(1.2, 1.8), alpha=(150, 210), wobble=1.0, gaps=0.1)

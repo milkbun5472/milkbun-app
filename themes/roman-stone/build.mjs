@@ -218,8 +218,8 @@ if (existsSync(BG)) {
   const fr = existsSync(join(IC, "frame.png")) ? (assets.iv_pwframe = "data:image/png;base64," + readFileSync(join(IC, "frame.png")).toString("base64"), "iv_pwframe") : null;
   const HERAV = '[data-wk="msg"][data-me="0"] button[data-wk="avatar"],[data-wk="cardrow"][data-me="0"] button[data-wk="avatar"],[data-wk="rpsingle"] > button[data-wk="avatar"]:first-child,[data-wk="body"] > [data-run]:not([data-wk]) > button[data-wk="avatar"]:first-child';
   const frCss = fr ? `${HERAV}{position:relative !important;overflow:visible !important;box-shadow:none !important}
-${HERAV.split(",").map(x => x + "::after").join(",")}{content:"" !important;position:absolute !important;left:-17% !important;right:-17% !important;top:-14% !important;bottom:-20% !important;background:url(${fr}) center/100% 100% no-repeat !important;pointer-events:none !important;z-index:2 !important}
-${HERAV.split(",").map(x => x + " img").join(",")}{border-radius:${ARCH} !important}
+${HERAV.split(",").map(x => x + "::after").join(",")}{content:"" !important;position:absolute !important;left:-1% !important;right:-1% !important;top:-12% !important;bottom:-18% !important;background:url(${fr}) center/100% 100% no-repeat !important;pointer-events:none !important;z-index:2 !important}
+${HERAV.split(",").map(x => x + " img").join(",")}{border-radius:0 !important;box-shadow:none !important;clip-path:inset(0 11% 0 11% round 40% 40% 3px 3px) !important}
 [data-wk="chat"] [data-wk="chathead"] img[data-wk="avatar"]{box-shadow:none !important;border-style:solid !important;border-width:0 !important;border-image:url(${fr}) 40 34 40 34 fill / 9px 8px 10px 8px / 7px 6px 9px 6px stretch !important}` : "";
   const pack2 = { kind: "chat-look", v: 1, name: "罗马淡彩", look: { bubble, layout, customCSS: (bgCss + "\n/* 淡彩按键 */\n" + icCss + "\n/* 淡彩头像框 */\n" + frCss).trim() }, assets };
   writeFileSync(join(here, "罗马淡彩-美化.json"), JSON.stringify(pack2));
