@@ -31,17 +31,24 @@ test("示例对话排在中间，后面几节不许跟着一起没", () => {
   assert.match(p.persona, /用词精准/, "【说话风格】被切掉了");
 });
 
-test("例句本身不进人设，也不留一个空的【示例对话】标题", () => {
-  const p = parseCharCard(MID, "小鱼");
+// 她 2026-12-27 翻了口径：例句默认跟人设走，点「不要」才切
+test("点了「不要」，例句本身不进人设，也不留一个空的【示例对话】标题", () => {
+  const p = parseCharCard(MID, "小鱼", { "示例对话": "drop" });
   assert.doesNotMatch(p.persona, /<\s*START\s*>/i);
   assert.doesNotMatch(p.persona, /见到你的第一面/);
   assert.doesNotMatch(p.persona, /示例对话|Example Dialogues/i);
   assert.ok(p.warnings.some(w => w.includes("对话示例")), "例句没导入这件事要挑明");
 });
 
-test("例句在最后一节时照旧只切例句", () => {
+test("默认就把例句带进人设", () => {
+  const p = parseCharCard(MID, "小鱼");
+  assert.match(p.persona, /见到你的第一面/, "例句默认该留着");
+  assert.ok(p.warnings.some(w => w.includes("对话示例")), "留了也要说一声");
+});
+
+test("例句在最后一节、点了不要时照旧只切例句", () => {
   const tail = "【外貌】\n身高181。\n\n【示例对话】\n<START>\n{{char}}: 嗯。";
-  const p = parseCharCard(tail, "小鱼");
+  const p = parseCharCard(tail, "小鱼", { "示例对话": "drop" });
   assert.match(p.persona, /身高181/);
   assert.doesNotMatch(p.persona, /<\s*START\s*>/i);
 });

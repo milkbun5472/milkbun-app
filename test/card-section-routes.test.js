@@ -39,15 +39,15 @@ test("每一节都报出现在落在哪、默认落在哪", () => {
   const by = Object.fromEntries((p.routes || []).map(r => [r.title, r]));
   assert.equal(by["外貌"].as, "persona");
   assert.equal(by["补充设定"].as, "persona");
-  assert.equal(by["示例对话"].as, "drop");
+  assert.equal(by["示例对话"].as, "persona", "她 2026-12-27 翻的口径：例句默认也进人设");
   assert.ok(by["外貌"].chars > 0, "字数要报出来");
 });
 
-test("她点「示例对话 → 人设」，例句就原样留着", () => {
-  const p = parseCharCard(CARD, "小鱼", { "示例对话": "persona" });
+test("例句默认原样留着，占位符照换", () => {
+  const p = parseCharCard(CARD, "小鱼");
   assert.match(p.persona, /见到你的第一面/);
   assert.match(p.persona, /小鱼/, "{{user}} 照旧换成她的名字");
-  assert.ok(p.warnings.some(w => w.includes("点着要进人设")), "留了例句要如实说一声");
+  assert.ok(p.warnings.some(w => w.includes("对话示例")), "留了例句要如实说一声");
 });
 
 test("她点「补充设定 → 世界书」，就落成只绑 TA 的词条", () => {
