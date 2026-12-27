@@ -245,7 +245,7 @@ test("新年合照：认真拍、不自拍、两身都郑重，拍法跟卡池�
 
 test("老信上已经做好的小东西还照样显示（贴成剪报、走造物集小窗）", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes("h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs") && cp.includes("\"data-wk\": \"yearletterreport\", \"data-yl-noshot\": \"1\""));
+  assert.ok(cp.includes("h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs") && cp.includes('frame("yearletterreport", "年度小报"'));
 });
 
 test("合照底下他的想法默认收着，点「他是怎么想这张的」才展开", () => {
