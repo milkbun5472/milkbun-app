@@ -2694,7 +2694,7 @@ function requestAppPrompt(title, body, defaultValue, onOk, okLabel, opts) {
   }
   const o = opts || {};
   open({ title: title || "填一下", body: body || "", value: String(defaultValue == null ? "" : defaultValue),
-    onOk: onOk, okLabel: okLabel || "好", placeholder: o.placeholder || "", multiline: !!o.multiline, maxLength: o.maxLength || 0 });
+    onOk: onOk, okLabel: okLabel || "好", placeholder: o.placeholder || "", multiline: !!o.multiline, maxLength: o.maxLength || 0, check: o.check || "" });
   return true;
 }
 // 「重写」的点和长按（群友 2026-10-09：「许愿一个重回要求」；她定的：点一下跟原来一样，长按才给方向）。
@@ -2704,13 +2704,17 @@ function rerollPress(go) {
   let timer = null, held = false;
   const hold = () => {
     held = true;
-    requestAppPrompt("这次往哪儿写", "写一句方向，只管这一次重写；空着就跟平常一样重写。", "", v => {
+    requestAppPrompt("这次往哪儿写", "写一句方向，只管这一次重写；空着就跟平常一样重写。", "", (v, keep) => {
       if (typeof setRerollDir === "function") setRerollDir(v);
+      if (typeof setRerollKeep === "function") setRerollKeep(!!keep);
       go();
-    }, "照这个重写", { placeholder: "比如：别安慰我，直接怼回来 / 短一点 / 他其实很生气" });
+    }, "照这个重写", { placeholder: "比如：别安慰我，直接怼回来 / 短一点 / 他其实很生气",
+      // 这一轮他发了照片、转账、礼物这些：勾上就原样留着，只重写他说的话（单聊认；别处勾了也照常整轮重写）
+      check: "留着这一轮的照片、转账、礼物，只重写说的话" });
   };
   const tap = () => {
     if (typeof setRerollDir === "function") setRerollDir("");
+    if (typeof setRerollKeep === "function") setRerollKeep(false);
     // 头一回点重写时说一声长按能给方向，只说这一次
     try { if (!loadJSON("x_tipRerollDir", false)) { saveJSON("x_tipRerollDir", true); if (window.__toast) window.__toast("长按「重写」可以给这一次一个方向"); } } catch (e) {}
     go();
@@ -2739,9 +2743,10 @@ function appDialogPortal(content, onCancel, kind) {
     onClick: onCancel
   }, content), document.body);
 }
-function PromptDialog({ title, body, value, placeholder, okLabel, multiline, maxLength, onOk, onCancel }) {
+function PromptDialog({ title, body, value, placeholder, okLabel, multiline, maxLength, onOk, onCancel, check }) {
   const t = useTheme();
   const [v, setV] = useState(String(value == null ? "" : value));
+  const [ck, setCk] = useState(false);   // check：输入框底下那个可勾的一行（重写时「留着照片…」），点确定时一起交回去
   const ref = useRef(null);
   useEffect(() => { const el = ref.current; if (el) { try { el.focus(); el.select && el.select(); } catch (e) {} } }, []);
   const box = { width: "100%", fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.6, color: t.ink,
@@ -2755,12 +2760,17 @@ function PromptDialog({ title, body, value, placeholder, okLabel, multiline, max
             onChange: e => setV(e.target.value), style: Object.assign({}, box, { resize: "vertical", minHeight: 120 }) })
         : h("input", { "data-wk": "input", "data-part": "dialog", ref: ref, value: v, placeholder: placeholder || "", maxLength: maxLength || undefined,
             onChange: e => setV(e.target.value),
-            onKeyDown: e => { if (e.key === "Enter") { e.preventDefault(); onOk(v); } },
+            onKeyDown: e => { if (e.key === "Enter") { e.preventDefault(); onOk(v, ck); } },
             style: box }),
+      // 没有 check 时一格都不占（别的弹窗按位置找底下那排键）
+      ...(check ? [h("button", { "data-wk": "dialogcheck", "data-on": ck ? "1" : "0", onClick: () => setCk(x => !x), className: "w-full flex items-center active:opacity-70",
+          style: { gap: 8, marginTop: 12, padding: 0, background: "transparent", border: "none", textAlign: "left" } },
+        h("span", { style: { width: 18, height: 18, flexShrink: 0, borderRadius: 5, border: "1.5px solid " + (ck ? t.ink : t.line), background: ck ? t.ink : "transparent", color: t.bg2, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1 } }, ck ? "✓" : ""),
+        h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.sub, lineHeight: 1.5 } }, check))] : []),
       h("div", { className: "flex gap-3", style: { marginTop: 16 } },
         h("button", { "data-wk": "dialogcancel", onClick: onCancel, className: "flex-1 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub, padding: "11px 0", borderRadius: 12, border: "1px solid " + t.line, background: "transparent" } }, "取消"),
         // ⚠️字色 t.bg2 不是 #fff：深色主题里 t.ink 本身是浅色（tabs-not-plain-pills §2）
-        h("button", { "data-wk": "block", "data-part": "dialogok", onClick: () => onOk(v), className: "flex-1 active:opacity-80", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", fontWeight: 700, color: t.bg2, background: t.ink, padding: "12px 0", borderRadius: 12, border: "none" } }, okLabel || "好"))), onCancel, "prompt");
+        h("button", { "data-wk": "block", "data-part": "dialogok", onClick: () => onOk(v, ck), className: "flex-1 active:opacity-80", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", fontWeight: 700, color: t.bg2, background: t.ink, padding: "12px 0", borderRadius: 12, border: "none" } }, okLabel || "好"))), onCancel, "prompt");
 }
 // 风格统一的确认弹窗（替掉不可靠的原生 confirm）。danger=true 时确认键用强调色。
 // ── 发表情那一格（她 2026-09-14：「能不能搞个分栏，每一套单独一个 tab，

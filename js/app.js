@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.949";
+const APP_VERSION = "v91.950";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -15654,7 +15654,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "（想换的话；不想就不填）。"
           : (_lockSrc.from === "her" ? "她最近发来的那张图（" + _lockSrc.desc + "）" : "你最近发的那张照片") + "，你想设成自己手机的锁屏／壁纸的话，在回复 JSON 里加 \"lockscreen\":true；不想就不填，也不用在话里提这件事。")
         + "⚠️只在话里说「换好了」、JSON 里没填，手机上什么都不会变——说了换就一定要填。" + (_lockNow ? "你现在的锁屏是：" + _lockNow + "。" : "") : "";
-      const _rerollHint = onlineRerollHint(opts && opts.rerollAvoid);
+      const _rerollHint = onlineRerollHint(opts && opts.rerollAvoid) + (opts && opts.rerollKeep
+        ? "\n【这一轮你已经发出去的东西，留着不动】\n" + opts.rerollKeep + "\n这些已经在聊天里了，她也看到了。这一次只重新写你说的话，话跟这些东西对得上；这一轮不再另外发照片、转账、红包、礼物、外卖、文件。" : "");
       // 隔几轮又写一大段，整篇照前一段重写（她 2026-12-16「好不容易让他写两次小作文 怎么一模一样」）：
       //   前一篇就在上文里，模型最省事的写法就是把它的经过和句子再铺一遍。把TA最近写过的长段开头点出来，要这一篇说新话
       const _longEchoHint = (() => {
@@ -16570,6 +16571,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }
       // 沉默权（v47.75 借汪汪机）：TA 这轮选择已读不回——只在自然回复场景生效（主动/续说不许沉默）。
       // 留一条 silence 标记（灰字居中、不计未读），心情等状态照常更新；其余输出（表情/语音/礼物…）全部作废
+      // 留着东西重写的那一轮：东西已经在了，这一次写出来的照片、转账这些一律不发（提示词里说了，代码再兜一道）
+      if (opts && opts.rerollKeep) { parsed.selfie = null; parsed.photo = null; parsed.transfer = null; parsed.redPacket = null; parsed.gift = null; parsed.takeout = null; parsed.file = null; parsed.jar = null; parsed.toy = null; parsed.kinshipcard = null; parsed.herkinspend = null; parsed.loveLetter = null; }
       if (parsed.silent === true && !opts.proactive && !contMode) {
         pChat(chatKey, p => [...p, { role: "assistant", kind: "silence", content: "（看到了消息，没有回）", ts: Date.now(), turnId }]);
         delivered = true;
@@ -17876,6 +17879,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
       }
       const turnId = m.turnId;
+      // 长按重写勾了「留着照片、转账、礼物」：取一次就作废（engine 的 takeRerollKeep）
+      const _keepThings = typeof takeRerollKeep === "function" ? takeRerollKeep() : false;
+      let rerollKeep = "";
       let rerollAvoid = "";
       const _herLast = msgs.slice(0, idx).filter(x => x && x.role === "user").slice(-1)[0];
       const _rhKey = threadKey + "|" + ((_herLast && _herLast.ts) || "");
@@ -17890,9 +17896,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           ?window.RerollBranch.truncateChatBranch(msgs,idx,turnId)
           :{after:msgs.slice(0,idx),removed:msgs.slice(idx),start:idx,turnIds:[turnId]};
         const removed=branch.removed,removedTurns=branch.turnIds;
-        rerollAvoid = withPast(avoidOf(removed));
-        // 留版：要在下面回滚状态【之前】把这一版的心情心声好感拍下来
-        const _keepAlt = !isSideRoom && settingsFor(activeChar.id).keepRerolls === true && rerollKeepable(removed) ? { msgs: removed, st: charStateSnap(activeChar.id) } : null;
+        // 留着这一轮的照片、转账、礼物（她 2026-12-27）：他这一轮发的东西（不是说的话）原样留在原处、不撤、不回滚，
+        //   只撤他说的那几句再写一遍；写的时候告诉他这些已经发出去了，这一次不再另外发
+        const _isThing = x => x && x.role === "assistant" && x.kind && !REROLL_LIGHT_KIND[x.kind];
+        const _things = _keepThings ? removed.filter(_isThing) : [];
+        if (_things.length) rerollKeep = _things.map(x => "· " + String(x.content || ("[" + x.kind + "]")).replace(/\s+/g, " ").slice(0, 160)).join("\n");
+        rerollAvoid = withPast(avoidOf(_things.length ? removed.filter(x => !_isThing(x)) : removed));
+        // 留版：要在下面回滚状态【之前】把这一版的心情心声好感拍下来（留着东西重写的那种不留版：翻回去会跟留下的东西对不上）
+        const _keepAlt = !_things.length && !isSideRoom && settingsFor(activeChar.id).keepRerolls === true && rerollKeepable(removed) ? { msgs: removed, st: charStateSnap(activeChar.id) } : null;
         // 共享账本也只做软删；离线时进入专用 outbox，联网后补盖 deleted_at。
         if (!isSideRoom) try {
           const y = ledgerYanqiu();
@@ -17915,7 +17926,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           // 这一轮他往她气泡上贴的表情跟着一起撤（她 2026-11-28「重roll的时候贴过表情的不会去掉」）：贴纸挂在她那条上、不在被删的那段里，
           //   认它是哪一轮贴的；早先没记轮次的，按贴的时间不早于被删那段的第一条来认
           const _unStick = x => x && x.theirStick && (removedTurns.includes(x.theirStick.turnId) || (!x.theirStick.turnId && Number(x.theirStick.ts) >= firstTs - 1000)) ? (({ theirStick, ...r }) => r)(x) : x;
-          const next=(_keepAlt ? rerollStash(liveBranch.after, _keepAlt) : liveBranch.after).map(_unStick);
+          const next=(_keepAlt ? rerollStash(liveBranch.after, _keepAlt) : liveBranch.after).map(_unStick).concat(_things.length ? (liveBranch.removed || []).filter(_isThing) : []);
           try { window.MessageBranchShadow && window.MessageBranchShadow.observeMutation({ kind: "reroll",surface:"private", charId: activeChar.id, before: p, after: next, targetIndex: liveBranch.start, turnId }); } catch (e) {}
           return next;
         });
@@ -17945,7 +17956,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 拉黑期间的重 Roll 也得回到拉黑那条路（她 2026-10-03）：原来直接走普通回复，绕过了拉黑场景
         const bkNow = blocksRef.current[blockChatKey(activeChar.id)] || {};
         if (bkNow.iBlocked) blockedReaction(activeChar.id, blockChatKey(activeChar.id), rerollAvoid);
-        else replyNow(activeChar.id, null, null, { chatKey: threadKey, room: rerollRoom, rerollAvoid });
+        else replyNow(activeChar.id, null, null, { chatKey: threadKey, room: rerollRoom, rerollAvoid, ...(rerollKeep ? { rerollKeep } : {}) });
       }, 200);
     }
   };
@@ -45914,9 +45925,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   }), appPrompt && h(PromptDialog, {
     title: appPrompt.title, body: appPrompt.body, value: appPrompt.value,
     placeholder: appPrompt.placeholder, okLabel: appPrompt.okLabel,
-    multiline: appPrompt.multiline, maxLength: appPrompt.maxLength,
+    multiline: appPrompt.multiline, maxLength: appPrompt.maxLength, check: appPrompt.check,
     onCancel: () => setAppPrompt(null),
-    onOk: v => { const fn = appPrompt.onOk; setAppPrompt(null); setTimeout(() => { try { const r = fn(v); if (r && typeof r.catch === "function") r.catch(e => toast("没成：" + ((e && e.message) || "再试一次"), 5000)); } catch (e) { toast("没成：" + ((e && e.message) || "再试一次"), 5000); } }, 0); }
+    onOk: (v, ck) => { const fn = appPrompt.onOk; setAppPrompt(null); setTimeout(() => { try { const r = fn(v, ck); if (r && typeof r.catch === "function") r.catch(e => toast("没成：" + ((e && e.message) || "再试一次"), 5000)); } catch (e) { toast("没成：" + ((e && e.message) || "再试一次"), 5000); } }, 0); }
   }), screen === "home" && shikeOTD && window.ShikeOTD && h(window.ShikeOTD, {
     item: shikeOTD,
     onOpen: () => { saveJSON("x_shikeOTD", schedDayKey(new Date())); setShikeOTD(null); setScreen("shike"); },
