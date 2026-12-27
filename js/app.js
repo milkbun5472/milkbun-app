@@ -37196,7 +37196,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 整段私聊不带（她 2026-12-05「只有一个人也不要带那么多」），每人那几句走 castVoiceLines
     // 世界书读「故事创作」那一章（她 2026-12-06「在世界书里面的分类选一种把电台别册加进去」）：盖了「创」的条目——
     //   绑在主持身上的和谁都能用的——照这一期在聊什么翻出来；聊天那一章的不进
-    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), { ...ctxFor(hosts[0], { queryText: topic, loreScope: "creative", loreText: topic }), recentChat: "" }, { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins + castVoiceLines(all, true) + showExtra, schemaHint: window.RadioKit.SCHEMA }).then(out => (studyCur && out && typeof out === "object" ? Object.assign(out, { _curId: studyCur }) : out));
+    return runProbe(offlineApiFor(hosts[0].id) || apiFor(hosts[0].id), { ...ctxFor(hosts[0], { queryText: topic, loreScope: "creative", loreText: topic }), recentChat: "" }, { voice: true, intimate: show.type === "late", prose: show.type === "drama", tag: "radio", logLabel: "电台·" + (show.name || "节目"), instruction: ins + castVoiceLines(all, true) + showExtra, schemaHint: show.type === "listen" && window.RadioKit.LISTEN_SCHEMA ? window.RadioKit.LISTEN_SCHEMA : window.RadioKit.SCHEMA }).then(out => (studyCur && out && typeof out === "object" ? Object.assign(out, { _curId: studyCur }) : out));
   };
   // 定时开播（她 2026-12-05）：设了时间的节目，到点自己录一期，第一位主持在私聊里说一声。总闸在 设置 → 谁会自己动 →「电台定时开播」
   const radioSchedBusyRef = useRef(false);

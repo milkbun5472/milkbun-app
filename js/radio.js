@@ -287,7 +287,11 @@
         }
         // 听力台的题（她 2026-12-07）：能在屏幕上点着答，答完写回「一起学」那门课
         if (r.quiz && S(r.quiz.q) && Array.isArray(r.quiz.opts) && r.quiz.opts.length >= 2) {
-          const opts = r.quiz.opts.map(x => S(x).slice(0, 120)).filter(Boolean).slice(0, 4), ans = Math.max(0, Math.min(opts.length - 1, parseInt(r.quiz.ans, 10) || 0));
+          // 选项写成 {text:…}、答案写成「B」或者选项原文的，也认得（不认就整题没了）
+          const optTxt = x => x && typeof x === "object" ? S(x.text || x.t || x.opt || x.label || "") : S(x).replace(/^[A-Da-d][.、．:：)）]\s*/, "");
+          const opts = r.quiz.opts.map(x => optTxt(x).slice(0, 120)).filter(Boolean).slice(0, 4);
+          const ar = S(r.quiz.ans), ai = /^\d+$/.test(ar) ? parseInt(ar, 10) : /^[A-Da-d]$/.test(ar) ? ar.toUpperCase().charCodeAt(0) - 65 : opts.findIndex(o => o === optTxt(r.quiz.ans));
+          const ans = Math.max(0, Math.min(opts.length - 1, ai >= 0 ? ai : 0));
           if (opts.length >= 2) seg.quiz = { id: seg.id, q: S(r.quiz.q).slice(0, 200), opts, ans, right: S(r.quiz.right).slice(0, 300), wrong: S(r.quiz.wrong).slice(0, 300), key: S(r.quiz.key).slice(0, 80) };
         }
         if (seg.text || seg.want) segs.push(seg);
@@ -1217,6 +1221,9 @@
   const speakOf = t => String(t || "").split(" | ")[0].replace(CUE_RE, "").trim();
   // 底色往下压暗一点（正在播那一页的渐变尾巴）
   const mix = hex => { const n = parseInt(String(hex).slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = .78; return "rgb(" + Math.round(r * k) + "," + Math.round(g * k) + "," + Math.round(b * k) + ")"; };
-  window.RadioKit = { rollShot, faceLine, SHOTS, voteWinner, regulars, FLOW, defaultName, HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA };
+  // 听力台（群里 2026-12-27「电台说有题实际没出」）：题和词表只写在说明里、格式样例里没有这两格，
+  //   模型常常嘴上说了「来一道题」，结构里却不带 quiz——屏幕上就没有能点的选项。听力台单独给一份带这两格的样例
+  const LISTEN_SCHEMA = SCHEMA.replace(/\]\}\]\}$/, "]},{\"kind\":\"talk\",\"who\":\"主持名\",\"text\":\"抛题的这一段\",\"quiz\":{\"q\":\"题目\",\"opts\":[\"选项\",\"选项\",\"选项\"],\"ans\":0,\"right\":\"选对了接的一句\",\"wrong\":\"选错了接的一句\",\"key\":\"\"}}],\"vocab\":[{\"w\":\"词或要点\",\"zh\":\"中文解释\"}]}");
+  window.RadioKit = { rollShot, faceLine, SHOTS, voteWinner, regulars, FLOW, defaultName, HOW, slotOf, planOf, delEp, SFX, sfxOf, specOf, noteHz, allSfx, mySfx, speakOf, allSongs, favOf, flipFav, callInstruction, CALL_SCHEMA, drawEp, drawShow, toneOf, KEY, TYPES, load, save, patch, instruction, record, readable, readText, SCHEMA, LISTEN_SCHEMA };
   window.RadioApp = RadioApp;
 })();
