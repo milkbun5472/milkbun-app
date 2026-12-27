@@ -201,4 +201,16 @@ button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:inherit !impor
 `;
 const pack = { kind: "chat-look", v: 1, name: NAME, look: { bubble, layout, customCSS: css.trim() }, assets: {} };
 writeFileSync(join(here, NAME + "-美化.json"), JSON.stringify(pack));
+// 淡彩版：聊天底换成一张钢笔淡彩（penwash 画的：玻璃瓶、罗马铜板、一块钱），别的都一样。
+// 图用 pencil-case/penwash（PolyForm Noncommercial；pencil-case — hand-built drawing skills by 盏 & North. https://github.com/Qizhan7/pencil-case）
+import { readFileSync, existsSync } from "node:fs";
+const BG = join(here, "penwash-bg.jpg");
+if (existsSync(BG)) {
+  const ref = "iv_lymphapenwash";
+  const bgCss = css.replace('[data-wk="chat"]:not([style*="url("]){background:${STONE} !important}'.replace("${STONE}", STONE),
+    `[data-wk="chat"]:not([style*="url("]){background:#F0E8D8 url(${ref}) center bottom/100% auto no-repeat !important}`);
+  const pack2 = { kind: "chat-look", v: 1, name: "罗马淡彩", look: { bubble, layout, customCSS: bgCss.trim() }, assets: { [ref]: "data:image/jpeg;base64," + readFileSync(BG).toString("base64") } };
+  writeFileSync(join(here, "罗马淡彩-美化.json"), JSON.stringify(pack2));
+  console.log("淡彩版 ok", bgCss !== css);
+}
 console.log("ok", css.length);
