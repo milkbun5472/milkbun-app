@@ -63,7 +63,7 @@ const css = `
 /* 头像：圆；他的外面一圈密友绿环，我的不加框 */
 button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:50% !important;box-shadow:none !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:50% !important}
-[data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]:first-child{box-shadow:${RING} !important}
+[data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]:first-child,[data-wk="body"] > [data-run]:not([data-wk]) > [data-wk="avatar"]:first-child{box-shadow:${RING} !important}
 /* 连发时头像只留最后一条那颗（IG 就是这样） */
 [data-wk="msg"][data-me="0"][data-last="0"] [data-wk="avatar"]{visibility:hidden !important}
 

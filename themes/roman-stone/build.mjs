@@ -73,7 +73,7 @@ const css = `
 /* 头像：她是拱门形、金边；我的是圆角方，细金线 */
 button[data-wk="avatar"],span[data-wk="avatar"],img[data-wk="avatar"]{border-radius:6px !important;box-shadow:0 0 0 1.5px ${C.rule} !important}
 button[data-wk="avatar"] *,span[data-wk="avatar"] *{border-radius:inherit !important}
-[data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]:first-child{border-radius:${ARCH} !important;box-shadow:${FRAME} !important}
+[data-wk="msg"][data-me="0"] [data-wk="avatar"],[data-wk="cardrow"][data-me="0"] [data-wk="avatar"],[data-wk="rpsingle"] > [data-wk="avatar"]:first-child,[data-wk="body"] > [data-run]:not([data-wk]) > [data-wk="avatar"]:first-child{border-radius:${ARCH} !important;box-shadow:${FRAME} !important}
 
 /* ───── 气泡：她的是铭文，我的是庞贝红 ───── */
 [data-wk="bubble"][data-kind="text"]{line-height:1.5 !important;padding:10px 15px !important}
