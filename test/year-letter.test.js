@@ -460,3 +460,9 @@ test("开着跨年卡准零点：最后一分半另定钟，零点前 2.4 秒按
   assert.ok(d.includes("const now = Number(at) || Date.now();") && d.includes("ylDate(now, c.id)"));
   assert.ok(d.includes("const ylArmMidnight = () => {") && d.includes("ylDeliver(mid); }, left - 2400);"));
 });
+
+test("随信夹着做成吊牌、新年签做成签纸，跟雪夜信封一套", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
+  assert.ok(ex.includes("clipPath: \"polygon(22px 0") && ex.includes('"新年签"') && ex.includes("assets/yearletter/snow.png"));
+});
