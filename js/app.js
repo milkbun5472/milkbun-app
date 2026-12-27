@@ -7482,11 +7482,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 跟着各人的钟走（她 2026-12-24「虚拟时间的咋算」→「跟着各人的钟走」）：TA 认的那张面具开了虚拟钟就看那只钟，没开就是现实
   const ylDate = (ts, cid) => new Date(typeof vclockMap === "function" ? vclockMap(ts, cid) : ts);
   const ylLabel = (y, cid) => { try { const c = typeof vclockCfg === "function" ? vclockCfg(cid) : null; return typeof vclockYear === "function" ? vclockYear(y, c) : y + "年"; } catch (e) { return y + "年"; } };
-  const ylDeliver = () => {
+  const ylDeliver = (at) => {
+    const now = Number(at) || Date.now();
     // 设置里那一块撤了（她 2026-12-26「可以了，把设置里年末的信撤掉吧」）：默认所有人都收，不再看开关
     let all = ylLoad(), changed = false; const fresh = [];
     (charactersRef.current || characters || []).filter(ylChatted).forEach(c => {
-      const v = ylDate(Date.now(), c.id); if (v.getMonth() !== 0) return;   // TA 那只钟上的一月才寄：六月才装上的不该收到去年的信
+      const v = ylDate(now, c.id); if (v.getMonth() !== 0) return;   // TA 那只钟上的一月才寄：六月才装上的不该收到去年的信
       const year = v.getFullYear() - 1, y = all[year] || { year, at: Date.now(), dismissed: false, items: {} };
       if (y.items[c.id]) return;
       // 这一年里真聊过才寄（她 2026-12-27「27 年才弄的不会跳出来吧」）：原来只看「聊过没有」，一月里新建、才聊了几句的人
@@ -7503,7 +7504,17 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 私聊里也放一封：封着的不进上下文（他还没写，不能让他以为自己写过）
     fresh.forEach(({ c, year }) => { pChat(c.id, l => [...l, { role: "assistant", kind: "yearletter", year, content: "[年末的信] 还封着", contextExcluded: true, ts: Date.now(), read: false }]); bumpUnread(c.id, 1); });
   };
-  useEffect(() => { const t0 = setTimeout(ylDeliver, 4000); const iv = setInterval(ylDeliver, 60000); return () => { clearTimeout(t0); clearInterval(iv); }; }, []);
+  // 卡准零点（她 2026-12-27「开着秋秋机跨年是到了0000就会蹦出这个动画吗」→ 要准）：原来一分钟查一回，零点后 0～60 秒才弹，
+  //   倒数像补放。现在离现实零点不到一分半时另定一个钟：零点前 2.4 秒（倒数从 23:59:57 翻到 00:00:00 正好这么长）
+  //   就按零点那一刻寄，翻页落在真的零点上。跟着虚拟时间的人照旧按自己那只钟、照旧一分钟查一回
+  const ylMidT = useRef(0);
+  const ylArmMidnight = () => {
+    const n = new Date(), mid = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1).getTime(), left = mid - Date.now();
+    if (n.getMonth() !== 11 || n.getDate() !== 31 || left > 90000 || left < 2400 || ylMidT.current) return;
+    ylMidT.current = setTimeout(() => { ylMidT.current = 0; ylDeliver(mid); }, left - 2400);
+  };
+  useEffect(() => { const t0 = setTimeout(ylDeliver, 4000); const iv = setInterval(() => { ylDeliver(); ylArmMidnight(); }, 60000); const iv2 = setInterval(ylArmMidnight, 20000);
+    return () => { clearTimeout(t0); clearInterval(iv); clearInterval(iv2); clearTimeout(ylMidT.current); }; }, []);
   // 写那一封：这一年的素材给全，口吻、长短、写什么都是他自己的
   const ylWrite = async (c, year) => {
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");

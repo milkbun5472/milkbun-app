@@ -453,3 +453,10 @@ test("零点那一层：星空和楼顶剪影、烟花双层带金粉、配色�
   const fx = cp.slice(cp.indexOf("function ylFx("), cp.indexOf("function YlFxLayer("));
   assert.ok(fx.includes('k: "gl"') && fx.includes('"lighter"') && !fx.includes("#c8424a") && !fx.includes("#f08a7e"));
 });
+
+test("开着跨年卡准零点：最后一分半另定钟，零点前 2.4 秒按零点那一刻寄", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const d = app.slice(app.indexOf("const ylDeliver = (at) => {"), app.indexOf("const ylWrite = async"));
+  assert.ok(d.includes("const now = Number(at) || Date.now();") && d.includes("ylDate(now, c.id)"));
+  assert.ok(d.includes("const ylArmMidnight = () => {") && d.includes("ylDeliver(mid); }, left - 2400);"));
+});
