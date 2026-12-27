@@ -47,3 +47,13 @@ test("删光某个月的卡：那份写成空的，不再被读回来", () => {
   const st = api.load(); st.cards = st.cards.filter(c => c.id !== "a"); api.save(st);
   assert.deepEqual(boot(store, []).load().cards.map(c => c.id), ["b"]);
 });
+
+test("排队写的卡，关掉重开以后算断了（能点重写），不用干等半小时", () => {
+  global.window = global; delete global.__stampBoot;
+  const i = src.indexOf("const otherBoot"), j = src.indexOf("const busyNow");
+  const f = new Function("WRITE_STALE_MS", src.slice(i, j) + "; return writeStale;")(660000);
+  assert.equal(f({ writing: true, queued: true, writingTs: Date.now(), writingBoot: 123 }), true);
+  global.__stampBoot = 123;
+  assert.equal(f({ writing: true, queued: true, writingTs: Date.now(), writingBoot: 123 }), false, "这次打开排的还在写");
+  delete global.__stampBoot;
+});

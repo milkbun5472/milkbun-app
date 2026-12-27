@@ -514,8 +514,11 @@
   // 「在写」多久算断了（她 2026-12-12）：写卡最多等 10 分钟（LONG_WRITE），原来 3 分钟就当没在写、放人重写，
   //   前一次还在路上又开一次，晚到的那次把先到的盖掉。现在跟着等的时长走；App 重开过（boot 换了）那一次已经断了，马上放
   const WRITE_STALE_MS = 660000;
-  const writeStale = c => !!c && !!c.writing && (c.queued ? Date.now() - Number(c.writingTs || 0) > 1800000
-    : (!!c.writingBoot && c.writingBoot !== (typeof window !== "undefined" ? window.__stampBoot : undefined)) || Date.now() - Number(c.writingTs || 0) > WRITE_STALE_MS);
+  // 排着队的那几张也认「这次打开」（她 2026-12-27「有些卡一直显示还在写，退出重进还是这样」）：排队只排在这一次打开的内存里，
+  //   关掉 app 队就没了、没人会去写它；原来排队的只认「等满三十分钟」，重进以后还要干挂半小时「在写」、也点不了重写
+  const otherBoot = c => !!c.writingBoot && c.writingBoot !== (typeof window !== "undefined" ? window.__stampBoot : undefined);
+  const writeStale = c => !!c && !!c.writing && (otherBoot(c) || (c.queued ? Date.now() - Number(c.writingTs || 0) > 1800000
+    : Date.now() - Number(c.writingTs || 0) > WRITE_STALE_MS));
   const busyNow = c => !!c.writing && !writeStale(c);
   const meltable = c => !!c && !busyNow(c) && (c.rarity === "R" || (c.rarity === "SR" && !(c.extras || []).some(x => x && (x.text || x.img)) && !c.faceAlt && !Object.keys(c.faces || {}).length && !c.video && !Object.keys(c.videos || {}).length));
   function meltValue(c) { if (!meltable(c)) return 0; let spent = 0; for (let l = 1; l < (c.lv || 1); l++) spent += levelCost(c.rarity, l); return (c.rarity === "SR" ? MELT_SR : MELT_R) + Math.floor(spent / 2); }
