@@ -408,9 +408,18 @@ test("新年动画：没拆封时信纸整张藏在信封里；零点火星落�
   assert.ok(cp.includes("@keyframes yldrop{") && cp.includes("onLand: () => setLanded(true)") && cp.includes('onLand: () => setStage("box")'));
 });
 
-test("设置·动 里三块测试撤了：编曲试听、试写一封年末的信、看新年动画", () => {
+test("设置·动：编曲试听、试写一封撤了；看新年动画接回来", () => {
   const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
-  assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && !ui.includes("h(YlDemoSetting)"));
+  assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && ui.includes("h(YlDemoSetting)"));
+});
+
+test("信封换成雪夜深蓝：图都在 assets/yearletter，信封和拆信那只都用", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  for (const f of ["snow.png", "corner-l.png", "stamp.png", "postmark.png", "corner-r.png"]) assert.ok(fs.existsSync(path.join(__dirname, "..", "assets", "yearletter", f)), f);
+  const env = cp.slice(cp.indexOf("function YearLetterEnvelope("), cp.indexOf("function YearLetterExtras("));
+  assert.ok(env.includes('"assets/yearletter/"') && !env.includes("zodiac"));
+  const art = cp.slice(cp.indexOf("function ylEnvArt("), cp.indexOf("function YlClosing("));
+  assert.ok(art.includes("assets/yearletter/snow.png"));
 });
 
 test("那一年里没聊过的人（一月才新建的）不寄去年的信", () => {

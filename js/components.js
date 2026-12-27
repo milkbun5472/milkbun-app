@@ -18178,19 +18178,22 @@ function ylEnvArt(o) {
     // 封盖：翻开时转到上面、排在最后
     h("div", { style: { position: "absolute", left: 0, right: 0, top: 30, height: 80, transformOrigin: "50% 0", transform: o.flapOpen ? "rotateX(180deg)" : "none", transition: "transform .6s cubic-bezier(.5,0,.3,1)", zIndex: o.flapOpen ? 0 : 3 } },
       h("svg", { viewBox: "0 0 100 40", preserveAspectRatio: "none", style: { width: "100%", height: "100%", display: "block", filter: "drop-shadow(0 2px 2px rgba(0,0,0,.12))" } },
-        h("path", { d: "M0 0 L100 0 L50 38 Z", fill: o.flapOpen ? "#efe3cd" : "#f4ead8", stroke: "rgba(120,90,50,.25)", strokeWidth: .5, vectorEffect: "non-scaling-stroke" }))),
+        h("path", { d: "M0 0 L100 0 L50 38 Z", fill: o.flapOpen ? "#16213d" : "#1a2645", stroke: "#d6b46a", strokeWidth: .5, vectorEffect: "non-scaling-stroke" }))),
     // 信纸：在封盖前面、信封身后面
     h("div", { style: { position: "absolute", left: 16, right: 16, top: 10, height: 134, zIndex: 1, background: "#fbf6ec", borderRadius: 3, boxShadow: "0 2px 6px rgba(0,0,0,.15)",
         transform: o.letter || "translateY(24px)", opacity: o.letterO == null ? 1 : o.letterO, transition: o.letterT || "transform .6s ease", overflow: "hidden" } },
       [0, 1, 2, 3].map(i => h("div", { key: i, style: { position: "absolute", left: 16, right: 16, top: 22 + i * 16, height: 1, background: "rgba(120,90,50,.15)" } })),
       o.ink ? h("div", { style: { position: "absolute", left: 16, top: 16, height: 2, background: "#5b4636", borderRadius: 2, animation: "ylink 2.4s ease-in-out infinite" } }) : null),
     // 信封身（口袋）：最前面
-    h("div", { style: { position: "absolute", inset: 0, top: 30, zIndex: 2, background: "linear-gradient(160deg,#fbf6ec,#efe4d0)", borderRadius: 6, boxShadow: "0 14px 34px rgba(0,0,0,.45)" } },
+    h("div", { style: { position: "absolute", inset: 0, top: 30, zIndex: 2, backgroundColor: "#1d2a4a", backgroundImage: "url(assets/yearletter/snow.png), radial-gradient(120% 90% at 30% 20%, #26375e 0%, #1d2a4a 55%, #141f39 100%)", backgroundSize: "160px 120px, 100% 100%", borderRadius: 6, boxShadow: "0 14px 34px rgba(0,0,0,.45)" } },
+      h("div", { style: { position: "absolute", inset: 6, border: "1px solid #d6b46a", borderRadius: 4 } }),
+      h("img", { src: "assets/yearletter/corner-l.png", alt: "", "aria-hidden": "true", style: { position: "absolute", left: 4, bottom: 2, width: 52, height: 52 } }),
+      h("img", { src: "assets/yearletter/stamp.png", alt: "", "aria-hidden": "true", style: { position: "absolute", right: 12, bottom: 10, width: 26, height: 32.5 } }),
       h("svg", { viewBox: "0 0 100 60", preserveAspectRatio: "none", style: { position: "absolute", inset: 0, width: "100%", height: "100%" } },
-        h("path", { d: "M0 0 L50 34 L100 0 M0 60 L42 30 M100 60 L58 30", fill: "none", stroke: "rgba(120,90,50,.2)", strokeWidth: .6, vectorEffect: "non-scaling-stroke" }))),
+        h("path", { d: "M0 0 L50 34 L100 0 M0 60 L42 30 M100 60 L58 30", fill: "none", stroke: "rgba(214,180,106,.55)", strokeWidth: .6, vectorEffect: "non-scaling-stroke" }))),
     h("div", { style: { position: "absolute", top: 30 + 66, left: "50%", width: (100 * (o.fuse || 0)) + "%", maxWidth: "100%", height: 2, transform: "translateX(-50%)", background: "linear-gradient(90deg,rgba(60,30,20,.7),rgba(255,200,120,.9) 50%,rgba(60,30,20,.7))", zIndex: 4, opacity: o.showFuse ? 1 : 0, transition: "opacity .2s" } }),
-    h("div", { style: { position: "absolute", left: "50%", top: 30 + 66, width: 40, height: 40, marginLeft: -20, marginTop: -20, zIndex: 5, borderRadius: "48% 52% 50% 46%",
-        background: "radial-gradient(circle at 35% 30%, #d8545a, #a3242a 55%, #6f1418)", boxShadow: "0 3px 8px rgba(0,0,0,.35)", display: "flex", alignItems: "center", justifyContent: "center",
+    h("div", { style: { position: "absolute", left: "50%", top: 30 + 66, width: 40, height: 40, marginLeft: -20, marginTop: -20, zIndex: 5, borderRadius: 999,
+        background: "#16213d", border: "1.5px solid #d6b46a", boxShadow: "0 3px 8px rgba(0,0,0,.35)", display: "flex", alignItems: "center", justifyContent: "center",
         transform: o.flapOpen ? "scale(1.4)" : "none", opacity: o.flapOpen ? 0 : 1, transition: "transform .35s, opacity .35s" } },
       o.c ? h(Avatar, { character: o.c, size: 28, radius: 999 }) : null));
 }
@@ -18382,35 +18385,33 @@ function YearLetterEnvelope({ c, it, year, onRead, small, openWith }) {
   };
   const H = small ? 136 : 124;
   const who = c.remark || c.name;
-  // 过年寄来的一封信（她 2026-12-24「好土啊这是啥红包吗」）：米白纸信封、一根红绳、红火漆压着 TA、一角梅枝、生肖小邮票
-  const zodiac = "猴鸡狗猪鼠牛虎兔龙蛇马羊"[((year + 1) % 12 + 12) % 12];
+  // 雪夜深蓝（她 2026-12-27「偏中国新年风了」→ 换成一年最后一封信的样子）：深蓝纸、金线双框和封口、角上金雪花和月亮、雪里小房子的邮票、12.31 邮戳。
+  //   图是 tools/shouhui/snow-night.py 自己画的（assets/yearletter/）；信封本身 CSS 画，宽高随便伸
+  const A = "assets/yearletter/", gl = done ? "rgba(214,180,106,.45)" : "#d6b46a";
   const ceremony = opening ? h(YlOpening, { c, start: openWith || (() => YL.open(c.id, year)), onDone: () => { setOpening(false); onRead && onRead(); }, onFail: e => { setOpening(false); setErr(String(e || "").slice(0, 40)); } }) : null;
+  const img = (f, st2) => h("img", { src: A + f, alt: "", "aria-hidden": "true", draggable: false, style: Object.assign({ position: "absolute", pointerEvents: "none" }, st2) });
   return h(React.Fragment, null, ceremony, h("button", { type: "button", "data-wk": "yearletterenv", "data-state": st, onClick: go, className: "active:opacity-85",
-      style: { position: "relative", display: "block", width: small ? 210 : "100%", height: H, border: "none", borderRadius: 6, padding: 0, cursor: "pointer", overflow: "hidden",
-        background: done ? "linear-gradient(160deg,#ece4d6,#ddd2c0)" : "linear-gradient(160deg,#fbf6ec 0%,#f3eadb 60%,#e8dcc6 100%)",
-        boxShadow: "0 8px 20px rgba(0,0,0,.35)" } },
-    // 信封口：一道浅浅的折痕
-    h("svg", { "aria-hidden": "true", viewBox: "0 0 100 50", preserveAspectRatio: "none", style: { position: "absolute", left: 0, top: 0, width: "100%", height: "52%" } },
-      h("path", { d: "M0 0 L50 46 L100 0", fill: "rgba(120,90,50,.06)", stroke: "rgba(120,90,50,.22)", strokeWidth: .8, vectorEffect: "non-scaling-stroke" })),
-    // 左下一枝梅
-    h("svg", { "aria-hidden": "true", viewBox: "0 0 80 60", style: { position: "absolute", left: 0, bottom: 0, width: small ? 84 : 78, height: small ? 63 : 58, opacity: done ? .55 : .9 } },
-      h("path", { d: "M0 58 C18 50 26 40 34 30 C40 22 48 18 58 14 M26 40 C30 46 38 48 44 47 M40 24 C42 18 40 12 36 8", fill: "none", stroke: "#5b4636", strokeWidth: 1.6, strokeLinecap: "round" }),
-      [[58, 14, 4], [36, 8, 3.4], [44, 47, 3.6], [34, 30, 3], [48, 19, 2.6], [20, 47, 2.4]].map(([x, y, r], i) => h("g", { key: i },
-        h("circle", { cx: x, cy: y, r, fill: "#c8424a" }), h("circle", { cx: x, cy: y, r: r * .35, fill: "#f3d38a" })))),
-    // 红绳：一横一竖，交在封蜡底下
-    h("div", { "aria-hidden": "true", style: { position: "absolute", left: 0, right: 0, top: "47%", height: 2, marginTop: -1, background: done ? "#c98b8b" : "#b3262d" } }),
-    h("div", { "aria-hidden": "true", style: { position: "absolute", top: 0, bottom: 0, left: "50%", width: 2, marginLeft: -1, background: done ? "#c98b8b" : "#b3262d" } }),
-    // 右上：生肖邮票 + 邮戳
-    h("div", { "aria-hidden": "true", style: { position: "absolute", right: 14, top: 12, width: 24, height: 28, background: "#fff", outline: "2px dotted #fff", outlineOffset: 1, boxShadow: "0 0 0 3px rgba(0,0,0,.04)",
-        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "#b3262d", fontFamily: F_DISPLAY, lineHeight: 1 } },
-      h("span", { style: { fontSize: fz(13) } }, zodiac), h("span", { style: { fontSize: fz(6), marginTop: 2, color: "#8a6a4a" } }, String(year + 1))),
-    h("div", { style: { position: "absolute", right: 30, top: 18, opacity: .8 } }, h(YlPostmark, { year: year + 1, size: small ? 38 : 34, color: "#6f5a48", rot: -10 })),
-    // 红火漆，压着 TA
-    h("div", { "data-wk": "yearletterseal", style: { position: "absolute", left: "50%", top: "47%", transform: "translate(-50%,-50%)", width: small ? 46 : 44, height: small ? 46 : 44, borderRadius: "48% 52% 50% 46%",
-        background: done ? "transparent" : "radial-gradient(circle at 35% 30%, #d8545a, #a3242a 55%, #6f1418)", border: done ? "1px dashed #b3262d" : "none",
-        boxShadow: done ? "none" : "0 3px 8px rgba(0,0,0,.3), inset 0 -2px 3px rgba(0,0,0,.25)", display: "flex", alignItems: "center", justifyContent: "center" } },
-      h(Avatar, { character: c, size: small ? 32 : 30, radius: 999 })),
-    h("div", { style: { position: "absolute", right: 12, bottom: 9, textAlign: "right", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: "#5b4636", letterSpacing: ".06em" } },
+      style: { position: "relative", display: "block", width: small ? 210 : "100%", height: H, border: "none", borderRadius: 7, padding: 0, cursor: "pointer", overflow: "hidden",
+        backgroundColor: done ? "#2a3550" : "#1d2a4a", backgroundImage: "url(" + A + "snow.png), radial-gradient(120% 90% at 30% 20%, #26375e 0%, #1d2a4a 55%, #141f39 100%)", backgroundSize: "160px 120px, 100% 100%",
+        boxShadow: "0 8px 20px rgba(0,0,0,.4)" } },
+    // 金线双框
+    h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 7, border: "1px solid " + gl, borderRadius: 4 } }),
+    h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 10, border: "0.5px solid " + gl, borderRadius: 3, opacity: .7 } }),
+    // 翻盖：深一层的三角 + 金线
+    h("svg", { "aria-hidden": "true", viewBox: "0 0 100 50", preserveAspectRatio: "none", style: { position: "absolute", left: 0, top: 0, width: "100%", height: "50%" } },
+      h("path", { d: "M0 0 L50 47 L100 0 Z", fill: "rgba(10,16,34,.35)" }),
+      h("path", { d: "M7 2 L50 46 L93 2", fill: "none", stroke: gl, strokeWidth: 1, vectorEffect: "non-scaling-stroke" })),
+    img("corner-l.png", { left: 8, bottom: 6, width: small ? 66 : 64, height: small ? 66 : 64, opacity: done ? .5 : 1 }),
+    small ? img("corner-r.png", { right: 6, bottom: 22, width: 46, height: 46, opacity: done ? .5 : 1 }) : null,
+    // 右上：邮票 + 压在左下角的邮戳
+    img("stamp.png", { right: 14, top: 12, width: 30, height: 37.5 }),
+    img("postmark.png", { right: 30, top: 24, width: 40, height: 40, transform: "rotate(-8deg)" }),
+    // 封口：金圈压着 TA
+    h("div", { "data-wk": "yearletterseal", style: { position: "absolute", left: "50%", top: "47%", transform: "translate(-50%,-50%)", width: small ? 48 : 46, height: small ? 48 : 46, borderRadius: 999,
+        background: done ? "transparent" : "#16213d", border: "1.5px solid " + gl, outline: "0.5px solid " + gl, outlineOffset: 2,
+        boxShadow: done ? "none" : "0 3px 10px rgba(0,0,0,.4)", display: "flex", alignItems: "center", justifyContent: "center" } },
+      h(Avatar, { character: c, size: small ? 34 : 32, radius: 999 })),
+    h("div", { style: { position: "absolute", right: 12, bottom: 9, textAlign: "right", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: done ? "rgba(240,224,186,.6)" : "#f0e0ba", letterSpacing: ".06em" } },
       st === "writing" ? who + " 正在落笔…" : err ? "没写出来：" + err : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who)));
 }
 // 信封里夹着的那几样 ＋ 拆开以后另外再要的三样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：
