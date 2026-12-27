@@ -7525,15 +7525,18 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         + "这是写给 Ta 的信，是在跟 Ta 说话。照你这个人写：你平时怎么说话，这封信就怎么写，从哪儿开头、怎么收尾、写成什么样子、想起哪些往事，都是你自己的性子决定的。"
         + "称呼和落款也是你自己的，落款写在信的最后一段。从你们真的发生过的事、你对 Ta 真的看法里写，没有的事不编。至少写" + minLen + "字。"
         // 信封里还夹着几样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：跟信同一次写，都照你们这一年、照你这个人来
-        + "\n信封里还夹着几样东西，跟信一起交：一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）；三到五件明年想和 Ta 一起做的事，是你新想的，照你们这一年和 Ta 这个人来想；已经说好还没做的那些 Ta 都知道，不用再列，想到的事可以跟你们聊过的有关系，但要是新的；你替你们这一年挑的一个字；你给 Ta 写的一支新年签，签长什么样、写几句、吉不吉利，都照你这个人来。",
-      schemaHint: "{\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\",\"keepsake\":{\"name\":\"夹进去的那样东西\",\"back\":\"背面写的一句话\"},\"plans\":[\"明年想一起做的事\"],\"word\":\"一个字\",\"fortune\":{\"level\":\"签名（可空）\",\"poem\":\"签文，用换行分开\",\"read\":\"你的解签（可空）\"}}", logFrom: "年末的信" });
+        + "\n信封里还夹着几样东西，跟信一起交：一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）；三到五件明年想和 Ta 一起做的事，是你新想的，照你们这一年和 Ta 这个人来想；已经说好还没做的那些 Ta 都知道，不用再列，想到的事可以跟你们聊过的有关系，但要是新的；你替你们这一年挑的一个字；你给 Ta 写的一支新年签，签长什么样、写几句、吉不吉利，都照你这个人来。"
+        // 信纸他自己挑（她 2026-12-27「信纸能不能多做几款样式随机让他从里面挑」）
+        + (typeof YL_SHEETS !== "undefined" ? "\n信纸从这几张里挑一张，照你这个人和这封信的心情挑，把 id 填进 sheet：" + YL_SHEETS.map(x => x.id + "（" + x.name + "：" + x.note + "）").join("；") + "。" : ""),
+      schemaHint: "{\"sheet\":\"信纸的 id\",\"title\":\"信的标题（可空）\",\"body\":\"信的正文，可以分段\",\"keepsake\":{\"name\":\"夹进去的那样东西\",\"back\":\"背面写的一句话\"},\"plans\":[\"明年想一起做的事\"],\"word\":\"一个字\",\"fortune\":{\"level\":\"签名（可空）\",\"poem\":\"签文，用换行分开\",\"read\":\"你的解签（可空）\"}}", logFrom: "年末的信" });
     const body = String((d && d.body) || "").trim();
     if (!body) throw new Error("这封没写出来，再点一次");
     // 纸和字体跟情侣空间写信同一套（letterStyleFor）：她给这个人挑过就照挑的，没挑就随一张
     const st = typeof letterStyleFor === "function" ? letterStyleFor(c) : {};
     const kp = d && d.keepsake && typeof d.keepsake === "object" ? { name: String(d.keepsake.name || "").trim().slice(0, 30), back: String(d.keepsake.back || "").trim().slice(0, 120) } : null;
     const fo = d && d.fortune && typeof d.fortune === "object" ? { level: String(d.fortune.level || "").trim().slice(0, 12), poem: String(d.fortune.poem || "").trim().slice(0, 300), read: String(d.fortune.read || "").trim().slice(0, 300) } : null;
-    return { title: String((d && d.title) || "").trim().slice(0, 40), body, font: st.font || "", paper: st.paper || "",
+    const sheetOk = typeof ylSheet === "function" && ylSheet(String((d && d.sheet) || "").trim()) ? String(d.sheet).trim() : (typeof YL_SHEETS !== "undefined" ? YL_SHEETS[Math.floor(Math.random() * YL_SHEETS.length)].id : "");
+    return { title: String((d && d.title) || "").trim().slice(0, 40), body, font: st.font || "", paper: st.paper || "", sheet: sheetOk,
       keepsake: kp && kp.name ? kp : null, plans: (Array.isArray(d && d.plans) ? d.plans : []).map(x => String(x || "").trim().slice(0, 60)).filter(Boolean).slice(0, 5),
       word: String((d && d.word) || "").trim().slice(0, 2), fortune: fo && fo.poem ? fo : null };
   };
@@ -7544,8 +7547,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     ylPut(year, cid, { status: "writing" });
     try {
       const r = await ylWrite(c, year);
-      ylPut(year, cid, { status: "done", title: r.title, body: r.body, font: r.font, paper: r.paper, keepsake: r.keepsake, plans: r.plans, word: r.word, fortune: r.fortune, ts: Date.now() });
-      pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, opened: true, contextExcluded: false } : m));
+      ylPut(year, cid, { status: "done", title: r.title, body: r.body, font: r.font, paper: r.paper, sheet: r.sheet, keepsake: r.keepsake, plans: r.plans, word: r.word, fortune: r.fortune, ts: Date.now() });
+      pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, sheet: r.sheet, opened: true, contextExcluded: false } : m));
       return r;
     } catch (e) { ylPut(year, cid, { status: "failed", err: String((e && e.message) || e).slice(0, 80) }); throw e; }
   };

@@ -428,3 +428,20 @@ test("那一年里没聊过的人（一月才新建的）不寄去年的信", ()
   assert.match(body, /if \(!archived && \(!isFinite\(firstUser\) \|\| ylDate\(firstUser, c\.id\)\.getFullYear\(\) > year\)\) return;/);
   assert.ok(body.indexOf("firstUser") < body.indexOf("changed = true"));
 });
+
+test("信纸几款他自己挑：提示词列出 YL_SHEETS、存下 sheet、信纸照 sheet 画", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(/const YL_SHEETS = \[/.test(cp) && cp.includes("const ylSheet = id =>"));
+  const w = app.slice(app.indexOf("const ylWrite = async"), app.indexOf("const ylOpen = async"));
+  assert.ok(w.includes("YL_SHEETS.map(") && w.includes('\\"sheet\\"') && w.includes("sheet: sheetOk"));
+  assert.ok(app.includes("paper: r.paper, sheet: r.sheet,"));
+  const sheet = cp.slice(cp.indexOf("function YearLetterSheet("), cp.indexOf("function YearLetterEnvelope("));
+  assert.ok(sheet.includes("ylSheet(sheet)") && sheet.includes("backgroundImage: ruleImg"));
+  assert.ok(!/h\(YearLetterSheet, \{[^\n]*paper:(?![^\n]*sheet:)/.test(cp));
+});
+
+test("零点落下来的小信封也是深蓝金线", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(!cp.includes('ctx.fillStyle = "#f7efe0"') && cp.includes('ctx.fillStyle = "#1d2a4a"'));
+});
