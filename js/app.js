@@ -7821,13 +7821,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return true;
   };
   // 生日那天拆信封：揭晓TA准备的事，直接进一场线下
+  const bdayOpeningRef = useRef({});
   const openBdayPlan = async (c, m) => {
     if (!c || !m) return;
     const bd = myBdayFor(c.id);
     if (!bd || daysUntilBirthday(bd, new Date(typeof vclockMap === "function" ? vclockMap(Date.now(), c.id) : Date.now())) !== 0) { toast("还没到你生日呢，到那天再拆"); return; }   // 跟准备那头同一只钟
     if (m.opened) { openOffline(c); return; }
+    // 正在拆就不再拆（群友 2026-12-27 调用记录：同一个信封五秒里发了十来次「生日计划」）：
+    //   一次要写二三十秒，这中间信封看着没反应，她多点几下就是多扣几次钱。按人记、不靠 state（state 要等下一次渲染才变）
+    if (bdayOpeningRef.current[c.id]) { toast("正在拆，等一下"); return; }
     const p = apiFor(c.id); if (!p) { toast("请先到设置配置 API"); return; }
+    bdayOpeningRef.current[c.id] = true;
     setGen(g => ({ ...g, bdayPlan: c.id }));
+    toast("正在拆信封…");
     try {
       const uN = ((profileFor(c.id) || profile) || {}).name || userName(profile);
       const d = await runProbe(p, ctxFor(c), { voice: true,
@@ -7841,7 +7847,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       await startOffline(c.id, { autoGen: true, opening: body });
       setOfflineChar(c);
     } catch (e) { toast("没拆开：" + (e.message || "重试")); }
-    finally { setGen(g => ({ ...g, bdayPlan: null })); }
+    finally { delete bdayOpeningRef.current[c.id]; setGen(g => ({ ...g, bdayPlan: null })); }
   };
   // 日记当补充记忆（她 2026-11-18 选 A）：聊天那一轮，照「她点名的日子」和「召回那几条记忆的日期」带上他那天日记里的一段。
   //   日子从这两处来、不靠关键词去撞，两天都说到同一样东西时也不会认错；最多两天，每段标清是几号写的
