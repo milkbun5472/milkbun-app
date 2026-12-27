@@ -107,3 +107,47 @@ img = P.wash(img, flame, (220, 120, 70), alpha=(150, 200), offset=(2, 1), feathe
 img = P.pen_path(img, flame + [flame[0]], ink=RED, width=(1.8, 2.8), alpha=(200, 245), wobble=1.0)
 save(img, "hint")
 print("ok", sorted(os.listdir(OUT)))
+
+# 头像框：拱门形双金线，两侧各一枝月桂往上爬，底下一个红结；中间透明（盖在头像外面）
+FW, FH = 200, 232
+random.seed(7); np.random.seed(7)
+P.set_size(FW, FH)
+img = P.paper(FW, FH, color=PAPER, grain=0, fibers=0)
+cx, top, bot, rw = FW / 2, 20, 214, 78
+def arch(r, dy=0):
+    return [(cx - r, bot + dy)] + P.ellipse_pts(cx, top + r + dy, r, r, n=40, rough=0.0, start=math.pi, end=2 * math.pi) + [(cx + r, bot + dy)]
+GL = dict(ink=(150, 116, 52), width=(2.6, 3.8), alpha=(200, 250), wobble=1.2, gaps=0.03, jitter=0.4, nib=True)
+img = P.pen_path(img, arch(rw + 6), overdraw=1, **GL)
+img = P.pen_path(img, arch(rw - 1), ink=(170, 136, 66), width=(1.2, 2.0), alpha=(160, 220), wobble=1.0, gaps=0.08)
+R2 = rw + 13
+for side in (-1, 1):
+    path = [(cx + side * R2, bot - 18 - i * 4) for i in range(int((bot - 18 - (top + R2)) / 4))]
+    for i in range(0, 61, 3):
+        ang = math.radians(i)
+        path.append((cx + side * R2 * math.cos(ang), top + R2 - R2 * math.sin(ang)))
+    seg = [0.0]
+    for i in range(1, len(path)):
+        seg.append(seg[-1] + math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]))
+    n = 11
+    for k in range(n):
+        want = seg[-1] * k / (n - 1)
+        j = min(range(len(seg)), key=lambda q: abs(seg[q] - want))
+        x, y = path[j]
+        j2 = min(j + 1, len(path) - 1); j1 = max(j - 1, 0)
+        tang = math.atan2(path[j2][1] - path[j1][1], path[j2][0] - path[j1][0])
+        for off in (-1, 1):
+            rot = tang + off * math.radians(38)
+            lx, ly = x + math.cos(rot) * 8, y + math.sin(rot) * 8
+            lf = P.ellipse_pts(lx, ly, 10, 4.2, n=16, rough=0.08, rot=rot)
+            img = P.wash(img, lf, LEAF, alpha=(120, 160), offset=(3, 2), feather=2, layers=2, edge=0.45, texture=0.4)
+            img = P.pen_path(img, lf + [lf[0]], ink=(90, 92, 56), width=(1.1, 1.7), alpha=(150, 210), wobble=0.9, gaps=0.05)
+    img = P.pen_path(img, path, ink=(110, 104, 60), width=(1.2, 1.8), alpha=(150, 210), wobble=1.0, gaps=0.1)
+knot = P.blob(cx, bot + 6, 11, 7, k=12, rough=0.15)
+img = P.wash(img, knot, RED, alpha=(160, 210), offset=(2, 1), feather=1.5, layers=2, edge=0.4, texture=0.3)
+img = P.pen_path(img, [(cx - 4, bot + 10), (cx - 14, bot + 24)], ink=RED, width=(2, 3), alpha=(200, 245), wobble=0.8, smooth=False)
+img = P.pen_path(img, [(cx + 4, bot + 10), (cx + 13, bot + 25)], ink=RED, width=(2, 3), alpha=(200, 245), wobble=0.8, smooth=False)
+a = np.asarray(img.convert("RGB")).astype(np.int16)
+d = np.abs(a - np.array(PAPER)).max(axis=2)
+alpha = np.clip(d * 4.2, 0, 255).astype(np.uint8)
+Image.fromarray(np.dstack([a.astype(np.uint8), alpha]), "RGBA").save(os.path.join(OUT, "frame.png"), optimize=True)
+print("frame ok")

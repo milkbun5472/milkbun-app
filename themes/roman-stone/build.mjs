@@ -57,7 +57,7 @@ const css = `
 [data-wk="chathead"] [data-wk="headink"] > svg[data-wk="headdim"]{display:none !important}
 [data-wk="headdim"],[data-wk="headname"] > div:last-child{color:${C.fog} !important;white-space:nowrap !important}
 [data-wk="chat"] [data-wk="chathead"] [data-wk="headname"] > div:last-child{font-size:0 !important}
-[data-wk="chat"] [data-wk="chathead"] [data-wk="headname"] > div:last-child::before{content:"CAMENA · ROMA" !important;font-family:${SERIF} !important;font-size:10.5px !important;letter-spacing:.26em !important;color:${C.red} !important}
+[data-wk="chat"] [data-wk="chathead"] [data-wk="headname"] > div:last-child::before{content:"CAMENA · ROMA" !important;font-family:${SERIF} !important;font-size:10px !important;letter-spacing:.16em !important;color:${C.red} !important}
 [data-wk="chat"] [data-wk="chathead"] img[data-wk="avatar"]{border-radius:${ARCH} !important;box-shadow:${FRAME} !important}
 [data-wk="chatback"] svg{stroke:${C.ink} !important}
 [data-wk="chatback"]{color:${C.ink} !important}
@@ -214,7 +214,14 @@ if (existsSync(BG)) {
   const IC = join(here, "penwash-icons"), ic = k => { const f = join(IC, k + ".png"); if (!existsSync(f)) return null; const r = "iv_pw" + k; assets[r] = "data:image/png;base64," + readFileSync(f).toString("base64"); return `background:url(${r}) center/contain no-repeat !important`; };
   const pick = [['[data-wk="chatplus"],[data-wk="offcomposer"] button[title="给 Ta 看真实照片"]', "plus"], ['[data-wk="send"],[data-wk="offcomposer"] button:not([title]):not([data-wk])', "send"], ['[data-wk="chatreply"]', "reply"], ['[data-wk="sameroom"]', "arch"], ['[data-wk="chatmore"]', "cols"], ['[data-wk="offline"] [data-wk="chathead"] button[title="给 Ta 一个提示"]', "hint"]];
   const icCss = pick.map(([sel, k]) => { const b = ic(k); return b ? `${sel}{${b}}` : ""; }).join("\n");
-  const pack2 = { kind: "chat-look", v: 1, name: "罗马淡彩", look: { bubble, layout, customCSS: (bgCss + "\n/* 淡彩按键 */\n" + icCss).trim() }, assets };
+  // 头像框：钢笔淡彩的月桂拱门，盖在她的头像外面（按钮那种用 ::after；顶栏那颗是 img，用 border-image 往外画）
+  const fr = existsSync(join(IC, "frame.png")) ? (assets.iv_pwframe = "data:image/png;base64," + readFileSync(join(IC, "frame.png")).toString("base64"), "iv_pwframe") : null;
+  const HERAV = '[data-wk="msg"][data-me="0"] button[data-wk="avatar"],[data-wk="cardrow"][data-me="0"] button[data-wk="avatar"],[data-wk="rpsingle"] > button[data-wk="avatar"]:first-child,[data-wk="body"] > [data-run]:not([data-wk]) > button[data-wk="avatar"]:first-child';
+  const frCss = fr ? `${HERAV}{position:relative !important;overflow:visible !important;box-shadow:none !important}
+${HERAV.split(",").map(x => x + "::after").join(",")}{content:"" !important;position:absolute !important;left:-17% !important;right:-17% !important;top:-14% !important;bottom:-20% !important;background:url(${fr}) center/100% 100% no-repeat !important;pointer-events:none !important;z-index:2 !important}
+${HERAV.split(",").map(x => x + " img").join(",")}{border-radius:${ARCH} !important}
+[data-wk="chat"] [data-wk="chathead"] img[data-wk="avatar"]{box-shadow:none !important;border-style:solid !important;border-width:0 !important;border-image:url(${fr}) 40 34 40 34 fill / 9px 8px 10px 8px / 7px 6px 9px 6px stretch !important}` : "";
+  const pack2 = { kind: "chat-look", v: 1, name: "罗马淡彩", look: { bubble, layout, customCSS: (bgCss + "\n/* 淡彩按键 */\n" + icCss + "\n/* 淡彩头像框 */\n" + frCss).trim() }, assets };
   writeFileSync(join(here, "罗马淡彩-美化.json"), JSON.stringify(pack2));
   console.log("淡彩版 ok", bgCss !== css);
 }
