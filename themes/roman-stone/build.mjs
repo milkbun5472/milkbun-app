@@ -209,7 +209,12 @@ if (existsSync(BG)) {
   const ref = "iv_lymphapenwash";
   const bgCss = css.replace('[data-wk="chat"]:not([style*="url("]){background:${STONE} !important}'.replace("${STONE}", STONE),
     `[data-wk="chat"]:not([style*="url("]){background:#F0E8D8 url(${ref}) center bottom/100% auto no-repeat !important}`);
-  const pack2 = { kind: "chat-look", v: 1, name: "罗马淡彩", look: { bubble, layout, customCSS: bgCss.trim() }, assets: { [ref]: "data:image/jpeg;base64," + readFileSync(BG).toString("base64") } };
+  const assets = { [ref]: "data:image/jpeg;base64," + readFileSync(BG).toString("base64") };
+  // 按键也换成钢笔淡彩画的（penwash-icons.py 出的透明 PNG）
+  const IC = join(here, "penwash-icons"), ic = k => { const f = join(IC, k + ".png"); if (!existsSync(f)) return null; const r = "iv_pw" + k; assets[r] = "data:image/png;base64," + readFileSync(f).toString("base64"); return `background:url(${r}) center/contain no-repeat !important`; };
+  const pick = [['[data-wk="chatplus"],[data-wk="offcomposer"] button[title="给 Ta 看真实照片"]', "plus"], ['[data-wk="send"],[data-wk="offcomposer"] button:not([title]):not([data-wk])', "send"], ['[data-wk="chatreply"]', "reply"], ['[data-wk="sameroom"]', "arch"], ['[data-wk="chatmore"]', "cols"], ['[data-wk="offline"] [data-wk="chathead"] button[title="给 Ta 一个提示"]', "hint"]];
+  const icCss = pick.map(([sel, k]) => { const b = ic(k); return b ? `${sel}{${b}}` : ""; }).join("\n");
+  const pack2 = { kind: "chat-look", v: 1, name: "罗马淡彩", look: { bubble, layout, customCSS: (bgCss + "\n/* 淡彩按键 */\n" + icCss).trim() }, assets };
   writeFileSync(join(here, "罗马淡彩-美化.json"), JSON.stringify(pack2));
   console.log("淡彩版 ok", bgCss !== css);
 }
