@@ -18006,6 +18006,7 @@ function ylFestiveCss() {
     + "@keyframes ylburst{0%{transform:scale(.15) translateY(0);opacity:0}8%{opacity:1}40%{transform:scale(1) translateY(0);opacity:.95}75%{transform:scale(1.08) translateY(8px);opacity:0}100%{transform:scale(1.08) translateY(8px);opacity:0}}"
     + "@keyframes ylshine{0%{background-position:-160% 0}60%,100%{background-position:260% 0}}"
     + "@keyframes yldrop{0%{transform:translateY(-140px) rotate(-8deg) scale(.6);opacity:0}55%{transform:translateY(10px) rotate(2deg) scale(1.02);opacity:1}78%{transform:translateY(-4px) rotate(-1deg)}100%{transform:none;opacity:1}}"
+    + "@keyframes yltwinkle{0%,100%{opacity:.25}50%{opacity:1}}"
     + "@keyframes ylink{0%{width:0;opacity:.9}70%{width:70%;opacity:.9}100%{width:70%;opacity:0}}"
     + "@keyframes ylunfold{0%{transform:perspective(900px) rotateX(78deg) scaleY(.34);opacity:.2}55%{transform:perspective(900px) rotateX(-6deg) scaleY(1.02);opacity:1}100%{transform:none;opacity:1}}"
     + "@keyframes ylfold{0%{transform:none;opacity:1}100%{transform:perspective(900px) rotateX(80deg) scaleY(.3) translateY(80px);opacity:0}}"
@@ -18115,20 +18116,24 @@ function ylFx(canvas) {
   let raf = 0, alive = true, W = 0, H = 0;
   const fit = () => { const r = window.devicePixelRatio || 1; W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * r; canvas.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); };
   fit();
-  const COLORS = ["#f2c879", "#ffe9b8", "#f08a7e", "#e9d9b0", "#fff4dc", "#d9a441"];
+  // 配色跟雪夜信封一套（她 2026-12-27「动画能不能也画好看」）：金、香槟、冰蓝、雾粉、白，不要大红
+  const COLORS = ["#f2c879", "#ffe9b8", "#9cc7ff", "#f6b8c8", "#fff4dc", "#d9a441", "#bfe3ff"];
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const api = {
     get W() { return W; }, get H() { return H; },
-    burst(x, y, o) { o = o || {}; const n = o.n || 70, col = o.color || pick(COLORS), sp = o.speed || 3.4;
-      for (let i = 0; i < n; i++) { const a = Math.PI * 2 * i / n + Math.random() * .08, v = sp * (.6 + Math.random() * .55);
-        P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .011 + Math.random() * .008, c: Math.random() < .25 ? "#fff8e6" : col, r: 1.4 + Math.random(), px: x, py: y }); }
+    burst(x, y, o) { o = o || {}; const n = o.n || 70, col = o.color || pick(COLORS), sp = o.speed || 3.4, col2 = o.inner || pick(COLORS.filter(c => c !== col));
+      // 外圈一种颜色、拖长尾；内圈另一种颜色、小一半；尾巴燃尽时掉下一粒粒闪的金粉
+      for (let i = 0; i < n; i++) { const a = Math.PI * 2 * i / n + Math.random() * .08, v = sp * (.78 + Math.random() * .3);
+        P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .009 + Math.random() * .006, c: Math.random() < .2 ? "#fff8e6" : col, r: 1.5 + Math.random() * .8, px: x, py: y, gl: Math.random() < .45 }); }
+      for (let i = 0; i < n * .45; i++) { const a = Math.PI * 2 * i / (n * .45) + .1, v = sp * .42 * (.85 + Math.random() * .25);
+        P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .016 + Math.random() * .008, c: col2, r: 1.2 + Math.random() * .6, px: x, py: y }); }
       P.push({ k: "flash", x, y, life: 1, dec: .06, r: (o.n || 70) * .9 });
       if (o.boom !== false) ylBoom(o.vol == null ? Math.min(1, n / 110) : o.vol); },
     rocket(x0, y1, o) { P.push({ k: "rk", x: x0, y: H + 10, ty: y1, vy: -(6 + Math.random() * 2), o: o || {}, life: 1 }); },
     spark(x, y, n) { for (let i = 0; i < (n || 4); i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, v = 1 + Math.random() * 2.2;
       P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .04 + Math.random() * .03, c: pick(["#fff4dc", "#ffd27a", "#ff9f5a"]), r: 1 + Math.random() * .8, px: x, py: y }); } },
     confetti(n) { for (let i = 0; i < (n || 90); i++) P.push({ k: "cf", x: Math.random() * W, y: -20 - Math.random() * H * .5, vx: (Math.random() - .5) * .8, vy: 1.2 + Math.random() * 1.6,
-      rot: Math.random() * 6, vr: (Math.random() - .5) * .25, w: 5 + Math.random() * 5, hh: 3 + Math.random() * 4, c: pick(["#d9a441", "#f2c879", "#fff1c9", "#c8424a", "#e9d9b0"]), life: 1 }); },
+      rot: Math.random() * 6, vr: (Math.random() - .5) * .25, w: 5 + Math.random() * 5, hh: 3 + Math.random() * 4, c: pick(["#d9a441", "#f2c879", "#fff1c9", "#9cc7ff", "#f6b8c8", "#e9d9b0"]), life: 1 }); },
     envelopes(x, y, n, cb) { for (let i = 0; i < n; i++) P.push({ k: "env", x: x + (Math.random() - .5) * 30, y, vx: (i - (n - 1) / 2) * 1.1 + (Math.random() - .5) * .6, vy: -1.5 - Math.random(), life: 1, rot: (Math.random() - .5) * .6, vr: (Math.random() - .5) * .02, s: 0 }); if (cb) setTimeout(cb, 2100); },
     smoke(x, y) { for (let i = 0; i < 14; i++) P.push({ k: "sm", x: x + (Math.random() - .5) * 60, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * .3, vy: -.35 - Math.random() * .4, r: 8 + Math.random() * 10, life: .55 + Math.random() * .3 }); },
     stop() { alive = false; cancelAnimationFrame(raf); }
@@ -18142,8 +18147,13 @@ function ylFx(canvas) {
       if (p.k === "sm") { p.x += p.vx; p.y += p.vy; p.r += .25; p.life -= .006; if (p.life <= 0) { P.splice(i, 1); continue; }
         const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, "rgba(200,195,190," + (.22 * p.life) + ")"); g.addColorStop(1, "rgba(200,195,190,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); continue; }
       if (p.k === "flash") { p.life -= p.dec; if (p.life <= 0) { P.splice(i, 1); continue; } const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, "rgba(255,240,200," + (.55 * p.life) + ")"); g.addColorStop(1, "rgba(255,240,200,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); continue; }
-      if (p.k === "s") { p.px = p.x; p.py = p.y; p.x += p.vx; p.y += p.vy; p.vx *= .97; p.vy = p.vy * .97 + .045; p.life -= p.dec; if (p.life <= 0) { P.splice(i, 1); continue; }
-        ctx.globalAlpha = Math.max(0, p.life); ctx.strokeStyle = p.c; ctx.lineWidth = p.r; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p.px - p.vx * 2, p.py - p.vy * 2); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1; continue; }
+      if (p.k === "s") { p.px = p.x; p.py = p.y; p.x += p.vx; p.y += p.vy; p.vx *= .97; p.vy = p.vy * .97 + .045; p.life -= p.dec;
+        if (p.gl && p.life < .45 && Math.random() < .35) P.push({ k: "gl", x: p.x, y: p.y, vy: .25 + Math.random() * .5, life: 1, dec: .012 + Math.random() * .012, ph: Math.random() * 6 });
+        if (p.life <= 0) { P.splice(i, 1); continue; }
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.max(0, p.life); ctx.strokeStyle = p.c; ctx.lineWidth = p.r; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p.px - p.vx * 3, p.py - p.vy * 3); ctx.lineTo(p.x, p.y); ctx.stroke();
+        ctx.fillStyle = "#fff8e6"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * .55, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; continue; }
+      if (p.k === "gl") { p.y += p.vy; p.life -= p.dec; p.ph += .5; if (p.life <= 0) { P.splice(i, 1); continue; }
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.max(0, p.life) * (.4 + .6 * Math.abs(Math.sin(p.ph))); ctx.fillStyle = "#ffe7a8"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.1, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; continue; }
       if (p.k === "cf") { p.x += p.vx + Math.sin(p.y / 30) * .4; p.y += p.vy; p.rot += p.vr; if (p.y > H + 20) { P.splice(i, 1); continue; }
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.abs(Math.cos(p.rot * 2))); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.hh / 2, p.w, p.hh); ctx.restore(); continue; }
       if (p.k === "env") { p.x += p.vx; p.y += p.vy; p.vy += .06; p.vx *= .99; p.rot += p.vr; p.s = Math.min(1, p.s + .05); if (p.y > H * .62) p.life -= .04; if (p.life <= 0) { P.splice(i, 1); continue; }
@@ -18160,6 +18170,18 @@ function YlFxLayer({ onReady, z }) {
   useEffect(() => { const fx = ylFx(ref.current); onReady && onReady(fx); return () => fx.stop(); }, []);
   return h("canvas", { ref, "aria-hidden": "true", style: { position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: z || 1 } });
 }
+// 零点那一层的天：一闪一闪的星星，底下一排亮着窗的楼顶剪影（她 2026-12-27「动画能不能也画好看」）
+function YlStarsSkyline() {
+  const stars = React.useMemo(() => Array.from({ length: 46 }, () => ({ l: Math.random() * 100, t: Math.random() * 62, s: Math.random() < .2 ? 2.2 : 1.3, d: 2 + Math.random() * 3, del: -Math.random() * 4 })), []);
+  const bld = React.useMemo(() => { let x = 0; const out = []; while (x < 100) { const w = 5 + Math.random() * 9, ht = 9 + Math.random() * 16; out.push({ x, w, ht, win: Array.from({ length: Math.floor(ht / 3) * Math.floor(w / 2.6) }, () => Math.random() < .3) }); x += w + .6; } return out; }, []);
+  return h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1, overflow: "hidden" } },
+    stars.map((s, i) => h("span", { key: i, "data-yl-anim": "1", style: { position: "absolute", left: s.l + "%", top: s.t + "%", width: s.s, height: s.s, borderRadius: 9, background: "#fff6dc", boxShadow: s.s > 2 ? "0 0 6px #fff1c4" : "none", animation: "yltwinkle " + s.d + "s ease-in-out " + s.del + "s infinite" } })),
+    h("svg", { viewBox: "0 0 100 26", preserveAspectRatio: "none", style: { position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: "22vh" } },
+      bld.map((b, i) => h("g", { key: i },
+        h("rect", { x: b.x, y: 26 - b.ht, width: b.w, height: b.ht, fill: "#050914" }),
+        b.win.map((on, k) => { const cols = Math.floor(b.w / 2.6), cx = k % cols, cy = Math.floor(k / cols);
+          return on ? h("rect", { key: k, x: b.x + 1 + cx * 2.6, y: 26 - b.ht + 1.5 + cy * 3, width: 1.1, height: 1.4, fill: "#f2c879", opacity: .6 }) : null; })))));
+}
 // 零点：23:59:57 倒数到 00:00:00，年份翻页，炸开，火星落成信封。done 后整层淡掉
 function YlMidnight({ year, count, onDone, onLand }) {
   const [sec, setSec] = useState(57), [flip, setFlip] = useState(false), [out, setOut] = useState(false);
@@ -18169,9 +18191,12 @@ function YlMidnight({ year, count, onDone, onLand }) {
     if (ylReduced()) { onLand && onLand(); onDone && onDone(); return; }
     const T = [];
     T.push(setTimeout(() => setSec(58), 800), setTimeout(() => setSec(59), 1600), setTimeout(() => { setSec(60); setFlip(true); }, 2400));
-    T.push(setTimeout(() => { const f = fx.current; if (!f) return; f.burst(f.W / 2, f.H * .34, { n: 110, speed: 4.2, color: "#f2c879" });
-      setTimeout(() => f.burst(f.W * .22, f.H * .22, { n: 60, color: "#f08a7e" }), 380); setTimeout(() => f.burst(f.W * .8, f.H * .26, { n: 60, color: "#e9d9b0" }), 620);
-      setTimeout(() => f.envelopes(f.W / 2, f.H * .36, Math.max(1, Math.min(6, count || 1))), 700); }, 2550));
+    // 倒数最后一秒先升起两枚，零点那一下正中炸开，之后两边接连几朵（只有正中那朵出声，免得炸成一片）
+    T.push(setTimeout(() => { const f = fx.current; if (!f) return; f.rocket(f.W * .2, f.H * .2, { n: 56, color: "#9cc7ff", boom: false }); f.rocket(f.W * .82, f.H * .18, { n: 56, color: "#f6b8c8", boom: false }); }, 1700));
+    T.push(setTimeout(() => { const f = fx.current; if (!f) return; f.burst(f.W / 2, f.H * .17, { n: 120, speed: 4.4, color: "#f2c879", inner: "#bfe3ff" });
+      setTimeout(() => f.burst(f.W * .2, f.H * .3, { n: 64, color: "#f6b8c8", boom: false }), 380); setTimeout(() => f.burst(f.W * .82, f.H * .28, { n: 64, color: "#bfe3ff", boom: false }), 620);
+      setTimeout(() => f.rocket(f.W * .62, f.H * .12, { n: 50, color: "#ffe9b8", boom: false }), 900); setTimeout(() => f.rocket(f.W * .36, f.H * .1, { n: 44, color: "#9cc7ff", boom: false }), 1300);
+      setTimeout(() => f.envelopes(f.W / 2, f.H * .2, Math.max(1, Math.min(6, count || 1))), 700); }, 2550));
     // onLand：火星信封落到底、这一层开始淡的那一下，信箱里的信封接着从上面落进来（她 2026-12-26「信落下的一刻没衔接上信封出现」）
     T.push(setTimeout(() => { setOut(true); onLand && onLand(); }, 4500), setTimeout(() => onDone && onDone(), 5200));
     return () => T.forEach(clearTimeout);
@@ -18179,16 +18204,16 @@ function YlMidnight({ year, count, onDone, onLand }) {
   const clock = sec >= 60 ? "00:00:00" : "23:59:" + sec;
   const y0 = String(year), y1 = String(year + 1);
   const digit = (a, b, i) => h("span", { key: i, style: { position: "relative", display: "inline-block", width: "0.62em", height: "1.15em", perspective: 400 } },
-    h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(#1d1f27,#15161c)", borderRadius: 6, boxShadow: "0 4px 12px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.05)" } }, a === b || !flip ? a : b),
-    a !== b ? h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(#22242d,#191a21)", borderRadius: 6, transformOrigin: "50% 50%", backfaceVisibility: "hidden",
+    h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(#22315a,#18234a)", border: "1px solid rgba(214,180,106,.35)", borderRadius: 7, boxShadow: "0 6px 16px rgba(0,0,0,.45), inset 0 -1px 0 rgba(255,255,255,.06)" } }, a === b || !flip ? a : b),
+    a !== b ? h("span", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(#26375f,#1b274e)", border: "1px solid rgba(214,180,106,.35)", borderRadius: 7, transformOrigin: "50% 50%", backfaceVisibility: "hidden",
       transform: flip ? "rotateX(-180deg)" : "none", transition: "transform .55s cubic-bezier(.5,0,.3,1)" } }, a) : null,
     h("span", { style: { position: "absolute", left: 0, right: 0, top: "50%", height: 1, background: "rgba(0,0,0,.5)" } }));
-  return ReactDOM.createPortal(h("div", { "data-wk": "yearlettermidnight", onPointerDown: ylAudioUnlock, style: { position: "fixed", inset: 0, zIndex: 99990, background: "radial-gradient(120% 80% at 50% 10%, #1b1d26 0%, #0b0c10 60%, #050506 100%)",
-      opacity: out ? 0 : 1, transition: "opacity .6s ease", pointerEvents: out ? "none" : "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-start", paddingTop: "24vh" } },
-    h(YlFxLayer, { onReady: f => { fx.current = f; }, z: 2 }), h(YlSoundBtn),
-    h("div", { style: { position: "relative", zIndex: 3, fontFamily: F_DISPLAY, color: "#f3e3bd", fontSize: fz(56), letterSpacing: ".04em", display: "flex", gap: 6 } }, y0.split("").map((d, i) => digit(d, y1[i] || d, i))),
+  return ReactDOM.createPortal(h("div", { "data-wk": "yearlettermidnight", onPointerDown: ylAudioUnlock, style: { position: "fixed", inset: 0, zIndex: 99990, background: "radial-gradient(130% 75% at 50% 0%, #22335c 0%, #141f3b 45%, #0a1124 100%)",
+      opacity: out ? 0 : 1, transition: "opacity .6s ease", pointerEvents: out ? "none" : "auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-start", paddingTop: "36vh" } },
+    h(YlStarsSkyline), h(YlFxLayer, { onReady: f => { fx.current = f; }, z: 2 }), h(YlSoundBtn),
+    h("div", { style: { position: "relative", zIndex: 3, fontFamily: F_DISPLAY, color: "#f6e2b0", textShadow: "0 0 18px rgba(242,200,121,.45)", fontSize: fz(56), letterSpacing: ".04em", display: "flex", gap: 8 } }, y0.split("").map((d, i) => digit(d, y1[i] || d, i))),
     h("div", { style: { position: "relative", zIndex: 3, marginTop: 18, fontFamily: "ui-monospace, Menlo, monospace", color: sec >= 60 ? "#ffd98a" : "rgba(243,227,189,.6)", fontSize: fz(18), letterSpacing: ".25em", transition: "color .3s" } }, clock),
-    h("div", { style: { position: "relative", zIndex: 3, marginTop: 10, fontFamily: F_DISPLAY, color: "#f6e2b4", fontSize: fz(15), letterSpacing: ".3em", opacity: flip ? 1 : 0, transition: "opacity .8s .3s" } }, "新年快乐")), document.body);
+    h("div", { style: { position: "relative", zIndex: 3, marginTop: 26, fontFamily: F_DISPLAY, color: "#f6e2b4", fontSize: fz(22), letterSpacing: ".5em", paddingLeft: ".5em", textShadow: "0 0 14px rgba(242,200,121,.5)", opacity: flip ? 1 : 0, transform: flip ? "none" : "translateY(8px)", transition: "opacity .8s .3s, transform .8s .3s" } }, "新年快乐")), document.body);
 }
 // 拆封：信封浮到正中 → 一串火花沿封口烧过去 → 砰 → 封口翻开，等他写的时候天上一朵朵小烟花 → 写好了信纸滑出来、彩纸落下
 //   start：点下去就调用的那件事（拆信要他现写）；拿到结果才放最后一段

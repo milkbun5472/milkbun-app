@@ -445,3 +445,11 @@ test("零点落下来的小信封也是深蓝金线", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   assert.ok(!cp.includes('ctx.fillStyle = "#f7efe0"') && cp.includes('ctx.fillStyle = "#1d2a4a"'));
 });
+
+test("零点那一层：星空和楼顶剪影、烟花双层带金粉、配色不用大红", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const mid = cp.slice(cp.indexOf("function YlMidnight("), cp.indexOf("function ylEnvArt("));
+  assert.ok(mid.includes("h(YlStarsSkyline)") && cp.includes("function YlStarsSkyline(") && cp.includes("@keyframes yltwinkle"));
+  const fx = cp.slice(cp.indexOf("function ylFx("), cp.indexOf("function YlFxLayer("));
+  assert.ok(fx.includes('k: "gl"') && fx.includes('"lighter"') && !fx.includes("#c8424a") && !fx.includes("#f08a7e"));
+});
