@@ -14249,10 +14249,14 @@ function ChatThread({
     message: messages[menu],
     idx: menu,
     isMine: messages[menu] && messages[menu].role === "user",
-    items: menuItemsForKind(messages[menu], canSpeakMsg(messages[menu])),
+    items: rerollKeepItems(menuItemsForKind(messages[menu], canSpeakMsg(messages[menu])), messages, menu),
     onClose: () => setMenu(null),
     onAction: act => {
-      if (act === "multi") {
+      if (act === "rerollkeep") {
+        if (typeof setRerollDir === "function") setRerollDir("");
+        if (typeof setRerollKeep === "function") setRerollKeep(true);
+        onLongPress("reroll", menu);
+      } else if (act === "multi") {
         setSelMode(true);
         setSelIds([menu]);
       } else if (act === "quote") {
@@ -20635,6 +20639,8 @@ const MSG_MENU = {
   // 频道里：点个表情、钉到顶上（她 2026-11-20「1-7都可以做」）
   react: ["点个表情", "liked"], pin: ["置顶", "bookmark"],
   edit: ["编辑", "pencil"], reroll: ["重Roll", "redo"], speak: ["念出来", "wave"],
+  // 留着这一轮的照片、转账、礼物，只重写他说的话（她 2026-12-28「为啥要长按，菜单不能多一个按键吗」）：这一轮里真有这些才出现
+  rerollkeep: ["只重写说的话", "redo"],
   // 只重拍这张图（她 2026-10-01）：TA 那一轮的话留着，只把这张照片重新画一遍
   reshoot: ["只重拍这张图", "picture"],
   // 联机房里的照片（合照）存进手机相册（她 2026-11-26「还有可以保存的吧合照」）
@@ -20657,6 +20663,17 @@ function msgSaveRef(m) {
   return m.imageRef || m.imgKey || "";
 }
 if (typeof window !== "undefined") window.msgSaveRef = msgSaveRef;
+// 这一轮（从她最后一句往后、TA 回的那一段）里有没有照片、转账、礼物这些「东西」：有，菜单在「重Roll」旁边多给一格「只重写说的话」。
+//   哪些算轻的跟 app.js 的 REROLL_LIGHT_KIND 同一份说法：文字、语音、表情、动作、拍一拍、撤回、文件
+const REROLL_TALK_KIND = { text: 1, voice: 1, emote: 1, silence: 1, narration: 1, pat: 1, recalled: 1, file: 1 };
+function rerollKeepItems(items, list, at) {
+  const m = list && list[at];
+  if (!m || m.role === "user" || !items.some(g => g.indexOf("reroll") >= 0)) return items;
+  let a = at; while (a > 0 && list[a - 1] && list[a - 1].role !== "user") a--;
+  let b = at; while (b + 1 < list.length && list[b + 1] && list[b + 1].role !== "user") b++;
+  const has = list.slice(a, b + 1).some(x => x && x.role === "assistant" && x.kind && !REROLL_TALK_KIND[x.kind]);
+  return has ? items.map(g => g.indexOf("reroll") >= 0 ? g.concat(["rerollkeep"]) : g) : items;
+}
 function menuItemsForKind(m, canSpeak) {
   const g = menuItemsForKind0(m, canSpeak);
   if (msgSaveRef(m) && !g.some(x => x.indexOf("saveimg") >= 0)) g[0] = (g[0] || []).concat(["saveimg"]);

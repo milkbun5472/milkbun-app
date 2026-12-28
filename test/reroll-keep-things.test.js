@@ -19,3 +19,14 @@ test("单聊重写：东西原样留着接回去，只撤说的话；告诉他�
   assert.match(app, /【这一轮你已经发出去的东西，留着不动】/);
   assert.match(app, /if \(opts && opts\.rerollKeep\) \{ parsed\.selfie = null; parsed\.photo = null; parsed\.transfer = null;/);
 });
+
+test("单聊长按菜单：这一轮里有东西才多一格「只重写说的话」", () => {
+  const i = comp.indexOf("const REROLL_TALK_KIND"), j = comp.indexOf("function menuItemsForKind(m, canSpeak)");
+  const f = new Function(comp.slice(i, j) + "; return rerollKeepItems;")();
+  const items = [["copy"], ["edit", "reroll"], ["del"]];
+  const withPic = [{ role: "user", content: "拍一张" }, { role: "assistant", content: "好" }, { role: "assistant", kind: "selfie", content: "[照片]" }];
+  assert.deepEqual(f(items, withPic, 1)[1], ["edit", "reroll", "rerollkeep"]);
+  const talk = [{ role: "user", content: "嗨" }, { role: "assistant", content: "嗨" }];
+  assert.deepEqual(f(items, talk, 1)[1], ["edit", "reroll"]);
+  assert.match(comp, /if \(act === "rerollkeep"\) \{[\s\S]{0,200}setRerollKeep\(true\);[\s\S]{0,60}onLongPress\("reroll", menu\);/);
+});
