@@ -11,11 +11,16 @@
 (function (g) {
   "use strict";
   const S = v => String(v == null ? "" : v), RK = id => "x_mkRoom_" + id;
-  const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX = 24000, PEOPLE = 30, LINGER = 15000;
+  const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX = 24000, PEOPLE = 100, GONE = 200, LINGER = 15000;
   const live = {};   // app id → { on, gen, links, heard, sub, tm, keys }
   const entry = id => live[id] || (live[id] = { on: false, gen: 0, links: new Map(), sub: null, tm: 0, keys: null });
-  const read = id => { const v = loadJSON(RK(id), null); return v && v.code && v.uid ? v : null; };
-  const write = (id, v) => { if (saveJSON(RK(id), v) === false) throw new Error("没存进去"); };
+  // 一进房会一口气收到上百条：先记在内存里，攒一下再落盘、再告诉 app，不一条写一遍
+  const mem = {}, late = {};
+  const read = id => { if (!(id in mem)) { const v = loadJSON(RK(id), null); mem[id] = v && v.code && v.uid ? v : null; } return mem[id]; };
+  const flush = id => { clearTimeout(late[id]); delete late[id]; if (mem[id]) return saveJSON(RK(id), mem[id]) !== false; return true; };
+  const write = (id, v) => { mem[id] = v; if (!flush(id)) throw new Error("没存进去"); };
+  const forget = id => { clearTimeout(late[id]); delete late[id]; mem[id] = null; dropStored(RK(id)); };
+  const here = r => Object.keys(r.seen || {}).filter(u => r.seen[u].d != null);
   const pick = n => { const b = g.crypto.getRandomValues(new Uint8Array(n * 4)); let s = ""; for (let i = 0; s.length < n && i < b.length; i++) if (b[i] < 248) s += ABC[b[i] % 31]; return s; };
   const cleanCode = v => { const s = S(v).toUpperCase().replace(/[^A-Z0-9]/g, ""); return s.length === 10 && [...s].every(c => ABC.includes(c)) ? s : ""; };
   const showCode = s => s.slice(0, 5) + "-" + s.slice(5);
@@ -44,8 +49,12 @@
     let raw, o; try { raw = JSON.parse(text); o = await unseal(k, uid, raw); } catch (x) { return; }
     const r = read(id); if (e.gen !== gen || !r || uid === r.uid || !o || !(o.at > 0) || o.at > Date.now() + 600000) return;
     slot.heard[uid] = Math.max(slot.heard[uid] || 0, o.at);
-    const had = (r.seen || {})[uid]; if (had && had.at >= o.at || !had && Object.keys(r.seen || {}).length >= PEOPLE) return;
-    write(id, Object.assign({}, r, { seen: Object.assign({}, r.seen, { [uid]: { at: o.at, d: o.d == null ? null : o.d, raw: { i: raw.i, c: raw.c } } }) })); tell(id);
+    const had = (r.seen || {})[uid]; if (had && had.at >= o.at) return;
+    // 走了的不占位置：只记着 TA 走了，太久以前走的忘掉。人数在进门时拦；同一刻挤进来多出几个也照样看得到，再多才不收
+    if (o.d != null && !(had && had.d != null) && here(r).length >= PEOPLE + 20) return;
+    const seen = Object.assign({}, r.seen, { [uid]: { at: o.at, d: o.d == null ? null : o.d, raw: { i: raw.i, c: raw.c } } }), gone = Object.keys(seen).filter(u => seen[u].d == null).sort((a, b) => seen[b].at - seen[a].at);
+    gone.slice(GONE).forEach(u => delete seen[u]);
+    mem[id] = Object.assign({}, r, { seen }); if (!late[id]) late[id] = setTimeout(() => { flush(id); tell(id); }, 120);
   }
   function dial(id, gen, url, wait) {
     const e = entry(id), slot = { heard: {} }, again = () => { if (e.links.get(url) === slot) e.links.delete(url); if (e.gen === gen) setTimeout(() => { if (e.gen === gen) dial(id, gen, url, Math.min(60000, wait * 2)); }, wait); };
@@ -62,15 +71,17 @@
     try { const k = await keysOf(r.code); if (!g.NetRoomCore) await g.LazyMods.load("netroom"); if (e.gen !== gen) return; e.keys = k; } catch (x) { if (e.gen === gen) e.on = false; throw x; }
     const all = g.NetRoomCore.BROKERS.map(u => dial(id, gen, u, 4000)); await new Promise(ok => { all.forEach(p => p.then(() => { if (e.links.size) ok(); })); Promise.all(all).then(ok); });
   }
-  function down(id) { const e = live[id]; if (!e) return; clearTimeout(e.tm); e.gen++; e.on = false; e.links.forEach(s => s.link.close()); e.links.clear(); e.keys = null; }
+  function down(id) { const e = live[id]; if (late[id]) flush(id); if (!e) return; clearTimeout(e.tm); e.gen++; e.on = false; e.links.forEach(s => s.link.close()); e.links.clear(); e.keys = null; }
   // 关掉 app：再挂一小会儿，刚走完就退出的那一条也送得到
   function rest(id) { const e = live[id]; if (!e) return; e.sub = null; clearTimeout(e.tm); e.tm = setTimeout(() => down(id), LINGER); }
   const mute = id => { if (live[id]) live[id].sub = null; };
   async function leave(id) {
     const r = read(id); if (!r) return true;
     try { await up(id); const e = entry(id), k = e.keys; if (k && r.mine != null) { const raw = await seal(k, r.uid, { at: Math.max(Date.now(), r.at + 1), d: null }); e.links.forEach(l => l.link.publish(k.base + "/" + r.uid, raw, true)); await new Promise(ok => setTimeout(ok, 300)); } } catch (x) {}
-    down(id); dropStored(RK(id)); tell(id); return true;
+    down(id); forget(id); tell(id); return true;
   }
+  // 等房里的人到齐：半秒没有新面孔就算齐了，最多等四秒
+  async function settle(id) { let n = -1, still = 0; for (let i = 0; i < 20 && still < 3; i++) { await new Promise(ok => setTimeout(ok, 200)); const r = read(id), m = r ? Object.keys(r.seen || {}).length : 0; still = m === n ? still + 1 : 0; n = m; } }
   const ask = (t, s, ok) => new Promise(y => requestAppConfirm(t, s, () => y(true), ok, () => y(false)));
   const WHAT = "放进房间的东西，拿着房间码的人都看得到；码别发给不认识的人。它要放什么由这个 app 定，聊天和人设它自己拿不到。随时能退。";
   async function run(app, op, v, part) {
@@ -87,10 +98,11 @@
       if (r && r.code === code) return { code: showCode(code), id: r.uid };
       if (!await ask(op === "make" ? "开一个房间？" : "进这个房间？", "「" + app.name + "」" + WHAT + (r ? "现在那间会先退掉。" : ""), op === "make" ? "开" : "进去")) return null;
       if (r) await leave(id); write(id, { code, uid: pick(12), mine: null, at: 0, seen: {} });
-      try { await up(id); } catch (x) { dropStored(RK(id)); throw x; }
+      try { await up(id); } catch (x) { forget(id); throw x; }
+      if (op === "join") { await settle(id); if (here(read(id) || {}).length >= PEOPLE) { down(id); forget(id); throw new Error("这间房满了，最多 " + PEOPLE + " 个人。等有人退出来，或者另开一间"); } }
       if (!entry(id).links.size) g.__toast && g.__toast("中转这会儿连不上，房间留着，连上了自己会补");
       return { code: showCode(code), id: read(id).uid }; }
     throw new Error("房间没有这个动作：" + op);
   }
-  g.MakerRoom = { run, read, list, leave, rest, mute, down, drop: id => { leave(id); }, cleanCode, showCode, keysOf };
+  g.MakerRoom = { PEOPLE, run, read, list, leave, rest, mute, down, drop: id => { leave(id); }, cleanCode, showCode, keysOf };
 })(window);
