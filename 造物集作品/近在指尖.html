@@ -99,8 +99,9 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{padding:4px 14px;background:#fff;border:1px solid var(--line);border-radius:3px 12px 3px 12px;font-size:15px;line-height:1.35;text-align:left;overflow-wrap:anywhere;max-width:100%}
 .chips button.has{border-color:var(--rose)}.chips button small{display:block;font-size:12px;line-height:1.2;color:var(--soft)}
-.chips button.fth{display:inline-flex;align-items:center;gap:8px;padding-left:5px}
-.chips button .fthumb{width:40px;height:40px;flex-shrink:0;border-radius:3px 9px 3px 9px;object-fit:cover;object-position:50% 18%;background:var(--line)}.chips button[aria-pressed=true] small{color:#ffe3df}.closet{max-height:250px;overflow-y:auto;padding-right:2px}
+.fprev{margin:0 0 12px}
+.fprev img,.fprevw{display:block;width:100%;height:46vh;object-fit:contain;background:var(--line);border-radius:3px 14px 3px 14px}
+.fprevw{display:flex;align-items:center;justify-content:center;color:var(--soft);font-size:14px}.chips button[aria-pressed=true] small{color:#ffe3df}.closet{max-height:250px;overflow-y:auto;padding-right:2px}
 .chips button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#fff}
 .looks{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;margin:0 -20px;padding:2px 20px 8px}
 .looks button{flex:none;width:92px;text-align:center;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
@@ -668,10 +669,14 @@ function drawFace(l,f,rest){closeSheet();run({k:"face",f,rest,lk:l.id,from:l.img
 // 没画的点一下是勾上，勾好几张一起画；画过的点一下是挂着，开了「重画」才是勾
 let fPick=[];
 // 画好的那几张在格子上直接露个小图（她 2026-12-29「能不能加个预览，不然得点了再退出看再点回来取消」）：用画出来的那张原图，不另拼，取过一次就记着
-const fThumb={};
-const thumbOf=(l,f)=>{const o=faceSrc(l,f);if(!o)return"";const key=o.faces[f];if(fThumb[key]!=null)return fThumb[key];fThumb[key]="";getImg(key).then(u=>{if(u){fThumb[key]=u;if(sheet===lookSheet&&tab==="face")paint()}}).catch(()=>{});return""};
+// 第二版（她 2026-12-29「我想的是能有张大图在上面预览，点哪个看哪个」）：格子上的小图撤了，换成上面一张大图——
+//   点画好的那格先在大图里看（照这一身拼好的样子），看中了再点大图底下「就挂这个」；挂着的那格再点一下是放下来
+let fPrev="";const fBig={};
+const bigOf=(l,f)=>{const k=l.id+"|"+f+"|"+((faceSrc(l,f)||{}).faces||{})[f];if(fBig[k]!=null)return fBig[k];fBig[k]="";faceImg(l,f).then(u=>{if(u){fBig[k]=u;if(sheet===lookSheet&&tab==="face"&&fPrev===f)paint()}}).catch(()=>{});return""};
 const faceBox=l=>{const F=Object.fromEntries(allFaces(l).map(f=>[f,!!faceSrc(l,f)])),A=allFaces(l),can=A.filter(f=>reface||!F[f]),have=Object.values(F).some(Boolean);fPick=fPick.filter(f=>can.includes(f));const n=fPick.length,full=n&&n===can.length;
- return[h("div.chips",null,A.map(f=>{const sel=can.includes(f),on=sel?fPick.includes(f):l.hold===f;const th=F[f]?thumbOf(l,f):"";return h("button"+(F[f]?".has":"")+(th?".fth":""),{"aria-pressed":String(on),tap:()=>{if(sel){fPick=on?fPick.filter(x=>x!==f):fPick.concat(f);return paint()}l.hold=l.hold===f?"":f;keep();GL.face="";setFace("平");paint()}},th?h("img.fthumb",{src:th,alt:""}):null,h("span",null,faceName(f),h("small",null,sel?(on?"选上了":F[f]?"重画":"还没画"):l.hold===f?"挂着":"画好了")))})),
+ if(fPrev&&!F[fPrev])fPrev="";const pv=fPrev&&!reface?bigOf(l,fPrev):"";
+ return[fPrev&&!reface?h("div.fprev",null,pv?h("img",{src:pv,alt:faceName(fPrev)}):h("div.fprevw",null,"在拿…"),h("div.two",{style:"margin-top:8px"},h("button.btn"+(l.hold===fPrev?".q":""),{tap:()=>{l.hold=l.hold===fPrev?"":fPrev;keep();GL.face="";setFace("平");paint()}},l.hold===fPrev?"不挂了":"就挂这个"),h("button.btn.q",{tap:()=>{fPrev="";paint()}},"收起"))):null,
+ h("div.chips",null,A.map(f=>{const sel=can.includes(f),on=sel?fPick.includes(f):(fPrev===f||l.hold===f);return h("button"+(F[f]?".has":""),{"aria-pressed":String(on),tap:()=>{if(sel){fPick=on?fPick.filter(x=>x!==f):fPick.concat(f);return paint()}fPrev=fPrev===f?"":f;paint();const sh=$("#sheet");if(sh&&fPrev)sh.scrollTop=0}},faceName(f),h("small",null,sel?(on?"选上了":F[f]?"重画":"还没画"):l.hold===f?"挂着":fPrev===f?"在看":"画好了"))})),
  can.length?h("div.two",{style:"margin-top:12px"},h("button.btn",{disabled:!!busy||!n,tap:()=>{const L=fPick;fPick=[];reface=false;drawFace(l,L[0],L.slice(1))}},busy&&busy.k==="face"?"在画…":n?"画选中的 "+n+" 张":"点几张选上",n?h("small",null,n+" 次调用"):null),h("button.btn.q",{tap:()=>{fPick=full?[]:can;paint()}},full?"都不选":"全选")):null,
  h("div.fld",{style:"margin-top:10px"},h("input",{maxlength:16,placeholder:"自己写一个表情，比如：憋笑、咬嘴唇",value:faceTx,type:v=>{faceTx=v}})),
  h("div",{style:"margin-top:10px"},h("button.btn.q",{disabled:!!busy,tap:()=>{const t=cut(faceTx,16);if(!t)return qiu.toast("先写是什么表情");faceTx="";drawFace(l,t)}},"画这个",h("small",null,"一次调用"))),have?h("button.lk",{tap:()=>{reface=!reface;fPick=[];paint()}},reface?"不重画了":"画过的也想重画"):null]};

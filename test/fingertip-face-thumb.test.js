@@ -5,10 +5,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const src = fs.readFileSync(path.resolve(__dirname, "..", "造物集作品/近在指尖.html"), "utf8");
 const built = fs.readFileSync(path.resolve(__dirname, "..", "js/fingertip-app.js"), "utf8");
-test("画好的表情格子带小图，源文件和打包那份一致", () => {
-  assert.match(src, /const thumbOf=\(l,f\)=>/);
-  assert.match(src, /th\?h\("img\.fthumb",\{src:th,alt:""\}\):null/);
-  assert.ok(built.includes("fthumb"), "没重新打包 js/fingertip-app.js");
+// 第二版：小图撤了，上面一张大图，点哪格看哪格，看中了再挂
+test("表情：上面一张大图预览，点哪格看哪格，「就挂这个」才挂上", () => {
+  assert.match(src, /const bigOf=\(l,f\)=>/);
+  assert.match(src, /h\("div\.fprev",null/);
+  assert.match(src, /fPrev=fPrev===f\?"":f;/);
+  assert.match(src, /"不挂了":"就挂这个"/);
+  assert.ok(built.includes("fprev"), "没重新打包 js/fingertip-app.js");
 });
 
 test("画表情像抓拍不像摆拍，不再逼它「一眼看出不一样」", () => {
