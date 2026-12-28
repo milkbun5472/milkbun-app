@@ -71,3 +71,5 @@ test("背景和指尖穿的是同一身：到点一起换、过了一起换回�
   const step = oc => { today.occ = oc; const before = F.looksOf("1").length ? F.faceKey("1", "", "", oc) : ""; X.onTime(oc); b.M.putData("ft", "p:1", P0); const after = F.faceKey("1", "", "", oc); if (before) assert.equal(before, after, "指尖没打开时背景先换的，跟打开以后换的得是同一身"); assert.equal(after, "mk_img_" + P0.looks.find(x => x.id === P0.look).img); return P0.look; };
   assert.deepEqual([step(""), step("上班上学"), step("上班上学"), step("出门"), step("上班上学"), step("")], ["A", "B", "B", "A", "B", "A"]); step("上班上学"); P0.look = "C"; X.mineNow(P0); b.M.putData("ft", "p:1", P0); assert.deepEqual([step("上班上学"), step("出门"), step("上班上学"), step("")], ["C", "C", "B", "C"]);
 });
+// 她 2026-12-29「上榜角色怎么才20个」：选过的人不许只记 60 个，跟选人页同一个上限
+test("选过的人记得住一百个", () => { assert.match(R("js/maker.js"), /cast: \[\.\.\.new Set\(grants\(\)\.concat\(ids\)\)\]\.slice\(-CAST_MAX\)/); });
