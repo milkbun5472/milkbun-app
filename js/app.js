@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.974";
+const APP_VERSION = "v91.981";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -4432,7 +4432,7 @@ function App() {
       + "。" + st + "。这是做过的一件事，不是谁说的一句话】";
   };
   const setMoodFor = (id, m) => setMoods(p => {
-    const cleanMood = window.MoodLabel ? window.MoodLabel.normalizeMood(m) : m;
+    const mood0 = window.MoodLabel ? window.MoodLabel.normalizeMood(m) : m, cleanMood = window.Fingertip ? window.Fingertip.learn(id, mood0) : mood0;
     const n = {
       ...p,
       [id]: cleanMood
@@ -15496,7 +15496,7 @@ mood、action、wearing 与能力字段只记录已经形成的反应、状态�
 【核心字段】
 thought: string，【每轮必须写，禁止 null、空串或省略】。${_biThoughtSpec}${THOUGHT_FIRST}${THOUGHT_MEANING_CHAR}${typeof THOUGHT_VOICE === "string" ? THOUGHT_VOICE : ""}${typeof stateExtraSpec === "function" && typeof stateTplFor === "function" ? (x => x ? "\n" + x : "")(stateExtraSpec(_tplTurn)) : ""}
 word: string[]，角色实际发送的消息。【一个元素＝一句话】：说了几句就给几个元素，别把几句话用逗号缝进同一个元素。**这一格不能空着**——她那头看到的就是这几条；只填了 action 而 word 是空的，她收到的是一行动作、一个字都没有。这一轮你确实不想开口，就用 silent 那一格（那是专门给「已读不回」的），别交一个空 word。${_biWordSpec}
-mood: {"label":"中文短词"}，本轮回应完成后的当前主导心情；重新判断不等于必须变化。
+mood: {"label":"中文短词"}，本轮回应完成后的当前主导心情；重新判断不等于必须变化。${window.Fingertip ? window.Fingertip.faceSpec(charId) : ""}
 【实时动作字段·普通角色每轮必填】
 action: string，每轮回复完成后${ACT_MEANING}。${typeof ACT_VOICE === "string" && !(sameRoomFor(charId) && !offlineTogetherNow(charId)) ? ACT_VOICE : ""}这一格是它唯一的去处：写在这儿就够了，别在 word 里再说一遍——说完话再补一句交代自己此刻在做什么，不是人说话的样子。这件事真要紧到她该知道，就让它自然落在你要说的那句里，别在末尾挂一条通报。
 【按需状态字段】
@@ -22735,7 +22735,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const makerBond = async ids => ids.map(id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null;
     const cp = couples[id], rel = rels[id + "->me"] && rels[id + "->me"].label, md = moods[id], aff = affinities[id] != null ? affinities[id] : baseAff(id);
     const doing = String((typeof schedNowFor === "function" && timeAwareFor(id) ? schedNowFor(c) : "") || "").replace(/\s+/g, " ").trim().slice(0, 80);
-    return { id, name: c.remark || c.name, affinity: Math.round(aff), relation: cp && cp.status === "together" ? "恋人" : String(rel || ""), together: cp && cp.status === "together" ? coupleDays(cp, id) || 0 : 0, mood: String((md && (md.label || md)) || "").slice(0, 20), doing }; }).filter(Boolean);
+    return { id, name: c.remark || c.name, affinity: Math.round(aff), relation: cp && cp.status === "together" ? "恋人" : String(rel || ""), together: cp && cp.status === "together" ? coupleDays(cp, id) || 0 : 0, mood: String((md && (md.label || md)) || "").slice(0, 20), moodAt: Number(md && md.ts) || 0, link: !!(window.Fingertip && window.Fingertip.links(id).mind), doing }; }).filter(Boolean);
   // app 自己写给模型的那句要求里常替TA定了口气（严厉、霸道这一类），整段就照那个模子写了（她 2026-12-24「App里的调用也是八股」）
   const MAKER_VOICE_RULE = "要求里要是替TA定了性格、口气或者给了台词样子，那是写代码的人随手写的，不算数，只照要求里说的事来写；TA怎么说话看TA的人设和平时。关心的话说的是那件具体的事，不套命令、管教、放狠话的现成架势，不一句接一句地吩咐。";
   const makerWrite = async o => {
@@ -22803,8 +22803,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 造物集里的人此刻：行程写没写着在睡（没行程＝null）、TA那边几点、这会儿耐心松一点还是紧一点（好感和心情）
   const makerHere = id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const seg = schedNowSegFor(c), d = schedNowDate(c), m = decayMood((moodsRef.current || {})[id]), v = m && !m.faded && Number.isFinite(Number(m.valence)) ? Math.max(-1, Math.min(1, Number(m.valence))) : 0;
     return { asleep: seg && seg.cur ? String(seg.cur.type || "") === "sleep" : null, hour: d.getHours() + d.getMinutes() / 60, ease: 1 + v * .3 + ((Number(affOf(id)) || 50) - 50) / 200 }; };
+  // 立绘照行程换衣服用：这会儿那一段写了什么、睡着没有（js/fingertip.js 的 occNow）
+  window.__lookNow = id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const s = schedNowSegFor(c), x = s && s.idx >= 0 && s.disp[s.idx], l = makerHere(id); return { text: x ? [x.title, x.location].filter(Boolean).join(" ") : "", asleep: !!(l && l.asleep), hour: l && Number.isFinite(l.hour) ? l.hour : undefined }; };
   const makerSchedule = async ids => ids.map(id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const s = schedNowSegFor(c);
-    return { id, name: c.remark || c.name, life: makerHere(id), now: s ? s.idx : -1, list: s ? s.disp.map(x => ({ time: x._charTime || x.time || "", title: String(x.title || ""), place: String(x.location || "") })) : [] }; }).filter(Boolean);
+    return { id, name: c.remark || c.name, life: makerHere(id), occ: window.Fingertip ? window.Fingertip.occNow(id) : "", now: s ? s.idx : -1, list: s ? s.disp.map(x => ({ time: x._charTime || x.time || "", title: String(x.title || ""), place: String(x.location || "") })) : [] }; }).filter(Boolean);
   const makerEmoteUrl = async e => { try { const u = resolveImg(e.url); if (!u) return ""; const b = await (await fetch(u)).blob(); if (!/^image\//.test(b.type)) return ""; if (b.size > 400000) return await resizeImageFile(b, 240, .85);
     return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ok(""); r.readAsDataURL(b); }); } catch (x) { return ""; } };
   const makerEmoteList = ids => { const m = new Map(); (ids.length ? ids : [""]).forEach(id => emotesForChar(id).forEach(e => { if (e && e.keyword && e.url && !m.has(e.keyword)) m.set(e.keyword, e); })); return [...m.values()]; };

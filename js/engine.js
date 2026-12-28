@@ -12131,6 +12131,8 @@ async function generateOffline(p, ctx, session) {
       + ((!isDigital && session.listenOn) ? "\n【songSwitch 格式】你正和 " + userName + " 一起听歌（放着的是哪首见【此刻正放着的歌】）。Ta 让你切歌、点歌，或者你自己此刻想放某首时，songSwitch 填那首歌名；想跳下一首填「下一首」、回上一首填「上一首」；不换就 songSwitch:null，别频繁乱切。"
         + ((session.listenSongs || []).length ? "歌单里现成的有：" + session.listenSongs.join(" / ") + "。" : "") + "不在歌单里的照样能放，写歌名就会去搜；按你自己的品味来。" : "")
       + ((!isDigital && ctx.photoSeenSpec) ? "\n\n" + ctx.photoSeenSpec.trim() : "")
+      // 画过立绘的人：顺手从画好的表情里挑一个（js/fingertip.js 的 faceSpec），见面那页的立绘照它换
+      + (!isDigital && typeof window !== "undefined" && window.Fingertip && ctx.char && window.Fingertip.faceSpec(ctx.char.id) ? "\n" + window.Fingertip.faceSpec(ctx.char.id) : "")
       // 回应选项（群友 2026-10-16）：她开了才写。这三条是给【她】挑的，不进正文、不算你替她说话。
       + ((!isDigital && session.replyOpts) ? "\n【replyOpts·上面输出形状的追加项】再写 replyOpts：三条 " + userName + " 接下来可能的回应（字符串数组），用她的口吻、第一人称，每条一两句，可以带一个括号里的小动作。三条要走不同方向：一条顺着你这一拍、一条反着或逗你、一条把事情往别处带。只是给她挑的，正文 scene 里照旧不写她的话。" : "")
       // 心声卡自己加的那几栏（她 2026-12-21「线下也可以 html 心声卡」→「都做了」）：线上那张卡的栏，线下这一拍也填

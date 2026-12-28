@@ -16,7 +16,10 @@
   const say = m => { if (g.__toast) g.__toast(m); };
 
   // ───────── 存取 ─────────
-  const listAll = () => { const v = loadJSON(LIST, []); return (Array.isArray(v) ? v : []).filter(x => x && x.id); };
+  // 自带的近在指尖（js/fingertip.js）：名片总在清单里，代码跟着发版走，存的东西一格一格拆开放
+  const FT = g.Fingertip, isFt = id => !!FT && id === FT.ID;
+  const listAll = () => { const v = loadJSON(LIST, []), l = (Array.isArray(v) ? v : []).filter(x => x && x.id); return FT ? FT.withCard(l) : l; };
+  const putCard = a => saveList(listAll().map(x => x.id === a.id ? a : x));
   const appOf = id => listAll().find(x => x.id === id) || null;
   const saveList = l => { saveJSON(LIST, l); try { g.dispatchEvent(new CustomEvent("makerapps")); } catch (e) {} };
   const patchApp = (id, p) => saveList(listAll().map(x => x.id === id ? Object.assign({}, x, p) : x));
@@ -25,13 +28,15 @@
   const pingsAll = () => (loadJSON(PINGS, []) || []).filter(x => x && x.id && x.appId);
   const pingsOf = id => pingsAll().filter(x => x.appId === id);
   const dropPings = (id, one) => saveJSON(PINGS, pingsAll().filter(x => !(x.appId === id && (!one || x.id === one))));
-  const htmlOf = id => S(loadJSON(HK(id), ""));
-  const dataOf = id => { const v = loadJSON(DK(id), {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
+  const htmlOf = id => isFt(id) ? S(g.FINGERTIP_HTML) : S(loadJSON(HK(id), ""));
+  const cellOf = (id, k) => { if (isFt(id)) return FT.get(k); const d = dataOf(id); return Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null; };
+  const dataOf = id => { if (isFt(id)) return FT.all(); const v = loadJSON(DK(id), {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
   // 开了「存到云上」的：动过就记一笔，歇下来再传（js/maker-cloud.js）
   const cloudy = id => { if (g.MakerCloud) g.MakerCloud.touch(id); };
   // 从云上拿回来：id 照旧用原来那个，图的记号、主屏上的位置都还对得上
-  function putBack(app, html, data) { if (saveJSON(HK(app.id), S(html)) === false || saveJSON(DK(app.id), data) === false) throw new Error("没存进去"); const a = Object.assign({}, app, { ts: Date.now(), desk: undefined }), l = listAll(); saveList(l.some(x => x.id === a.id) ? l.map(x => x.id === a.id ? a : x) : [a].concat(l)); return a; }
+  function putBack(app, html, data) { if (isFt(app.id)) { const was = FT.all(); FT.clear(); for (const k of Object.keys(data)) if (FT.set(k, data[k]) === false) { FT.clear(); Object.keys(was).forEach(x => FT.set(x, was[x])); throw new Error("没存进去"); } putCard(Object.assign({}, appOf(app.id), app, { moved: app.moved || Date.now(), ts: Date.now() })); return appOf(app.id); } if (saveJSON(HK(app.id), S(html)) === false || saveJSON(DK(app.id), data) === false) throw new Error("没存进去"); const a = Object.assign({}, app, { ts: Date.now(), desk: undefined }), l = listAll(); saveList(l.some(x => x.id === a.id) ? l.map(x => x.id === a.id ? a : x) : [a].concat(l)); return a; }
   function putData(id, k, v) {
+    if (isFt(id)) { if (v != null && JSON.stringify(v).length > DATA_MAX) throw new Error("这一格太大了，先删掉一些"); if (FT.set(k, v) === false) throw new Error("没存进去"); cloudy(id); return; }
     const d = Object.assign({}, dataOf(id)); if (v === undefined || v === null) delete d[k]; else d[k] = v;
     if (JSON.stringify(d).length > DATA_MAX) throw new Error("这个 app 存的东西太多了，先删掉一些");
     if (saveJSON(DK(id), d) === false) throw new Error("没存进去"); cloudy(id);
@@ -55,10 +60,12 @@
   const stow = (id, v, known) => swap(v, IMG_RE, async u => { const has = known && known.get(u); if (has) return "qiu-img:" + has;
     const k = (u.indexOf("data:audio") === 0 ? "mk_aud_" : "mk_img_") + id + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await idbImgPut(k, await (await fetch(u)).blob()); if (known) known.set(u, k); return "qiu-img:" + k; });
   const unstow = (v, known) => swap(v, REF_RE, async x => { const k = x.slice(8), u = S(await imageRefToDataUrl(k)); if (u && known) known.set(u, k); return u; });
-  const dropImgs = (keys, keepCloud) => keys.forEach(k => { if (typeof idbImgDel === "function") Promise.resolve(idbImgDel(k, keepCloud)).catch(() => {}); });
+  // 别的 app 还在用的那张不删（指尖搬家以后，新旧两份记的是图库里同一张）
+  const dropImgs = (keys, keepCloud) => { if (!keys.length) return; const rest = listAll().map(a => JSON.stringify(dataOf(a.id))).join("\n"); dropPics(keys.filter(k => rest.indexOf(k) < 0), keepCloud); };
+  const dropPics = (keys, keepCloud) => keys.forEach(k => { if (typeof idbImgDel === "function") Promise.resolve(idbImgDel(k, keepCloud)).catch(() => {}); });
   // 存一格，顺手把这个 app 再也没人提到的图收掉
-  function putKept(id, k, v, known) { const was = refsIn(dataOf(id)); putData(id, k, v); if (!was.length) return; const now = refsIn(dataOf(id)), gone = was.filter(x => now.indexOf(x) < 0); if (known) for (const [u, x] of known) if (gone.indexOf(x) >= 0) known.delete(u); dropImgs(gone); }
-  const wipeData = (id, keepCloud) => { dropImgs(refsIn(dataOf(id)), keepCloud); drop(DK(id)); };
+  function putKept(id, k, v, known) { const was = refsIn(cellOf(id, k)); putData(id, k, v); if (!was.length) return; const now = refsIn(dataOf(id)), gone = was.filter(x => now.indexOf(x) < 0); if (known) for (const [u, x] of known) if (gone.indexOf(x) >= 0) known.delete(u); dropImgs(gone); }
+  const wipeData = (id, keepCloud) => { const l = refsIn(dataOf(id)); if (isFt(id)) FT.clear(); else drop(DK(id)); dropImgs(l, keepCloud); };
   // 以前的版本：每换一次代码，把换下来的那份记在最前面，最多留 VER_MAX 份（以前只留一份，是一个字符串，读的时候照样认）
   const VER_MAX = 5;
   // ⚠️这几份压着存（她 2026-12-28「有啥办法不会那么占位置」）：一个 app 留着最多 5 份完整代码，
@@ -86,7 +93,7 @@
       if (back === old && z.length < old.length) put({ z: z, ts: Date.now(), n: old.length, c: sumOf(old) }); else plain();
     }, plain), plain);
   }
-  function setHtml(id, html) { const old = htmlOf(id); if (saveJSON(HK(id), S(html)) === false) throw new Error("没存进去"); patchApp(id, { ts: Date.now() }); cloudy(id); if (old && old !== html) keepVer(id, old); }
+  function setHtml(id, html) { if (isFt(id)) throw new Error("这个是自带的，改不了代码"); const old = htmlOf(id); if (saveJSON(HK(id), S(html)) === false) throw new Error("没存进去"); patchApp(id, { ts: Date.now() }); cloudy(id); if (old && old !== html) keepVer(id, old); }
   // 小窝导进来的一件：认得是以前导过的那件，就只换代码（上一版留着能退），名字和它存的东西不动
   function putNest(text, title, nid) {
     const r = readFileText(text, title), had = nid && listAll().find(a => a.nest === nid);
@@ -94,7 +101,7 @@
     const a = newApp(Object.assign(r, { src: "other", name: r.name || title })); if (nid) patchApp(a.id, { nest: nid });
     return { app: appOf(a.id), updated: false };
   }
-  function delApp(id) { if (g.MakerFloats) g.MakerFloats.dropApp(id); const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); dropPings(id); wipeData(id, !!(g.MakerCloud && g.MakerCloud.st().apps[id])); [HK(id), PK(id), WK(id), "x_mkPoke_" + id].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); if (g.MakerLink) g.MakerLink.dropFeed(id); if (g.MakerRoom) g.MakerRoom.drop(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
+  function delApp(id) { if (isFt(id)) return; if (g.MakerFloats) g.MakerFloats.dropApp(id); const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); dropPings(id); wipeData(id, !!(g.MakerCloud && g.MakerCloud.st().apps[id])); [HK(id), PK(id), WK(id), "x_mkPoke_" + id].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); if (g.MakerLink) g.MakerLink.dropFeed(id); if (g.MakerRoom) g.MakerRoom.drop(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
 
   // ───────── 和TA一起造的工作间（她 2026-12-24「可以选和角色一起做边做边聊的那种」） ─────────
   //   一张桌子一份：{ charId, appId, cut, rows }。cut＝聊到第几句时已经动过手了，下次「照刚才说的改」只交后面的。
@@ -191,6 +198,7 @@
     + "\n- qiu.log(一句话)：用户在这个 app 里做成了一件事，就记一句给角色知道，聊天时TA会顺口提起。第三人称、写具体的那件事、四十字以内，不写「用户」，直接从做了什么写起；做成一件记一句，点来点去不记。不花调用。第一次会问用户让谁知道，用户不要就什么都不记，不用管返回什么。做得成事情的 app 都该记。"
     + "\n- qiu.daily({ title, ask, who, json, weather, saveAs })：让秋秋机每天自己把一份新的备好，用户不用等。第一次会问用户要不要开（一天花一次调用），返回 true 开着、false 没开；放成一颗用户自己点的开关，说清楚一天花一次。参数跟 write 一样，title＝备的是什么（八个字以内），weather 填 true 就把当天天气一起交给模型；从第二天起，每天写好存成 { date: \"2027-01-31\", value } 放在 saveAs 那个名字下，打开时 qiu.load 出来，date 是今天就直接摆上。日期、上一次写的那份会自动带上，不用写进 ask；ask 里提到的东西变了（多了一件、换了人）就再调一次把新的 ask 交上来，开着的时候不会再问。qiu.daily(null)：关掉。"
     + "\n- qiu.closet(id 的数组)：看衣柜，返回 [{ id, sets: [{ name, note, occasion }] }]，只有文字没有照片；用户自己的填 \"me\"，第一次会问给不给看，没给就是空的。穿搭、照相、换装用得上就别让用户重填一遍。"
+    + "\n- qiu.looks(id 或 id 的数组)：看选过的角色在「近在指尖」里画好的立绘，返回 [{ id, looks: [{ name 哪一身, now 是不是正穿着, key, faces: [{ name 表情, key }] }] }]，没画过的 looks 是空的；qiu.look(key) 拿到那张图的地址，给 <img> 用，要留就 qiu.save。不花调用。要立绘的 app 先问这个，没有再让用户画。"
     + "\n- qiu.schedule(id 或 id 的数组)：看选过的角色今天的行程，返回 [{ id, name, now: 正在做第几段（从 0 数，没有是 -1）, list: [{ time, title, place }], life: { asleep 行程写着在睡没有（没行程是 null）, hour 那边几点（带小数）, ease 这会儿的耐心，1 是平常 } }]，没排过行程的 list 是空的。不花调用。"
     + "\n- qiu.emotes({ who, max })：TA能用的表情包，返回 [{ name, url }]，url 直接给 <img>，可能是空的。qiu.say 里加 emote: true，TA就可以顺手配一张，这时返回的是 { text, emote: { name, url } 或 null }，不再是一段字。"
     + "\n- qiu.post({ text, image, title, to })：起个稿发朋友圈或论坛，to 填 \"moments\" 或 \"forum\"，发论坛要有 title。先弹一页给用户看、能改能换地方，点了才发，返回 true 或 false。放成按钮。"
@@ -507,7 +515,7 @@
     const songList = () => { const L = loadJSON("x_listen", {}) || {}; const all = (L.songs || []).concat((L.playlists || []).reduce((a, pl) => a.concat(pl.songs || []), [])), seen = new Set();
       return all.filter(x => x && x.id && x.source !== "keepalive" && !seen.has(x.id) && seen.add(x.id)); };
     // 它用 localStorage 存的那一份在打开前就要备好；里面有图的话先把图取回来
-    const lsRaw = () => dataOf(app.id).__ls || {}, [ls, setLs] = useState(() => { const x = lsRaw(); return refsIn(x).length ? null : x; });
+    const lsRaw = () => cellOf(app.id, "__ls") || {}, [ls, setLs] = useState(() => { const x = lsRaw(); return refsIn(x).length ? null : x; });
     const boot = async () => { setBlank(""); line.current = Promise.race([line.current, new Promise(ok => setTimeout(ok, 3000))]); await line.current; const x = lsRaw(); if (refsIn(x).length) { setLs(null); setLs(await unstow(x, known.current).catch(() => x)); } else setLs(x); setRound(n => n + 1); };
     useEffect(() => { if (!ls) boot(); patchApp(app.id, { opened: Date.now() }); g.MakerMore.addLog(appOf(app.id) || app, "", true); }, []);
     // 存取排队：带图的那次存得慢，不排队的话后面存的新内容会被它盖回去
@@ -564,6 +572,9 @@
         const d = MM().cleanDaily(o, allow(o.who), loreOf(o)), put = () => { if (saveJSON(YK, d) === false) throw new Error("没存进去"); };
         if ((appOf(app.id) || {}).daily) { put(); return true; }
         return new Promise(ok => requestAppConfirm("每天给你备一份？", "「" + app.name + "」想从明天起，每天第一次打开秋秋机的时候在后台写好" + d.title + "，一天花一次调用。三天没打开它就自己停，再打开又接着备。随时在「改一改」里关。", () => { try { put(); } catch (e) { say(S(e.message)); ok(false); return; } patchApp(app.id, { daily: 1, opened: Date.now() }); if (g.AutoGate) g.AutoGate.claim("maker|" + app.id, schedDayKey(new Date())); ok(true); }, "开", () => ok(false), { danger: false })); },
+      // 近在指尖里画好的立绘（她 2026-12-28）：先给名单，图一张一张拿；拿走的跟指尖用同一张，不存第二份
+      looks: async ([w]) => allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me").map(id => ({ id, looks: FT ? FT.looksOf(id).map(l => ({ name: l.name, now: l.now, key: l.img, faces: l.faces.map(f => ({ name: f.name, key: f.img })) })) : [] })),
+      look: async ([k]) => { k = S(k); if (!FT || !grants().some(id => FT.looksOf(id).some(l => l.img === k || l.faces.some(f => f.img === k)))) throw new Error("没有这张立绘"); const u = S(await imageRefToDataUrl(k)); if (!u) throw new Error("这张图没取到"); known.current.set(u, k); return u; },
       closet: async ([w]) => { const l = Array.isArray(w) ? w.map(S) : w ? [S(w)] : ["me"]; allow(l.filter(x => x !== "me")); const mine = l.indexOf("me") >= 0 && (await seeOk(["closet"])).indexOf("closet") >= 0; return pr.current.onCloset(l.filter(x => x !== "me" || mine)); },
       schedule: async ([w]) => pr.current.onSchedule(allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me")),
       emotes: async ([o]) => pr.current.onEmotes(allow(o && o.who).filter(x => x !== "me"), Math.max(1, Math.min(40, Number(o && o.max) || 24))),
@@ -604,7 +615,7 @@
       pick: ([o]) => new Promise(ok => setPick({ req: o || {}, done: async ids => { setPick(null); if (ids.length) patchApp(app.id, { cast: [...new Set(grants().concat(ids))].slice(-60) }); ok(await people(ids)); } })),
       cast: () => people(grants()), me: async () => { const m = (await people(["me"]))[0]; return { name: m.name, avatar: m.avatar }; }, now: async () => pr.current.now(),
       save: async ([k, v]) => { if (!S(k)) throw new Error("save 要有名字"); return inLine(async () => { putKept(app.id, S(k).slice(0, 120), await stow(app.id, v, known.current), known.current); return true; }); },
-      load: ([k]) => inLine(() => { const d = dataOf(app.id); k = S(k); return Object.prototype.hasOwnProperty.call(d, k) ? unstow(d[k], known.current) : null; }),
+      load: ([k]) => inLine(() => { const v = cellOf(app.id, S(k)); return v === null || v === undefined ? null : unstow(v, known.current); }),
       remove: ([k]) => inLine(() => { putKept(app.id, S(k), null, known.current); return true; }), keys: () => inLine(() => Object.keys(dataOf(app.id)).filter(k => k !== "__ls")),
       saveImage: async ([u, name]) => { u = S(u); if (!/^data:image\//.test(u)) throw new Error("要给一张图片地址"); return saveImg(u, S(name).slice(0, 40) || app.name); },
       // 天气、地点、地图、放歌（她 2026-12-23）：小窗照旧断网，由秋秋机替它去拿，只把结果交回去
@@ -698,7 +709,7 @@
         h("div", { style: { flex: 1, minWidth: 0 } }, blank), h("button", { "data-wk": "makerbtn", "data-part": "reopen", onClick: boot, style: Object.assign(css.btn(c, true), { whiteSpace: "nowrap" }) }, "重新打开")) : null,
       err ? h("div", { "data-wk": "makererr", style: { flexShrink: 0, padding: "10px 14px", paddingBottom: inDesk ? 10 : "calc(10px + " + COMPOSER_PAD_BOTTOM + ")", background: c.card, borderTop: "1px solid " + c.line, color: c.ink, fontFamily: F_BODY, fontSize: fs(13), lineHeight: 1.5 } },
         h("div", { style: { maxHeight: 66, overflowY: "auto", wordBreak: "break-word" } }, "这个 app 出错了：" + err),
-        h("div", { style: { display: "flex", gap: 10, marginTop: 8 } }, h("button", { "data-wk": "makerbtn", "data-part": "fix", onClick: () => onFix(err), style: css.btn(c, true) }, "让它修"), h("button", { "data-wk": "makerbtn", "data-part": "askqiu", onClick: () => askQiu("造物集里的「" + app.name + "」打开报错，帮我看看坏在哪、怎么改"), style: css.btn(c) }, "问秋秋"), h("button", { "data-wk": "makerbtn", "data-part": "errhide", onClick: () => setErr(""), style: css.btn(c) }, "先不管"))) : null,
+        h("div", { style: { display: "flex", gap: 10, marginTop: 8 } }, app.builtin ? null : h("button", { "data-wk": "makerbtn", "data-part": "fix", onClick: () => onFix(err), style: css.btn(c, true) }, "让它修"), h("button", { "data-wk": "makerbtn", "data-part": "askqiu", onClick: () => askQiu("造物集里的「" + app.name + "」打开报错，帮我看看坏在哪、怎么改"), style: css.btn(c) }, "问秋秋"), h("button", { "data-wk": "makerbtn", "data-part": "errhide", onClick: () => setErr(""), style: css.btn(c) }, "先不管"))) : null,
       pick ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(PickPage, { c, req: pick.req, cap: pick.cap, characters: props.allChars, me: props.me, onDone: pick.done })) : null,
       lorePick ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(LorePage, { c, req: lorePick.req, entries: props.loreEntries, onDone: lorePick.done })) : null,
       out ? h("div", { style: inDesk ? { position: "fixed", inset: 0, zIndex: 40 } : null }, h(OutPage, { c, app, out, props })) : null,
@@ -842,7 +853,7 @@
     const keep = () => { const n = name.trim().slice(0, NAME_MAX); if (n && (n !== app.name || desc !== app.desc)) { patchApp(app.id, { name: n, desc: desc.trim().slice(0, 120) }); cloudy(app.id); } };
     const go = () => { if (!want.trim()) { say("先写要改哪里"); return; } setErr(""); startBuild(props, app.id, want.trim(), "", pics).catch(() => {}); };
     const out = async () => { try { await saveFile(new File([packFile(appOf(app.id) || app, htmlOf(app.id))], app.name.replace(/[\\/:*?"<>|]/g, "") + ".html", { type: "text/html" })); } catch (e) { say("没导出来：" + S(e && e.message || e).slice(0, 60)); } };
-    const row = (part, zh, fn, hint) => h("button", { key: part, "data-wk": "makerrow", "data-part": part, onClick: fn, className: "active:opacity-70", style: { width: "100%", minHeight: 48, padding: "8px 0", border: "none", borderBottom: "1px solid " + c.line, background: "transparent", textAlign: "left", color: part === "del" ? "#a23b34" : c.ink, fontFamily: F_BODY, fontSize: fs(14.5) } }, zh, hint ? h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 2, lineHeight: 1.5 } }, hint) : null);
+    const row = (part, zh, fn, hint) => app.builtin && /^(polish|desk|mate|dup|export|nest|code|undo|clear|del)$/.test(part) ? null : h("button", { key: part, "data-wk": "makerrow", "data-part": part, onClick: fn, className: "active:opacity-70", style: { width: "100%", minHeight: 48, padding: "8px 0", border: "none", borderBottom: "1px solid " + c.line, background: "transparent", textAlign: "left", color: part === "del" ? "#a23b34" : c.ink, fontFamily: F_BODY, fontSize: fs(14.5) } }, zh, hint ? h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 2, lineHeight: 1.5 } }, hint) : null);
     const NW = g.NestWatch, [nestOn, setNestOn] = useState(!!(NW && NW.makerOn && NW.makerOn()));
     useEffect(() => { let live = true; if (!nestOn && NW && NW.makerReady) NW.makerReady().then(ok => { if (live && ok) setNestOn(true); }); return () => { live = false; }; }, []);
     const [who, setWho] = useState(false), tell = (app.tell || []).map(id => props.allChars.find(x => x.id === id)).filter(Boolean), daily = app.daily && g.MakerMore.dailyOf(app.id);
@@ -850,20 +861,21 @@
     const bareIn = (big, x) => Object.assign({ display: "block", width: "100%", boxSizing: "border-box", minHeight: 40, padding: 0, border: "none", borderBottom: "1px solid " + c.line, borderRadius: 0, background: "transparent", color: big ? c.ink : c.sub, fontFamily: big ? F_DISPLAY : F_BODY, fontSize: fs(big ? 21 : 16), outline: "none" }, x);
     const lab = x => h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, margin: "18px 0 6px" } }, x);
     return h("div", { "data-wk": "makerdetail", className: "h-full flex flex-col", style: { position: "relative", background: c.bg, color: c.ink } },
-      h(Top, { c, zh: "改一改", onBack: () => { keep(); onBack(); } }),
+      h(Top, { c, zh: app.builtin ? app.name : "改一改", onBack: () => { keep(); onBack(); } }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "12px 18px 30px" } },
         h("div", { "data-wk": "makerhero", style: { filter: "drop-shadow(0 4px 8px rgba(20,30,40,.18))" } }, h("div", { style: { background: c.card, clipPath: "polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 22px), 0 22px)", display: "flex" } },
           h("div", { style: { width: 108, flexShrink: 0, background: tone.bg, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" } }, h("span", { "aria-hidden": "true", style: { position: "absolute", left: 9, top: "calc(50% - 6px)", width: 12, height: 12, borderRadius: 6, background: c.bg, boxShadow: "0 0 0 2px " + tone.ink } }), h("div", { style: { marginLeft: 18 } }, h(Mark, { app, size: 62, tone }))),
-          h("div", { style: { flex: 1, minWidth: 0, padding: "12px 16px 16px" } }, h("input", { "data-wk": "input", "aria-label": "名字", value: name, maxLength: NAME_MAX, onChange: e => setName(e.target.value), onBlur: keep, style: bareIn(true) }),
-            h("input", { "data-wk": "input", "aria-label": "一句话介绍", value: desc, maxLength: 120, onChange: e => setDesc(e.target.value), onBlur: keep, placeholder: "一句话说它是干什么的", style: bareIn(false, { marginTop: 4 }) })))),
+          h("div", { style: { flex: 1, minWidth: 0, padding: "12px 16px 16px" } }, h("input", { "data-wk": "input", "aria-label": "名字", readOnly: !!app.builtin, value: name, maxLength: NAME_MAX, onChange: e => setName(e.target.value), onBlur: keep, style: bareIn(true) }),
+            h("input", { "data-wk": "input", "aria-label": "一句话介绍", readOnly: !!app.builtin, value: desc, maxLength: 120, onChange: e => setDesc(e.target.value), onBlur: keep, placeholder: "一句话说它是干什么的", style: bareIn(false, { marginTop: 4 }) })))),
         h("button", { "data-wk": "makerbtn", "data-part": "open", onClick: () => { keep(); onRun(); }, style: Object.assign(css.btn(c, true), { width: "100%", marginTop: 16, minHeight: 48 }) }, "打开"),
+        app.builtin ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, marginTop: 14, lineHeight: 1.6 } }, "秋秋机自带的，跟着秋秋机一起更新。") : [
         lab("改一改"), h("textarea", { "data-wk": "input", value: want, onChange: e => setWant(e.target.value), rows: 4, placeholder: "哪里不对、想加什么，照平常说话写", style: css.field(c) }),
         h(RefPics, { c, pics, setPics, busy: task.busy, pad: "8px 0 0" }),
         h("button", { "data-wk": "makerbtn", "data-part": "edit", disabled: task.busy, onClick: go, style: Object.assign(css.btn(c), { width: "100%", marginTop: 8, opacity: task.busy ? .6 : 1 }) }, task.busy ? "在改…" + (task.progress ? " 写了 " + task.progress.n + " 个字" : "") : "照这个改"),
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, marginTop: 6, lineHeight: 1.6 } }, "改一次花一次调用，只动要改的那几段。改坏了去「以前的版本」挑一版换回来，存着的东西不动。"),
         h("button", { "data-wk": "makerbtn", "data-part": "askqiu", onClick: () => { keep(); askQiu("造物集里的「" + app.name + "」不太对：" + want.trim()); }, style: Object.assign(css.link(c), { minHeight: 44, padding: 0 }) }, "说不清哪里坏了，让秋秋看看"),
         h(HalfRow, { c, k: "b:" + app.id, busy: task.busy, onGo: () => { setErr(""); startBuild(props, app.id, "", "", pics, true).catch(() => {}); } }),
-        err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", marginTop: 8, lineHeight: 1.6, wordBreak: "break-word" } }, "没改成：" + err) : null,
+        err ? h("div", { "data-wk": "makerfail", style: { fontFamily: F_BODY, fontSize: fs(13), color: "#a23b34", marginTop: 8, lineHeight: 1.6, wordBreak: "break-word" } }, "没改成：" + err) : null],
         h("div", { style: { marginTop: 20, borderTop: "1px solid " + c.line } },
           row("polish", "再打磨一遍", () => { keep(); onPolish(); }, "功能不动，只把样子磨好看。能贴上现在的截图给它看。"),
           app.home !== false ? row("where", "去主屏上看看它", () => { keep(); props.onShowHome("mk_" + app.id); }, "新的都放在主屏最后一页。长按图标能拖到前面几页，也能收进文件夹。") : null,
@@ -1036,7 +1048,7 @@
   //   ⚠️不走 loadJSON：代码顶格 3MB，整理页每行每次重画都 parse 一遍会卡。
   //   直接问金库的内存镜像要原文长度，拿不到才退回 localStorage。只读，不写。
   const rawLen = k => { try { const m = g.__txtMirror; if (m && typeof m.get === "function") { const v = m.get(k); if (v != null) return String(v).length; } const u = localStorage.getItem(k); return u ? u.length : 0; } catch (e) { return 0; } };
-  const bytesOf = id => (rawLen(HK(id)) + rawLen(DK(id)) + rawLen(PK(id)) + rawLen(WK(id))) * 2;
+  const bytesOf = id => isFt(id) ? FT.keys().reduce((n, k) => n + rawLen("x_mkFt_" + k), 0) * 2 : (rawLen(HK(id)) + rawLen(DK(id)) + rawLen(PK(id)) + rawLen(WK(id))) * 2;
   const sizeTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB";
   const SHELF = "x_makerShelf", BYS = [["use", "最近用的"], ["new", "新挂上的"], ["name", "名字"], ["own", "自己排"]];
   const shelfOf = () => { const v = loadJSON(SHELF, null) || {}; return { cats: (Array.isArray(v.cats) ? v.cats : []).map(S).filter(Boolean), by: BYS.some(x => x[0] === v.by) ? v.by : "new", used: v.used && typeof v.used === "object" ? v.used : {} }; };
@@ -1097,7 +1109,7 @@
     const landed = o => appOf(o.fix) ? { p: "detail", id: o.fix, want: S(o.want), n: Date.now() } : { p: "list" };
     const [v, setV] = useState(() => { const o = takeSub(), s = o ? S(o.sub) : ""; if (o && o.want) return landed(o); if (o && o.carry) return { p: "carry", item: o.carry, from: "home" }; return s && appOf(s) ? { p: "run", id: s, from: "home" } : { p: "list" }; });
     const [, bump] = useState(0), [want, setWant] = useState(() => S(loadJSON("x_makerDraft", ""))), [err, setErr] = useState(""), [pics, setPics] = useState([]);
-    const fileRef = useRef(null), scRef = useRef(null), scTop = useRef(0);
+    const fileRef = useRef(null), scRef = useRef(null), scTop = useRef(0), moving = useRef(false);   // moving：搬完那一页留着给她看数，点了「进去看看」才走
     const [cat, setCat] = useState(null), nApps = useRef(-1);
     // 开过哪个记一下，「最近用的」照它排；新挂了一个就回到「全部」，不然它藏在别的类后面看不见
     useEffect(() => { if (v.p === "run" && v.id) usedNow(v.id); }, [v.p, v.id]);
@@ -1113,6 +1125,8 @@
     const add = (text, fileName, src) => { const a = newApp(Object.assign(readFileText(text, fileName), { src })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); setV({ p: "detail", id: a.id }); };
     // 从聊天、相册、朋友圈、论坛带东西进来：先挑给哪个 app，挑完就开它；没挑就回原来那儿
     if (v.p === "carry") return h("div", { className: "h-full", style: { position: "relative" } }, h(g.MakerLink.AppsPage, { c, one: true, item: v.item, apps, onDone: l => { const id = l && l[0]; if (!id || !appOf(id)) { v.back ? setV(v.back) : props.onBack(); return; } g.MakerLink.give(id, v.item.from || "秋秋机", v.item); setV({ p: "run", id, from: v.from, back: v.back }); } }));
+    if (cur && cur.builtin && /^(code|polish|vers)$/.test(v.p)) { setTimeout(() => setV({ p: "detail", id: cur.id }), 0); return null; }
+    if (cur && cur.id === "ft" && v.p === "run" && g.FingertipMove && (moving.current = moving.current || g.FingertipMove.need())) return h(g.FingertipMove.Page, { c, onBack: () => { moving.current = false; v.from === "home" ? props.onBack() : list(); }, onGo: () => { moving.current = false; setV(x => Object.assign({}, x, { n: Date.now() })); } });
     if (cur && v.p === "run") return h(Runner, { key: cur.id + ":" + cur.ts, app: cur, props, c, onBack: () => v.from === "home" ? props.onBack() : v.back ? setV(v.back) : list(), onJump: id => setV({ p: "run", id, back: v }), onFix: e => setV({ p: "detail", id: cur.id, fix: e }) });
     if (cur && v.p === "code") return h(CodePage, { c, title: "代码", init: htmlOf(cur.id), saveZh: "存下", onBack: () => setV({ p: "detail", id: cur.id }), onSave: x => { const r = readFileText(x); setHtml(cur.id, r.html); if (r.icon) patchApp(cur.id, { icon: r.icon }); say("存好了"); setV({ p: "detail", id: cur.id }); } });
     if (cur && v.p === "detail") return h(Detail, { key: cur.id + ":" + (v.n || ""), app: cur, props, c, fix: v.fix, init: v.want, onBack: list, onRun: () => setV({ p: "run", id: cur.id }), onDesk: back => setV(back ? { p: "desk", d: cur.desk } : { p: "mate", id: cur.id }), onCode: () => setV({ p: "code", id: cur.id }), onVers: () => setV({ p: "vers", id: cur.id }), onPics: () => setV({ p: "pics", id: cur.id }), onRoute: () => setV({ p: "route", id: cur.id }), onPolish: () => setV({ p: "polish", id: cur.id }), onDup: nid => setV({ p: "detail", id: nid }) });
@@ -1160,7 +1174,7 @@
             h("div", { className: "flex items-center justify-between", style: { gap: 10 } }, h(ByRow, { c, s: shelf }), h("button", { "data-wk": "makerbtn", "data-part": "shelf", onClick: () => to({ p: "shelf" }), className: "shrink-0", style: css.link(c) }, shelf.cats.length ? "整理" : "分类、整理"))) : null,
           hung.length ? null : h("div", { key: "e", style: { fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, background: c.bg, padding: "14px 0", lineHeight: 1.7 } }, "这一类还是空的，点「整理」往里放。"),
           h("div", { key: "g", style: grid }, hung.map((a, i) => h(Tag, { key: a.id, c, app: a, i, tone: toneOf(a), part: "app", onClick: () => to({ p: "run", id: a.id }),
-          foot: h("button", { "data-wk": "makerbtn", "data-part": "manage", onClick: () => to({ p: "detail", id: a.id }), style: { width: "100%", minHeight: 44, border: "none", borderTop: "1.5px dashed " + c.line, background: "transparent", color: c.dye, fontFamily: F_BODY, fontSize: fs(13) } }, "改一改") }, [a.pin ? h("div", { key: "p", style: { fontFamily: F_BODY, fontSize: fs(11), color: c.dye, marginBottom: 2 } }, "钉着") : null].concat(words(a)))))] : null,
+          foot: h("button", { "data-wk": "makerbtn", "data-part": "manage", onClick: () => to({ p: "detail", id: a.id }), style: { width: "100%", minHeight: 44, border: "none", borderTop: "1.5px dashed " + c.line, background: "transparent", color: c.dye, fontFamily: F_BODY, fontSize: fs(13) } }, a.builtin ? "设置" : "改一改") }, [a.pin ? h("div", { key: "p", style: { fontFamily: F_BODY, fontSize: fs(11), color: c.dye, marginBottom: 2 } }, "钉着") : null].concat(words(a)))))] : null,
         h(Label, { c, zh: "样板", sub: "点一下就挂到你这边，照着改" }),
         h("div", { style: grid }, (g.MakerSamples || []).map((x, i) => { const r = readFileText(x); r.hue = hueOf(r.name); return h(Tag, { key: r.name, c, app: r, i: i + 1, tone: toneOf(r, x), part: "sample", onClick: () => { const a = newApp(Object.assign({}, r, { src: "mine" })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); to({ p: "run", id: a.id }); } }, words(r)); })),
         g.MakerCloud ? h("button", { "data-wk": "makerbtn", "data-part": "cloud", onClick: () => to({ p: "cloud" }), className: "active:opacity-70", style: { display: "block", width: "100%", minHeight: 52, marginTop: 18, padding: "8px 14px", border: "none", background: c.card, color: c.dye, fontFamily: F_BODY, fontSize: fs(14), boxShadow: "0 2px 5px rgba(20,30,40,.12)" } }, g.MakerCloud.isOn() ? "存到云上：开着" : "存到云上，换手机能拿回来") : null,
@@ -1170,5 +1184,5 @@
   }
   g.MakerBits = { Top, css, Face };
   window.MakerApp = MakerApp;
-  g.Maker = { putBack, nestFile, slim, fatten, arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
+  g.Maker = { putBack, putCard, nestFile, slim, fatten, arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
 })(window);

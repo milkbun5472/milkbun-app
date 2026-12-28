@@ -556,7 +556,8 @@ function CastForm({
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 4, lineHeight: 1.6 } },
             "应用里的称呼按这项设置显示。旧角色没填过性别的沿用“他”，新建默认 TA；已选的称呼不变，不改聊天和存档正文。")))),
       h(CastSection, { no: "03", title: "视觉档案", en: "长什么样、出图照着谁", tint: accent },
-        h(LineField, { zh: "外貌 · 发自拍用", en: "Appearance" }, appearanceFields)),
+        h(LineField, { zh: "外貌 · 发自拍用", en: "Appearance" }, appearanceFields),
+        initial && initial.id && window.CastLooks ? h(LineField, { zh: "立绘", en: "Portraits" }, h(window.CastLooks, { id: initial.id, name })) : null),
       h(CastSection, { no: "04", title: "声音档案", en: "说话什么声气", tint: accent },
         h(LineField, { zh: "常用语言", en: "Language" }, h("div", null,
           h("div", { "data-wk": "castflang", style: { display: "flex", flexWrap: "wrap", gap: 7 } },
@@ -9532,7 +9533,7 @@ const STORAGE_KEY_LABELS = [
   // 造物集（她 2026-12-28「有啥办法不会那么占位置」）：一个 app 顶格是代码 3MB ＋ 它自己存的 4MB，
   //   原来这些键一把一条掉进「其他·mkHtml_…」，前十名一截就全看不见了，人不知道自己的 app 占了多少。
   //   拆成三行：代码、app 自己存的、以前的版本（每个 app 留最多 5 份换下来的完整代码，常比 app 本身还大）。
-  ["x_mkHtml_", "造物集·app 代码"], ["x_mkData_", "造物集·app 自己存的"], ["x_mkPrev_", "造物集·以前的版本"],
+  ["x_mkHtml_", "造物集·app 代码"], ["x_mkData_", "造物集·app 自己存的"], ["x_mkFt", "近在指尖"], ["x_mkPrev_", "造物集·以前的版本"],
   ["x_mk", "造物集"], ["x_maker", "造物集"]
 ];
 // ⚠️2026-11-09 大修：这一页原来【两处都在说假话】，而它恰恰是出事那一刻她唯一能自己看的一页
