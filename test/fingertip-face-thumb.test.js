@@ -10,3 +10,9 @@ test("画好的表情格子带小图，源文件和打包那份一致", () => {
   assert.match(src, /th\?h\("img\.fthumb",\{src:th,alt:""\}\):null/);
   assert.ok(built.includes("fthumb"), "没重新打包 js/fingertip-app.js");
 });
+
+test("画表情像抓拍不像摆拍，不再逼它「一眼看出不一样」", () => {
+  assert.match(src, /不是对着镜头摆出来、演出来的/);
+  assert.ok(!src.includes("动得小也要一眼看出跟图里的表情不一样"));
+  assert.ok(built.includes("不是对着镜头摆出来"));
+});
