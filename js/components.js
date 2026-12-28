@@ -12697,7 +12697,9 @@ function ChatThread({
 }) {
   const t = useTheme();
   const bk = block || {};
-  const dsp = disp || {};
+  // 聊天背景用立绘（开关在聊天设置·背景）：压一层暖白，字照样看得清
+  const chatLook = window.useLook ? window.useLook(character && character.id, "chat") : "";
+  const dsp = chatLook ? Object.assign({}, disp, { chatBg: chatLook, chatBgFx: { veil: Math.max(22, Number(disp && disp.chatBgFx && disp.chatBgFx.veil) || 0), blur: 0 } }) : disp || {};
   const [recallView, setRecallView] = useState(null);
   const [petWatch, setPetWatch] = useState(false);
   const [fwdView, setFwdView] = useState(null);   // 点开的转发聊天记录卡
@@ -14866,7 +14868,11 @@ function CallScreen({
   //   hook 写在它后面＝按缩小键那一下少调一个 hook，React 当场崩
   //   （她 2026-09-02：「从视频界面按缩小键页面会崩」）。
   //   仓库里已经吃过一次同样的亏，见 test/translate-detect.test.js 那条。
-  const bgUrl = useIdbImgUrl(bg);
+  // 近在指尖画过的立绘铺满整页（她 2026-12-28）：拍出来的画面、单独设的通话背景、动态形象都排在它前面
+  const lastSaid = (() => { for (let i = (msgs || []).length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role === "assistant") return String(msgs[i].content || ""); return ""; })();
+  const lookOk = !isGroup && !fixedBg && !(isVideo && window.VideoApi && window.VideoApi.slotFor(primary.id, "call"));
+  const lookUrl = window.useLook ? window.useLook(lookOk ? primary.id : "", "call", null, window.Fingertip.cueOf(lastSaid)) : "";
+  const shotUrl = useIdbImgUrl(bg), bgUrl = shotUrl || lookUrl;
   // ── 有画面时，字得自己站得住（她 2026-09-06：「视频画画会把聊天框和聊天记录
   //    盖住」，追问后确认是【台词和通话框】看不见）─────────────────────────
   // 不是被盖住——层序是对的（无头浏览器里量过，台词和输入栏都在图上面）。
@@ -14945,7 +14951,7 @@ function CallScreen({
     //   z-index:-1 才是真的往后退一层：它画在父节点自己的底色之上、正文之下。
     //   （外面那层有 z-[70] 和背景，是个层叠上下文，所以 -1 不会掉出这一屏。）
   }, (bgUrl || pip) ? h("div", { "data-wk": "callstage", style: { position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none", background: "#0d0f12" } },
-      showMeBig ? callMeVideo(true) : bgUrl ? h("img", { src: bgUrl, alt: "", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }) : callHimFace(),
+      showMeBig ? callMeVideo(true) : bgUrl ? h("img", { src: bgUrl, alt: "", style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: shotUrl ? "center" : "50% 14%", display: "block" } }) : callHimFace(),
       h("div", { style: { position: "absolute", inset: 0, background: CALL_BG_SHADE } })) : null, onMinimize && h("button", {
     onClick: () => { cameraRef.current.close(); onMinimize(); },
     className: "absolute active:opacity-60 flex items-center justify-center",
@@ -22254,6 +22260,7 @@ function OfflineMode({
   useEffect(() => { if (window.__peekOffPast) { window.__peekOffPast = false; setPastOpen(true); } }, []);
   const styleEditor = useOfflineCustomStyles(t, styleKey, setStyleKey);
   const { customStyles, styleSheet, setStyleSheet, curStyle } = styleEditor;
+  const meetLook = window.useLook ? window.useLook(char && char.id, "meet") : "";   // 见面时用立绘（开关在聊天设置·背景）
   const os = settings || {};
   const [setOpen, setSetOpen] = useState(false);
   // 线下设置这一页现在是【目录 → 一类 → 几个折叠小节】，跟线上同一个形状：
@@ -22570,7 +22577,7 @@ function OfflineMode({
   // 线下设置那一页挂在 offline 这一层【外面】（同一个父层里的兄弟，z-30 盖在 z-20 上面）：
   //   「只给这个人的线下写 CSS」限在 [data-wk="offline"] 里面，设置页原来也长在里面，
   //   写的样式就把设置页自己一起刷了（群友 2026-11-29：「结果都在聊天设置这里渲染了」）。
-  return h(React.Fragment, null, h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) },
+  return h(React.Fragment, null, h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: meetLook ? { backgroundImage: "linear-gradient(rgba(255,252,247,.56),rgba(255,252,247,.78)),url(\"" + meetLook + "\")", backgroundSize: "cover", backgroundPosition: "50% 14%", backgroundRepeat: "no-repeat" } : os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) },
     h("div", { "data-wk": "chathead", className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { paddingTop: safeTop(12), position: "relative", zIndex: 3, borderBottom: `1px solid ${t.line}`, background: os.bg ? "rgba(255,255,255,0.5)" : "transparent", backdropFilter: os.bg ? "blur(8px)" : "none", WebkitBackdropFilter: os.bg ? "blur(8px)" : "none" } },
       h("button", { "data-wk": "chatback", onClick: exit, className: "active:opacity-50 flex items-center gap-1" }, h(IArrow, { size: 20, color: t.ink }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "离开")),
       h("button", { "data-wk": "headname", onClick: () => setModeOpen(true), className: "flex-1 text-center active:opacity-60", style: { minWidth: 0 } },
@@ -28828,6 +28835,7 @@ function ChatSettings({
   show("dress", { title: "排版 · 气泡怎么摆", ...sec("look-layout") },
     h(ChatLayoutFields, { layout: layout, setLayout: setLayout, taName: cNm, onPeek: peekLook })),
   show("dress", { title: "背景 · 聊天和通话", ...sec("look-bg") },
+    window.LookLinks ? h(window.LookLinks, { id: (character || {}).id }) : null,
     h("div", { className: "flex items-center justify-between pt-5" },
       h("div", null,
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "聊天背景"),

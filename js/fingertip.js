@@ -20,10 +20,33 @@
   // 一个人的立绘：[{ name, now 正摆着的, img 图库里的记号, faces: [{ name, img }] }]，没画过是空的
   const ref = k => { const m = /^qiu-img:(mk_img_\w+)$/.exec(S(k && get("img:" + k))); return m ? m[1] : ""; };
   function looksOf(id) { const p = get("p:" + id); return (p && Array.isArray(p.looks) ? p.looks : []).map(l => l && { name: S(l.name), now: l.id === p.look, img: ref(l.img), faces: Object.keys(l.faces || {}).map(n => ({ name: n, img: ref(l.faces[n]) })).filter(x => x.img) }).filter(l => l && l.img); }
-  g.Fingertip = { ID, card, withCard, keys, get, set, all, clear, looksOf };
+  // ───────── 别处用立绘（她 2026-12-28「都可以，但是 234 这种搞个开关」）─────────
+  //   x_lookLinks：{ 角色 id: { call 通话, chat 聊天背景, meet 见面背景, mind 心情和指尖互通 } }；通话没设过算开，另外三样没设过算关
+  const LINKS = "x_lookLinks", links = id => Object.assign({ call: true, chat: false, meet: false, mind: false }, (loadJSON(LINKS, {}) || {})[id]);
+  const setLink = (id, k, v) => { const all = Object.assign({}, loadJSON(LINKS, {})); all[id] = Object.assign({}, all[id], { [k]: !!v }); saveJSON(LINKS, all); try { g.dispatchEvent(new Event("looklinks")); } catch (e) {}
+    // 「TA 知道你在指尖做了什么」用的就是造物集那份名单
+    if (k === "mind") { const l = withCard(loadJSON("x_makerApps", [])); saveJSON("x_makerApps", l.map(a => a.id !== ID ? a : Object.assign({}, a, { tell: v ? [...new Set((a.tell || []).concat(id))] : (a.tell || []).filter(x => x !== id) }))); } };
+  // 心情那个词 → 指尖里的哪种表情；先认她自己起名的，没画过就找近的，再没有就是平时那张
+  const MOOD = [["不高兴", /不(?:太|怎么|是很)?(?:开心|高兴|爽|耐烦|悦)|生气|怒|火大|恼|烦|闷|醋|冷淡|冷漠|赌气|别扭|憋|嫉妒|较劲/], ["困", /困|倦|累|疲|乏|睡|没精神/], ["委屈", /委屈|难过|伤心|低落|失落|失望|沮丧|想哭|脆弱|酸|不安|害怕|落寞|孤单|自责|愧疚/], ["羞", /羞|脸红|脸热|不好意思|心动|悸动|慌|局促|窘|难为情/], ["坏笑", /得意|坏|逗|调侃|狡|促狭|玩味|撩|戏谑|恶作剧|嘚瑟|兴味/], ["惊讶", /惊|愣|意外|错愕|懵|诧|震/], ["看别处", /走神|心不在焉|出神|沉思|复杂|纠结|犹豫|嘴硬|敷衍|回避|心虚|迷茫/], ["笑", /开心|高兴|愉|快乐|甜|满足|幸福|雀跃|欣|期待|兴奋|好笑|温柔|柔软|宠|安心|轻快|欢|暖/], ["闭眼", /沉醉|放松|惬意|舒服/]];
+  const NEAR = { "羞": ["看别处", "笑"], "坏笑": ["笑"], "委屈": ["不高兴"], "不高兴": ["委屈", "看别处"], "困": ["闭眼"], "闭眼": ["困"], "看别处": ["羞"], "惊讶": [] };
+  const faceOf = w => { const m = S(w) && MOOD.find(x => x[1].test(S(w))); return m ? m[0] : ""; };
+  // 说出口的那句露出来的神情（通话用）：只认很明显的
+  const cueOf = s => { s = S(s); return /哈哈|噗|笑死|嘿嘿/.test(s) ? "笑" : /困了|好困|呵欠|哈欠|想睡/.test(s) ? "困" : /^\s*(?:哼|啧)|烦死|气死/.test(s) ? "不高兴" : /什么[?？!！]|真的假的|(?:诶|欸|啊)[?？!！]/.test(s) ? "惊讶" : ""; };
+  function faceKey(id, word, cue) { const l = looksOf(id), look = l.find(x => x.now) || l[0]; if (!look) return ""; const has = n => (look.faces.find(f => f.name === n) || {}).img, own = S(word) && look.faces.find(f => !MOOD.some(m => m[0] === f.name) && (f.name === S(word) || S(word).includes(f.name))); if (!cue && own) return own.img;
+    const want = cue || faceOf(word); for (const n of want ? [want].concat(NEAR[want] || []) : []) if (has(n)) return has(n); return look.img; }
+  const moodWord = id => { const m = (loadJSON("x_moods", {}) || {})[id]; return S(m && (m.label || m)); };
+  g.Fingertip = { links, setLink, faceOf, cueOf, faceKey, moodWord, ID, card, withCard, keys, get, set, all, clear, looksOf };
 
+  if (typeof React === "undefined" || !React.useState) return;
+  // 开着、画过才有：返回这会儿该用的那张的地址。word＝心情（不给就现读），cue＝这句话露出来的神情
+  g.useLook = function useLook(id, kind, word, cue) { const [, bump] = React.useState(0); React.useEffect(() => { const on = () => bump(n => n + 1); g.addEventListener("looklinks", on); return () => g.removeEventListener("looklinks", on); }, []);
+    const on = !!id && links(id)[kind], w = word == null && on ? moodWord(id) : S(word), k = React.useMemo(() => on ? faceKey(id, w, cue) : "", [on, id, w, cue]); return useIdbImgUrl(k || null) || ""; };
+  // 开关那几行：聊天设置的背景一节、角色档案的立绘一栏，同一份
+  g.LookLinks = function LookLinks({ id, only }) { const t = useTheme(), [, bump] = React.useState(0), v = links(id); if (!looksOf(id).length) return null;
+    const rows = [["call", "通话时用立绘", "打电话铺满整页，跟着心情和说的话换表情。这个人单独设过通话背景的，用那张。"], ["chat", "聊天背景用立绘", "TA 心情变了，背景上的表情跟着变。开着的时候，原来设的背景图先收着。"], ["meet", "见面时用立绘", "线下那一页的背景换成 TA，表情跟着心情。开着的时候，场景图先收着。"], ["mind", "心情和近在指尖互通", "聊天里闹着别扭，去指尖碰 TA 也是那个脸色；在指尖哄好了、牵过手，回来 TA 心里有数。"]].filter(x => !only || only.includes(x[0]));
+    return React.createElement("div", { "data-wk": "looklinks" }, rows.map(([k, zh, sub]) => React.createElement("div", { key: k, className: "flex items-center justify-between", style: { gap: 14, padding: "14px 0 0" } }, React.createElement("div", { style: { minWidth: 0 } }, React.createElement("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, zh), React.createElement("div", { style: { marginTop: 2, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.6, color: t.fog } }, sub)), React.createElement(Toggle, { on: v[k], onChange: () => { setLink(id, k, !v[k]); bump(n => n + 1); } })))); };
   // ───────── 角色档案里的「立绘」 ─────────
-  if (typeof React === "undefined" || !React.useState) return; const h = (...a) => React.createElement(...a), fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const h = (...a) => React.createElement(...a), fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const Thumb = ({ k, on, label, big, onTap, t }) => { const u = useIdbImgUrl(k); return h("button", { "data-wk": "castlook", "aria-label": label, onClick: () => onTap(u), className: "active:opacity-70", style: { flexShrink: 0, width: big ? 96 : 64, padding: 0, border: "none", background: "transparent", textAlign: "center" } },
     h("span", { style: { display: "block", width: "100%", aspectRatio: "3 / 4", borderRadius: 11, background: t.line + (u ? " url(" + u + ") 50% 14% / cover" : ""), boxShadow: on ? "0 0 0 2.5px " + t.accent : "none" } }), h("span", { style: { display: "block", marginTop: 6, fontFamily: F_BODY, fontSize: fs(12), lineHeight: 1.35, color: on ? t.ink : t.sub, overflowWrap: "anywhere" } }, label)); };
   g.CastLooks = function CastLooks({ id, name }) {
@@ -33,5 +56,5 @@
     if (!list.length) return h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog, lineHeight: 1.6 } }, "还没给" + (name || "TA") + "画过立绘。", h("br"), link("去近在指尖画"));
     return h("div", { "data-wk": "castlooks" }, h("div", { style: row }, list.map((l, i) => h(Thumb, { key: l.img, t, k: l.img, big: true, on: i === at, label: l.name || "第 " + (i + 1) + " 身", onTap: u => { if (i === at) u && setSee(u); else setAt(i); } }))),
       cur.faces.length ? [h("div", { key: "n", style: { marginTop: 8, fontFamily: F_BODY, fontSize: fs(12.5), color: t.fog } }, "这一身的表情"), h("div", { key: "f", style: row }, cur.faces.map(f => h(Thumb, { key: f.img, t, k: f.img, label: f.name, onTap: u => u && setSee(u) })))] : null,
-      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, lineHeight: 1.6 } }, "点一下选这一身，再点看大图。"), link("去近在指尖"), see ? h(ImageViewer, { items: [{ src: see }], at: 0, zoomable: true, onClose: () => setSee(null) }) : null); };
+      h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: t.fog, lineHeight: 1.6 } }, "点一下选这一身，再点看大图。"), h(g.LookLinks, { id }), link("去近在指尖"), see ? h(ImageViewer, { items: [{ src: see }], at: 0, zoomable: true, onClose: () => setSee(null) }) : null); };
 })(window);
