@@ -78,3 +78,16 @@ test("页数封顶，而且封顶那一页不再往下溢——再溢就没有�
   assert.match(seg, /ci \+ 1 >= HOME_MAX_PAGES\) \{ out\[ci\] = ckeep\.concat\(cspill\); continue; \}/,
     "封顶那一页必须把溢出的收回自己身上；丢掉＝东西凭空消失");
 });
+
+// 她 2026-12-28：「为啥每次放一个新app都会多弄出来一页空的」：整理时补的空格会存进档，新来的排在空格后面，放不下就另开一页
+test("新 app 放进最后那张空页，不隔着一页空格再开一页；有东西的末页也接着往后放，中间的洞留着", () => {
+  const sp = (p, n) => Array.from({ length: n }, (_, i) => "sp_" + p + "_" + i), base = {};
+  makeHome(false, DEFAULT_FOLDERS).buildLayout({}).forEach((p, i) => { base[i] = real(p); });
+  const n = Object.keys(base).length;
+  // 造一个注册表里才有的新 app（造物集装上来的就是这样）
+  const api = (() => { const src = makeHome.toString().replace("const foldersRef =", 'REG.mk_new = { kind: "app", tail: true }; const foldersRef ='); return new Function("grab", "fs", "path", "assert", "return " + src)(grab, fs, path, assert)(false, DEFAULT_FOLDERS); })();
+  const put = extra => { const L = api.buildLayout(Object.assign({}, base, extra)); return [L.length, L.findIndex(p => p.includes("mk_new")), L]; };
+  assert.deepEqual(put({ [n]: sp(n, 32) }).slice(0, 2), [n + 1, n], "空页上全是空格：就放这一页");
+  assert.deepEqual(put({ [n]: sp(n, 24), [n + 1]: sp(n + 1, 32) }).slice(0, 2), [n + 2, n], "连着两张空的：放头一张");
+  const keep = put({ [n]: ["sp_hole", "w_wheel"].concat(sp(n, 28)), 2: base[2].filter(k => k !== "w_wheel") }); assert.equal(keep[1], n); assert.equal(keep[2][n][0], "sp_hole"); assert.equal(keep[2][n][2], "mk_new");
+});

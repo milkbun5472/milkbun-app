@@ -8138,6 +8138,7 @@ function Home({
         p.forEach(function (key) { if (!seen[key] && valid(key)) { if (!out[dp]) out[dp] = []; out[dp].push(key); seen[key] = true; } });
       });
     }
+    var realOn = function (arr) { return (arr || []).some(function (k) { return !SP_RE.test(k); }); };
     // ⭐安全网（防「排序时把 app 拖进文件夹、文件夹又从页面掉了」这类导致 app 凭空消失）：
     // 任何 REG 里的 app，只要既不在任何页、也不在【当前真的摆在某页上的】文件夹里，就强制补回它的默认页（不知道默认页就补末页）。
     // 保证任何 app 都不可能从主屏彻底消失、找不回来。
@@ -8156,7 +8157,12 @@ function Home({
       Object.keys(REG).forEach(function (key) {
         if (REG[key] && (REG[key].kind === "app" || REG[key].kind === "widget" || REG[key].kind === "decor") && hiddenW.indexOf(key) < 0 && !reach[key]) {
           var dp = REG[key].tail ? Math.max(0, out.length - 1) : defPage[key] != null ? defPage[key] : (out.length - 1);
+          // 末尾连着空了好几页：放到头一张空的上
+          if (REG[key].tail) while (dp > 0 && !realOn(out[dp]) && !realOn(out[dp - 1])) dp--;
           if (!out[dp]) out[dp] = [];
+          // 存档里那一页尾巴上带着整页空格（整理时补的落点）：先收掉再放，不然新来的排在空格后面，
+          //   放不下就被挤去另开一页，原来那页空着（她 2026-12-28「每次放一个新app都会多弄出来一页空的」）。洞留着，空格下面会重新补
+          while (out[dp].length && SP_RE.test(out[dp][out[dp].length - 1])) out[dp].pop();
           out[dp].push(key);
           reach[key] = 1;
         }
