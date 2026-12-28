@@ -18508,11 +18508,12 @@ function YearLetterExtras({ yid, pp, fc, who }) {
   const go = async kind => { if (busy) return; setBusy(kind); setErr(""); try { await YL.extra(yid.year, yid.cid, kind); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } };
   const ok = it.plansOk || [];
   const dk = !!pp.dark, nv = dk ? !flip : flip;   // nv＝这一面是米白的
+  // 印章盖在吊牌右上角（她「盖章盖角落跟之前一样」），颜色跟吊牌正面反着来：深蓝牌面用浅香槟，米白牌面用深香槟
   // 印章烫金（她 2026-12-27：红的不搭→黄的像屎黄→蓝的也不好看→「就烫金吧，不要屎黄色」）：压低饱和的香槟金，偏灰偏暖不偏黄；深色信纸上用浅香槟
   // 盖章重画（她 2026-12-26「这个盖章有点太方了」）：圆形朱文印，外粗内细两道圈、墨色不匀、年份沿着上沿走一圈，斜着盖
   const sealYear = String((it.yr || (typeof yid.year === "number" ? yid.year : "")) || "").slice(0, 4);
-  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .95, filter: dk ? "drop-shadow(0 1px 1px rgba(0,0,0,.35))" : "drop-shadow(0 1px 0 rgba(255,255,255,.5)) drop-shadow(0 1px 1px rgba(70,50,25,.3))", overflow: "visible" } },
-    h("defs", null, h("linearGradient", { id: "ylsealg-" + yid.cid, x1: 0, y1: 0, x2: 1, y2: 1 }, h("stop", { offset: 0, stopColor: dk ? "#f2e6cc" : "#c9b08a" }), h("stop", { offset: .5, stopColor: dk ? "#cdb995" : "#8e7552" }), h("stop", { offset: 1, stopColor: dk ? "#e9dcc0" : "#b89d76" })), h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
+  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .95, filter: dk ? "drop-shadow(0 1px 0 rgba(255,255,255,.5)) drop-shadow(0 1px 1px rgba(70,50,25,.3))" : "drop-shadow(0 1px 1px rgba(0,0,0,.35))", overflow: "visible" } },
+    h("defs", null, h("linearGradient", { id: "ylsealg-" + yid.cid, x1: 0, y1: 0, x2: 1, y2: 1 }, h("stop", { offset: 0, stopColor: dk ? "#c9b08a" : "#f2e6cc" }), h("stop", { offset: .5, stopColor: dk ? "#8e7552" : "#cdb995" }), h("stop", { offset: 1, stopColor: dk ? "#b89d76" : "#e9dcc0" })), h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
     h("circle", { cx: 40, cy: 40, r: 35, fill: "none", stroke: "url(#ylsealg-" + yid.cid + ")", strokeWidth: 3.4, strokeDasharray: "62 2.5 40 1.5 90 3", strokeLinecap: "round" }),
     h("circle", { cx: 40, cy: 40, r: 30.5, fill: "none", stroke: "url(#ylsealg-" + yid.cid + ")", strokeWidth: 1, opacity: .75 }),
     sealYear ? h("text", { fill: "url(#ylsealg-" + yid.cid + ")", style: { fontFamily: F_BODY, fontSize: 7, letterSpacing: 2.4 } }, h("textPath", { href: "#ylsealarc-" + yid.cid, startOffset: "50%", textAnchor: "middle" }, sealYear)) : null,
@@ -18523,9 +18524,9 @@ function YearLetterExtras({ yid, pp, fc, who }) {
     it.word && !it.keepsake ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } }, wordSeal) : null,
     // 每样长成它自己像的那样东西（她 2026-12-26「另外几样长啥样…做的样式好不好看」→ 改吧）：不再一律套同一种框
     it.keepsake ? h("div", { style: { position: "relative", display: "flex", justifyContent: "flex-start", margin: "22px 30px 0", perspective: 800 } },
-      it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute", zIndex: 2, left: "calc(min(215px, 64%) + 10px)", top: 14, pointerEvents: "none" } }, wordSeal) : null,
+      it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute", zIndex: 2, right: -14, top: -20, pointerEvents: "none" } }, wordSeal) : null,
       h("button", { type: "button", "data-wk": "yearletterkeepsake", onClick: () => setFlip(v => !v), "aria-label": flip ? "翻回正面" : "翻到背面",
-        style: { position: "relative", width: "min(215px, 64%)", padding: 0, border: "none", background: "none", transform: "rotate(-3deg)" } },
+        style: { position: "relative", width: "100%", padding: 0, border: "none", background: "none", transform: "rotate(-3deg)" } },
         // 翻面不用 3D（她 2026-12-26 存图里背面是镜像反过来的：存图那一套不认 backface）：只画当前那一面，换面时横着收一下再展开
         // 深色信纸上（她 2026-12-27「确实看不清」）正反面颜色对调：正面米白、背面深蓝
         // 吊牌（她 2026-12-27「票夹和签能不能也做好看点」）：跟雪夜信封一套——正面深蓝金边、左头切角、金扣眼穿一根金线；背面米白、手写那一句
