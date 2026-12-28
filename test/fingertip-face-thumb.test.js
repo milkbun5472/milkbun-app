@@ -30,3 +30,8 @@ test("表情描述能挑几条只重写那几条", () => {
 test("表情描述的勾跟名字在同一行", () => {
   assert.match(src, /h\("b",\{style:"display:flex;align-items:center;gap:8px"\},h\("button\.fcck"/);
 });
+
+test("点格子预览不把页面拽回顶上，大图钉在上面", () => {
+  assert.ok(!/if\(sh&&fPrev\)sh\.scrollTop=0/.test(src));
+  assert.match(src, /\.fprev\{[^}]*position:sticky/);
+});

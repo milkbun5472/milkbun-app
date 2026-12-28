@@ -99,10 +99,11 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{padding:4px 14px;background:#fff;border:1px solid var(--line);border-radius:3px 12px 3px 12px;font-size:15px;line-height:1.35;text-align:left;overflow-wrap:anywhere;max-width:100%}
 .chips button.has{border-color:var(--rose)}.chips button small{display:block;font-size:12px;line-height:1.2;color:var(--soft)}
-.fprev{margin:0 0 12px}
+/* 预览钉在上面（她 2026-12-29「每次预览都会跳一下到最上面」）：不再把页面拽回顶上，往下翻格子时大图一直在眼前 */
+.fprev{margin:0 0 12px;position:sticky;top:-20px;z-index:2;background:var(--paper);padding:20px 0 6px}
 .fcck{width:20px;height:20px;flex-shrink:0;padding:0;border:1.5px solid var(--line);border-radius:5px;background:#fff;color:#fff;font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 .fcck[aria-pressed=true]{background:var(--rose);border-color:var(--rose)}
-.fprev img,.fprevw{display:block;width:100%;height:46vh;object-fit:contain;background:var(--line);border-radius:3px 14px 3px 14px}
+.fprev img,.fprevw{display:block;width:100%;height:34vh;object-fit:contain;background:var(--line);border-radius:3px 14px 3px 14px}
 .fprevw{display:flex;align-items:center;justify-content:center;color:var(--soft);font-size:14px}.chips button[aria-pressed=true] small{color:#ffe3df}.closet{max-height:250px;overflow-y:auto;padding-right:2px}
 .chips button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#fff}
 .looks{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;margin:0 -20px;padding:2px 20px 8px}
@@ -678,7 +679,7 @@ const bigOf=(l,f)=>{const k=l.id+"|"+f+"|"+((faceSrc(l,f)||{}).faces||{})[f];if(
 const faceBox=l=>{const F=Object.fromEntries(allFaces(l).map(f=>[f,!!faceSrc(l,f)])),A=allFaces(l),can=A.filter(f=>reface||!F[f]),have=Object.values(F).some(Boolean);fPick=fPick.filter(f=>can.includes(f));const n=fPick.length,full=n&&n===can.length;
  if(fPrev&&!F[fPrev])fPrev="";const pv=fPrev&&!reface?bigOf(l,fPrev):"";
  return[fPrev&&!reface?h("div.fprev",null,pv?h("img",{src:pv,alt:faceName(fPrev)}):h("div.fprevw",null,"在拿…"),h("div.two",{style:"margin-top:8px"},h("button.btn"+(l.hold===fPrev?".q":""),{tap:()=>{l.hold=l.hold===fPrev?"":fPrev;keep();GL.face="";setFace("平");paint()}},l.hold===fPrev?"不挂了":"就挂这个"),h("button.btn.q",{tap:()=>{fPrev="";paint()}},"收起"))):null,
- h("div.chips",null,A.map(f=>{const sel=can.includes(f),on=sel?fPick.includes(f):(fPrev===f||l.hold===f);return h("button"+(F[f]?".has":""),{"aria-pressed":String(on),tap:()=>{if(sel){fPick=on?fPick.filter(x=>x!==f):fPick.concat(f);return paint()}fPrev=fPrev===f?"":f;paint();const sh=$("#sheet");if(sh&&fPrev)sh.scrollTop=0}},faceName(f),h("small",null,sel?(on?"选上了":F[f]?"重画":"还没画"):l.hold===f?"挂着":fPrev===f?"在看":"画好了"))})),
+ h("div.chips",null,A.map(f=>{const sel=can.includes(f),on=sel?fPick.includes(f):(fPrev===f||l.hold===f);return h("button"+(F[f]?".has":""),{"aria-pressed":String(on),tap:()=>{if(sel){fPick=on?fPick.filter(x=>x!==f):fPick.concat(f);return paint()}fPrev=fPrev===f?"":f;const sh=$("#sheet"),ph=()=>{const e=sh&&sh.querySelector(".fprev");return e?e.offsetHeight+12:0},t=sh?sh.scrollTop:0,h0=ph();paint();if(sh)sh.scrollTop=t+(t>0?ph()-h0:0)}},faceName(f),h("small",null,sel?(on?"选上了":F[f]?"重画":"还没画"):l.hold===f?"挂着":fPrev===f?"在看":"画好了"))})),
  can.length?h("div.two",{style:"margin-top:12px"},h("button.btn",{disabled:!!busy||!n,tap:()=>{const L=fPick;fPick=[];reface=false;drawFace(l,L[0],L.slice(1))}},busy&&busy.k==="face"?"在画…":n?"画选中的 "+n+" 张":"点几张选上",n?h("small",null,n+" 次调用"):null),h("button.btn.q",{tap:()=>{fPick=full?[]:can;paint()}},full?"都不选":"全选")):null,
  h("div.fld",{style:"margin-top:10px"},h("input",{maxlength:16,placeholder:"自己写一个表情，比如：憋笑、咬嘴唇",value:faceTx,type:v=>{faceTx=v}})),
  h("div",{style:"margin-top:10px"},h("button.btn.q",{disabled:!!busy,tap:()=>{const t=cut(faceTx,16);if(!t)return qiu.toast("先写是什么表情");faceTx="";drawFace(l,t)}},"画这个",h("small",null,"一次调用"))),have?h("button.lk",{tap:()=>{reface=!reface;fPick=[];paint()}},reface?"不重画了":"画过的也想重画"):null]};
