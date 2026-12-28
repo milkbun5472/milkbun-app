@@ -39,7 +39,7 @@ test("细的排在粗的前面，不然全被 x_mk 吃掉", () => {
 // ── 以前的版本压着存（她 2026-12-28）──────────────────────────────
 test("压的是以前的版本，不是正在用的那份", () => {
   assert.ok(/keepVer\(id, old\)/.test(maker), "换下来的那份要走 keepVer");
-  assert.ok(/const htmlOf = id => S\(loadJSON\(HK\(id\), ""\)\)/.test(maker), "正在用的那份必须还是同步直读，不许改成压的");
+  assert.ok(/const htmlOf = id => isFt\(id\) \? S\(g\.FINGERTIP_HTML\) : S\(loadJSON\(HK\(id\), ""\)\)/.test(maker), "正在用的那份必须还是同步直读，不许改成压的");
 });
 
 test("压完要自己解回来核对过才算数", () => {
