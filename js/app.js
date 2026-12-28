@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.987";
+const APP_VERSION = "v91.989";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -16277,6 +16277,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
       }
       // 模型把 photo 写进了正文（「[photo: kind=…, face=…, scene=…]」）：捞出来还原成照片，正文里不留这串参数
+      // 模型自己画了图、回来是一串 markdown 图片链接：从正文摘掉，等这一轮的话发完当照片发出来
+      let _mdImgs = [];
+      if (typeof pullMdImages === "function") { const _mi = pullMdImages(words); if (_mi.urls.length) { words = _mi.words; _mdImgs = _mi.urls; } }
       if (typeof pullPhotoMarker === "function") { const _pm = pullPhotoMarker(words); if (_pm.photo || _pm.words.length !== words.length) { words = _pm.words.filter(w => String(w).trim()); if (_pm.photo && !parsed.photo && !parsed.selfie) parsed.photo = _pm.photo; } }
       // 主动开口的头一句记下来，下次发回去避重（她 2026-09-01：四个角色的主动
       // 消息全是同一个模板）。只记【主动】那一路——被动回复本来就该顺着她的话走。
@@ -16746,6 +16749,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }]);
         delivered = true;
         notifyBubble(words[i], "word-" + i);
+      }
+      // 摘出来的那几张图：先取回来存进本机图库（中转给的链接多半过几天就失效），取不回来就照链接挂着
+      for (let k = 0; k < _mdImgs.length; k++) {
+        const u = _mdImgs[k]; let ref = u;
+        try { const r = await fetch(u); if (r.ok) { const b = await r.blob(); if (/^image\//.test(b.type) && typeof blobToDataUrl === "function" && typeof imgToVault === "function") ref = await imgToVault(await blobToDataUrl(b)); } } catch (e) {}
+        pChat(chatKey, p => [...p, { role: "assistant", kind: "photo", imageRef: ref, content: "[照片]", ts: _tsOf(words.length + k), turnId }]);
+        delivered = true;
+        notifyBubble("[照片]", "mdimg-" + k);
       }
       // TA 甩了一张表情：按关键词匹配可用表情，作为一条 emote 消息
       const emoteKw = parsed.emote && String(parsed.emote).toLowerCase() !== "null" ? String(parsed.emote).trim() : null;

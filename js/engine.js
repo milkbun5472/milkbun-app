@@ -6783,6 +6783,17 @@ function pullPhotoEcho(list) {
   const scene = list[i].replace(/^\s*照片内容\s*[:：]\s*/, "").trim().slice(0, 300);
   return { words: list.slice(0, i).concat(list.slice(i + 1)), photo: { kind: "none", scene } };
 }
+// 模型自己出了图、写成一条 markdown 图片链接（群友 2026-12-29 截图：「[image](<https://…/xxx.jpg>)」原样摆在气泡里）：
+//   有的中转接的是会画图的模型，图回来是一串链接。认出来就从正文里摘掉，交给调用处当照片发；整泡只剩链接的那一泡不留
+const MD_IMG_RE = /!?\[[^\]\n]{0,40}\]\(\s*<?(https?:\/\/[^\s<>()]+?)>?\s*\)/g;
+function pullMdImages(words) {
+  const urls = [];
+  const out = (Array.isArray(words) ? words : []).map(w => {
+    if (typeof w !== "string" || w.indexOf("](") < 0) return w;
+    return w.replace(MD_IMG_RE, (m, u) => { if (/\.(?:png|jpe?g|webp|gif)(?:[?#]|$)/i.test(u) || /^!?\[(?:image|img|图片|照片)/i.test(m)) { urls.push(u); return ""; } return m; }).trim();
+  }).filter(w => typeof w !== "string" || w);
+  return { words: out, urls: urls.slice(0, 4) };
+}
 function pullPhotoMarker(words) {
   // 一整泡只剩个占位「[photo]」「[图片]」（她 2026-11-18 截图）：照片走 photo 那一格另发，这一泡是模型把位置也写成了字，丢掉
   const list = (Array.isArray(words) ? words : []).map(w => String(w == null ? "" : w))
