@@ -464,7 +464,7 @@ test("开着跨年卡准零点：最后一分半另定钟，零点前 2.4 秒按
 test("随信夹着做成吊牌、新年签做成签纸，跟雪夜信封一套", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
-  assert.ok(ex.includes("clipPath: \"polygon(22px 0") && ex.includes('"新年签"') && ex.includes("assets/yearletter/snow.png"));
+  assert.ok(ex.includes("clipPath: \"polygon(15px 0") && ex.includes('"新年签"') && ex.includes("assets/yearletter/snow.png"));
 });
 
 test("小报、小东西、app 共用一只雪夜框；印章烫金；示例里有小报和 app", () => {
