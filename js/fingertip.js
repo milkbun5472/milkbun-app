@@ -8,7 +8,7 @@
 (function (g) {
   "use strict";
   const ID = "ft", KEYS = "x_mkFtKeys", K = k => "x_mkFt_" + k, S = v => String(v == null ? "" : v);
-  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 12.5V6.300a1.400 1.400 0 0 1 2.800 0v4.200M10.300 10V4.400a1.400 1.400 0 0 1 2.800 0V10M13.100 10V5.400a1.400 1.400 0 0 1 2.800 0v6.100M15.900 11V8.400a1.400 1.400 0 0 1 2.800 0v6.100c0 3.800-2.600 6.500-6 6.500-2.700 0-4.200-1.100-5.600-3.400L4.600 14a1.500 1.500 0 0 1 2.500-1.600l.9 1.200"/></svg>';
+  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.200 7.300C8 5.900 6.800 4.800 6.800 3.500a1.800 1.800 0 0 1 3.400-.8 1.800 1.800 0 0 1 3.400.8c0 1.300-1.200 2.400-3.400 3.800z"/><path d="M9.400 16.800v-6a1.600 1.600 0 0 1 3.200 0v4.700l4.600.8c1.500.3 2.500 1.500 2.300 3-.3 2-1.900 3.400-3.900 3.400h-2.800c-1.400 0-2.600-.5-3.500-1.600l-3.700-4.300c-.6-.7-.5-1.700.2-2.300s1.700-.5 2.300.1z"/></svg>';
   const card = () => ({ id: ID, builtin: 1, name: "近在指尖", desc: "给TA一张立绘，伸手去碰：头发、脸、耳朵、手，碰哪儿、怎么碰，反应都不一样", icon: ICON, hue: 340, home: true, src: "mine", ts: 1 });
   // 名片清单里没有它就补一张（不落盘，等它自己被改到才跟着存）；名字、图标、自带这几样照这份的
   const withCard = l => { l = (Array.isArray(l) ? l : []).filter(x => x && x.id); const c = card(), i = l.findIndex(x => x.id === ID); return i < 0 ? l.concat(c) : l.map(x => x.id === ID ? Object.assign({}, x, { builtin: 1, name: c.name, desc: c.desc, icon: c.icon, hue: c.hue }) : x); };
