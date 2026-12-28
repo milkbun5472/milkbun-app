@@ -138,7 +138,7 @@
   const SPEC = "【这是什么】一个手机里的小 app，写成一整份 HTML（样式、脚本都在这一个文件里），跑在一个隔离的小窗里。手机竖屏，宽约 390px，不写死宽度，不出现横向滚动；最上面已经有外面那条带返回键的标题栏，页面里不用再写返回键和 app 名。"
     + "\n【断网】小窗里没有网络：不能引用外部的脚本、样式、字体、图片链接，也不能 fetch；天气、地图、放歌、和别人联机用下面 qiu 的那几样。图形用 CSS、SVG、canvas 画；要放图片就转成 data: 写进文件里。不用 emoji。"
     + "\n【能用的能力】都挂在 window.qiu 上，全部返回 Promise，用 await："
-    + "\n- qiu.write({ ask, who, chat, json, saveAs, onText })：让模型写一段东西。ask＝把要写什么、写多长、什么口气、现在的情况全说清楚；who＝要带上谁的资料，填 qiu.pick 选回来的 id 的数组，每个人的全套人设、和用户的关系、此刻的心情、在做什么、记忆、最近的聊天都会自动交给模型，不用自己去取，也不用在 ask 里描述这个人；写的东西里有谁、或者是写给谁、关于谁的，就一定要把TA放进 who，只在 ask 里写个名字模型不认识TA；跟谁都无关的内容才不填；chat 填 false＝这一次不带最近的聊天；json＝要结构化结果时写清楚每个键是什么，返回的就是解析好的对象，不填就返回一段文字；onText(到现在为止的全文)＝边写边显示，只给不带 json 的用；saveAs＝写完自动存进这个名字底下，用户中途退出也不会丢。"
+    + "\n- qiu.write({ ask, who, chat, json, saveAs, onText })：让模型写一段东西。ask＝把要写什么、写多长、什么口气、现在的情况全说清楚；who＝要带上谁的资料，填 qiu.pick 选回来的 id 的数组，每个人的全套人设、和用户的关系、此刻的心情、在做什么、记忆、最近的聊天都会自动交给模型，不用自己去取，也不用在 ask 里描述这个人；写的东西里有谁、或者是写给谁、关于谁的，就一定要把TA放进 who，只在 ask 里写个名字模型不认识TA；跟谁都无关的内容才不填；chat 填 false＝这一次不带最近的聊天；json＝要结构化结果时写清楚每个键是什么，返回的就是解析好的对象，不填就返回一段文字；onText(到现在为止的全文)＝边写边显示，只给不带 json 的用；onPart(到现在为止写完整的那部分对象)＝带 json 时用：长的内容写成一个列表，写好一项就先给用户看、先让用户用，别让用户干等全部写完，最后以 write 返回的那一整份为准；saveAs＝写完自动存进这个名字底下，用户中途退出也不会丢。"
     + "\n- qiu.say({ who, ask })：让某一个角色本人说话，who 是一个 id，ask 说清楚眼下发生了什么；同样带着TA的全套人设、心情和记忆，返回TA说的那段话。"
     + "\n- qiu.draw({ ask, who, size, saveAs })：画一张图，返回图片地址，直接给 <img> 的 src 或 CSS 背景用。ask＝画面里有什么、什么构图、什么画风或者要像照片，说清楚；who＝画里有谁，填选回来的 id 的数组，长相会照着他们的样子来；size 填 \"tall\" 竖、\"wide\" 横、\"square\" 方；saveAs 同上。一张要等一两分钟，等的时候给图留好位置、有动静。要留下来就 qiu.save 存那个地址。"
     + "\n- qiu.lore({ max, title })：打开秋秋机的世界书让用户挑几条，返回 [{ id, name }]，内容不给 app 看；把 id 的数组填进 write、say、draw 的 lore 里，写的时候就会照着那几条设定来。选了角色的，角色自己绑的世界书本来就带着，不用再选。"
@@ -560,7 +560,7 @@
         return work(async () => { const key = taskOf(name || Math.random().toString(36).slice(2)); let last = 0, off = null;
           if (part) off = BG().subscribe(key, s => { if (s.busy && s.progress) part(s.progress.text); });
           try { return await BG().start(key, { label: "在写" }, async update => {
-            const v = await pr.current.onWrite({ app: app.name, ask: ask.slice(0, 20000), ids, lore, images: MH.pics(o.images), chat: o.chat !== false, json: json.slice(0, 4000), route: routeOf(o), onText: (d, full) => { const n = Date.now(); if (n - last > 160) { last = n; update({ text: S(full) }); } } });
+            const v = await pr.current.onWrite({ app: app.name, ask: ask.slice(0, 20000), ids, lore, images: MH.pics(o.images), chat: o.chat !== false, json: json.slice(0, 4000), parts: o.parts === true, route: routeOf(o), onText: (d, full) => { const n = Date.now(); if (o.parts === true || n - last > 160) { last = n; update({ text: S(full) }); } } });
             if (name && appOf(app.id)) putData(app.id, name, v); return v; }); } finally { if (off) off(); } }); },
       say: async ([o]) => { const id = allow(o && o.who)[0]; if (!id || id === "me") throw new Error("要先选一个角色"); const ask = S(o.ask).trim(); if (!ask) throw new Error("没说发生了什么"); const lore = loreOf(o); return work(() => pr.current.onSay({ app: app.name, id, lore, emote: o.emote === true, images: MH.pics(o.images), route: routeOf(o), ask: ask.slice(0, 8000) })); },
       draw: async ([o]) => { o = o && typeof o === "object" ? o : { ask: S(o) }; const ask = S(o.ask).trim(); if (!ask) throw new Error("没说要画什么");

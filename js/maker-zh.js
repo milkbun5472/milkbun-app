@@ -69,5 +69,7 @@
     const a = k.trim().split("\n"), z = S(c.zh).split("\n"); if (a.length > 1 && a.length !== z.length) return k;
     return mixed(a.length > 1 ? a.map((x, i) => x + " | " + z[i]).join(" ") : a[0] + " | " + z.join(" "), true) || k;   // 不改译文缓存：同一个词在别处还等着接
   }
-  g.MakerZh = { mend, text, deep, note, live, ask, tr };
+  // 还没写完的 JSON：只交已经写完整的（最外层最后那一栏还在写：是列表就去掉末尾那一项，不是就整栏先不给），半句话不拿去记译文
+  function whole(v) { if (!v || typeof v !== "object" || Array.isArray(v)) return null; const o = Object.assign({}, v), k = Object.keys(o).pop(); if (!k) return null; if (Array.isArray(o[k])) o[k] = o[k].slice(0, -1); else delete o[k]; return o; }
+  g.MakerZh = { whole, mend, text, deep, note, live, ask, tr };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -82,7 +82,7 @@
   }
   // 等房里的人到齐：半秒没有新面孔就算齐了，最多等四秒
   async function settle(id) { let n = -1, still = 0; for (let i = 0; i < 20 && still < 3; i++) { await new Promise(ok => setTimeout(ok, 200)); const r = read(id), m = r ? Object.keys(r.seen || {}).length : 0; still = m === n ? still + 1 : 0; n = m; } }
-  const ask = (t, s, ok) => new Promise(y => requestAppConfirm(t, s, () => y(true), ok, () => y(false)));
+  const ask = (t, s, ok) => new Promise(y => requestAppConfirm(t, s, () => y(true), ok, () => y(false), { danger: false }));
   const WHAT = "放进房间的东西，拿着房间码的人都看得到；码别发给不认识的人。它要放什么由这个 app 定，聊天和人设它自己拿不到。随时能退。";
   async function run(app, op, v, part) {
     const id = app.id, r = read(id);
