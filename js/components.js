@@ -18177,14 +18177,39 @@ function YlFxLayer({ onReady, z }) {
 // 零点那一层的天：一闪一闪的星星，底下一排亮着窗的楼顶剪影（她 2026-12-27「动画能不能也画好看」）
 function YlStarsSkyline() {
   const stars = React.useMemo(() => Array.from({ length: 46 }, () => ({ l: Math.random() * 100, t: Math.random() * 62, s: Math.random() < .2 ? 2.2 : 1.3, d: 2 + Math.random() * 3, del: -Math.random() * 4 })), []);
-  const bld = React.useMemo(() => { let x = 0; const out = []; while (x < 100) { const w = 5 + Math.random() * 9, ht = 9 + Math.random() * 16; out.push({ x, w, ht, win: Array.from({ length: Math.floor(ht / 3) * Math.floor(w / 2.6) }, () => Math.random() < .3) }); x += w + .6; } return out; }, []);
+  // 楼顶重画（她 2026-12-27「动画里的房子要不要重画一下」）：远近两层、尖顶平顶混着、屋顶落一层雪、窗里暖光带一点晕，正中一座钟楼指着零点
+  const town = React.useMemo(() => {
+    const R = Math.random, layer = (seed, hMin, hMax, gap) => { let x = -2; const out = []; while (x < 102) { const w = 6 + R() * 8, ht = hMin + R() * (hMax - hMin), roof = R() < .45 ? "peak" : R() < .5 ? "step" : "flat";
+      if (x > 42 && x < 54) { x = 58; continue; }   // 正中让给钟楼
+      out.push({ x, w, ht, roof, chim: roof === "peak" && R() < .4, win: Array.from({ length: Math.max(1, Math.floor((ht - 4) / 3.4)) * Math.max(1, Math.floor((w - 1.5) / 2.4)) }, () => R() < .32) }); x += w + gap; } return out; };
+    return { far: layer(1, 10, 20, 1.2), near: layer(2, 6, 14, .4) }; }, []);
+  const house = (b, i, fill, near) => {
+    const top = 30 - b.ht, cols = Math.max(1, Math.floor((b.w - 1.5) / 2.4)), pk = b.roof === "peak" ? Math.min(4.5, b.w * .45) : 0;
+    const body = b.roof === "peak" ? "M" + b.x + " 30 V" + top + " L" + (b.x + b.w / 2) + " " + (top - pk) + " L" + (b.x + b.w) + " " + top + " V30 Z"
+      : b.roof === "step" ? "M" + b.x + " 30 V" + top + " H" + (b.x + b.w * .35) + " V" + (top - 2) + " H" + (b.x + b.w * .65) + " V" + top + " H" + (b.x + b.w) + " V30 Z"
+      : "M" + b.x + " 30 V" + top + " H" + (b.x + b.w) + " V30 Z";
+    const snow = b.roof === "peak" ? "M" + (b.x - .3) + " " + (top + .2) + " L" + (b.x + b.w / 2) + " " + (top - pk - .3) + " L" + (b.x + b.w + .3) + " " + (top + .2)
+      : b.roof === "step" ? "M" + b.x + " " + top + " H" + (b.x + b.w * .35) + " M" + (b.x + b.w * .35) + " " + (top - 2) + " H" + (b.x + b.w * .65) + " M" + (b.x + b.w * .65) + " " + top + " H" + (b.x + b.w)
+      : "M" + (b.x - .2) + " " + top + " H" + (b.x + b.w + .2);
+    return h("g", { key: i },
+      b.chim ? h("rect", { x: b.x + b.w * .72, y: top - pk * .7 - 2.2, width: 1.3, height: 3, fill }) : null,
+      h("path", { d: body, fill }),
+      h("path", { d: snow, fill: "none", stroke: near ? "#e9eef8" : "#b9c3d8", strokeWidth: near ? .7 : .5, strokeLinecap: "round", opacity: near ? .9 : .6 }),
+      b.win.map((on, k) => { const cx = k % cols, cy = Math.floor(k / cols); return on ? h("rect", { key: k, x: b.x + 1 + cx * 2.4, y: top + 2 + cy * 3.4, width: 1, height: 1.5, rx: .2, fill: near ? "#ffd58a" : "#e8c27a", opacity: near ? .95 : .55, filter: near ? "url(#ylwin)" : undefined }) : null; }));
+  };
   return h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1, overflow: "hidden" } },
     stars.map((s, i) => h("span", { key: i, "data-yl-anim": "1", style: { position: "absolute", left: s.l + "%", top: s.t + "%", width: s.s, height: s.s, borderRadius: 9, background: "#fff6dc", boxShadow: s.s > 2 ? "0 0 6px #fff1c4" : "none", animation: "yltwinkle " + s.d + "s ease-in-out " + s.del + "s infinite" } })),
-    h("svg", { viewBox: "0 0 100 26", preserveAspectRatio: "none", style: { position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: "22vh" } },
-      bld.map((b, i) => h("g", { key: i },
-        h("rect", { x: b.x, y: 26 - b.ht, width: b.w, height: b.ht, fill: "#050914" }),
-        b.win.map((on, k) => { const cols = Math.floor(b.w / 2.6), cx = k % cols, cy = Math.floor(k / cols);
-          return on ? h("rect", { key: k, x: b.x + 1 + cx * 2.6, y: 26 - b.ht + 1.5 + cy * 3, width: 1.1, height: 1.4, fill: "#f2c879", opacity: .6 }) : null; })))));
+    h("svg", { viewBox: "0 0 100 30", preserveAspectRatio: "xMidYMax meet", style: { position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: "min(34vw, 30vh)" } },
+      h("defs", null, h("filter", { id: "ylwin", x: "-200%", y: "-200%", width: "500%", height: "500%" }, h("feGaussianBlur", { stdDeviation: .35, result: "b" }), h("feMerge", null, h("feMergeNode", { in: "b" }), h("feMergeNode", { in: "SourceGraphic" })))),
+      town.far.map((b, i) => house(b, "f" + i, "#16213f", false)),
+      // 钟楼：尖顶、钟面两根针都指十二
+      h("g", null,
+        h("path", { d: "M45 30 V10 H55 V30 Z M44 10 H56 L50 1.5 Z", fill: "#0b1226" }),
+        h("path", { d: "M43.7 10.2 L50 1.2 L56.3 10.2", fill: "none", stroke: "#e9eef8", strokeWidth: .7, strokeLinecap: "round" }),
+        h("circle", { cx: 50, cy: 15, r: 3.2, fill: "#f6e6bf", filter: "url(#ylwin)" }), h("circle", { cx: 50, cy: 15, r: 3.2, fill: "none", stroke: "#c9b08a", strokeWidth: .35 }),
+        h("path", { d: "M50 15 V12.4 M50 15 V11.9", stroke: "#2a3550", strokeWidth: .45, strokeLinecap: "round" }),
+        [0, 1, 2].map(k => h("rect", { key: k, x: 47.3 + k * 2.2, y: 21, width: 1, height: 2, rx: .3, fill: "#ffd58a", opacity: .9 }))),
+      town.near.map((b, i) => house(b, "n" + i, "#070c1c", true))));
 }
 // 零点：23:59:57 倒数到 00:00:00，年份翻页，炸开，火星落成信封。done 后整层淡掉
 function YlMidnight({ year, count, onDone, onLand }) {
