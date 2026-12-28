@@ -63,3 +63,11 @@ test("小房间没动过就跟聊天一样，动过就各管各的；每个地�
   assert.deepEqual([["", ""], ["", "L2"], ["见你", ""], ["见你", "L1"], ["", "删掉了的"]].map(([o, x]) => F.faceKey("1", "", "", o, x)), ["a", "b", "b", "a", "a"].map(x => "mk_img_" + x));
   const c = R("js/components.js"); assert.match(c, /room && !room\.main \? "room" : "chat"/); assert.match(c, /chatLook \? h\(window\.LookBg/); assert.match(c, /meetLook \? h\(window\.LookBg/);
 });
+// 她 2026-12-29「行程不是应该改过指尖穿的那身吗」：两边用同一个算法，过了那一段都换回来
+test("背景和指尖穿的是同一身：到点一起换、过了一起换回；她自己换的那一段不动", () => {
+  const b = boot(), F = b.F, src = R("造物集作品/近在指尖.html"), cut = (a, z) => { const i = src.indexOf(a); return src.slice(i, src.indexOf(z, i)); }, D = new Date(), day = D.getFullYear() + "-" + String(D.getMonth() + 1).padStart(2, "0") + "-" + String(D.getDate()).padStart(2, "0");
+  const box = new Function("P", "today", "ymd", "keep", `const look=()=>P.looks.find(x=>x.id===P.look),gOf=x=>x.g||x.id,sameG=x=>P.looks.filter(y=>gOf(y)===gOf(x)),occOf=x=>[...new Set(sameG(x).flatMap(y=>y.occ||[]))];${cut("const mineNow=", "\n")}\n${cut("function onTime(", "\n")}\nreturn {onTime,mineNow}`);
+  ["a", "b", "c"].forEach(k => b.M.putData("ft", "img:" + k, "qiu-img:mk_img_" + k)); const P0 = { id: "1", look: "A", looks: [{ id: "A", name: "毛衣", img: "a" }, { id: "B", name: "西装", img: "b", occ: ["上班上学"] }, { id: "C", name: "裙子", img: "c" }] }, today = { id: "1", occ: "" }, X = box(P0, today, () => day, () => {});
+  const step = oc => { today.occ = oc; const before = F.looksOf("1").length ? F.faceKey("1", "", "", oc) : ""; X.onTime(oc); b.M.putData("ft", "p:1", P0); const after = F.faceKey("1", "", "", oc); if (before) assert.equal(before, after, "指尖没打开时背景先换的，跟打开以后换的得是同一身"); assert.equal(after, "mk_img_" + P0.looks.find(x => x.id === P0.look).img); return P0.look; };
+  assert.deepEqual([step(""), step("上班上学"), step("上班上学"), step("出门"), step("上班上学"), step("")], ["A", "B", "B", "A", "B", "A"]); step("上班上学"); P0.look = "C"; X.mineNow(P0); b.M.putData("ft", "p:1", P0); assert.deepEqual([step("上班上学"), step("出门"), step("上班上学"), step("")], ["C", "C", "B", "C"]);
+});
