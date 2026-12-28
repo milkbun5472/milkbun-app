@@ -998,6 +998,21 @@
     const ban = () => requestAppConfirm("停用这个号？", "停用后她不能再传、不能再留言，已经贴的东西还在（要删去那一条里删）。", async () => {
       try { await api("/admin/ban", { method: "POST", body: { user: uid } }); props.toast("停用了"); } catch (e) { props.toast(e.message); }
     }, "停用");
+    // 改昵称（她 2026-12-28：「我们小窝能改id吗」）。⚠️昵称同时是登录名：
+    //   改完要用新名字登录，所以这句话一定要说在前头，不然第二天就有人问怎么登不上。
+    //   贴出去那些东西的署名不用管，墙上显示的是现查的昵称，一改全跟着变。
+    const changeName = () => requestAppPrompt("改昵称", "起个新昵称（2 到 16 个字）。改完以后登录也得用新的这个，贴过的东西署名会一起跟着变。", d && d.user ? d.user.name : "", neu => {
+      if (!neu) return;
+      requestAppPrompt("改昵称", "填一下现在的密码，确认是你本人。", "", async pw => {
+        if (!pw) return;
+        try {
+          const r = await api("/auth/name", { method: "POST", body: { name: neu, password: pw } });
+          const nm = (r && r.user && r.user.name) || neu;
+          setD(x => x ? Object.assign({}, x, { user: Object.assign({}, x.user, { name: nm }) }) : x);
+          props.toast("改好了，以后用「" + nm + "」登录");
+        } catch (e) { props.toast(e.message); }
+      }, "改好");
+    }, "下一步");
     const changePw = () => requestAppPrompt("改密码", "先填现在的密码。", "", old => {
       if (!old) return;
       requestAppPrompt("改密码", "再填新密码（至少 6 位）。", "", async neu => {
@@ -1022,7 +1037,7 @@
               self ? null : h(Btn, { t, solid: !d.followed, onClick: doFollow, wk: "nestfollow" }, d.followed ? "已关注" : "＋ 关注")),
             h("div", { className: "flex justify-around", style: { marginTop: 10 } }, stat(d.items.length, "贴的"), stat(d.following, "关注"), stat(d.followers, "粉丝"))),
           self ? h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
-            h(Btn, { t, onClick: changePw, wk: "nestpw" }, "改密码"), h(Btn, { t, onClick: onLogout, wk: "nestlogout" }, "退出登录")) : null,
+            h(Btn, { t, onClick: changeName, wk: "nestname" }, "改昵称"), h(Btn, { t, onClick: changePw, wk: "nestpw" }, "改密码"), h(Btn, { t, onClick: onLogout, wk: "nestlogout" }, "退出登录")) : null,
           !self && adminToken() ? h("div", { style: { marginTop: 10 } }, h(Btn, { t, onClick: ban, wk: "nestban" }, "停用这个号")) : null,
           self && adminToken() ? h(BadgeSet, { t, props, cur: d.user.badge || "", onSet: b => setD(x => Object.assign({}, x, { user: Object.assign({}, x.user, { badge: b }) })) }) : null,
           self ? h("div", { style: { marginTop: 16 } }, h(Cubbies, { t, kind: tab, onPick: setTab, cols: 3, flush: true,
