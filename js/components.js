@@ -18501,11 +18501,12 @@ function YearLetterExtras({ yid, pp, fc, who }) {
     h("div", { style: { margin: 8, padding: 8, border: "1px solid rgba(176,134,64,.45)", outline: "1px solid rgba(176,134,64,.22)", outlineOffset: 3 } }, body));
   const go = async kind => { if (busy) return; setBusy(kind); setErr(""); try { await YL.extra(yid.year, yid.cid, kind); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } };
   const ok = it.plansOk || [];
-  // 印章换成深蓝印泥（她 2026-12-27「那红印章要不要也改改」→「黄黄的烫金也不好看」）：跟雪夜信封同一个蓝，盖下去透着纸
+  const dk = !!pp.dark, nv = dk ? !flip : flip;   // nv＝这一面是米白的
+  // 印章烫金（她 2026-12-27：红的不搭→黄的像屎黄→蓝的也不好看→「就烫金吧，不要屎黄色」）：压低饱和的香槟金，偏灰偏暖不偏黄；深色信纸上用浅香槟
   // 盖章重画（她 2026-12-26「这个盖章有点太方了」）：圆形朱文印，外粗内细两道圈、墨色不匀、年份沿着上沿走一圈，斜着盖
   const sealYear = String((it.yr || (typeof yid.year === "number" ? yid.year : "")) || "").slice(0, 4);
-  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .82, mixBlendMode: "multiply", overflow: "visible" } },
-    h("defs", null, h("linearGradient", { id: "ylsealg-" + yid.cid, x1: 0, y1: 0, x2: 1, y2: 1 }, h("stop", { offset: 0, stopColor: "#3a5190" }), h("stop", { offset: .55, stopColor: "#22336a" }), h("stop", { offset: 1, stopColor: "#33487f" })), h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
+  const wordSeal = it.word ? h("svg", { viewBox: "0 0 80 80", width: 66, height: 66, style: { display: "block", transform: "rotate(-12deg)", opacity: .95, filter: dk ? "drop-shadow(0 1px 1px rgba(0,0,0,.35))" : "drop-shadow(0 1px 0 rgba(255,255,255,.5)) drop-shadow(0 1px 1px rgba(70,50,25,.3))", overflow: "visible" } },
+    h("defs", null, h("linearGradient", { id: "ylsealg-" + yid.cid, x1: 0, y1: 0, x2: 1, y2: 1 }, h("stop", { offset: 0, stopColor: dk ? "#f2e6cc" : "#c9b08a" }), h("stop", { offset: .5, stopColor: dk ? "#cdb995" : "#8e7552" }), h("stop", { offset: 1, stopColor: dk ? "#e9dcc0" : "#b89d76" })), h("path", { id: "ylsealarc-" + yid.cid, d: "M 17 40 A 23 23 0 0 1 63 40", fill: "none" })),
     h("circle", { cx: 40, cy: 40, r: 35, fill: "none", stroke: "url(#ylsealg-" + yid.cid + ")", strokeWidth: 3.4, strokeDasharray: "62 2.5 40 1.5 90 3", strokeLinecap: "round" }),
     h("circle", { cx: 40, cy: 40, r: 30.5, fill: "none", stroke: "url(#ylsealg-" + yid.cid + ")", strokeWidth: 1, opacity: .75 }),
     sealYear ? h("text", { fill: "url(#ylsealg-" + yid.cid + ")", style: { fontFamily: F_BODY, fontSize: 7, letterSpacing: 2.4 } }, h("textPath", { href: "#ylsealarc-" + yid.cid, startOffset: "50%", textAnchor: "middle" }, sealYear)) : null,
@@ -18516,20 +18517,21 @@ function YearLetterExtras({ yid, pp, fc, who }) {
     it.word && !it.keepsake ? h("div", { "data-wk": "yearletterword", style: { display: "flex", justifyContent: "flex-end", margin: "12px 30px 0" } }, wordSeal) : null,
     // 每样长成它自己像的那样东西（她 2026-12-26「另外几样长啥样…做的样式好不好看」→ 改吧）：不再一律套同一种框
     it.keepsake ? h("div", { style: { position: "relative", display: "flex", justifyContent: "flex-start", margin: "22px 30px 0", perspective: 800 } },
-      it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute", zIndex: 2, left: "calc(min(250px, 78%) - 2px)", top: 26, pointerEvents: "none" } }, wordSeal) : null,
+      it.word ? h("div", { "data-wk": "yearletterword", style: { position: "absolute", zIndex: 2, left: "calc(min(215px, 64%) + 10px)", top: 14, pointerEvents: "none" } }, wordSeal) : null,
       h("button", { type: "button", "data-wk": "yearletterkeepsake", onClick: () => setFlip(v => !v), "aria-label": flip ? "翻回正面" : "翻到背面",
-        style: { position: "relative", width: "min(250px, 78%)", minHeight: 120, padding: 0, border: "none", background: "none", transform: "rotate(-3deg)" } },
+        style: { position: "relative", width: "min(215px, 64%)", padding: 0, border: "none", background: "none", transform: "rotate(-3deg)" } },
         // 翻面不用 3D（她 2026-12-26 存图里背面是镜像反过来的：存图那一套不认 backface）：只画当前那一面，换面时横着收一下再展开
+        // 深色信纸上（她 2026-12-27「确实看不清」）正反面颜色对调：正面米白、背面深蓝
         // 吊牌（她 2026-12-27「票夹和签能不能也做好看点」）：跟雪夜信封一套——正面深蓝金边、左头切角、金扣眼穿一根金线；背面米白、手写那一句
-        h("div", { key: flip ? "b" : "f", style: { position: "relative", minHeight: 120, padding: "18px 18px 16px 44px", boxSizing: "border-box", textAlign: "left", animation: "ylFlipIn .35s ease-out",
-            background: flip ? "linear-gradient(160deg,#fffaf0,#f3e9d6)" : "url(assets/yearletter/snow.png), linear-gradient(160deg,#26375e,#1b2748)", backgroundSize: "160px 120px, 100% 100%",
-            color: flip ? "#3f3022" : "#f3e6c8", clipPath: "polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 22px), 0 22px)", filter: "drop-shadow(0 6px 10px rgba(20,25,45,.25))" } },
+        h("div", { key: flip ? "b" : "f", style: { position: "relative", padding: "13px 14px 11px 36px", boxSizing: "border-box", textAlign: "left", animation: "ylFlipIn .35s ease-out",
+            background: nv ? "linear-gradient(160deg,#fffaf0,#f3e9d6)" : "url(assets/yearletter/snow.png), linear-gradient(160deg,#26375e,#1b2748)", backgroundSize: "160px 120px, 100% 100%",
+            color: nv ? "#3f3022" : "#f3e6c8", clipPath: "polygon(15px 0, 100% 0, 100% 100%, 15px 100%, 0 calc(100% - 15px), 0 15px)", filter: "drop-shadow(0 6px 10px rgba(20,25,45,.25))" } },
           h("style", null, "@keyframes ylFlipIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}"),
           // 金扣眼
-          h("div", { "aria-hidden": "true", style: { position: "absolute", left: 14, top: "50%", width: 14, height: 14, marginTop: -7, borderRadius: 99, background: flip ? "#efe3cc" : "#141d38", boxShadow: "0 0 0 2.5px #d6b46a, inset 0 1px 2px rgba(0,0,0,.4)" } }),
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(9.5), letterSpacing: ".34em", color: flip ? "#b08640" : "#d6b46a", marginBottom: 8 } }, flip ? "背 面" : "随 信 夹 着"),
-          h("div", { style: { fontFamily: fc, fontSize: fz(flip ? 14.5 : 17), lineHeight: 1.65 } }, T(flip ? (it.keepsake.back || "（背面什么也没写）") : it.keepsake.name)),
-          h("div", { style: { marginTop: 10, borderTop: "1px dashed " + (flip ? "rgba(176,134,64,.4)" : "rgba(214,180,106,.45)"), paddingTop: 6, textAlign: "right", fontFamily: F_BODY, fontSize: fz(10), opacity: .6 } }, flip ? "翻回去 ↻" : "翻过来 ↻")),
+          h("div", { "aria-hidden": "true", style: { position: "absolute", left: 11, top: "50%", width: 11, height: 11, marginTop: -5.5, borderRadius: 99, background: nv ? "#efe3cc" : "#141d38", boxShadow: "0 0 0 2.5px #d6b46a, inset 0 1px 2px rgba(0,0,0,.4)" } }),
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(9.5), letterSpacing: ".34em", color: nv ? "#b08640" : "#d6b46a", marginBottom: 6 } }, flip ? "背 面" : "随 信 夹 着"),
+          h("div", { style: { fontFamily: fc, fontSize: fz(flip ? 13.5 : 15.5), lineHeight: 1.6 } }, T(flip ? (it.keepsake.back || "（背面什么也没写）") : it.keepsake.name)),
+          h("div", { style: { marginTop: 7, borderTop: "1px dashed " + (nv ? "rgba(176,134,64,.4)" : "rgba(214,180,106,.45)"), paddingTop: 6, textAlign: "right", fontFamily: F_BODY, fontSize: fz(10), opacity: .6 } }, flip ? "翻回去 ↻" : "翻过来 ↻")),
         // 金线：从扣眼甩出去
         h("svg", { "aria-hidden": "true", viewBox: "0 0 40 60", style: { position: "absolute", left: -30, top: "50%", width: 40, height: 60, marginTop: -40, overflow: "visible", pointerEvents: "none" } },
           h("path", { d: "M51 40 C30 30 18 52 4 34 C-4 24 6 10 14 4", fill: "none", stroke: "#d6b46a", strokeWidth: 1.4, strokeLinecap: "round" })))) : null,
