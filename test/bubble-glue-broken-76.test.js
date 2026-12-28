@@ -28,3 +28,11 @@ test("一两个字、以语气词收尾的自己成一泡（她 2026-12-01「爱
   assert.deepEqual(f(["那我先把灯给你关上", "睡了"]), ["那我先把灯给你关上", "睡了"]);
   assert.deepEqual(f(["两块全麦面包配了杯", "咖啡"]), ["两块全麦面包配了杯咖啡"], "半截名词照粘");
 });
+
+test("「得很」收尾是说完了，不把下一泡粘上来（她 2026-12-28「你倒好没断句」）", () => {
+  const s = require("node:fs").readFileSync(require("node:path").resolve(__dirname, "..", "js/engine.js"), "utf8");
+  const i = s.indexOf("const BUBBLE_DANGLE ="), j = s.indexOf("function splitCardsAndLines");
+  const g = new Function(s.slice(i, j) + ";return bubbleGlueBrokenLines")();
+  require("node:assert/strict").deepEqual(g(["脑子清白得很", "你倒好"]), ["脑子清白得很", "你倒好"]);
+  require("node:assert/strict").deepEqual(g(["我离公寓就", "剩两条街了"]), ["我离公寓就剩两条街了"]);
+});
