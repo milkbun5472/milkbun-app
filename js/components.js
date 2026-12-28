@@ -7812,7 +7812,7 @@ function Home({
   const hiddenWidgetsRef = useRef(hiddenWidgets); hiddenWidgetsRef.current = hiddenWidgets;
   const [widgetStyles, setWidgetStyles] = useState(function () { var v = loadJSON("x_homeWidgetStyles", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
   const [widgetAligns, setWidgetAligns] = useState(function () { var v = loadJSON("x_homeWidgetAlign", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
-  const [makerApps] = useState(function () { var v = loadJSON("x_makerApps", []); return (Array.isArray(v) ? v : []).filter(function (a) { return a && a.id && a.home !== false; }); });
+  const [makerApps] = useState(function () { var v = loadJSON("x_makerApps", []); return (window.Fingertip ? window.Fingertip.withCard(v) : Array.isArray(v) ? v : []).filter(function (a) { return a && a.id && a.home !== false; }); });
   const [widgetSizes, setWidgetSizes] = useState(function () { var v = loadJSON("x_homeWidgetSizes", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
   // 组件那一层【外观】：材质／边线／强调色／倾斜／角标。
   // 装饰早就有这一整套（存在它自己那条 decoration 记录里），组件一直只有「外观样式」一个格子——
