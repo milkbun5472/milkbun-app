@@ -66,7 +66,7 @@
     const a = newApp(Object.assign(r, { src: "other", name: r.name || title })); if (nid) patchApp(a.id, { nest: nid });
     return { app: appOf(a.id), updated: false };
   }
-  function delApp(id) { if (g.MakerFloats) g.MakerFloats.dropApp(id); const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); dropPings(id); wipeData(id); [HK(id), PK(id), WK(id), "x_mkPoke_" + id].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); if (g.MakerLink) g.MakerLink.dropFeed(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
+  function delApp(id) { if (g.MakerFloats) g.MakerFloats.dropApp(id); const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); dropPings(id); wipeData(id); [HK(id), PK(id), WK(id), "x_mkPoke_" + id].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); if (g.MakerLink) g.MakerLink.dropFeed(id); if (g.MakerRoom) g.MakerRoom.drop(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
 
   // ───────── 和TA一起造的工作间（她 2026-12-24「可以选和角色一起做边做边聊的那种」） ─────────
   //   一张桌子一份：{ charId, appId, cut, rows }。cut＝聊到第几句时已经动过手了，下次「照刚才说的改」只交后面的。
@@ -136,7 +136,7 @@
 
   // ───────── 说明书：给机子里的模型用，也给别处的 AI 用（同一份） ─────────
   const SPEC = "【这是什么】一个手机里的小 app，写成一整份 HTML（样式、脚本都在这一个文件里），跑在一个隔离的小窗里。手机竖屏，宽约 390px，不写死宽度，不出现横向滚动；最上面已经有外面那条带返回键的标题栏，页面里不用再写返回键和 app 名。"
-    + "\n【断网】小窗里没有网络：不能引用外部的脚本、样式、字体、图片链接，也不能 fetch；天气、地图、放歌用下面 qiu 的那几样。图形用 CSS、SVG、canvas 画；要放图片就转成 data: 写进文件里。不用 emoji。"
+    + "\n【断网】小窗里没有网络：不能引用外部的脚本、样式、字体、图片链接，也不能 fetch；天气、地图、放歌、和别人联机用下面 qiu 的那几样。图形用 CSS、SVG、canvas 画；要放图片就转成 data: 写进文件里。不用 emoji。"
     + "\n【能用的能力】都挂在 window.qiu 上，全部返回 Promise，用 await："
     + "\n- qiu.write({ ask, who, chat, json, saveAs, onText })：让模型写一段东西。ask＝把要写什么、写多长、什么口气、现在的情况全说清楚；who＝要带上谁的资料，填 qiu.pick 选回来的 id 的数组，每个人的全套人设、和用户的关系、此刻的心情、在做什么、记忆、最近的聊天都会自动交给模型，不用自己去取，也不用在 ask 里描述这个人；写的东西里有谁、或者是写给谁、关于谁的，就一定要把TA放进 who，只在 ask 里写个名字模型不认识TA；跟谁都无关的内容才不填；chat 填 false＝这一次不带最近的聊天；json＝要结构化结果时写清楚每个键是什么，返回的就是解析好的对象，不填就返回一段文字；onText(到现在为止的全文)＝边写边显示，只给不带 json 的用；saveAs＝写完自动存进这个名字底下，用户中途退出也不会丢。"
     + "\n- qiu.say({ who, ask })：让某一个角色本人说话，who 是一个 id，ask 说清楚眼下发生了什么；同样带着TA的全套人设、心情和记忆，返回TA说的那段话。"
@@ -174,6 +174,7 @@
     + "\n- qiu.share({ title, text, kind, data })：往外放一条刚发生的事，用户的别的 app 能听到。title＝一句话说清发生了什么，text＝要紧的细节，写全人名和东西，别的 app 只看得到这几句；kind＝哪一类（自己定一个短词），data＝要给别的 app 用的小对象，2000 字以内。做成一件值得说的事时放一条（破了案、来了客人、养的东西长大了），不要点一下就放一条。不弹窗、不花调用。"
     + "\n- qiu.hear({ n, kind, since, ask })：听用户别的 app 里刚发生的事，有用户自己造的，也有秋秋机自带的朋友圈、论坛、一起读、小房间（kind 就是「朋友圈」「论坛」「一起读」「小房间」），返回 [{ id, app 哪个 app, title, text, kind, data, ts }]，按时间先后，可能是空的；since＝只要这个时间戳以后的。第一次会请用户勾要听哪几个 app，没同意返回 null，所以第一次放在用户点的按钮里（「接上别的 app」）；打开时悄悄看一眼就填 ask: false，没接上过就返回 null、不弹窗。听来的事可以写进 write、say 的 ask 里，让这里的人知道。不花调用。"
     + "\n- qiu.hand({ title, text, image, data })：带着东西跳进用户的另一个 app。先弹一页让用户挑去哪个，挑了就打开那个，返回 true；没挑返回 false。放成按钮。qiu.given()：刚打开时问一句有没有别处带东西过来（别的 app，或者用户在聊天、相册、朋友圈、论坛里点了「带去造物集」），有就返回 { from 哪个 app, title, text, image, data }，没有是 null；只拿得到一次，拿到就直接摆进该放的地方，要留就 qiu.save。"
+    + "\n- qiu.room：和好友在一间房里比战绩、看进度，不用同时在线，不花调用。await qiu.room.make() 开一间、await qiu.room.join(房间码) 进一间，都会先问用户，返回 { code 房间码, id 我的号 }，不同意是 null；放成按钮，code 配一颗复制。await qiu.room.now()：刚打开时问一句在不在房里，不在是 null。await qiu.room.put(对象)：放我自己的最新一条，每人只留一条、后放的盖掉前面的，两万字符以内（头像缩到 80px 的小图），名字、分数、日期都自己写进去；分数变了就放一次，不要定时放。await qiu.room.list()：房里每个人的最新一条 [{ id, me 是不是我, at 时间戳, data }]。qiu.room.on(函数)：谁的变了就带着新的 list 调一次函数，打开时挂一次。await qiu.room.leave() 退出。没有服务器，不能当聊天用，也防不了作弊；要传话（比如戳一下谁）就写在自己那条里，写上给谁的 id 和时间。拿到的 data 是别人放的，文字用 textContent 画，少了哪样都要照样能用。"
     + "\n- 翻译不用做：角色写的、说的是外语时，秋秋机会自己在页面上那段字后面挂一颗「译」，点开就是中文；拿到手的都是原文，照常显示、照常存。"
     + "\n- 写字和让TA说话时可以加 cheap: true：抽签、起名、打分、分类这种不用写得好的杂活走用户便宜的那条线路，省用户的钱；要写得像样的（信、日记、TA说的话）别加。"
     + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。qiu.lists()：能整张放的歌单，[{ id, name, count, from: \"listen\" 一起听里的／\"netease\" 用户网易云账号里的 }]。qiu.playList({ id 或 link 网易云歌单的分享链接, shuffle })：整张连着放，返回 { name, count }。qiu.pause()：停下正在放的歌。用户自己传的声音走 qiu.file，拿到 data: 地址转成 Blob 再给 <audio>，能直接 qiu.save。"
@@ -606,6 +607,8 @@
         if (!onJump) throw new Error("先从造物集里打开它，再带过去"); if (!others().length) { say("造物集里还没有别的 app"); return false; }
         const l = await handAsk(ML().AppsPage, { one: true, item, apps: others() }), to = l && l[0]; if (!to || !appOf(to)) return false; ML().give(to, app.name, item); setTimeout(() => onJump(to), 60); return true; },
       given: async () => ML().given(app.id),
+      // 房间（她 2026-12-28）：每人留最新一条，谁变了大家看得到（js/maker-room.js）
+      room: async ([op, v], part) => g.MakerRoom.run(appOf(app.id) || app, S(op), v, part),
       unping: async ([pid]) => { dropPings(app.id, pid ? S(pid) : ""); return true; },
       bond: async ([w]) => { const l = allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me"); if (!pr.current.onBond) throw new Error("这台手机还没准备好"); return pr.current.onBond(l); },
       // 存成文件：先问她一句，她点了才存（iPhone 要她亲手点一下才弹得出保存）
@@ -624,7 +627,7 @@
     const api = useRef(API); api.current = API;
     useEffect(() => { live.current = true; const inner = () => { const f = ref.current, w = f && f.contentWindow; if (!w) return null; try { return depth === 2 ? w[0] : w; } catch (e) { return null; } };
       const on = e => { const w = inner(), d = e.data; if (!w || e.source !== w || !d || d.__qiu !== 1) return;
-        if (d.fn === "__hello") { hello.current = true; return; }
+        if (d.fn === "__hello") { hello.current = true; if (g.MakerRoom) g.MakerRoom.mute(app.id); return; }
         if (d.fn === "__bar") { const v = (Array.isArray(d.args) ? d.args : []).map(Number), b = v.length === 3 && v.every(n => n >= 0 && n <= 255) ? v.map(Math.round) : null; if (S(b) !== S((appOf(app.id) || {}).bar)) patchApp(app.id, { bar: b }); return; }
         if (d.fn === "__blank") { if (htmlOf(app.id).trim()) setBlank(d.args && d.args[0] ? "画面还没出来，可能卡在读东西上。" : ""); return; }
         if (d.fn === "__ready") { if (!d.args[0] && !d.args[1] && htmlOf(app.id).trim()) setErr(oops(app.id, "页面是空的，什么都没画出来")); return; }
@@ -638,7 +641,7 @@
       g.addEventListener("message", on);
       if (doc && !htmlOf(app.id).trim()) setBlank("这个 app 的代码没读出来。先划掉秋秋机重新打开；还是这样就去「改一改」里的「以前的版本」退一份，它存的东西不会动。");
       const tm = setTimeout(() => { if (hello.current || !doc) return; if (depth === 2) setDepth(1); else setErr(oops(app.id, "这个 app 打不开")); }, 6000);
-      return () => { live.current = false; g.removeEventListener("message", on); clearTimeout(tm); }; }, [doc]);
+      return () => { live.current = false; g.removeEventListener("message", on); clearTimeout(tm); if (g.MakerRoom) g.MakerRoom.rest(app.id); }; }, [doc]);
     // 顶栏用 app 自己最上边的颜色，记在名片上，下次一打开就是对的；字和箭头照深浅挑黑白
     const bar = Array.isArray(app.bar) ? app.bar : null, barBg = bar ? "rgb(" + bar.join(",") + ")" : t.bg || c.bg, barInk = bar ? (bar[0] * .299 + bar[1] * .587 + bar[2] * .114 < 150 ? "#ffffff" : "#1c1c1e") : undefined;
     // 小窗里打字时键盘盖住底下的输入框（她 2026-12-25 截图「说话键盘不会顶出来对话框」）：焦点在小窗里，外面这层不知道有人在打字，
@@ -804,7 +807,7 @@
   }
   function Detail({ app, props, c, onBack, onRun, onCode, onDesk, onVers, onPics, onRoute, onPolish, onDup, fix, init }) {
     // 会听别的 app 的才摆那一行：代码里没写 qiu.hear 的，接上也没用
-    const [link, setLink] = useState(false), fed = g.MakerLink.feedOf(app.id).length, heard = Array.isArray(app.hearOk) || /qiu\.hear\b/.test(htmlOf(app.id)) ? (app.hearOk || []).map(id => g.MakerLink.ownName(id) ? { name: g.MakerLink.ownName(id) } : appOf(id)).filter(Boolean) : null;
+    const [link, setLink] = useState(false), [, bump] = useState(0), fed = g.MakerLink.feedOf(app.id).length, heard = Array.isArray(app.hearOk) || /qiu\.hear\b/.test(htmlOf(app.id)) ? (app.hearOk || []).map(id => g.MakerLink.ownName(id) ? { name: g.MakerLink.ownName(id) } : appOf(id)).filter(Boolean) : null;
     const [name, setName] = useState(app.name), [desc, setDesc] = useState(app.desc || ""), [want, setWant] = useState(init ? init : fix ? "打开时报错：" + fix + "\n把它修好。" : ""), [err, setErr] = useState(""), [pics, setPics] = useState([]);
     const task = BG().useTask(buildKey(app.id), () => { setWant(""); setErr(""); setPics([]); }, e => setErr(e));
     const mate = app.desk && deskOf(app.desk) ? props.allChars.find(x => x.id === app.mate) : null;
@@ -848,6 +851,7 @@
           nestOn ? row("nest", "传到小窝", () => { keep(); const a = appOf(app.id) || app; g.__nestPending = { kind: "maker", title: a.name, intro: a.desc || "", file: { payload: nestFile(a, htmlOf(a.id)), title: a.name, note: "「" + a.name + "」", name: a.name + ".html" } }; g.__goScreen("nest"); }, "大家都能导进去玩、照着改；不带你存的东西和你选过的人。") : null,
           picsIn(dataOf(app.id)).length ? row("pics", "它里面的图（" + picsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "它画的和你放进去的。一张张存到手机，或者转发到聊天。") : null,
           pingsOf(app.id).length ? row("pings", "排着让TA来找你的（" + pingsOf(app.id).length + "）", () => requestAppConfirm("全清掉？", "排着的 " + pingsOf(app.id).length + " 条都不发了。app 下次打开可能会再排。", () => { dropPings(app.id); patchApp(app.id, { pingOk: false }); say("清掉了"); }, "清掉"), "点一下全清掉，下次它要排会再问你。") : null,
+          g.MakerRoom && g.MakerRoom.read(app.id) ? row("room", "在一间房里：" + g.MakerRoom.showCode(g.MakerRoom.read(app.id).code), () => requestAppConfirm("退出房间？", "别人那边就看不到你了。房间码还在的话，以后能再进。", () => { g.MakerRoom.leave(app.id).then(() => { say("退出来了"); bump(n => n + 1); }); }, "退出"), "拿着房间码的人看得到它放进去的东西。点一下退出。") : null,
           ((app.chatOk || []).length) ? row("chatok", "能看聊天：" + app.chatOk.map(id => { const p = props.allChars.find(x => x.id === id); return p ? p.remark || p.name : ""; }).filter(Boolean).join("、"), () => { patchApp(app.id, { chatOk: [] }); say("收回了，它下次要看会再问你"); }, "点一下收回。") : null,
           heard ? row("hear", heard.length ? "听得到：" + heard.map(a => a.name).join("、") : "接上别的 app", () => setLink(true), heard.length ? "那边刚发生的事它听得到。点一下换。" : "听听朋友圈、论坛和别的 app 里发生了什么。") : null,
           fed ? row("feed", "往外放过的事（" + fed + "）", () => requestAppConfirm("全收回来？", g.MakerLink.feedOf(app.id).slice(-6).map(x => "· " + S(x.title || x.text).slice(0, 40)).join("\n") + "\n收回来以后，别的 app 听不到这几条了。", () => { g.MakerLink.dropFeed(app.id); patchApp(app.id, {}); say("收回来了"); }, "收回来", undefined, { danger: false }), "接上了它的 app 听得到这几句。点一下看看、收回来。") : null,

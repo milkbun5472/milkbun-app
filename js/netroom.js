@@ -70,7 +70,8 @@
       return packet(0x10, concat([Uint8Array.from([0, 4, 77, 81, 84, 84]), Uint8Array.from([4, 0x02, ka >> 8, ka & 255]), str(clientId)]));
     },
     subscribe(id, topic) { return packet(0x82, concat([Uint8Array.from([id >> 8, id & 255]), str(topic), Uint8Array.from([0])])); },
-    publish(topic, payload) { return packet(0x30, concat([str(topic), typeof payload === "string" ? utf8(payload) : payload])); },
+    // keep：中转替我留着最新这一条，后来的人一订阅就拿得到（造物集的房间用，见 js/maker-room.js）
+    publish(topic, payload, keep) { return packet(keep ? 0x31 : 0x30, concat([str(topic), typeof payload === "string" ? utf8(payload) : payload])); },
     ping() { return Uint8Array.from([0xC0, 0]); },
     disconnect() { return Uint8Array.from([0xE0, 0]); },
     // 流式拆包：喂进来一段字节，吐出完整的包，剩下半截留着等下一段
@@ -974,7 +975,7 @@
         });
       },
       subscribe(topic) { return new Promise(ok => { subWaits.push(ok); ws.send(mqtt.subscribe(pid++, topic)); setTimeout(ok, 3000); }); },
-      publish(topic, obj) { try { ws.send(mqtt.publish(topic, JSON.stringify(obj))); } catch (e) {} },
+      publish(topic, obj, keep) { try { ws.send(mqtt.publish(topic, JSON.stringify(obj), keep)); } catch (e) {} },
       alive() { return !!ws && ws.readyState === 1 && Date.now() - lastRx < 40000; },
       close() {
         closed = true; if (ping) clearInterval(ping);
