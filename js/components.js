@@ -18497,9 +18497,10 @@ function YearLetterExtras({ yid, pp, fc, who }) {
   const box = { position: "relative", margin: "16px 26px 0", padding: "12px 14px", border: "1px solid " + line, borderRadius: 6, background: "rgba(255,255,255,.28)" };
   const lab = t => h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10.5), letterSpacing: ".3em", opacity: .6, marginBottom: 8 } }, t);
   // 小报、小东西、他造的 app 共用一只框（她 2026-12-27「他们的框能不能也弄好看点」）：深蓝签头烫金写这一块叫什么、米白衬纸、金线双框，跟雪夜信封一套
+  // 深色信纸上（她 2026-12-27「新年签在蓝底也看不清」）：签头和框头换成浅香槟、深蓝字，不跟纸糊成一片
   // 金色一律压成灰香槟（她 2026-12-27「吊牌还是屎黄色」）：线、扣眼、字都不用偏黄的金
   const frame = (wk, title, body, extra) => h("div", Object.assign({ "data-wk": wk, style: { position: "relative", margin: "26px 22px 0", background: "#fbf9f4", borderRadius: 4, boxShadow: "0 10px 24px rgba(20,25,45,.18), 0 1px 3px rgba(20,25,45,.12)", overflow: "hidden", color: "#3a2d20" } }, extra || {}),
-    h("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "9px 0", backgroundImage: "url(assets/yearletter/snow.png), linear-gradient(160deg,#26375e,#1b2748)", backgroundSize: "160px 120px, 100% 100%", color: "#efe6d4" } },
+    h("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "9px 0", backgroundImage: dk ? "linear-gradient(160deg,#ddd2bd,#c9bba0)" : "url(assets/yearletter/snow.png), linear-gradient(160deg,#26375e,#1b2748)", backgroundSize: dk ? "100% 100%" : "160px 120px, 100% 100%", color: dk ? "#2a3550" : "#efe6d4" } },
       h("span", { "aria-hidden": "true", style: { color: "#cbbb9c", fontSize: fz(9) } }, "✦"),
       h("span", { style: { fontFamily: F_DISPLAY, fontSize: fz(12), letterSpacing: ".42em", paddingLeft: ".42em" } }, title),
       h("span", { "aria-hidden": "true", style: { color: "#cbbb9c", fontSize: fz(9) } }, "✦")),
@@ -18552,7 +18553,7 @@ function YearLetterExtras({ yid, pp, fc, who }) {
     it.fortune ? h("div", { "data-wk": "yearletterfortune", style: { display: "flex", flexDirection: "column", alignItems: "center", margin: "24px 26px 0", color: ink } },
       // 新年签（她 2026-12-27「签能不能也做好看点」）：深蓝签头烫金「新年签」和一颗星，签名压在金圈里；签身米白、两道折痕、金线双框，签文竖排
       h("div", { style: { position: "relative", width: 168, boxSizing: "border-box", background: "linear-gradient(180deg,#fdfbf7 0%,#f1ede5 100%)", borderRadius: 3, boxShadow: "0 10px 22px rgba(20,25,45,.18), 0 1px 3px rgba(20,25,45,.15)", overflow: "hidden", color: "#3a2d20" } },
-        h("div", { style: { position: "relative", padding: "12px 0 26px", textAlign: "center", backgroundImage: "url(assets/yearletter/snow.png), linear-gradient(160deg,#26375e,#1b2748)", backgroundSize: "160px 120px, 100% 100%", color: "#efe6d4" } },
+        h("div", { style: { position: "relative", padding: "12px 0 26px", textAlign: "center", backgroundImage: dk ? "linear-gradient(160deg,#ddd2bd,#c9bba0)" : "url(assets/yearletter/snow.png), linear-gradient(160deg,#26375e,#1b2748)", backgroundSize: dk ? "100% 100%" : "160px 120px, 100% 100%", color: dk ? "#2a3550" : "#efe6d4" } },
           h("div", { "aria-hidden": "true", style: { fontSize: fz(10), color: "#cbbb9c" } }, "✦"),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(13), letterSpacing: ".6em", paddingLeft: ".6em", marginTop: 2 } }, "新年签")),
         it.fortune.level ? h("div", { style: { position: "relative", width: 58, height: 58, margin: "-24px auto 0", borderRadius: 99, background: "#fbf9f4", boxShadow: "0 0 0 1.5px #cbbb9c, 0 0 0 4px #fbf9f4, 0 0 0 5px rgba(203,187,156,.6), 0 3px 8px rgba(20,25,45,.2)",
