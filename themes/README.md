@@ -112,3 +112,4 @@
 - **要做动画的那一项别写 `!important`**：带 !important 的声明压得过 @keyframes，`opacity:0 !important` 写在规则里，动画里的 opacity 就永远不生效（月下星路的月亮眼睛一直睁不开）。静止时的初值写在 keyframes 的 0% 里。
 - **装饰纹（裂纹、划痕）别用 100% 100% 拉伸**：气泡小没事，铺到天气卡、状态卡这种大块上就被拉成又粗又长的几道。卡片上给固定尺寸（比如 120px 50px no-repeat）。
 - **给卡片写 transform / filter 会困住里面的全屏层**：粉色日记把照片卡歪着贴（rotate），点开画图那层 fixed 就只剩卡片那么大。App 这边已经把画图挂到 body 上了；以后新出的弹层如果也是从卡片里冒出来的，同样要走 portal。
+- **照片卡、天气卡那一行既不是 msg 也不是 cardrow**：外层只有一个 `data-run` 的 div，没有 `data-wk`、`data-me`。只写 msg/cardrow/rpsingle 的头像框，这两种卡旁边的头像就会掉回通用样子。补一条 `[data-wk="body"] > [data-run]:not([data-wk]) > [data-wk="avatar"]:first-child`（他的头像是第一个孩子）。

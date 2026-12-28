@@ -336,7 +336,7 @@
       return h("div", { className: "h-full flex flex-col", "data-wk": "shikedetail", style: Object.assign({ position: "relative" }, shell(t)) },
         h("input", { ref: fileRef, type: "file", accept: "image/*", onChange: onFile, style: { display: "none" } }),
         ylRead && typeof YearLetterSheet === "function" && window.__yearLetter ? (() => { const it = ((window.__yearLetter.load()[ylRead.year] || {}).items || {})[ylRead.cid];
-          return it ? appDialogPortal(h(YearLetterSheet, { yid: ylRead, postYear: ylRead.year + 1, title: it.title, body: it.body, who: cur.remark || cur.name, character: cur, font: it.font, paper: it.paper, year: it.label || ylRead.year, onClose: () => setYlRead(null) }), () => setYlRead(null), "yearletter") : null; })() : null,
+          return it ? appDialogPortal(h(YearLetterSheet, { yid: ylRead, postYear: ylRead.year + 1, title: it.title, body: it.body, who: cur.remark || cur.name, character: cur, font: it.font, paper: it.paper, sheet: it.sheet, year: it.label || ylRead.year, onClose: () => setYlRead(null) }), () => setYlRead(null), "yearletter") : null; })() : null,
         big ? h(MomentArtBig, { img: big.img, onClose: () => setBig(null), onSave: async () => {
           const ref = big.img.imgKey || big.img.ref;
           const ok = typeof saveImgOriginal === "function" ? await saveImgOriginal(ref, big.name) : false;

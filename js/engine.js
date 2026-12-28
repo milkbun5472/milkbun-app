@@ -4608,6 +4608,11 @@ function apartPresence(uName, group) {
 //   每次点重写都会先重设（点一下＝清空），一分钟没被取走也作废，不会粘到下一次。
 let REROLL_DIR = { text: "", ts: 0 };
 function setRerollDir(t) { REROLL_DIR = { text: String(t || "").trim().slice(0, 200), ts: Date.now() }; }
+// 重写时留着照片、转账、礼物这些（她 2026-12-27「有图的时候重 roll 能不能选择保留图只重写文字」「转账礼物也可以选择」）：
+//   长按重写那一页勾上就记在这儿，这一次重写取一次就作废，一分钟没取走也作废
+let REROLL_KEEP_THINGS = { on: false, ts: 0 };
+function setRerollKeep(on) { REROLL_KEEP_THINGS = { on: !!on, ts: Date.now() }; }
+function takeRerollKeep() { const v = REROLL_KEEP_THINGS.on && Date.now() - REROLL_KEEP_THINGS.ts < 60000; REROLL_KEEP_THINGS = { on: false, ts: 0 }; return v; }
 function rerollDirLine() {
   const d = REROLL_DIR.text;
   if (!d || Date.now() - REROLL_DIR.ts > 60000) return "";

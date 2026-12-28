@@ -79,7 +79,7 @@ test("App 那一层：把 __appPromptOpen 挂上去，并且真的渲染 PromptD
   assert.match(app, /if \(window\.__appPromptOpen === open\) delete window\.__appPromptOpen;/, "卸载时没摘钩子（换页后会指向旧的 setState）");
   assert.match(app, /appPrompt && h\(PromptDialog, \{/, "没渲染 PromptDialog");
   // 回调抛异常不许静默：跟 ConfirmDialog 那一层同一套兜底
-  assert.match(app, /onOk: v => \{ const fn = appPrompt\.onOk; setAppPrompt\(null\);/, "onOk 没有先关弹窗再跑回调");
+  assert.match(app, /onOk: \(v, ck\) => \{ const fn = appPrompt\.onOk; setAppPrompt\(null\);/, "onOk 没有先关弹窗再跑回调");
 });
 
 test("这一轮换掉的那几处，逐个点名（少一处才红）", () => {

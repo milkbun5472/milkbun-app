@@ -4,18 +4,18 @@ const app = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
 const comp = fs.readFileSync(path.join(__dirname, "..", "js/components.js"), "utf8");
 const ui = fs.readFileSync(path.join(__dirname, "..", "js/screens-ui.js"), "utf8");
 test("投递：只在一月、一年一次、只投聊过天的正式角色；投的时候不调模型，封着的不进上下文", () => {
-  const i = app.indexOf("  const ylDeliver = () => {"), j = app.indexOf("  useEffect(() => { const t0 = setTimeout(ylDeliver", i);
+  const i = app.indexOf("  const ylDeliver = (at) => {"), j = app.indexOf("  // 卡准零点", i);
   assert.ok(i > 0 && j > i);
   const seg = app.slice(i, j);
   // 跟着各人的钟走（2026-12-24）：看 TA 那只钟是不是一月、刚过完哪一年；一人一年一封
-  assert.ok(seg.includes("const v = ylDate(Date.now(), c.id); if (v.getMonth() !== 0) return;") && seg.includes("if (y.items[c.id]) return;"));
+  assert.ok(seg.includes("const v = ylDate(now, c.id); if (v.getMonth() !== 0) return;") && seg.includes("if (y.items[c.id]) return;"));
   assert.ok(app.includes("const ylDate = (ts, cid) => new Date(typeof vclockMap === \"function\" ? vclockMap(ts, cid) : ts);"));
   assert.ok(!/runProbe|callAI/.test(seg), "投的时候不许花钱");
   assert.ok(seg.includes('kind: "yearletter", year, content: "[年末的信] 还封着", contextExcluded: true'));
   assert.ok(app.includes("const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === \"user\"));"));
 });
 test("拆开：写好的落回私聊那张、进上下文；聊天历史认得这一封", () => {
-  assert.ok(app.includes('pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, opened: true, contextExcluded: false } : m));'));
+  assert.ok(app.includes('pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, sheet: r.sheet, opened: true, contextExcluded: false } : m));'));
   // 写法照情书（2026-12-25「好流水账啊」）：素材不按时间排，挑一两件写透；纸和字体跟情侣空间写信同一套
   assert.ok(app.includes("是在跟 Ta 说话") && app.includes("\"去年刚过去，\" + nL + \"刚开头，你给 \"") && app.includes("至少写\" + minLen + \"字") && app.includes("< 30 * 86400000 ? \"四百\" : \"八百\"") && app.includes("coupleStart((couplesRef.current || {})[c.id], c.id)") && app.includes("都是你自己的性子决定的"));
   assert.ok(app.includes('const st = typeof letterStyleFor === "function" ? letterStyleFor(c) : {};'));
@@ -199,7 +199,7 @@ test("写歌词照歌的写法：意象、留白，真事当底子不逐件交�
 
 test("信封里那几样各长各的样子：小卡片能翻、清单打勾、竖签、剪报不挂工具条、编曲默认收起", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes('ylFlipIn') && cp.includes('writingMode: "vertical-rl"') && cp.includes("h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs") && cp.includes("\"data-wk\": \"yearletterreport\", \"data-yl-noshot\": \"1\"") && cp.includes('compact: true'));
+  assert.ok(cp.includes('ylFlipIn') && cp.includes('writingMode: "vertical-rl"') && cp.includes("h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs") && cp.includes('frame("yearletterreport", "年度小报"') && cp.includes('compact: true'));
   assert.ok(cp.includes('"《", T(it.song.title || "无题"), "》"'));
 });
 
@@ -245,7 +245,7 @@ test("新年合照：认真拍、不自拍、两身都郑重，拍法跟卡池�
 
 test("老信上已经做好的小东西还照样显示（贴成剪报、走造物集小窗）", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes("h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs") && cp.includes("\"data-wk\": \"yearletterreport\", \"data-yl-noshot\": \"1\""));
+  assert.ok(cp.includes("h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs") && cp.includes('frame("yearletterreport", "年度小报"'));
 });
 
 test("合照底下他的想法默认收着，点「他是怎么想这张的」才展开", () => {
@@ -310,7 +310,7 @@ test("被折成两行的结尾标签（</scrip 换行 t>）放进小窗前接回
 
 test("年度小报底下能「重做一张」，只重做小报不重写信", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes(`yid.year !== "try" ? null : h("button", { type: "button", "data-wk": "yearletterreportredo"`) && cp.includes('onClick: () => { setRepErr(""); go("report"); }'));
+  assert.ok(cp.includes(`yid.year !== "try" || yid.cid === "__yldemo" ? null : h("button", { type: "button", "data-wk": "yearletterreportredo"`) && cp.includes('onClick: () => { setRepErr(""); go("report"); }'));
 });
 
 test("明年想做的事是新想的、不抄未了约定；小报拿信纸颜色当线索、照他的审美挑配色", () => {
@@ -408,14 +408,70 @@ test("新年动画：没拆封时信纸整张藏在信封里；零点火星落�
   assert.ok(cp.includes("@keyframes yldrop{") && cp.includes("onLand: () => setLanded(true)") && cp.includes('onLand: () => setStage("box")'));
 });
 
-test("设置·动 里三块测试撤了：编曲试听、试写一封年末的信、看新年动画", () => {
+test("设置·动：编曲试听、试写一封撤了；看新年动画接回来", () => {
   const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
-  assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && !ui.includes("h(YlDemoSetting)"));
+  assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && ui.includes("h(YlDemoSetting)"));
+});
+
+test("信封换成雪夜深蓝：图都在 assets/yearletter，信封和拆信那只都用", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  for (const f of ["snow.png", "corner-l.png", "stamp.png", "postmark.png", "corner-r.png"]) assert.ok(fs.existsSync(path.join(__dirname, "..", "assets", "yearletter", f)), f);
+  const env = cp.slice(cp.indexOf("function YearLetterEnvelope("), cp.indexOf("function YearLetterExtras("));
+  assert.ok(env.includes('"assets/yearletter/"') && !env.includes("zodiac"));
+  const art = cp.slice(cp.indexOf("function ylEnvArt("), cp.indexOf("function YlClosing("));
+  assert.ok(art.includes("assets/yearletter/snow.png"));
 });
 
 test("那一年里没聊过的人（一月才新建的）不寄去年的信", () => {
   const app = require("node:fs").readFileSync(require("node:path").resolve(__dirname, "..", "js/app.js"), "utf8");
-  const i = app.indexOf("const ylDeliver = () => {"), body = app.slice(i, app.indexOf("\n  };", i));
+  const i = app.indexOf("const ylDeliver = (at) => {"), body = app.slice(i, app.indexOf("\n  };", i));
   assert.match(body, /if \(!archived && \(!isFinite\(firstUser\) \|\| ylDate\(firstUser, c\.id\)\.getFullYear\(\) > year\)\) return;/);
   assert.ok(body.indexOf("firstUser") < body.indexOf("changed = true"));
+});
+
+test("信纸几款他自己挑：提示词列出 YL_SHEETS、存下 sheet、信纸照 sheet 画", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(/const YL_SHEETS = \[/.test(cp) && cp.includes("const ylSheet = id =>"));
+  const w = app.slice(app.indexOf("const ylWrite = async"), app.indexOf("const ylOpen = async"));
+  assert.ok(w.includes("YL_SHEETS.map(") && w.includes('\\"sheet\\"') && w.includes("sheet: sheetOk"));
+  assert.ok(app.includes("paper: r.paper, sheet: r.sheet,"));
+  const sheet = cp.slice(cp.indexOf("function YearLetterSheet("), cp.indexOf("function YearLetterEnvelope("));
+  assert.ok(sheet.includes("ylSheet(sheet)") && sheet.includes("backgroundImage: ruleImg"));
+  assert.ok(!/h\(YearLetterSheet, \{[^\n]*paper:(?![^\n]*sheet:)/.test(cp));
+});
+
+test("零点落下来的小信封也是深蓝金线", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(!cp.includes('ctx.fillStyle = "#f7efe0"') && cp.includes('ctx.fillStyle = "#1d2a4a"'));
+});
+
+test("零点那一层：星空和楼顶剪影、烟花双层带金粉、配色不用大红", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const mid = cp.slice(cp.indexOf("function YlMidnight("), cp.indexOf("function ylEnvArt("));
+  assert.ok(mid.includes("h(YlStarsSkyline)") && cp.includes("function YlStarsSkyline(") && cp.includes("@keyframes yltwinkle"));
+  const fx = cp.slice(cp.indexOf("function ylFx("), cp.indexOf("function YlFxLayer("));
+  assert.ok(fx.includes('k: "gl"') && fx.includes('"lighter"') && !fx.includes("#c8424a") && !fx.includes("#f08a7e"));
+});
+
+test("开着跨年卡准零点：最后一分半另定钟，零点前 2.4 秒按零点那一刻寄", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const d = app.slice(app.indexOf("const ylDeliver = (at) => {"), app.indexOf("const ylWrite = async"));
+  assert.ok(d.includes("const now = Number(at) || Date.now();") && d.includes("ylDate(now, c.id)"));
+  assert.ok(d.includes("const ylArmMidnight = () => {") && d.includes("ylDeliver(mid); }, left - 2400);"));
+});
+
+test("随信夹着做成吊牌、新年签做成签纸，跟雪夜信封一套", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
+  assert.ok(ex.includes("clipPath: \"polygon(15px 0") && ex.includes('"新年签"') && ex.includes("assets/yearletter/snow.png"));
+});
+
+test("小报、小东西、app 共用一只雪夜框；印章烫金；示例里有小报和 app", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
+  assert.ok(ex.includes('frame("yearletterreport", "年度小报"') && ex.includes('frame("yearlettergift", "给你造的 app"') && ex.includes('frame("yearletterzine"'));
+  assert.ok(ex.includes('"ylsealg-" + yid.cid') && !ex.includes('"#a8323a"'));
+  const demo = cp.slice(cp.indexOf("function ylDemoItem("), cp.indexOf("function YlDemoSetting("));
+  assert.ok(demo.includes("report:") && demo.includes('appId: "__yldemo_app"'));
 });
