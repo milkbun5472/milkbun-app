@@ -39,3 +39,15 @@ test("心情换表情：自己起名的先用，没画过找近的，再没有�
 test("四处都接上：单独设的通话背景优先；聊天、见面没开就照旧；别的 app 只拿得到选过的人的立绘", () => {
   const c = R("js/components.js"), m = R("js/maker.js"); assert.match(c, /const lookOk = !isGroup && !fixedBg/); assert.match(c, /chatLook \? Object\.assign\(\{\}, disp, \{ chatBg: chatLook/); assert.match(c, /style: meetLook \? \{[^}]*\} : os\.bg/); assert.match(m, /look: async \(\[k\]\) => \{[^\n]*grants\(\)\.some/); assert.match(m, /looks: async \(\[w\]\) => allow\(/); ["looks", "look"].forEach(k => assert.ok(R("js/gen-frame.js").includes(k + ":function("), k)); assert.match(R("js/app.js"), /moodAt: Number\(md && md\.ts\)/);
 });
+// 复杂的心情、照行程换衣服（她 2026-12-28「心情有认不出来的怎么办」「第五条按你说的」）
+test("TA自己挑的表情排第一；挑过一次的词以后照用；挑了没画过的不算；没画表情就不提这件事", () => {
+  const b = boot(), F = b.F; ["a", "b", "c"].forEach(k => b.M.putData("ft", "img:" + k, "qiu-img:mk_img_" + k)); b.M.putData("ft", "p:1", { look: "L", looks: [{ id: "L", name: "平时", img: "a", faces: { "笑": "b", "委屈": "c" } }] });
+  assert.match(F.faceSpec("1"), /可选：笑、委屈、平时/); assert.equal(F.faceSpec("没画过"), ""); const say = (label, face) => b.mem.set("x_moods", JSON.stringify({ 1: F.learn("1", { label, face }) }));
+  assert.equal(F.faceKey("1", "又气又想笑"), "mk_img_a"); say("又气又想笑", "笑"); assert.equal(F.faceKey("1", "又气又想笑"), "mk_img_b"); say("开心", "平时"); assert.equal(F.faceKey("1", "开心"), "mk_img_a", "心里高兴、脸上不露的人"); say("说不清", "翻白眼"); assert.equal(F.faceKey("1", "说不清"), "mk_img_a");
+  assert.equal(F.faceKey("1", "又气又想笑"), "mk_img_b", "换了心情再回来，记得上回怎么挑的"); assert.equal(F.faceKey("1", "黏人"), "mk_img_c"); F.setLink("1", "call", false); assert.equal(F.faceSpec("1"), "", "四样都关了就不用挑");
+});
+test("行程写着在干嘛就穿标了那一类的；没标、说不准照旧；同一身的别的姿势算一起", () => {
+  const b = boot(), F = b.F; ["a", "b", "c"].forEach(k => b.M.putData("ft", "img:" + k, "qiu-img:mk_img_" + k)); b.M.putData("ft", "p:1", { look: "L1", looks: [{ id: "L1", name: "毛衣", img: "a" }, { id: "L2", g: "s", name: "西装", img: "b", occ: ["上班上学"] }, { id: "L3", g: "s", name: "西装", img: "c" }] });
+  assert.deepEqual(["在公司开会", "去健身房跑步", "和朋友喝咖啡", "回家做饭", "发呆"].map(x => F.occOf(x)), ["上班上学", "运动", "出门", "在家", ""]); assert.equal(F.occOf("开会", true), "睡觉"); assert.deepEqual(["", "上班上学", "运动"].map(o => F.faceKey("1", "", "", o)), ["mk_img_a", "mk_img_b", "mk_img_a"]); assert.deepEqual(P(F.looksOf("1")[2].occ), ["上班上学"]);
+  b.w.__lookNow = () => ({ text: "晨会", asleep: false }); assert.equal(F.occNow("1"), ""); b.w.__lookNow = () => ({ text: "在公司 加班", asleep: false }); assert.equal(F.occNow("1"), "上班上学");
+});
