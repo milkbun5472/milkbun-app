@@ -98,7 +98,9 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 .fld textarea{display:block;resize:none;background:none;line-height:1.5}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{padding:4px 14px;background:#fff;border:1px solid var(--line);border-radius:3px 12px 3px 12px;font-size:15px;line-height:1.35;text-align:left;overflow-wrap:anywhere;max-width:100%}
-.chips button.has{border-color:var(--rose)}.chips button small{display:block;font-size:12px;line-height:1.2;color:var(--soft)}.chips button[aria-pressed=true] small{color:#ffe3df}.closet{max-height:250px;overflow-y:auto;padding-right:2px}
+.chips button.has{border-color:var(--rose)}.chips button small{display:block;font-size:12px;line-height:1.2;color:var(--soft)}
+.chips button.fth{display:inline-flex;align-items:center;gap:8px;padding-left:5px}
+.chips button .fthumb{width:40px;height:40px;flex-shrink:0;border-radius:3px 9px 3px 9px;object-fit:cover;object-position:50% 18%;background:var(--line)}.chips button[aria-pressed=true] small{color:#ffe3df}.closet{max-height:250px;overflow-y:auto;padding-right:2px}
 .chips button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#fff}
 .looks{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;margin:0 -20px;padding:2px 20px 8px}
 .looks button{flex:none;width:92px;text-align:center;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
@@ -664,8 +666,11 @@ const allFaces=l=>[...new Set(Object.keys(FACES).concat(ofc().map(x=>x.n),...P.l
 function drawFace(l,f,rest){closeSheet();run({k:"face",f,rest,lk:l.id,from:l.img,req:{who:[],size:"tall",ask:`用户给的图是${P.name}的立绘。照它重画一张，这次只换表情：${faceLook(f)?(FKEEP[f]?FKEEP[f]+"。":"")+f+"，这个人做出来是这样的："+faceLook(f):FACES[f]||f+"，整张脸都是这个表情该有的样子"}。${/闭|眯|垂下/.test(faceLook(f))?"":EYES(f)}脸颊、下巴、眼周跟着表情一起动，${faceLook(f)?"动多大照上面写的，动得小也要一眼看出跟图里的表情不一样":"幅度像平时说话那样，看得出来又不夸张"}。${set.whole?"头和肩膀可以顺着表情自然地动一点点。":"头的位置和朝向跟图里一样。"}还是图里这个人：五官、发型、衣服、手的动作、构图、背景、光线、画风都照图里的，头的大小也一样。`}})}
 // 没画的点一下是勾上，勾好几张一起画；画过的点一下是挂着，开了「重画」才是勾
 let fPick=[];
+// 画好的那几张在格子上直接露个小图（她 2026-12-29「能不能加个预览，不然得点了再退出看再点回来取消」）：用画出来的那张原图，不另拼，取过一次就记着
+const fThumb={};
+const thumbOf=(l,f)=>{const o=faceSrc(l,f);if(!o)return"";const key=o.faces[f];if(fThumb[key]!=null)return fThumb[key];fThumb[key]="";getImg(key).then(u=>{if(u){fThumb[key]=u;if(sheet===lookSheet&&tab==="face")paint()}}).catch(()=>{});return""};
 const faceBox=l=>{const F=Object.fromEntries(allFaces(l).map(f=>[f,!!faceSrc(l,f)])),A=allFaces(l),can=A.filter(f=>reface||!F[f]),have=Object.values(F).some(Boolean);fPick=fPick.filter(f=>can.includes(f));const n=fPick.length,full=n&&n===can.length;
- return[h("div.chips",null,A.map(f=>{const sel=can.includes(f),on=sel?fPick.includes(f):l.hold===f;return h("button"+(F[f]?".has":""),{"aria-pressed":String(on),tap:()=>{if(sel){fPick=on?fPick.filter(x=>x!==f):fPick.concat(f);return paint()}l.hold=l.hold===f?"":f;keep();GL.face="";setFace("平");paint()}},faceName(f),h("small",null,sel?(on?"选上了":F[f]?"重画":"还没画"):l.hold===f?"挂着":"画好了"))})),
+ return[h("div.chips",null,A.map(f=>{const sel=can.includes(f),on=sel?fPick.includes(f):l.hold===f;const th=F[f]?thumbOf(l,f):"";return h("button"+(F[f]?".has":"")+(th?".fth":""),{"aria-pressed":String(on),tap:()=>{if(sel){fPick=on?fPick.filter(x=>x!==f):fPick.concat(f);return paint()}l.hold=l.hold===f?"":f;keep();GL.face="";setFace("平");paint()}},th?h("img.fthumb",{src:th,alt:""}):null,h("span",null,faceName(f),h("small",null,sel?(on?"选上了":F[f]?"重画":"还没画"):l.hold===f?"挂着":"画好了")))})),
  can.length?h("div.two",{style:"margin-top:12px"},h("button.btn",{disabled:!!busy||!n,tap:()=>{const L=fPick;fPick=[];reface=false;drawFace(l,L[0],L.slice(1))}},busy&&busy.k==="face"?"在画…":n?"画选中的 "+n+" 张":"点几张选上",n?h("small",null,n+" 次调用"):null),h("button.btn.q",{tap:()=>{fPick=full?[]:can;paint()}},full?"都不选":"全选")):null,
  h("div.fld",{style:"margin-top:10px"},h("input",{maxlength:16,placeholder:"自己写一个表情，比如：憋笑、咬嘴唇",value:faceTx,type:v=>{faceTx=v}})),
  h("div",{style:"margin-top:10px"},h("button.btn.q",{disabled:!!busy,tap:()=>{const t=cut(faceTx,16);if(!t)return qiu.toast("先写是什么表情");faceTx="";drawFace(l,t)}},"画这个",h("small",null,"一次调用"))),have?h("button.lk",{tap:()=>{reface=!reface;fPick=[];paint()}},reface?"不重画了":"画过的也想重画"):null]};
