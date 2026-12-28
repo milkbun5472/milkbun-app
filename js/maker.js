@@ -1001,6 +1001,12 @@
   // ───────── 整理 ─────────
   // 挂着的多了怎么找（她 2026-12-26「挂着的多了有没有办法排序分类一下」）：分类名记在 app 自己身上（cat）、钉住（pin）也是；
   //   有哪几类、照什么排、最近用的时刻另放一格。「自己排」就是名单本身的先后，新挂的照旧在最前面
+  // 一个 app 占多少（她 2026-12-28）：代码、它自己存的、预览图、小组件四块加起来。
+  //   ⚠️不走 loadJSON：代码顶格 3MB，整理页每行每次重画都 parse 一遍会卡。
+  //   直接问金库的内存镜像要原文长度，拿不到才退回 localStorage。只读，不写。
+  const rawLen = k => { try { const m = g.__txtMirror; if (m && typeof m.get === "function") { const v = m.get(k); if (v != null) return String(v).length; } const u = localStorage.getItem(k); return u ? u.length : 0; } catch (e) { return 0; } };
+  const bytesOf = id => (rawLen(HK(id)) + rawLen(DK(id)) + rawLen(PK(id)) + rawLen(WK(id))) * 2;
+  const sizeTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB";
   const SHELF = "x_makerShelf", BYS = [["use", "最近用的"], ["new", "新挂上的"], ["name", "名字"], ["own", "自己排"]];
   const shelfOf = () => { const v = loadJSON(SHELF, null) || {}; return { cats: (Array.isArray(v.cats) ? v.cats : []).map(S).filter(Boolean), by: BYS.some(x => x[0] === v.by) ? v.by : "new", used: v.used && typeof v.used === "object" ? v.used : {} }; };
   const saveShelf = p => { saveJSON(SHELF, Object.assign(shelfOf(), p)); try { g.dispatchEvent(new CustomEvent("makerapps")); } catch (e) {} };
@@ -1033,12 +1039,16 @@
         h("div", { className: "flex flex-wrap", style: { gap: 7 } }, h("button", Object.assign({ key: "_all", onClick: () => setCat(null) }, chip(c, at == null, "cat")), "全部"), s.cats.map(n => h("button", Object.assign({ key: n, onClick: () => setCat(n) }, chip(c, at === n, "cat")), n)), h("button", Object.assign({ key: "_add", onClick: () => askCat(setCat) }, chip(c, false, "catadd")), "加一类")),
         at ? h("div", { className: "flex", style: { gap: 16 } }, h("button", { "data-wk": "makerbtn", "data-part": "catname", onClick: rename, style: css.link(c) }, "改名"), h("button", { "data-wk": "makerbtn", "data-part": "catdel", onClick: kill, style: css.link(c) }, "不要这一类")) : null,
         h(ByRow, { c, s }),
+        // 一共占多少（她 2026-12-28）：这些跟角色、聊天住同一个仓库，仓库一大就容易被手机整个清掉，
+        //   所以要让人看得见、好决定删谁。20MB 以上说一句，别等出事了才知道。
+        (tot => tot ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: tot >= 20971520 ? "#c25a4a" : c.sub, margin: "2px 0 8px", lineHeight: 1.7 } },
+          "这些 app 一共占 " + sizeTxt(tot) + (tot >= 20971520 ? "。它们跟角色、聊天挤在同一个仓库里，占得多手机越容易把整个仓库清掉——不玩的删掉，或者常去导出一份。" : "")) : null)(listAll().reduce((n, a) => n + bytesOf(a.id), 0)),
         own ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), color: c.sub, margin: "2px 0 8px" } }, "点箭头挪先后") : null,
         l.length ? l.map((a, i) => { const y = sel.indexOf(a.id) >= 0; return h("div", { key: a.id, "data-wk": "makershelfrow", "data-on": y ? "1" : "0", className: "flex items-center", style: { background: c.card, borderBottom: "1px solid " + c.line, paddingRight: 4 } },
           h("button", { onClick: () => setOn(y ? on.filter(k => k !== a.id) : on.concat([a.id])), "aria-pressed": y, className: "flex items-center flex-1 min-w-0 active:opacity-70", style: { gap: 11, minHeight: 62, padding: "7px 10px", border: "none", background: "transparent", color: c.ink, textAlign: "left" } },
             h("span", { "aria-hidden": "true", style: { width: 18, height: 18, flexShrink: 0, boxSizing: "border-box", borderRadius: 4, border: "1.5px solid " + c.dye, background: y ? c.dye : "transparent", boxShadow: y ? "inset 0 0 0 3px " + c.card : "none" } }),
             h("span", { "aria-hidden": "true", className: "shrink-0 flex items-center justify-center", style: { width: 44, height: 44, background: toneOf(a).bg } }, h(Mark, { app: a, size: 30, tone: toneOf(a) })),
-            h("span", { className: "min-w-0 flex-1" }, h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: fs(15.5), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, a.name), h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(12), color: c.sub } }, catOf(a, s) || "没分类"))),
+            h("span", { className: "min-w-0 flex-1" }, h("span", { style: { display: "block", fontFamily: F_DISPLAY, fontSize: fs(15.5), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, a.name), h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(12), color: c.sub } }, (catOf(a, s) || "没分类") + " · " + sizeTxt(bytesOf(a.id))))),
           h("button", { "data-wk": "makershelfbtn", "data-part": "pin", "data-on": a.pin ? "1" : "0", "aria-pressed": !!a.pin, onClick: () => patchApp(a.id, { pin: !a.pin }), className: "active:opacity-60 shrink-0", style: { minWidth: 48, height: 44, border: "none", background: "transparent", color: a.pin ? c.dye : c.sub, fontFamily: F_BODY, fontSize: fs(12.5) } }, a.pin ? "钉着" : "钉住"),
           own ? [h(React.Fragment, { key: "u" }, arrow(a, -1, "往前挪", !i || !!l[i - 1].pin !== !!a.pin)), h(React.Fragment, { key: "d" }, arrow(a, 1, "往后挪", i === l.length - 1 || !!l[i + 1].pin !== !!a.pin))] : null); })
           : h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, padding: "26px 0", lineHeight: 1.7 } }, "这一类还是空的。回「全部」里勾几个，放进来。")),
