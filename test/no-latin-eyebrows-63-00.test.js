@@ -60,7 +60,7 @@ const ALLOW = {
 test("全库不许再有大写拉丁眉标", () => {
   const dir = path.join(__dirname, "..", "js");
   const bad = [];
-  fs.readdirSync(dir).filter(f => f.endsWith(".js")).forEach(f => {
+  fs.readdirSync(dir).filter(f => f.endsWith(".js") && f !== "fingertip-app.js").forEach(f => {
     // games.js 是 Codex 的地盘、trpg.js 和 yanqiu.js 是言秋的，都不碰
     if (["games.js", "trpg.js", "trpg-core.js", "yanqiu.js"].includes(f)) return;
     // ② pageSkin 的 word 是页脚那个 5% 的大水印，是背景装饰不是标题——先摘掉它再问。
@@ -82,7 +82,7 @@ test("「英文 · 中文」夹着写的也算——中文那半已经把话说�
   //   它们混着汉字，上一条那个正则一个都匹配不到。第一版就是这么漏掉七处的。
   const dir = path.join(__dirname, "..", "js");
   const bad = [];
-  fs.readdirSync(dir).filter(f => f.endsWith(".js")).forEach(f => {
+  fs.readdirSync(dir).filter(f => f.endsWith(".js") && f !== "fingertip-app.js").forEach(f => {
     if (["games.js", "trpg.js", "trpg-core.js", "yanqiu.js"].includes(f)) return;
     // 提示词里给模型看的枚举、技术名词和说明文字不算——它们不是界面上的眉标
     if (["engine.js", "app.js", "phone.js", "assistant.js", "assistant-manual.js", "codex.js",

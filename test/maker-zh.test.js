@@ -77,3 +77,11 @@ test("早先只剩半句的，从译文缓存里接回来；正经外语句和�
   const { Z, cache } = load(); cache.set("Hark", "听着，又放这首{歌}，今天是想谁了"); cache.set("By my troth\nlol", "说真的，这首歌我能单曲循环到天亮\n笑死"); cache.set("Goodnight", "晚安，做个好梦");
   for (let i = 0; i < 2; i++) assert.equal(Z.mend("Hark"), "Hark，又放这首{歌}，今天是想谁了"); assert.equal(Z.mend("By my troth\nlol"), "By my troth，这首歌我能单曲循环到天亮 lol"); ["Goodnight", "Prithee", "你好 mood", ""].forEach(x => assert.equal(Z.mend(x), x));
 });
+// 她 2026-12-28「我花调用让他写好久都不出来」：要结构化结果的也能边写边用，只交写完整的那几项
+test("还没写完的 JSON：末尾那一项、那一栏先不给；一路只多不少", () => {
+  const { Z } = load(), w = {}; vm.createContext(w); const i = E.indexOf("function looseJSONWalk("), j = E.indexOf("\n}\n", i); vm.runInContext(E.slice(i, j + 3), w);
+  const full = JSON.stringify({ title: "雨天", list: [{ t: "一", s: "带伞了吗" }, { t: "二", s: "没带" }, { t: "三", s: "走吧" }], next: "天晴" }); let was = 0;
+  for (let k = 1; k <= full.length; k++) { const v = Z.whole(w.looseJSONWalk(full.slice(0, k))); if (!v) continue; const l = v.list || []; assert.ok(l.length >= was); was = l.length; l.forEach((x, n) => assert.deepEqual(plain(x), JSON.parse(full).list[n])); }
+  assert.equal(was, 3); assert.equal(Z.whole(null), null);
+  const A = R("js/app.js"); assert.match(A, /onDelta: o\.json \? onPart :/); assert.match(R("js/gen-frame.js"), /typeof o\.onPart==='function'/); assert.match(R("js/maker.js"), /parts: o\.parts === true/);
+});

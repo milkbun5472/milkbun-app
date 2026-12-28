@@ -44,6 +44,9 @@
   // 往一块儿走：站成一排，不出屏；人多站不下就挨紧一点
   function lineUp(bs, W) { const w = bs.reduce((n, b) => n + b.w + 6, -6), x0 = Math.max(0, Math.min(W - Math.min(w, W), bs[0].x)), k = w > W ? (W - bs[bs.length - 1].w) / (w - bs[bs.length - 1].w) : 1, foot = bs[0].y + bs[0].h; let x = 0; return bs.map(b => { const o = { x: Math.round(x0 + x * k), y: Math.round(foot - b.h) }; x += b.w + 6; return o; }); }
   const dropApp = app => { try { dropStored(CK(app)); } catch (e) {} list().filter(x => x.app === app).forEach(x => drop(x.id)); try { dropStored(PK(app)); } catch (e) {} };
+  // 搬家：小人、话、对话簿换个主人；那边已经浮着同一个的就留在原处
+  function adopt(from, to) { let l = list(); l.filter(x => x.app === from).forEach(x => { const id = idOf(to, x.key); if (l.some(y => y.id === id)) return; const p = loadJSON(FK(x.id), null); if (!p || saveJSON(FK(id), p) === false) return; l = l.map(y => y.id === x.id ? Object.assign({}, y, { id, app: to }) : y); try { dropStored(FK(x.id)); } catch (e) {} });
+    save(l); const a = loadJSON(CK(from), null); if (a) { const b = loadJSON(CK(to), null) || {}; Object.keys(a).forEach(k => { if (!b[k]) b[k] = a[k]; }); saveJSON(CK(to), b); } }
   const takePokes = app => { const v = loadJSON(PK(app), null); if (v) try { dropStored(PK(app)); } catch (e) {} return v && typeof v === "object" ? v : {}; };
 
   // 这会儿该说的：今天有日子的先说，再是这个钟点的
@@ -99,7 +102,7 @@
   }
   // 戳到第几下会烦：TA自己的耐心，再按这会儿的关系和心情松一点紧一点；0 是怎么戳都不恼
   const patience = (poke, life) => { const n = poke && poke.tm ? poke.tm.mad : 0; return n ? Math.max(2, Math.round(n * Math.max(.6, Math.min(1.5, (life && life.ease) || 1)))) : 0; };
-  g.MakerFloats = { tidy, chatFits, cover, clearSpot, fill, asleep, patience, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
+  g.MakerFloats = { tidy, chatFits, cover, clearSpot, fill, asleep, patience, setChats, nextChat, chatKey, together, lineUp, stroll, FLOAT_MAX, list, put, drop, patch, dropApp, adopt, takePokes, idOf, timely, spotAt, answer, aside, pokeOf: id => loadJSON(FK(id), null) };
   if (typeof React === "undefined" || !React.useState) return;
   const { useState, useEffect, useRef } = React, h = React.createElement, fs = n => "calc(" + n + "px * var(--app-fs, 1))";
 

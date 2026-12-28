@@ -7812,7 +7812,7 @@ function Home({
   const hiddenWidgetsRef = useRef(hiddenWidgets); hiddenWidgetsRef.current = hiddenWidgets;
   const [widgetStyles, setWidgetStyles] = useState(function () { var v = loadJSON("x_homeWidgetStyles", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
   const [widgetAligns, setWidgetAligns] = useState(function () { var v = loadJSON("x_homeWidgetAlign", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
-  const [makerApps] = useState(function () { var v = loadJSON("x_makerApps", []); return (Array.isArray(v) ? v : []).filter(function (a) { return a && a.id && a.home !== false; }); });
+  const [makerApps] = useState(function () { var v = loadJSON("x_makerApps", []); return (window.Fingertip ? window.Fingertip.withCard(v) : Array.isArray(v) ? v : []).filter(function (a) { return a && a.id && a.home !== false; }); });
   const [widgetSizes, setWidgetSizes] = useState(function () { var v = loadJSON("x_homeWidgetSizes", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; });
   // 组件那一层【外观】：材质／边线／强调色／倾斜／角标。
   // 装饰早就有这一整套（存在它自己那条 decoration 记录里），组件一直只有「外观样式」一个格子——
@@ -8138,6 +8138,7 @@ function Home({
         p.forEach(function (key) { if (!seen[key] && valid(key)) { if (!out[dp]) out[dp] = []; out[dp].push(key); seen[key] = true; } });
       });
     }
+    var realOn = function (arr) { return (arr || []).some(function (k) { return !SP_RE.test(k); }); };
     // ⭐安全网（防「排序时把 app 拖进文件夹、文件夹又从页面掉了」这类导致 app 凭空消失）：
     // 任何 REG 里的 app，只要既不在任何页、也不在【当前真的摆在某页上的】文件夹里，就强制补回它的默认页（不知道默认页就补末页）。
     // 保证任何 app 都不可能从主屏彻底消失、找不回来。
@@ -8156,7 +8157,12 @@ function Home({
       Object.keys(REG).forEach(function (key) {
         if (REG[key] && (REG[key].kind === "app" || REG[key].kind === "widget" || REG[key].kind === "decor") && hiddenW.indexOf(key) < 0 && !reach[key]) {
           var dp = REG[key].tail ? Math.max(0, out.length - 1) : defPage[key] != null ? defPage[key] : (out.length - 1);
+          // 末尾连着空了好几页：放到头一张空的上
+          if (REG[key].tail) while (dp > 0 && !realOn(out[dp]) && !realOn(out[dp - 1])) dp--;
           if (!out[dp]) out[dp] = [];
+          // 存档里那一页尾巴上带着整页空格（整理时补的落点）：先收掉再放，不然新来的排在空格后面，
+          //   放不下就被挤去另开一页，原来那页空着（她 2026-12-28「每次放一个新app都会多弄出来一页空的」）。洞留着，空格下面会重新补
+          while (out[dp].length && SP_RE.test(out[dp][out[dp].length - 1])) out[dp].pop();
           out[dp].push(key);
           reach[key] = 1;
         }
@@ -12835,7 +12841,7 @@ function ChatThread({
     return out.slice(0, 5);
   }, [messages]);
   // 给自己（selfMode）：要对面有人接的那几样不给，别的照旧；多两格画自拍、画别的
-  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["maker", "造物集", "maker"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => key !== "maker" || !!onOpenMaker).filter(([key]) => room && !room.main ? !["maker", "moments", "transfer", "packet", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true).filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone).filter(([key]) => !selfMode || ["voice", "video", "calllog", "transfer", "packet", "ask", "mykin", "pat", "peekphone", "dateinvite", "topics"].indexOf(key) < 0).concat(selfMode && onSelfDraw ? [["selfie", "画自拍", "picture"], ["drawother", "画别的", "picture"]] : []);
+  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["maker", "造物集", "maker"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => key !== "maker" || !!onOpenMaker).filter(([key]) => room && !room.main ? !["maker", "moments", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true) /* 转账、红包房里也能发（她 2026-12-21 定的：落在房里、不走钱包）；12-28 她发现加号里又没了，补回来 */.filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone).filter(([key]) => !selfMode || ["voice", "video", "calllog", "transfer", "packet", "ask", "mykin", "pat", "peekphone", "dateinvite", "topics"].indexOf(key) < 0).concat(selfMode && onSelfDraw ? [["selfie", "画自拍", "picture"], ["drawother", "画别的", "picture"]] : []);
   // 我发一张表情包：表情包面板和打字联想都走这一处
   const sendMyEmote = em => {
     sendRich({ role: "user", kind: "emote", url: em.url, keyword: em.keyword, content: "[表情] " + em.keyword + (em.selfFace ? "（画的是她自己）" : "") });

@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v91.963";
+const APP_VERSION = "v91.976";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -12933,7 +12933,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 线下那份 msgs 里角色的 role 是 "char"（线上是 "assistant"）。只认 assistant 的话
     // 线下永远数不满三轮，冷却一旦开起来就再也不解除（她 2026-08-29 要线下生图时发现）。
     const turns = new Set(after.filter(m => m && (m.role === "assistant" || m.role === "char") && (!senderId || String(m.senderId || "") === String(senderId)) && m.kind !== "selfie").map(m => m.turnId || ("m:" + m.ts)));
-    return { cooling: !explicitlyAsked && turns.size < 3, explicitlyAsked, assistantTurns: turns.size };
+    // 不再拦（她 2026-12-28「能不能取消要三轮才能发下一张照片的限制」选了全部取消）：想发就发，单聊、群聊、线下都一样。
+    //   cooling 恒为 false；轮数还照数，别处要看多久没发过照片时还能用
+    return { cooling: false, explicitlyAsked, assistantTurns: turns.size };
   };
   // 这间房最近放进来的是哪一篇同人文（「拿给TA看」那张卡上带着 ficId）。
   // TA写同人文那一章时手上的实情（同人文那边 stanceFacts 用）。
@@ -22765,7 +22767,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 双语（她 2026-12-24「咋没翻译」）：开着的人写的字带中文，交给 app 之前在 js/maker-zh.js 那一处劈开
     const biWho = ppl.filter(c => probeBiLine(c)), MZ = window.MakerZh, han = ppl.some(c => hanLangOf(c));
     const biSys = biWho.length ? probeBiLine(biWho[0]) + "中文为主、只夹了几个外语词的一句算中文，整句照常写，里头的外语词不要单独加竖线和意思。" + (ppl.length > 1 ? "（只对" + biWho.map(c => "「" + c.name + "」").join("") + "说的、写的字这样写，别人照常）" : "") + (o.json ? "从给定的几个值里选的、颜色、数字照要求填，不加竖线。" : "分几段的，每一段自己占一行，各写各的「原文 | 中文」。") : "";
-    const raw = await callAI(api, sys + biSys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? undefined : biWho.length && o.onText ? (d, full) => o.onText(d, MZ.live(full)) : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
+    // 要结构化结果又想边写边用（她 2026-12-28「让他写好久都不出来」）：每隔一秒把写完整的那几项先交过去
+    let partAt = 0, partWas = "";
+    const onPart = o.json && o.parts && o.onText && MZ ? (d, full) => { const n = Date.now(); if (n - partAt < 1000) return; partAt = n; let v = null; try { v = MZ.whole(looseJSONWalk(full)); } catch (e) {} if (!v) { o.onText("", "{}"); return; }
+      const t = JSON.stringify(v); if (t !== partWas) { partWas = t; o.onText("", JSON.stringify(biWho.length ? MZ.deep(v, han) : MZ.note(v))); } } : undefined;
+    const raw = await callAI(api, sys + biSys, [{ role: "user", content: "写吧。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { ...LONG_WRITE, onDelta: o.json ? onPart : biWho.length && o.onText ? (d, full) => o.onText(d, MZ.live(full)) : o.onText, noBi: true, tag: "maker", logLabel: "造物集·写" });
     if (!o.json) { const t = String(raw || "").trim(); if (!t) throw new Error("模型回了空的"); return biWho.length ? MZ.text(t, han) : MZ.note(t); }
     let d = null; try { d = extractJSON(raw); } catch (e) {} if (!d) { try { d = looseJSONWalk(raw); } catch (e) {} }
     if (!d || typeof d !== "object") throw new Error("写回来的格式不对：" + String(raw || "").slice(0, 120));

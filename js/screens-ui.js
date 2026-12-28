@@ -556,7 +556,8 @@ function CastForm({
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 4, lineHeight: 1.6 } },
             "应用里的称呼按这项设置显示。旧角色没填过性别的沿用“他”，新建默认 TA；已选的称呼不变，不改聊天和存档正文。")))),
       h(CastSection, { no: "03", title: "视觉档案", en: "长什么样、出图照着谁", tint: accent },
-        h(LineField, { zh: "外貌 · 发自拍用", en: "Appearance" }, appearanceFields)),
+        h(LineField, { zh: "外貌 · 发自拍用", en: "Appearance" }, appearanceFields),
+        initial && initial.id && window.CastLooks ? h(LineField, { zh: "立绘", en: "Portraits" }, h(window.CastLooks, { id: initial.id, name })) : null),
       h(CastSection, { no: "04", title: "声音档案", en: "说话什么声气", tint: accent },
         h(LineField, { zh: "常用语言", en: "Language" }, h("div", null,
           h("div", { "data-wk": "castflang", style: { display: "flex", flexWrap: "wrap", gap: 7 } },
@@ -8068,8 +8069,7 @@ function Config(props) {
       page === "bubble" && section(h(BubbleSkinConfig, { toast: props.toast })),
       page === "auto" && h(QuietHoursBox, { t: t, toast: props.toast }),
       // 编曲试听、试写一封年末的信两块测试撤了（她 2026-12-26「删掉那几个测试吧」）；唱过的歌留在一起听「TA 写的歌」
-      // 看新年动画接回来（她 2026-12-27「有一个试看动画的也给我接回来我自己看看」）
-      page === "auto" && typeof YlDemoSetting === "function" ? h(YlDemoSetting) : null,
+      // 看新年动画那一块又撤了（她 2026-12-28「去掉试试看动画」）：组件还在 components.js，没挂
       // 年末的信（她 2026-12-24）：收不收、先拆一封看看
       page === "auto" && h(AutoRefreshConfig, { characters: props.autoCharacters || props.characters, policy: props.autoRefreshPolicy, onSetGlobal: props.onSetAutoRefreshGlobal, onSetRate: props.onSetAutoRefreshRate, onSetChar: props.onSetAutoRefreshChar, toast: props.toast }),
       page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, mediaBusy: props.mediaBusy, onExportMediaShare: props.onExportMediaShare, onMediaMode: props.onMediaMode, onMediaSize: props.onMediaSize, onExportMediaNext: props.onExportMediaNext, onExportMediaAll: props.onExportMediaAll, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
@@ -9529,7 +9529,12 @@ const STORAGE_KEY_LABELS = [
   ["x_capsule", "时光胶囊"], ["x_schedules", "角色日程"], ["x_promises", "角色说好要回来找你的约"], ["x_calEvents", "日历里手填的日程"], ["x_couple", "情侣空间"],
   ["x_memo", "备忘录"], ["x_read", "一起读"], ["x_study", "一起学"], ["x_desires", "心上"],
   ["x_stateHist", "心声·状态历史"], ["x_states", "当前状态"], ["x_desires", "心上"],
-  ["x_lore", "世界书"], ["x_geo", "定位"], ["x_wx", "天气缓存"]
+  ["x_lore", "世界书"], ["x_geo", "定位"], ["x_wx", "天气缓存"],
+  // 造物集（她 2026-12-28「有啥办法不会那么占位置」）：一个 app 顶格是代码 3MB ＋ 它自己存的 4MB，
+  //   原来这些键一把一条掉进「其他·mkHtml_…」，前十名一截就全看不见了，人不知道自己的 app 占了多少。
+  //   拆成三行：代码、app 自己存的、以前的版本（每个 app 留最多 5 份换下来的完整代码，常比 app 本身还大）。
+  ["x_mkHtml_", "造物集·app 代码"], ["x_mkData_", "造物集·app 自己存的"], ["x_mkFt", "近在指尖"], ["x_mkPrev_", "造物集·以前的版本"],
+  ["x_mk", "造物集"], ["x_maker", "造物集"]
 ];
 // ⚠️2026-11-09 大修：这一页原来【两处都在说假话】，而它恰恰是出事那一刻她唯一能自己看的一页
 //   （群友 11-09 的存档出了事，我拿它当证据，判错了一回）。
