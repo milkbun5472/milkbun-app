@@ -57,8 +57,32 @@
   const wipeData = id => { dropImgs(refsIn(dataOf(id))); drop(DK(id)); };
   // 以前的版本：每换一次代码，把换下来的那份记在最前面，最多留 VER_MAX 份（以前只留一份，是一个字符串，读的时候照样认）
   const VER_MAX = 5;
-  const versOf = id => { const v = loadJSON(PK(id), null); return Array.isArray(v) ? v.filter(x => x && x.html) : v ? [{ html: S(v), ts: 0 }] : []; };
-  function setHtml(id, html) { const old = htmlOf(id); if (old && old !== html) saveJSON(PK(id), [{ html: old, ts: Date.now() }].concat(versOf(id).filter(x => x.html !== old)).slice(0, VER_MAX)); if (saveJSON(HK(id), S(html)) === false) throw new Error("没存进去"); patchApp(id, { ts: Date.now() }); }
+  // ⚠️这几份压着存（她 2026-12-28「有啥办法不会那么占位置」）：一个 app 留着最多 5 份完整代码，
+  //   加起来常比 app 本身还大，而它们跟角色、聊天挤在同一个仓库里。
+  //   只压这几份、【不压正在用的那份 x_mkHtml_】：那一份在画面上是同步读的（二十来处，渲染里也读），
+  //   压了就得把整条读取路改成等一等——最关键那条路不冒这个险。
+  //   旧条目 {html,ts} 照样认；压不动（老浏览器、压完反而更大、哪一步出错）就照旧存原文。
+  const canZip = () => typeof CompressionStream === "function" && typeof DecompressionStream === "function";
+  const b64 = u8 => { let o = ""; for (let i = 0; i < u8.length; i += 8192) o += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(o); };
+  const unb64 = t => { const r = atob(t), u = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u; };
+  const zipText = async t => b64(new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()));
+  const unzipText = async z => await new Response(new Blob([unb64(z)]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  // 列表上要显示「多少个字」，压过的读不出来，所以存的时候把字数和一个校验数一起记下
+  const sumOf = t => { let a = 0; for (let i = 0; i < t.length; i++) a = (a * 31 + t.charCodeAt(i)) | 0; return a; };
+  const verLen = x => x && x.z ? (x.n || 0) : S(x && x.html).length;
+  const verSame = (x, t) => x && x.z ? (x.n === t.length && x.c === sumOf(t)) : S(x && x.html) === t;
+  const verText = async x => x && x.z ? unzipText(x.z) : S(x && x.html);
+  const versOf = id => { const v = loadJSON(PK(id), null); return Array.isArray(v) ? v.filter(x => x && (x.html || x.z)) : v ? [{ html: S(v), ts: 0 }] : []; };
+  function keepVer(id, old) {
+    const put = e => saveJSON(PK(id), [e].concat(versOf(id).filter(x => !verSame(x, old))).slice(0, VER_MAX));
+    const plain = () => put({ html: old, ts: Date.now() });
+    if (!canZip()) { plain(); return; }
+    // 压完自己解回来核对过才算数（施工规则：宁可这一次不压，不许存一份解不开的）
+    zipText(old).then(z => unzipText(z).then(back => {
+      if (back === old && z.length < old.length) put({ z: z, ts: Date.now(), n: old.length, c: sumOf(old) }); else plain();
+    }, plain), plain);
+  }
+  function setHtml(id, html) { const old = htmlOf(id); if (saveJSON(HK(id), S(html)) === false) throw new Error("没存进去"); patchApp(id, { ts: Date.now() }); if (old && old !== html) keepVer(id, old); }
   // 小窝导进来的一件：认得是以前导过的那件，就只换代码（上一版留着能退），名字和它存的东西不动
   function putNest(text, title, nid) {
     const r = readFileText(text, title), had = nid && listAll().find(a => a.nest === nid);
@@ -897,13 +921,16 @@
   function VersPage({ app, c, onBack }) {
     const l = versOf(app.id);
     const when = ts => { if (!ts) return "更早的"; const d = new Date(ts), p = n => String(n).padStart(2, "0"); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + p(d.getHours()) + ":" + p(d.getMinutes()) + " 换下来的"; };
-    const pick = x => requestAppConfirm("换回这一版？", "现在这一版会留在「以前的版本」里，随时能换回来。它存的东西不动。", () => { setHtml(app.id, x.html); say("换回来了"); onBack(); }, "换回这一版", undefined, { danger: false });
+    // 压过的那几份要解开才拿得到原文；解不开就什么都不动，别把现在这份换成空的
+    const pick = x => requestAppConfirm("换回这一版？", "现在这一版会留在「以前的版本」里，随时能换回来。它存的东西不动。", () => {
+      verText(x).then(t => { if (!S(t).trim()) { say("这一版读不出来，没有换"); return; } setHtml(app.id, t); say("换回来了"); onBack(); }, () => say("这一版读不出来，没有换"));
+    }, "换回这一版", undefined, { danger: false });
     return h("div", { "data-wk": "makervers", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
       h(Top, { c, zh: "以前的版本", onBack }),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "12px 18px 30px" } },
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, lineHeight: 1.6, marginBottom: 10 } }, "每改一次、换一次、从小窝更新一次，换下来的那份都记在这儿，最多留 " + VER_MAX + " 版，新的在上面。"),
         l.map((x, i) => h("button", { key: i, "data-wk": "makerrow", "data-part": "ver", onClick: () => pick(x), className: "active:opacity-70", style: { width: "100%", minHeight: 56, padding: "8px 0", border: "none", borderBottom: "1px solid " + c.line, background: "transparent", textAlign: "left", color: c.ink, fontFamily: F_BODY, fontSize: fs(14.5) } },
-          h("div", null, i ? "再往前第 " + i + " 版" : "上一版"), h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 3 } }, when(x.ts) + " · " + x.html.length + " 个字")))));
+          h("div", null, i ? "再往前第 " + i + " 版" : "上一版"), h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 3 } }, when(x.ts) + " · " + verLen(x) + " 个字" + (x.z ? "（压着存）" : ""))))));
   }
   // 它画过的图：app 存下来的每一张，点开能存到手机、转发到聊天（她 2026-12-23）
   const saveImg = (u, name) => g.saveImgOriginal ? g.saveImgOriginal(u, name).then(ok => { say(ok ? "存下来了" : "这张没存成，再试一次"); return ok; }) : (say("这台设备存不了图"), Promise.resolve(false));
