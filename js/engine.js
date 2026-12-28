@@ -4077,6 +4077,8 @@ const BUBBLE_TAIL_PARTICLE = /[么吗嘛呢吧啊呀哦噢啦了哈呗咯嘞喽]
 // 后面非得接话的副词结尾（她 2026-12-22 截图：「我离公寓就」「剩两条街了」断成两泡）：句子停在它上面一定没说完。
 //   「也」「会」「能」「想」「要」不放：「我也」「我会」单独一泡就是一句完整的话
 const BUBBLE_DANGLE_ADV = /(就|才|都|又|再|很|太|最|更)$/;
+// 「得很」「得太」这种程度补语收在句尾就是说完了（她 2026-12-28 截图：「脑子清白得很」「你倒好」粘成了「脑子清白得很你倒好」）
+const BUBBLE_ADV_DONE = /得(很|太)$/;
 const BUBBLE_CONJ = /^(还是|但是|可是|不过|所以|然后|而且|或者|因为|就是|而是|要么|如果|虽然|于是|结果)$/;
 // 单一个「走／来／看」起头的（她 2026-12-25 截图：「我把毛毯抱着了」「走，去沙发那边」粘成了「抱着了走」）：是招呼人动身的那一声，自己就是一句。
 //   只有上一泡停在后面非得接个动词的地方（往前、一起、慢慢、想、别、我们……），才是断在半截的「往前／走」，照旧粘
@@ -4094,7 +4096,7 @@ function bubbleGlueBrokenLines(list) {
     if (isStr(prev) && /^[!?！？。…~～]+$/.test(cur)) { out[out.length - 1] = prev.trim() + (/^[!?]/.test(cur) && /[!?]$/.test(prev.trim()) ? " " : "") + cur; continue; }
     if (isStr(prev) && /^[\u4e00-\u9fff]{1,2}$/.test(cur) && !BUBBLE_ALONE.test(cur) && !BUBBLE_TAIL_PARTICLE.test(cur) && !bubbleCalls(cur, prev.trim()) && prev.trim().length >= 6 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev + cur; continue; }
     if (isStr(prev) && /^[\u4e00-\u9fff]/.test(cur) && prev.trim().length >= 6 && BUBBLE_DANGLE.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; }
-    if (isStr(prev) && /^[\u4e00-\u9fff]/.test(cur) && prev.trim().length >= 4 && /[\u4e00-\u9fff]$/.test(prev.trim()) && BUBBLE_DANGLE_ADV.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; }
+    if (isStr(prev) && /^[\u4e00-\u9fff]/.test(cur) && prev.trim().length >= 4 && /[\u4e00-\u9fff]$/.test(prev.trim()) && BUBBLE_DANGLE_ADV.test(prev.trim()) && !BUBBLE_ADV_DONE.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; }
     { const m = /^([\u4e00-\u9fff]{1,2})[，,]/.exec(cur);
       // 「有啊，我十三岁……」（她 2026-12-25 截图：粘成了「多待一阵有啊」）：两个字、以语气词收尾，或者自己能单发的，是这一句自己起的头，不粘——跟上面①同一套认法
       if (m && !BUBBLE_INTERJ.test(m[1]) && !BUBBLE_ALONE.test(m[1]) && !(m[1].length === 2 && BUBBLE_TAIL_PARTICLE.test(m[1])) && isStr(prev) && !bubbleCalls(m[1], prev.trim()) && prev.trim().length >= 10 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; } }
