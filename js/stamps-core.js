@@ -298,12 +298,24 @@
   const SHARD = "x_stampCards:";
   const monthOf = c => { const d = new Date(Number(c && c.ts) || 0); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
   const _shardSeen = {};   // 月份 → 上次读到／写下的那份原文，没变就不重写
+  // 每个月那份读一次就记住（她 2026-12-29「邮票册还是好卡，点进卡面要等几秒」）：邮票册一页里 load() 要调几十次，
+  //   原来每次都把一千多张卡的原文整份重新解析一遍。本机存着的原文没变（同一个字符串）就用上次解析好的那份，
+  //   每张卡浅拷一份再交出去——调用的地方改了某张卡、没存，也不会改到这份底子
+  const _shardParsed = {};   // 月份 → { raw, arr }
+  function shardRead(m) {
+    let raw = null; try { raw = typeof _txtMirror === "function" ? _txtMirror().get(SHARD + m) : null; } catch (e) {}
+    const hit = _shardParsed[m];
+    if (raw != null && hit && hit.raw === raw) return hit.arr.map(c => (c && typeof c === "object" ? Object.assign({}, c) : c));
+    const part = loadJSON(SHARD + m, []);
+    if (raw != null && Array.isArray(part)) _shardParsed[m] = { raw, arr: part.map(c => (c && typeof c === "object" ? Object.assign({}, c) : c)) };
+    return part;
+  }
   function load() {
     const s = S();
     let cards = Array.isArray(s.cards) ? s.cards : [];
     if (Array.isArray(s.cardShards) && s.cardShards.length && typeof loadJSON === "function") {
       const byId = new Map(); cards.forEach(c => { if (c && c.id) byId.set(c.id, c); });
-      s.cardShards.forEach(m => { const part = loadJSON(SHARD + m, []); if (Array.isArray(part)) { _shardSeen[m] = JSON.stringify(part); part.forEach(c => { if (c && c.id) byId.set(c.id, c); }); } });
+      s.cardShards.forEach(m => { const part = shardRead(m); if (Array.isArray(part)) { part.forEach(c => { if (c && c.id) byId.set(c.id, c); }); } });
       cards = Array.from(byId.values()).sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
     }
     const out = Object.assign(blank(), s, { bday: s.bday || {}, cards, opt: s.opt || {}, seenLimited: s.seenLimited || {} });
@@ -318,6 +330,8 @@
       const months = Array.from(new Set(prev.concat(Object.keys(groups)))).sort();
       let ok = true;
       months.forEach(m => { const part = groups[m] || [], str = JSON.stringify(part);
+        // 上次存下的那份原文：这次会话里存过的记在 _shardSeen；没存过的直接拿本机存着的原文比（不在读的时候整份再转一遍字——她 2026-12-29「邮票册还是好卡」就卡在那儿）
+        if (_shardSeen[m] == null) { try { const raw = typeof _txtMirror === "function" ? _txtMirror().get(SHARD + m) : null; if (raw != null) _shardSeen[m] = String(raw); } catch (e) {} }
         if (_shardSeen[m] === str) return;
         if (saveJSON(SHARD + m, part) === false) ok = false; else _shardSeen[m] = str; });
       const head = Object.assign({}, st, { cards: [], cardShards: months.filter(m => groups[m]) });
