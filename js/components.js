@@ -12698,8 +12698,8 @@ function ChatThread({
   const t = useTheme();
   const bk = block || {};
   // 聊天背景用立绘（开关在聊天设置·背景）：压一层暖白，字照样看得清
-  const chatLook = window.useLook ? window.useLook(character && character.id, "chat") : "";
-  const dsp = chatLook ? Object.assign({}, disp, { chatBg: chatLook, chatBgFx: { veil: Math.max(22, Number(disp && disp.chatBgFx && disp.chatBgFx.veil) || 0), blur: 0 } }) : disp || {};
+  const chatLook = window.useLook ? window.useLook(character && character.id, room && !room.main ? "room" : "chat") : "";
+  const dsp = chatLook ? Object.assign({}, disp, { chatBg: chatLook, chatBgFx: { veil: Math.max(12, Number(disp && disp.chatBgFx && disp.chatBgFx.veil) || 0), blur: 0 } }) : disp || {};
   const [recallView, setRecallView] = useState(null);
   const [petWatch, setPetWatch] = useState(false);
   const [fwdView, setFwdView] = useState(null);   // 点开的转发聊天记录卡
@@ -13169,7 +13169,7 @@ function ChatThread({
     "data-room": room && !room.main ? "1" : "0",
     // 皮肤的全局聊天背景；单聊自己设过图的优先。调过面纱/虚化的话，图铺在 ChatBgLayer 那一层
     style: chatBgStyle(dsp.chatBg ? resolveImg(dsp.chatBg) : "", dsp.chatBgFx, BUBBLE_SKIN.chatBg || t.bg)
-  }, h(ChatBgLayer, { img: dsp.chatBg ? resolveImg(dsp.chatBg) : "", fx: dsp.chatBgFx }), !sceneMode && /*#__PURE__*/React.createElement("div", {
+  }, chatLook ? h(window.LookBg, { img: chatLook, id: character.id, veil: dsp.chatBgFx.veil }) : h(ChatBgLayer, { img: dsp.chatBg ? resolveImg(dsp.chatBg) : "", fx: dsp.chatBgFx }), !sceneMode && /*#__PURE__*/React.createElement("div", {
     className: "shrink-0 px-4 pb-3 flex items-center gap-3",
     "data-wk": "chathead",
     style: {
@@ -22602,7 +22602,7 @@ function OfflineMode({
   // 线下设置那一页挂在 offline 这一层【外面】（同一个父层里的兄弟，z-30 盖在 z-20 上面）：
   //   「只给这个人的线下写 CSS」限在 [data-wk="offline"] 里面，设置页原来也长在里面，
   //   写的样式就把设置页自己一起刷了（群友 2026-11-29：「结果都在聊天设置这里渲染了」）。
-  return h(React.Fragment, null, h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: meetLook ? { backgroundImage: "linear-gradient(rgba(255,252,247,.56),rgba(255,252,247,.78)),url(\"" + meetLook + "\")", backgroundSize: "cover", backgroundPosition: "50% 14%", backgroundRepeat: "no-repeat" } : os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) },
+  return h(React.Fragment, null, h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: meetLook ? { isolation: "isolate", background: t.bg } : os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) }, meetLook ? h(window.LookBg, { img: meetLook, id: char.id, veil: 58 }) : null,
     h("div", { "data-wk": "chathead", className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { paddingTop: safeTop(12), position: "relative", zIndex: 3, borderBottom: `1px solid ${t.line}`, background: os.bg ? "rgba(255,255,255,0.5)" : "transparent", backdropFilter: os.bg ? "blur(8px)" : "none", WebkitBackdropFilter: os.bg ? "blur(8px)" : "none" } },
       h("button", { "data-wk": "chatback", onClick: exit, className: "active:opacity-50 flex items-center gap-1" }, h(IArrow, { size: 20, color: t.ink }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "离开")),
       h("button", { "data-wk": "headname", onClick: () => setModeOpen(true), className: "flex-1 text-center active:opacity-60", style: { minWidth: 0 } },

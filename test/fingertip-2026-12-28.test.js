@@ -33,7 +33,7 @@ test("档案里看立绘：没画过给条去处，画过的一身一身带表�
 test("心情换表情：自己起名的先用，没画过找近的，再没有就平时那张；只有通话默认开", () => {
   const b = boot(), F = b.F; ["a", "b", "c", "d"].forEach(k => b.M.putData("ft", "img:" + k, "qiu-img:mk_img_" + k)); b.M.putData("ft", "p:1", { look: "L", looks: [{ id: "L", name: "平时", img: "a", faces: { "笑": "b", "不高兴": "c", "嘴硬": "d" } }] });
   const f = (w, c) => F.faceKey("1", w, c); assert.deepEqual([f(""), f("开心"), f("不太开心"), f("委屈"), f("有点嘴硬"), f("困倦"), f("得意"), f("开心", "惊讶")], ["a", "b", "c", "c", "d", "a", "b", "a"].map(x => "mk_img_" + x)); assert.equal(F.faceKey("没画过", "开心"), "");
-  assert.deepEqual([F.cueOf("哈哈你别闹"), F.cueOf("今天吃了面"), F.cueOf("什么？")], ["笑", "", "惊讶"]); assert.deepEqual(P(F.links("1")), { call: true, chat: false, meet: false, mind: false });
+  assert.deepEqual([F.cueOf("哈哈你别闹"), F.cueOf("今天吃了面"), F.cueOf("什么？")], ["笑", "", "惊讶"]); assert.deepEqual(P(F.links("1")), { call: true, chat: false, meet: false, mind: false, room: false });
   F.setLink("1", "mind", true); assert.deepEqual(P(b.M.appOf("ft").tell), ["1"]); F.setLink("1", "mind", false); assert.deepEqual(P(b.M.appOf("ft").tell), []); F.setLink("1", "chat", true); assert.equal(F.links("1").chat, true); assert.equal(F.links("2").chat, false);
 });
 test("四处都接上：单独设的通话背景优先；聊天、见面没开就照旧；别的 app 只拿得到选过的人的立绘", () => {
@@ -55,4 +55,11 @@ test("行程写着在干嘛就穿标了那一类的；没标、说不准照旧�
 test("自己加的场合：词排第一、教过的词第二、钟点第三，都盖过自带的；睡着了谁也盖不过", () => {
   const b = boot(), F = b.F; b.M.putData("ft", "set", { occ: [{ n: "直播", w: ["开播", "连麦"], h: null }, { n: "赖床", w: [], h: [22, 3] }], occw: { "上班上学": ["晨会"], "出门": ["公司团建"] } });
   assert.deepEqual([["在家开播"], ["晨会"], ["公司团建"], ["在家", false, 23], ["在家", false, 2], ["在家", false, 12], ["", false, 23], ["连麦", false, 23], ["连麦", true, 23], ["直播"]].map(x => F.occOf(...x)), ["直播", "上班上学", "出门", "赖床", "赖床", "在家", "赖床", "直播", "睡觉", "直播"]);
+});
+// 她 2026-12-29 截图「背景会被挡住 然后小房间背景电话啥的也能吗」
+test("小房间没动过就跟聊天一样，动过就各管各的；每个地方能固定一身", () => {
+  const b = boot(), F = b.F; ["a", "b"].forEach(k => b.M.putData("ft", "img:" + k, "qiu-img:mk_img_" + k)); b.M.putData("ft", "p:1", { look: "L1", looks: [{ id: "L1", name: "毛衣", img: "a" }, { id: "L2", name: "西装", img: "b", occ: ["见你"] }] });
+  assert.equal(F.links("1").room, false); F.setLink("1", "chat", true); assert.equal(F.links("1").room, true); F.setLink("1", "room", false); assert.deepEqual([F.links("1").chat, F.links("1").room], [true, false]); F.setLink("1", "chatL", "L2"); assert.equal(F.links("1").chatL, "L2");
+  assert.deepEqual([["", ""], ["", "L2"], ["见你", ""], ["见你", "L1"], ["", "删掉了的"]].map(([o, x]) => F.faceKey("1", "", "", o, x)), ["a", "b", "b", "a", "a"].map(x => "mk_img_" + x));
+  const c = R("js/components.js"); assert.match(c, /room && !room\.main \? "room" : "chat"/); assert.match(c, /chatLook \? h\(window\.LookBg/); assert.match(c, /meetLook \? h\(window\.LookBg/);
 });
