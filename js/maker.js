@@ -27,10 +27,14 @@
   const dropPings = (id, one) => saveJSON(PINGS, pingsAll().filter(x => !(x.appId === id && (!one || x.id === one))));
   const htmlOf = id => S(loadJSON(HK(id), ""));
   const dataOf = id => { const v = loadJSON(DK(id), {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
+  // 开了「存到云上」的：动过就记一笔，歇下来再传（js/maker-cloud.js）
+  const cloudy = id => { if (g.MakerCloud) g.MakerCloud.touch(id); };
+  // 从云上拿回来：id 照旧用原来那个，图的记号、主屏上的位置都还对得上
+  function putBack(app, html, data) { if (saveJSON(HK(app.id), S(html)) === false || saveJSON(DK(app.id), data) === false) throw new Error("没存进去"); const a = Object.assign({}, app, { ts: Date.now(), desk: undefined }), l = listAll(); saveList(l.some(x => x.id === a.id) ? l.map(x => x.id === a.id ? a : x) : [a].concat(l)); return a; }
   function putData(id, k, v) {
     const d = Object.assign({}, dataOf(id)); if (v === undefined || v === null) delete d[k]; else d[k] = v;
     if (JSON.stringify(d).length > DATA_MAX) throw new Error("这个 app 存的东西太多了，先删掉一些");
-    if (saveJSON(DK(id), d) === false) throw new Error("没存进去");
+    if (saveJSON(DK(id), d) === false) throw new Error("没存进去"); cloudy(id);
   }
   const drop = k => { try { dropStored(k); } catch (e) {} };
   const hueOf = s => [...S(s)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
@@ -38,7 +42,7 @@
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const app = { id, name: S(o.name).trim().slice(0, NAME_MAX) || "没起名", desc: S(o.desc).trim().slice(0, 120), icon: o.icon || "", hue: hueOf(o.name || id), home: true, src: o.src || "mine", ts: Date.now() };
     if (saveJSON(HK(id), S(o.html)) === false) throw new Error("没存进去");
-    saveList([app].concat(listAll())); return app;
+    saveList([app].concat(listAll())); cloudy(id); return app;
   }
   // ── app 存的图：图本身进图库，它自己那一格里只留一个记号（整张塞进去几张就把存储撑满了）；读的时候再换回图 ──
   // 声音也一样（她 2026-12-25「自己上传背景音」）：记号里写 mk_aud_，好跟图分开
@@ -51,10 +55,10 @@
   const stow = (id, v, known) => swap(v, IMG_RE, async u => { const has = known && known.get(u); if (has) return "qiu-img:" + has;
     const k = (u.indexOf("data:audio") === 0 ? "mk_aud_" : "mk_img_") + id + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await idbImgPut(k, await (await fetch(u)).blob()); if (known) known.set(u, k); return "qiu-img:" + k; });
   const unstow = (v, known) => swap(v, REF_RE, async x => { const k = x.slice(8), u = S(await imageRefToDataUrl(k)); if (u && known) known.set(u, k); return u; });
-  const dropImgs = keys => keys.forEach(k => { if (typeof idbImgDel === "function") Promise.resolve(idbImgDel(k)).catch(() => {}); });
+  const dropImgs = (keys, keepCloud) => keys.forEach(k => { if (typeof idbImgDel === "function") Promise.resolve(idbImgDel(k, keepCloud)).catch(() => {}); });
   // 存一格，顺手把这个 app 再也没人提到的图收掉
   function putKept(id, k, v, known) { const was = refsIn(dataOf(id)); putData(id, k, v); if (!was.length) return; const now = refsIn(dataOf(id)), gone = was.filter(x => now.indexOf(x) < 0); if (known) for (const [u, x] of known) if (gone.indexOf(x) >= 0) known.delete(u); dropImgs(gone); }
-  const wipeData = id => { dropImgs(refsIn(dataOf(id))); drop(DK(id)); };
+  const wipeData = (id, keepCloud) => { dropImgs(refsIn(dataOf(id)), keepCloud); drop(DK(id)); };
   // 以前的版本：每换一次代码，把换下来的那份记在最前面，最多留 VER_MAX 份（以前只留一份，是一个字符串，读的时候照样认）
   const VER_MAX = 5;
   // ⚠️这几份压着存（她 2026-12-28「有啥办法不会那么占位置」）：一个 app 留着最多 5 份完整代码，
@@ -82,7 +86,7 @@
       if (back === old && z.length < old.length) put({ z: z, ts: Date.now(), n: old.length, c: sumOf(old) }); else plain();
     }, plain), plain);
   }
-  function setHtml(id, html) { const old = htmlOf(id); if (saveJSON(HK(id), S(html)) === false) throw new Error("没存进去"); patchApp(id, { ts: Date.now() }); if (old && old !== html) keepVer(id, old); }
+  function setHtml(id, html) { const old = htmlOf(id); if (saveJSON(HK(id), S(html)) === false) throw new Error("没存进去"); patchApp(id, { ts: Date.now() }); cloudy(id); if (old && old !== html) keepVer(id, old); }
   // 小窝导进来的一件：认得是以前导过的那件，就只换代码（上一版留着能退），名字和它存的东西不动
   function putNest(text, title, nid) {
     const r = readFileText(text, title), had = nid && listAll().find(a => a.nest === nid);
@@ -90,7 +94,7 @@
     const a = newApp(Object.assign(r, { src: "other", name: r.name || title })); if (nid) patchApp(a.id, { nest: nid });
     return { app: appOf(a.id), updated: false };
   }
-  function delApp(id) { if (g.MakerFloats) g.MakerFloats.dropApp(id); const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); dropPings(id); wipeData(id); [HK(id), PK(id), WK(id), "x_mkPoke_" + id].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); if (g.MakerLink) g.MakerLink.dropFeed(id); if (g.MakerRoom) g.MakerRoom.drop(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
+  function delApp(id) { if (g.MakerFloats) g.MakerFloats.dropApp(id); const a = appOf(id); saveList(listAll().filter(x => x.id !== id)); dropPings(id); wipeData(id, !!(g.MakerCloud && g.MakerCloud.st().apps[id])); [HK(id), PK(id), WK(id), "x_mkPoke_" + id].forEach(drop); if (g.__homeDropMakerWidget) g.__homeDropMakerWidget(id); if (a && a.desk) dropTalk(a.desk); drop("x_mkDaily_" + id); HALF_KINDS.forEach(k => dropHalf(k + id)); if (g.MakerMore) g.MakerMore.dropLog(id); if (g.MakerLink) g.MakerLink.dropFeed(id); if (g.MakerRoom) g.MakerRoom.drop(id); plansOpen().filter(k => planOf(k).appId === id).forEach(dropPlan); }
 
   // ───────── 和TA一起造的工作间（她 2026-12-24「可以选和角色一起做边做边聊的那种」） ─────────
   //   一张桌子一份：{ charId, appId, cut, rows }。cut＝聊到第几句时已经动过手了，下次「照刚才说的改」只交后面的。
@@ -835,7 +839,7 @@
     const [name, setName] = useState(app.name), [desc, setDesc] = useState(app.desc || ""), [want, setWant] = useState(init ? init : fix ? "打开时报错：" + fix + "\n把它修好。" : ""), [err, setErr] = useState(""), [pics, setPics] = useState([]);
     const task = BG().useTask(buildKey(app.id), () => { setWant(""); setErr(""); setPics([]); }, e => setErr(e));
     const mate = app.desk && deskOf(app.desk) ? props.allChars.find(x => x.id === app.mate) : null;
-    const keep = () => { const n = name.trim().slice(0, NAME_MAX); if (n && (n !== app.name || desc !== app.desc)) patchApp(app.id, { name: n, desc: desc.trim().slice(0, 120) }); };
+    const keep = () => { const n = name.trim().slice(0, NAME_MAX); if (n && (n !== app.name || desc !== app.desc)) { patchApp(app.id, { name: n, desc: desc.trim().slice(0, 120) }); cloudy(app.id); } };
     const go = () => { if (!want.trim()) { say("先写要改哪里"); return; } setErr(""); startBuild(props, app.id, want.trim(), "", pics).catch(() => {}); };
     const out = async () => { try { await saveFile(new File([packFile(appOf(app.id) || app, htmlOf(app.id))], app.name.replace(/[\\/:*?"<>|]/g, "") + ".html", { type: "text/html" })); } catch (e) { say("没导出来：" + S(e && e.message || e).slice(0, 60)); } };
     const row = (part, zh, fn, hint) => h("button", { key: part, "data-wk": "makerrow", "data-part": part, onClick: fn, className: "active:opacity-70", style: { width: "100%", minHeight: 48, padding: "8px 0", border: "none", borderBottom: "1px solid " + c.line, background: "transparent", textAlign: "left", color: part === "del" ? "#a23b34" : c.ink, fontFamily: F_BODY, fontSize: fs(14.5) } }, zh, hint ? h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 2, lineHeight: 1.5 } }, hint) : null);
@@ -871,7 +875,7 @@
           row("desk", mate ? "回去和" + (mate.remark || mate.name) + "接着商量" : "拉一个角色一起改", () => { keep(); onDesk(!!mate); }, mate ? null : "你俩边聊边改，聊好了一次改进去。"),
           mate ? row("mate", "换个人一起改", () => requestAppConfirm("换个人一起改？", "和" + (mate.remark || mate.name) + "在这儿聊的话会收掉，app 不动。", () => { keep(); onDesk(false); }, "换人", undefined, { danger: false })) : null,
           onDup ? row("dup", "复制一份", () => { keep(); try { const b = dupApp(app.id); say("复制好了，叫「" + b.name + "」，主屏最后一页也有它"); onDup(b.id); } catch (e) { say(S(e && e.message || e)); } }, "代码、图标、挂的世界书和线路一样；里面存的东西不带，新的那份从空的开始。名字在这一页最上面改。") : null,
-          row("export", "导出成文件", out, "它只存在这台手机上，云存档不带它：换手机、删 app 之前先导出一份。也能发给别人，对方在造物集里导入就能用；不带你存的东西和你选过的人。"),
+          row("export", "导出成文件", out, (g.MakerCloud && g.MakerCloud.isOn() ? "存成一个文件拿在自己手上。" : "它只存在这台手机上，云存档不带它：换手机、删 app 之前先导出一份，或者在造物集首页开「存到云上」。") + "也能发给别人，对方在造物集里导入就能用；不带你存的东西和你选过的人。"),
           nestOn ? row("nest", "传到小窝", () => { keep(); const a = appOf(app.id) || app; g.__nestPending = { kind: "maker", title: a.name, intro: a.desc || "", file: { payload: nestFile(a, htmlOf(a.id)), title: a.name, note: "「" + a.name + "」", name: a.name + ".html" } }; g.__goScreen("nest"); }, "大家都能导进去玩、照着改；不带你存的东西和你选过的人。") : null,
           picsIn(dataOf(app.id)).length ? row("pics", "它里面的图（" + picsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "它画的和你放进去的。一张张存到手机，或者转发到聊天。") : null,
           pingsOf(app.id).length ? row("pings", "排着让TA来找你的（" + pingsOf(app.id).length + "）", () => requestAppConfirm("全清掉？", "排着的 " + pingsOf(app.id).length + " 条都不发了。app 下次打开可能会再排。", () => { dropPings(app.id); patchApp(app.id, { pingOk: false }); say("清掉了"); }, "清掉"), "点一下全清掉，下次它要排会再问你。") : null,
@@ -883,7 +887,7 @@
           row("code", "看代码、自己改", onCode),
           versOf(app.id).length ? row("undo", "以前的版本（" + versOf(app.id).length + "）", () => { keep(); onVers(); }, "改坏了从这儿挑一版换回来；换下来的这一版也会留着。最多留 " + VER_MAX + " 版。") : null,
           row("clear", "清空它存的东西", () => requestAppConfirm("清空「" + app.name + "」存的东西？", "它自己记下的内容都会没有，app 还在。想留就先进 app 里复制出来。", () => { wipeData(app.id); g.MakerLink.dropFeed(app.id); patchApp(app.id, { cast: [], loreOk: [], lifeOk: [], hearOk: undefined }); say("清空了"); }, "清空")),
-          row("del", "删掉这个 app", () => requestAppConfirm("删掉「" + app.name + "」？", "代码和它存的东西一起没有，找不回来。想留一份就先点「导出成文件」。", () => { delApp(app.id); onBack(); }, "删掉")))),
+          row("del", "删掉这个 app", () => requestAppConfirm("删掉「" + app.name + "」？", g.MakerCloud && g.MakerCloud.st().apps[app.id] ? "这台手机上的代码和它存的东西一起没有。云上最后存的那份还在，造物集首页「存到云上」里能拿回来。" : "代码和它存的东西一起没有，找不回来。想留一份就先点「导出成文件」。", () => { delApp(app.id); onBack(); }, "删掉")))),
       link ? h(g.MakerLink.AppsPage, { c, app, init: app.hearOk || [], apps: listAll().filter(a => a.id !== app.id), onDone: l => { setLink(false); if (l) { patchApp(app.id, { hearOk: l }); say(l.length ? "接上了" : "都不听了"); } } }) : null,
       who ? h(PickPage, { c, req: TELL, cap: TELL_CAP, init: tell.map(x => x.id), characters: props.allChars, me: props.me, onBack: () => setWho(false),
         onDone: ids => { setWho(false); patchApp(app.id, { tell: ids }); g.MakerMore.keepLog(app.id, ids); say(ids.length ? "记下了" : "收掉了"); } }) : null,
@@ -1121,6 +1125,7 @@
       const d = newDesk(ids[0], v.id); const w = v.id ? "" : want.trim(); if (w) { saveJSON(TK(d), Object.assign(deskOf(d), { draft: w })); setWant(""); saveJSON("x_makerDraft", ""); } setV({ p: "desk", d }); } }));
     if (v.p === "plan" && planOf(v.k)) return h(PlanPage, { key: v.k, id: v.k, props, c, onBack: list, onRun: (id, all) => setV({ p: "run", id, back: all ? null : { p: "plan", k: v.k } }) });
     if (v.p === "shelf") return h(ShelfPage, { c, onBack: list });
+    if (v.p === "cloud" && g.MakerCloud) return h(g.MakerCloud.CloudPage, { c, onBack: list });
     if (v.p === "paste") return h(CodePage, { c, title: "贴代码", saveZh: "挂上", onBack: list, onSave: x => add(x, "", "other") });
     const shelf = shelfOf(), catNow = cat && shelf.cats.indexOf(cat) < 0 ? null : cat, hung = arrange(apps, shelf, catNow);
     const mateOf = a => a.mate ? props.allChars.find(x => x.id === a.mate) : null;
@@ -1148,7 +1153,7 @@
             h("button", { onClick: () => to({ p: "desk", d: id }), style: { flex: 1, minWidth: 0, minHeight: 60, display: "flex", alignItems: "center", gap: 10, border: "none", background: "transparent", textAlign: "left", color: c.ink, padding: 0 } }, p ? h(Avatar, { character: p, size: 36 }) : null,
               h("div", { style: { minWidth: 0, fontFamily: F_BODY } }, h("div", { style: { fontSize: fs(14.5) } }, "和" + (p ? p.remark || p.name : "TA") + "在商量"), h("div", { style: { fontSize: fs(12), color: c.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, l ? transShow(S(l.content)) : "还没开始聊"))),
             h("button", { "data-wk": "makerbtn", "data-part": "deskdrop", onClick: () => requestAppConfirm("不做这个了？", "在这儿聊的话会一起收掉，找不回来。", () => dropDesk(id), "收掉"), style: css.link(c) }, "收掉")); })) : null,
-        apps.length ? [h(Label, { key: "l", c, zh: "我挂着的", sub: "只存在这台手机上，不跟云存档走；换手机前在「改一改」里导出" }),
+        apps.length ? [h(Label, { key: "l", c, zh: "我挂着的", sub: g.MakerCloud && g.MakerCloud.isOn() ? "改了会自己存到云上，换手机登录以后能拿回来" : "只存在这台手机上，不跟云存档走；换手机前在「改一改」里导出，或者开「存到云上」" }),
           apps.length > 1 ? h("div", { key: "s", "data-wk": "makershelfhead", style: { background: c.bg, margin: "-4px 0 10px", padding: "2px 0" } },
             shelf.cats.length ? h("div", { className: "flex overflow-x-auto", style: { gap: 7, paddingBottom: 4 } }, h("button", Object.assign({ key: "_all", onClick: () => setCat(null) }, chip(c, catNow == null, "cat")), "全部 " + apps.length), shelf.cats.map(n => h("button", Object.assign({ key: n, onClick: () => setCat(n) }, chip(c, catNow === n, "cat")), n + " " + apps.filter(a => catOf(a, shelf) === n).length)),
               apps.some(a => !catOf(a, shelf)) ? h("button", Object.assign({ key: "_no", onClick: () => setCat("") }, chip(c, catNow === "", "cat")), "没分的") : null) : null,
@@ -1158,11 +1163,12 @@
           foot: h("button", { "data-wk": "makerbtn", "data-part": "manage", onClick: () => to({ p: "detail", id: a.id }), style: { width: "100%", minHeight: 44, border: "none", borderTop: "1.5px dashed " + c.line, background: "transparent", color: c.dye, fontFamily: F_BODY, fontSize: fs(13) } }, "改一改") }, [a.pin ? h("div", { key: "p", style: { fontFamily: F_BODY, fontSize: fs(11), color: c.dye, marginBottom: 2 } }, "钉着") : null].concat(words(a)))))] : null,
         h(Label, { c, zh: "样板", sub: "点一下就挂到你这边，照着改" }),
         h("div", { style: grid }, (g.MakerSamples || []).map((x, i) => { const r = readFileText(x); r.hue = hueOf(r.name); return h(Tag, { key: r.name, c, app: r, i: i + 1, tone: toneOf(r, x), part: "sample", onClick: () => { const a = newApp(Object.assign({}, r, { src: "mine" })); say("「" + a.name + "」挂上了，主屏最后一页也有它的图标"); to({ p: "run", id: a.id }); } }, words(r)); })),
+        g.MakerCloud ? h("button", { "data-wk": "makerbtn", "data-part": "cloud", onClick: () => to({ p: "cloud" }), className: "active:opacity-70", style: { display: "block", width: "100%", minHeight: 52, marginTop: 18, padding: "8px 14px", border: "none", background: c.card, color: c.dye, fontFamily: F_BODY, fontSize: fs(14), boxShadow: "0 2px 5px rgba(20,30,40,.12)" } }, g.MakerCloud.isOn() ? "存到云上：开着" : "存到云上，换手机能拿回来") : null,
         h(Label, { c, zh: "从别处拿来" }),
         h("div", { style: { display: "flex", gap: 8 } }, sideBtn("import", "导入文件", () => fileRef.current && fileRef.current.click()), sideBtn("paste", "贴代码", () => to({ p: "paste" })), sideBtn("spec", "复制说明书给别的 AI", () => { copyText(SPEC + "\n\n照上面这份说明，写出下面这个 app，交出完整的一份 HTML：\n" + want.trim()); say("说明书复制好了，贴给别的 AI，写完拿回来「贴代码」"); })),
         h("input", { ref: fileRef, type: "file", accept: ANY_FILE, style: { display: "none" }, onChange: async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { if (f.size > HTML_MAX) throw new Error("这份太大了（超过 3 MB）"); add(await f.text(), f.name, "other"); } catch (x) { say(S(x && x.message || x)); } } })));
   }
   g.MakerBits = { Top, css, Face };
   window.MakerApp = MakerApp;
-  g.Maker = { nestFile, slim, fatten, arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
+  g.Maker = { putBack, nestFile, slim, fatten, arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
 })(window);
