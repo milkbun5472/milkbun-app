@@ -34,8 +34,12 @@
   const cueOf = s => { s = S(s); return /哈哈|噗|笑死|嘿嘿/.test(s) ? "笑" : /困了|好困|呵欠|哈欠|想睡/.test(s) ? "困" : /^\s*(?:哼|啧)|烦死|气死/.test(s) ? "不高兴" : /什么[?？!！]|真的假的|(?:诶|欸|啊)[?？!！]/.test(s) ? "惊讶" : ""; };
   // 这会儿在干嘛 → 哪一类场合（她给每一身标的，见指尖的打扮页）。只看行程上那一段写了什么，不花调用；说不准就空着，照平时穿的来
   const OCC = [["睡觉", /睡觉|入睡|就寝|午睡|睡前|晚安/], ["运动", /健身|跑步|晨跑|夜跑|打球|篮球|足球|羽毛球|网球|游泳|训练|瑜伽|锻炼|爬山|徒步|骑行|拳/], ["上班上学", /上班|工作|会议|开会|公司|办公|加班|上课|课堂|学校|教室|图书馆|自习|实验|值班|门诊|手术|查房|拍摄|录音|录制|排练|客户|店里|出差|局里|开庭/], ["见你", /约会|赴约/], ["出门", /路上|地铁|公交|开车|咖啡|餐厅|饭店|聚餐|聚会|酒吧|超市|商场|逛|散步|公园|电影|展|街|旅行|机场|车站|朋友|买菜/], ["在家", /家|起床|洗漱|做饭|早餐|休息|沙发|卧室|阳台|客厅|打扫|洗澡/]];
-  const occOf = (txt, asleep) => { if (asleep === true) return "睡觉"; const x = S(txt) && OCC.find(y => y[1].test(S(txt))); return x ? x[0] : ""; };
-  const occNow = id => { try { const v = g.__lookNow && g.__lookNow(id); return v ? occOf(v.text, v.asleep) : ""; } catch (e) { return ""; } };
+  //   她自己加的（她 2026-12-28「照行程再加点可以自定义的」）存在指尖的 set 里：occ＝[{ n 名字, w 认哪些词, h [几点, 几点] TA 那边 }]，occw＝{ 哪一类: [她教过的词] }
+  //   先后：睡着 → 自己加的词 → 教过的词 → 自己加的钟点 → 自带的
+  const occOf = (txt, asleep, hour) => { if (asleep === true) return "睡觉"; const t = S(txt), set = get("set") || {}, mine = (Array.isArray(set.occ) ? set.occ : []).filter(x => x && x.n), hit = l => (Array.isArray(l) ? l : []).some(w => S(w).trim() && t.includes(S(w).trim()));
+    const a = t && mine.find(x => hit([x.n].concat(x.w || []))); if (a) return a.n; const T = set.occw && typeof set.occw === "object" ? set.occw : {}, b = t && Object.keys(T).find(k => hit(T[k])); if (b) return b;
+    const c = Number.isFinite(hour) && mine.find(x => Array.isArray(x.h) && x.h[0] !== x.h[1] && (x.h[0] < x.h[1] ? hour >= x.h[0] && hour < x.h[1] : hour >= x.h[0] || hour < x.h[1])); if (c) return c.n; const y = t && OCC.find(z => z[1].test(t)); return y ? y[0] : ""; };
+  const occNow = id => { try { const v = g.__lookNow && g.__lookNow(id); return v ? occOf(v.text, v.asleep, v.hour) : ""; } catch (e) { return ""; } };
   const wearing = (l, occ) => { const fit = occ ? l.filter(x => x.occ.includes(occ)) : []; return fit.find(x => x.now) || fit[0] || l.find(x => x.now) || l[0]; };
   // 复杂的心情（她 2026-12-28「委屈黏人之类的或者更复杂的」）：让TA回话时顺手从画过的表情里挑一个，照自己的性子；同一个词挑过一次就记着，别处写的心情没挑时照用
   const WORDS = "x_lookWords";

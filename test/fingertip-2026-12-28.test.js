@@ -51,3 +51,8 @@ test("行程写着在干嘛就穿标了那一类的；没标、说不准照旧�
   assert.deepEqual(["在公司开会", "去健身房跑步", "和朋友喝咖啡", "回家做饭", "发呆"].map(x => F.occOf(x)), ["上班上学", "运动", "出门", "在家", ""]); assert.equal(F.occOf("开会", true), "睡觉"); assert.deepEqual(["", "上班上学", "运动"].map(o => F.faceKey("1", "", "", o)), ["mk_img_a", "mk_img_b", "mk_img_a"]); assert.deepEqual(P(F.looksOf("1")[2].occ), ["上班上学"]);
   b.w.__lookNow = () => ({ text: "晨会", asleep: false }); assert.equal(F.occNow("1"), ""); b.w.__lookNow = () => ({ text: "在公司 加班", asleep: false }); assert.equal(F.occNow("1"), "上班上学");
 });
+// 她 2026-12-28「照行程再加点可以自定义的」
+test("自己加的场合：词排第一、教过的词第二、钟点第三，都盖过自带的；睡着了谁也盖不过", () => {
+  const b = boot(), F = b.F; b.M.putData("ft", "set", { occ: [{ n: "直播", w: ["开播", "连麦"], h: null }, { n: "赖床", w: [], h: [22, 3] }], occw: { "上班上学": ["晨会"], "出门": ["公司团建"] } });
+  assert.deepEqual([["在家开播"], ["晨会"], ["公司团建"], ["在家", false, 23], ["在家", false, 2], ["在家", false, 12], ["", false, 23], ["连麦", false, 23], ["连麦", true, 23], ["直播"]].map(x => F.occOf(...x)), ["直播", "上班上学", "出门", "赖床", "赖床", "在家", "赖床", "直播", "睡觉", "直播"]);
+});
