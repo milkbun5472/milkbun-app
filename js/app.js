@@ -12933,7 +12933,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 线下那份 msgs 里角色的 role 是 "char"（线上是 "assistant"）。只认 assistant 的话
     // 线下永远数不满三轮，冷却一旦开起来就再也不解除（她 2026-08-29 要线下生图时发现）。
     const turns = new Set(after.filter(m => m && (m.role === "assistant" || m.role === "char") && (!senderId || String(m.senderId || "") === String(senderId)) && m.kind !== "selfie").map(m => m.turnId || ("m:" + m.ts)));
-    return { cooling: !explicitlyAsked && turns.size < 3, explicitlyAsked, assistantTurns: turns.size };
+    // 不再拦（她 2026-12-28「能不能取消要三轮才能发下一张照片的限制」选了全部取消）：想发就发，单聊、群聊、线下都一样。
+    //   cooling 恒为 false；轮数还照数，别处要看多久没发过照片时还能用
+    return { cooling: false, explicitlyAsked, assistantTurns: turns.size };
   };
   // 这间房最近放进来的是哪一篇同人文（「拿给TA看」那张卡上带着 ficId）。
   // TA写同人文那一章时手上的实情（同人文那边 stanceFacts 用）。
