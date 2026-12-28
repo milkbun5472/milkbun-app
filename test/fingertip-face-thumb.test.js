@@ -26,3 +26,7 @@ test("表情描述能挑几条只重写那几条", () => {
   assert.match(src, /"让TA重写选中的 "\+fcSel\.length\+" 条"/);
   assert.ok(built.includes("askFcSome"));
 });
+
+test("表情描述的勾跟名字在同一行", () => {
+  assert.match(src, /h\("b",\{style:"display:flex;align-items:center;gap:8px"\},h\("button\.fcck"/);
+});
