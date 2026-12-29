@@ -73,3 +73,9 @@ test("背景和指尖穿的是同一身：到点一起换、过了一起换回�
 });
 // 她 2026-12-29「上榜角色怎么才20个」：选过的人不许只记 60 个，跟选人页同一个上限
 test("选过的人记得住一百个", () => { assert.match(R("js/maker.js"), /cast: \[\.\.\.new Set\(grants\(\)\.concat\(ids\)\)\]\.slice\(-CAST_MAX\)/); });
+test("认过图的立绘把下巴和胸口的位置一起给出去，没认过是 null", () => {
+  const b = boot(), F = b.F, pts = { hair: [50, 8], cheek: [42, 20], cheek2: [58, 20], ear: [63, 18], shoulder: [74, 36], hand: [28, 50], heart: [52, 44] }; ["a", "b", "c"].forEach(k => b.M.putData("ft", "img:" + k, "qiu-img:mk_img_" + k));
+  b.M.putData("ft", "p:1", { look: "L1", looks: [{ id: "L1", name: "甲", img: "a", pts, box: { face: [[.4, .1, .6, .27]] } }, { id: "L2", name: "乙", img: "b", pts, set: true }, { id: "L3", name: "丙", img: "c", pts }] });
+  const at = P(F.looksOf("1")).map(l => l.at); assert.deepEqual(at[0], { chin: .27, x: .5067, y: .43 }); assert.ok(at[1].chin > .29 && at[1].chin < .31); assert.equal(at[2], null);
+  assert.match(R("js/maker.js"), /key: l\.img, at: l\.at,/);
+});
