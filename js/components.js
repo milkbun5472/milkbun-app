@@ -18079,6 +18079,9 @@ function ylFestiveCss() {
     + "@keyframes ylplane{0%{transform:translate(-30vw,62vh) rotate(-18deg) scale(.7);opacity:0}8%{opacity:1}35%{transform:translate(30vw,30vh) rotate(-28deg) scale(.9)}52%{transform:translate(78vw,14vh) rotate(40deg) scale(.85)}66%{transform:translate(60vw,4vh) rotate(170deg) scale(.8)}80%{transform:translate(30vw,22vh) rotate(200deg) scale(.95)}100%{transform:translate(43vw,40vh) rotate(350deg) scale(1)}}"
     + "@keyframes ylplanetrail{0%{opacity:0}30%{opacity:.5}100%{opacity:0}}"
     + "@keyframes ylunfoldpaper{0%{transform:scale(.25) rotate(-12deg);opacity:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}40%{opacity:1;clip-path:polygon(30% 0,100% 30%,70% 100%,0 70%)}100%{transform:none;opacity:1;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}"
+    + "@keyframes ylfoldin{0%{transform:scale(.55) rotate(-8deg);opacity:0}100%{transform:none;opacity:1}}"
+    + "@keyframes ylflaptop{0%{transform:rotateX(-178deg)}100%{transform:rotateX(0)}}"
+    + "@keyframes ylflapbot{0%{transform:rotateX(178deg)}100%{transform:rotateX(0)}}"
     + "@keyframes yltwinkle{0%,100%{opacity:.25}50%{opacity:1}}"
     + "@keyframes ylink{0%{width:0;opacity:.9}70%{width:70%;opacity:.9}100%{width:70%;opacity:0}}"
     + "@keyframes ylunfold{0%{transform:perspective(900px) rotateX(78deg) scaleY(.34);opacity:.2}55%{transform:perspective(900px) rotateX(-6deg) scaleY(1.02);opacity:1}100%{transform:none;opacity:1}}"
@@ -18613,7 +18616,7 @@ function YlPlaneArrive({ sheetId, onDone }) {
       const el = ref.current; if (el) el.style.transform = "translate3d(" + (x * W - 46) + "px," + (y * H - 31) + "px,0) rotate(" + (last == null || Math.abs(ang - last) < 90 ? ang : last) + "deg) scale(" + (.75 + .25 * e) + ")";
       last = ang; if (r < 1) raf = requestAnimationFrame(step); else setStage("open"); };
     raf = requestAnimationFrame(step);
-    const T = [setTimeout(() => setStage("out"), D + 1200), setTimeout(() => onDone && onDone(), D + 1700)];
+    const T = [setTimeout(() => setStage("out"), D + 1700), setTimeout(() => onDone && onDone(), D + 2200)];
     return () => { cancelAnimationFrame(raf); T.forEach(clearTimeout); }; }, []);
   const edge = sh.dark ? "#cbbb9c" : "rgba(42,53,80,.45)";
   return ReactDOM.createPortal(h("div", { "data-wk": "yearletterplane", "aria-hidden": "true", style: { position: "fixed", inset: 0, zIndex: 99995, pointerEvents: "none", background: stage === "out" ? "rgba(8,12,26,0)" : "rgba(8,12,26,.45)", transition: "background .5s" } },
@@ -18621,9 +18624,14 @@ function YlPlaneArrive({ sheetId, onDone }) {
       h("path", { d: "M2 20 L58 4 L22 26 Z", fill: sh.bg, stroke: edge, strokeWidth: .8, strokeLinejoin: "round" }),
       h("path", { d: "M22 26 L58 4 L26 36 Z", fill: sh.dark ? "#141d38" : "#e6e1d6", stroke: edge, strokeWidth: .8, strokeLinejoin: "round" }),
       h("path", { d: "M22 26 L30 31", stroke: edge, strokeWidth: .8 })) : null,
-    stage !== "fly" ? h("div", { "data-yl-anim": "1", style: { position: "absolute", left: "50%", top: "42%", width: 200, height: 250, marginLeft: -100, marginTop: -125, borderRadius: 4, background: sh.bg, backgroundImage: sh.dark ? "url(assets/yearletter/snow.png)" : "repeating-linear-gradient(to bottom, transparent 0 23px, " + sh.line + " 23px 24px)",
-        boxShadow: "0 18px 40px rgba(0,0,0,.4)", animation: "ylunfoldpaper .9s cubic-bezier(.25,.9,.3,1) both", opacity: stage === "out" ? 0 : 1, transition: "opacity .5s" } },
-      h("div", { style: { position: "absolute", left: 0, right: 0, top: "50%", height: 1, background: "rgba(0,0,0,.07)" } }), h("div", { style: { position: "absolute", top: 0, bottom: 0, left: "50%", width: 1, background: "rgba(0,0,0,.06)" } })) : null), document.body);
+    // 展开（她 2026-12-29「最后那一下展开信纸还是怪怪的」）：像真的信纸，折成三折落下来，先翻开上一折、再翻开下一折
+    stage !== "fly" ? h("div", { style: { position: "absolute", left: "50%", top: "42%", width: 200, height: 252, marginLeft: -100, marginTop: -126, perspective: 900, opacity: stage === "out" ? 0 : 1, transition: "opacity .5s" } },
+      h("div", { "data-yl-anim": "1", style: { position: "relative", width: "100%", height: "100%", transformStyle: "preserve-3d", animation: "ylfoldin .3s ease-out both" } },
+        [0, 1, 2].map(k => h("div", { key: k, "data-yl-anim": "1", style: { position: "absolute", left: 0, right: 0, top: k * 84, height: 84, background: sh.bg,
+            backgroundImage: sh.dark ? "url(assets/yearletter/snow.png)" : "repeating-linear-gradient(to bottom, transparent 0 23px, " + sh.line + " 23px 24px)", backgroundPosition: "0 " + (-k * 84) + "px",
+            borderRadius: k === 0 ? "4px 4px 0 0" : k === 2 ? "0 0 4px 4px" : 0, boxShadow: k === 1 ? "0 18px 40px rgba(0,0,0,.4)" : "inset 0 " + (k === 0 ? "-" : "") + "1px 0 rgba(0,0,0,.08)",
+            transformOrigin: k === 0 ? "50% 100%" : "50% 0", zIndex: k === 1 ? 0 : k === 0 ? 2 : 1,
+            animation: k === 0 ? "ylflaptop .55s cubic-bezier(.4,.1,.3,1) .3s both" : k === 2 ? "ylflapbot .55s cubic-bezier(.4,.1,.3,1) .75s both" : "none" } })))) : null), document.body);
 }
 // 写回信：整页（不做半窗），顶上一排六张信纸，写字的地方跟着变成那张纸
 function YlReplyComposer({ who, fc, onSend, onClose }) {
