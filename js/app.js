@@ -3330,7 +3330,12 @@ function App() {
     const pull = async () => {
       try {
         if (!(window.Cloud && window.Cloud.ready && window.Cloud.ready()) || !window.YanqiuActs) return;
-        const char = (charactersRef.current || characters || []).find(c => c && settingsFor(c.id).engineerEyes);
+        // ⚠️这个 effect 的依赖是空的，只在挂载时跑一次：settingsFor 读的是 chatSettings 这个 state，
+        //   闭包锁死在第一帧，那会儿它还是空的，engineerEyes 永远读不到、这儿永远 return
+        //   （她 2026-12-28 晚上实测：写进云里了，手机上一点动静都没有，病根就是这一行）。
+        //   所以现场从盘上读一次设置，别吃那份过期的闭包。
+        const st = (typeof loadJSON === "function" && loadJSON("x_chatSettings", {})) || {};
+        const char = (charactersRef.current || []).find(c => c && st[c.id] && st[c.id].engineerEyes === true);
         if (!char) return;
         const acts = await window.Cloud.yanqiuActsList(new Date(Date.now() - 7 * 86400000).toISOString(), 300);
         if (dead || !Array.isArray(acts) || !acts.length) return;

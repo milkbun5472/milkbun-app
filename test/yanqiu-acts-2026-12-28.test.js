@@ -139,3 +139,14 @@ test("顶栏那支也接上了：它跟 dayState 不是同一条路，当初只�
   // 必须在问 schedPlanOf（模型排的那本）之前就返回，不然还是被压在底下
   assert.ok(body.indexOf("staleSlot") < body.indexOf("schedPlanOf"));
 });
+
+test("拉那一笔时现场读设置，不吃挂载那一帧的空闭包（12-28 晚上的真病根）", () => {
+  const app = src("js/app.js");
+  const at = app.indexOf("言秋自己写的日程（她 2026-12-28）");
+  assert.ok(at > 0);
+  const body = app.slice(at, at + 2200);
+  assert.match(body, /loadJSON\("x_chatSettings", \{\}\)/);
+  assert.match(body, /st\[c\.id\]\.engineerEyes === true/);
+  // settingsFor 是 state 的闭包，这个 effect 依赖是空的，用它就永远读不到
+  assert.doesNotMatch(body, /settingsFor\(c\.id\)/);
+});
