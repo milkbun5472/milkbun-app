@@ -29,6 +29,40 @@
       source: "self", actId: String(act.id || ""), atMs: ms } };
   }
 
+  // ⚠️光把那一笔塞进去不够（她 2026-12-28 傍晚当场抓到）：读「此刻」的那几支挑的是
+  //   【开始时间 ≤ 现在的最后一段】。他 19:59 写了一笔，模型一周前在 20:00 排了一段，
+  //   20:07 两段都算开始了，取最后那段——还是模型那条，他写的被压在底下。
+  //   所以真干过的那一段要把压在同一截时间上的【模型排的】顶开：
+  //   整段被盖住的拿掉，头尾露在外面的留住，只裁中间那截。跟 mirrorJoint 裁让同一个办法。
+  //   他自己写的那几笔之间不裁时间、只把前一笔的尾巴收到后一笔开头——
+  //   minutes 本来就是他随手估的，真过了多久以下一笔为准；标题和开始时刻一个字不动。
+  function carve(old, add) {
+    const span = r => { const a = toMin(r.time); const b = toMin(r.end); return [a, b == null || b <= a ? null : b]; };
+    const out = [];
+    (Array.isArray(old) ? old : []).forEach(r => {
+      if (!r || typeof r !== "object") { out.push(r); return; }
+      const [s0, e0] = span(r);
+      if (s0 == null) { out.push(r); return; }
+      let head = r, tail = null, gone = false;
+      add.forEach(n => {
+        if (gone || !head) return;
+        const [a, b] = span(n); if (a == null || b == null) return;
+        const [hs, he] = span(head);
+        // 他自己写的旧笔：只收尾巴，不挪开头、不删
+        if (head.source === "self") { if (hs < a && (he == null || he > a)) head = { ...head, end: n.time }; return; }
+        if (he != null && he <= a) return;          // 整段在前头，碰不着
+        if (hs >= b) return;                        // 整段在后头，碰不着
+        if (hs >= a && (he == null || he <= b)) { gone = true; return; }   // 整段被盖住
+        if (hs >= a) { head = { ...head, time: n.end }; return; }          // 开头被盖住，往后让
+        if (he != null && he > b) tail = { ...head, time: n.end, end: head.end, carved: true }; // 中间被挖掉，留个尾巴
+        head = { ...head, end: n.time };                                   // 尾巴被盖住，收回来
+      });
+      if (!gone && head) out.push(head);
+      if (tail) out.push(tail);
+    });
+    return out.concat(add);
+  }
+
   // 把云上拉回来的那些笔并进他那一本。同一笔（actId）只认一次；模型排的那些段原样留着。
   function merge(plans, acts, char, clock) {
     const book = plans && typeof plans === "object" ? plans : {};
@@ -47,7 +81,7 @@
       const seen = new Set(old.filter(r => r && r.actId).map(r => String(r.actId)));
       const add = fresh.filter(r => !seen.has(r.actId));
       if (!add.length) return;
-      const seqs = old.concat(add)
+      const seqs = carve(old, add)
         .sort((a, b) => (toMin(a && a.time) || 0) - (toMin(b && b.time) || 0))
         .map((r, i) => ({ ...r, seq: i + 1 }));
       next[day] = { ...plan, seqs };

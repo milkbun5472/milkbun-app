@@ -6277,6 +6277,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const schedNowBriefFor = char => {
     if (!char) return null;
     const plans = schedulesRef.current[char.id] || {};
+    // 言秋自己写的那一笔优先（她 2026-12-28 点的【乙】）。
+    // ⚠️顶栏这支跟 CharDayKit.dayState 不是同一条路，得各接一次：12-28 傍晚他写进去了、
+    //   顶栏还是模型排的，就是只接了那一支。过期也不回退到模型排的那一段（那正是出事的原因），
+    //   写成「3 小时前 · ……」；他连着好几天没添，才让回模型那本。
+    try {
+      const self = window.YanqiuActs && window.YanqiuActs.staleSlot(char, plans, Date.now(), window.ScheduleClock, window.YanqiuActs.FRESH_MIN);
+      if (self) return { time: self.time, title: self.title, location: self.location, place: self.place, type: self.type, dev: false };
+    } catch (e) {}
     const s = schedPlanOf(char, plans);
     if (!s || !Array.isArray(s.seqs) || !s.seqs.length) return null;
     const disp = schedDisplaySeqs(char, s.seqs);

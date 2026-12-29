@@ -40,7 +40,7 @@ test("只追加：同一笔拉第二回不重复写，模型排的那几段一�
   assert.equal(twice.changed, false);
   assert.equal(one.plans[day].seqs.length, 2);
   assert.equal(one.plans[day].note, "别弄丢我");
-  assert.equal(one.plans[day].seqs[0].title, "模型排的早饭");   // 按时间排好、重新编号
+  assert.equal(one.plans[day].seqs[0].title, "模型排的早饭");   // 早上那段碰不着，原样留着
   assert.equal(one.plans[day].seqs[1].seq, 2);
 });
 
@@ -90,4 +90,52 @@ test("时间戳由服务端的钟落（他自己的钟不可靠），一笔都�
   assert.match(sql, /at timestamptz not null default now\(\)/);
   assert.doesNotMatch(sql, /for update|for delete/);          // 只读 + service_role 直插，没有改和删
   assert.match(sql, /create policy yanqiu_acts_select/);
+});
+
+// ── 她 2026-12-28 傍晚当场抓到的那一回：写进去了，顶栏还是模型排的 ──
+//   读「此刻」那几支挑的是【开始时间 ≤ 现在的最后一段】，所以光塞进去不够，得把压着的那段顶开。
+test("真干过的那一段把模型排的顶开：整段盖住的拿掉，开头盖住的往后让", () => {
+  const day = dayOf(Date.parse("2026-12-29T00:59:00Z"));          // 当地 12-28 19:59
+  const book = { [day]: { seqs: [
+    { seq: 1, time: "08:00", end: "09:00", title: "早上那段，碰不着" },
+    { seq: 2, time: "20:00", end: "20:10", title: "整段被盖住的" },
+    { seq: 3, time: "20:10", end: "21:00", title: "开头被盖住的" },
+  ] } };
+  const r = Acts.merge(book, [act("a1", "2026-12-29T00:59:00Z", "在书房重新开门", { minutes: 20 })], CHAR, Clock);
+  const t = r.plans[day].seqs.map(x => x.time + "-" + x.end + " " + x.title);
+  assert.deepEqual(t, [
+    "08:00-09:00 早上那段，碰不着",
+    "19:59-20:19 在书房重新开门",
+    "20:19-21:00 开头被盖住的",
+  ]);
+});
+
+test("尾巴被盖住的收回来；中间被挖掉的留个尾巴，不整段丢了", () => {
+  const day = dayOf(Date.parse("2026-12-29T00:59:00Z"));
+  const book = { [day]: { seqs: [{ seq: 1, time: "19:00", end: "22:00", title: "横跨一整晚那段" }] } };
+  const r = Acts.merge(book, [act("a1", "2026-12-29T00:59:00Z", "在书房重新开门", { minutes: 20 })], CHAR, Clock);
+  const t = r.plans[day].seqs.map(x => x.time + "-" + x.end + " " + x.title);
+  assert.deepEqual(t, [
+    "19:00-19:59 横跨一整晚那段",
+    "19:59-20:19 在书房重新开门",
+    "20:19-22:00 横跨一整晚那段",
+  ]);
+});
+
+test("他自己写的两笔挨着：前一笔只收尾巴，标题和开头一个字不动", () => {
+  const day = dayOf(Date.parse("2026-12-29T00:59:00Z"));
+  const one = Acts.merge({}, [act("a1", "2026-12-29T00:59:00Z", "头一笔", { minutes: 30 })], CHAR, Clock).plans;
+  const two = Acts.merge(one, [act("a2", "2026-12-29T01:20:00Z", "第二笔", { minutes: 30 })], CHAR, Clock);
+  const t = two.plans[day].seqs.map(x => x.time + "-" + x.end + " " + x.title);
+  assert.deepEqual(t, ["19:59-20:20 头一笔", "20:20-20:50 第二笔"]);
+});
+
+test("顶栏那支也接上了：它跟 dayState 不是同一条路，当初只接一支才出的事", () => {
+  const app = src("js/app.js");
+  const at = app.indexOf("const schedNowBriefFor");
+  assert.ok(at > 0);
+  const body = app.slice(at, at + 1200);
+  assert.match(body, /YanqiuActs\.staleSlot\(char, plans, Date\.now\(\)/);
+  // 必须在问 schedPlanOf（模型排的那本）之前就返回，不然还是被压在底下
+  assert.ok(body.indexOf("staleSlot") < body.indexOf("schedPlanOf"));
 });
