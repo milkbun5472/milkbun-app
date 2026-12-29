@@ -126,13 +126,19 @@
     box.blocks[k] = { text, ts: Number(ts) || Date.now() };
     d[charId] = box; persist(d, charId); return true;
   }
+  // 这一块整个没了的时候，锁跟着一起没（她 2026-12-29 报：「她之前不想要锁了现在解锁不了」）。
+  //   原来只 delete blocks[k]、locks[k] 留在原地，于是这一块成了死结：
+  //   信纸上「已锁住 · 点开锁」那颗按钮只在【这块有字】时才画，空了就没处点；
+  //   而锁着的块他往后再想、整份重写都不碰——他也永远写不回来。
+  //   ⚠️两处删块都走这一个口子，别各写一遍（施工规则/one-public-mechanism.md）。
+  const dropBlock = (box, k) => { delete box.blocks[k]; if (box.locks && box.locks[k]) { box.locks = Object.assign({}, box.locks); delete box.locks[k]; } };
   // now＝删现在这版：最近的那版旧的顶上来；一版旧的都没有，这一块就空着
   function delVersion(charId, k, ts, text, now) {
     const d = load(); const box = boxOf(d, charId);
     if (now) {
       const i = (box.hist || []).findIndex(x => x.k === k);
       if (i >= 0) { const x = box.hist[i]; box.hist = box.hist.slice(); box.hist.splice(i, 1); box.blocks[k] = { text: x.old, ts: Number(x.ts) || Date.now() }; }
-      else delete box.blocks[k];
+      else dropBlock(box, k);
     } else {
       const i = histAt(box, k, ts, text);
       if (i < 0) return false;
@@ -153,7 +159,7 @@
       if ((box.locks || {})[k] || !at.some(t => ts <= t && ts > t - 3000)) return;
       const i = (box.hist || []).findIndex(x => x.k === k);
       if (i >= 0) { const x = box.hist[i]; box.hist = box.hist.slice(); box.hist.splice(i, 1); box.blocks[k] = { text: x.old, ts: Number(x.ts) || 0 }; }
-      else delete box.blocks[k];
+      else dropBlock(box, k);
       n++;
     });
     if (n) { d[charId] = box; persist(d, charId); }
@@ -608,12 +614,16 @@
             : h("div", { onPointerDown: pressOn, onPointerUp: pressOff, onPointerLeave: pressOff, onPointerCancel: pressOff, onContextMenu: e => e.preventDefault(), style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: INKSOFT, lineHeight: "30px", whiteSpace: "pre-wrap", WebkitUserSelect: "none", userSelect: "none" } }, (box.blocks[openK] || {}).text || say("他还没往这想过。")),
           box.blocks[openK] && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: GOLD, marginTop: 18, textAlign: "right" } }, "—— 写于 " + gazeDay(box.blocks[openK].ts, charId)),
           // 锁住／删掉这版（群里 2026-10-09：「重 roll 也会覆盖，想把重 roll 的删除」）——删了，上一版顶回来
-          box.blocks[openK] && h("div", { className: "flex items-center", style: { gap: 8, marginTop: 12, justifyContent: "flex-end" } },
+          // ⚠️锁着就一定要画这颗按钮，哪怕这一块已经空了（她 2026-12-29：「她之前不想要锁了现在解锁不了」）。
+          //   原来整行挂在 box.blocks[openK] 上，块一空按钮就没了，锁再也点不开。
+          //   删块那头现在会把锁一起带走，这一条是给【已经卡住的那些存档】解套的。
+          (locked || box.blocks[openK]) && h("div", { className: "flex items-center", style: { gap: 8, marginTop: 12, justifyContent: "flex-end" } },
             h("button", { "data-wk": "gazelock", "data-on": locked ? "1" : "0", onClick: () => { setLock(charId, openK, !locked); setSeenTick(x => x + 1); },
               style: vBtn(locked) }, locked ? "已锁住 · 点开锁" : "锁住这块"),
-            h("button", { "data-wk": "gazedelver", "data-part": "now", onClick: () => { delVersion(charId, openK, 0, "", true); setSeenTick(x => x + 1); }, style: vBtn(false) },
-              (box.hist || []).some(x => x.k === openK) ? "删掉这版 · 换回上一版" : "删掉这版")),
-          locked ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: GOLD, marginTop: 6, textAlign: "right" } }, say("锁着的时候，他往后再想、整份重写都不会改这一块")) : null,
+            box.blocks[openK] ? h("button", { "data-wk": "gazedelver", "data-part": "now", onClick: () => { delVersion(charId, openK, 0, "", true); setSeenTick(x => x + 1); }, style: vBtn(false) },
+              (box.hist || []).some(x => x.k === openK) ? "删掉这版 · 换回上一版" : "删掉这版") : null),
+          locked ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: GOLD, marginTop: 6, textAlign: "right" } },
+            say(box.blocks[openK] ? "锁着的时候，他往后再想、整份重写都不会改这一块" : "这一块还空着，又锁着——他写不进来。想让他写，先点开锁")) : null,
           (box.hist || []).filter(x => x.k === openK).length ? h("div", { style: { marginTop: 20, borderTop: "1px dashed rgba(120,100,70,.25)", paddingTop: 12 } },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", letterSpacing: 3, color: GOLD, marginBottom: 8 } },
               say("他从前是这么想的") + " · 改过 " + box.hist.filter(x => x.k === openK).length + " 次"),

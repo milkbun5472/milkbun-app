@@ -40,3 +40,7 @@ test("换姿势：说清原图只认人和衣服，姿势不照它", () => {
   assert.match(src, /给的图只用来认人和衣服，姿势一点都不照它/);
   assert.ok(built.includes("姿势一点都不照它"));
 });
+
+test("换姿势里也有「TA自己想」", () => {
+  assert.match(src, /"TA自己想",h\("small",null,"去画"\)/);
+});

@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.010";
+const APP_VERSION = "v92.022";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -6101,6 +6101,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   //   · 没排作息的一律算醒着——v72.22 起不再拿钟点替他编一份作息（见 charAwakeState）。
   // ⚠️C 只有 source==="schedule" 时才算数——没行程时它会拿「睡意压力」猜一个出来，那是编的。
   // ⚠️言秋不睡觉（TA不是被扮演的角色）。
+  // 正聊着就不算睡着（她 2026-12-29「本来还在聊天或者干啥的，突然到点就显示他困了或者被吵醒」→「可以，但是不要催睡觉」）：
+  //   跟她最近半小时内还在说话，到了睡觉点也当他没睡、陪着聊（lateawake）；聊停了半小时以上才算睡着
+  const TALK_KEEP_MS = 30 * 60000;
+  //   群里聊着也算（她 2026-12-29「群里聊的也要算」）：他在的那几个群，最近一句是她说的或者他说的就算。
+  //   小房间不算（同一天「小房间不要算啊，本来就是平行世界」）
+  const talkingNow = char => {
+    const fresh = (L, mine) => { if (!Array.isArray(L)) return false; for (let i = L.length - 1; i >= 0 && i >= L.length - 30; i--) { const m = L[i]; if (m && Number(m.ts) && mine(m)) return Date.now() - Number(m.ts) < TALK_KEEP_MS; } return false; };
+    try {
+      const C = chatsRef.current || {}, one = m => m.role === "user" || m.role === "assistant";
+      if (fresh(C[char.id], one)) return true;
+      return (groupsRef.current || []).some(g => g && (g.memberIds || []).map(String).includes(String(char.id)) && fresh((groupChatsRef.current || {})[g.id], m => m.role === "user" || String(m.senderId || "") === String(char.id)));
+    } catch (e) { return false; }
+  };
   const sleepPhaseOf = char => {
     try {
       if (!char || !char.id) return "awake";
@@ -6117,11 +6130,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //    ⚠️不许反过来让 C 说了算：C 要【明天那份日程】才知道今晚这觉睡到几点，
       //      而日程是一天一份的——22:00 排了睡觉，22:30 去问 C，它答「醒着」
       //      （今天这份里 22:00 之后没有下一项，明天那份还没生成）。实测过。
-      if (charAwakeState(char) === "asleep") return "asleep";
+      if (charAwakeState(char) === "asleep") return talkingNow(char) ? "lateawake" : "asleep";
       // ② 醒着的时候再问 C：是不是【快睡了】或【刚醒】那两截。
       //    这两档是旧尺子没有的东西，也是 C 唯一比它多出来的价值。
       const st = window.SleepShadow && window.SleepShadow.stateOf ? window.SleepShadow.stateOf(char.id) : null;
-      if (st && st.source === "schedule" && (st.phase === "drowsy" || st.phase === "waking")) return st.phase;
+      if (st && st.source === "schedule" && (st.phase === "drowsy" || st.phase === "waking")) return st.phase === "drowsy" && talkingNow(char) ? "lateawake" : st.phase;
     } catch (e) {}
     return "awake";
   };
@@ -6133,12 +6146,16 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     drowsy: "【此刻你快睡了】你那边已经是该睡的点，你多半已经躺下、灯关了。\n"
       + "· 回得比平时短、比平时慢，注意力是散的：容易抓错重点、答上一句、说着说着跑题。\n"
       + "· 困到什么程度看这条消息多要紧：随口一句就含糊应着；真出事了照样撑起来。\n"
-      + "· 别用「我困了」三个字交差——把困写进反应里（慢、短、答非所问），不是写进说明里。",
+      + "· 别用「我困了」三个字交差——把困写进反应里（慢、短、答非所问），不是写进说明里。\n"
+      + "· 不催她睡觉。",
     asleep: "【此刻你在睡觉】你那边是深夜，这条消息是把你从睡里拽出来的。\n"
       + "· 反应慢半拍、话短、脑子没完全醒：先弄明白发生了什么，别一上来就给完整的分析或长段安慰。\n"
       + "· 醒的程度跟着事情走：随口一句就是含糊地应一声；真出事了会一下子清醒过来。\n"
       + "· 别拿「我刚睡醒」这几个字交差——把没睡醒写进反应里（隔一句才反应过来、抓错重点、话没说完），不是写进说明里。\n"
       + "· 但不许因为在睡就不回、也不许一句「明天再说」把人打发走。人被吵醒了还是会应的。",
+    lateawake: "【此刻已经过了你平时睡觉的点】你们一直聊着，你还没去睡，还在跟她说话。\n"
+      + "· 你是醒着的、在聊天的那个状态，接着刚才的话说；有点困的话，只从反应里透一点（慢一点、短一点），不用说出来。\n"
+      + "· 不催她睡觉，也不提自己要去睡，聊到哪儿是你们自己的事。",
     waking: "【此刻你刚醒】你那边刚起来没多久，人还没完全清醒。\n"
       + "· 说话比白天钝一点、慢一点，先接上眼前这件事，别一上来就精神饱满。\n"
       + "· 同样别写「我刚起」当说明，让它从反应里透出来。"
@@ -6306,6 +6323,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (cy) return { time: "", title: cy.title, location: cy.location, type: "sleep", dev: false };
       return { time: "", title: "还没开始今天的安排", location: "", dev: false };
     }
+    // 到了睡觉那一段、可你们还聊着：顶上不显示在睡觉，显示还没睡
+    if (cur.type === "sleep" && talkingNow(char)) return { time: cur._myLabel || cur.time || "", title: "还没睡，在跟你聊", location: cur.location || "", place: cur.place || "", type: "other", dev: true };
     return { time: cur._myLabel || cur.time || "", title: cur.title || "", location: cur.location || "", place: cur.place || "", type: cur.type || "other", dev: !!cur.deviation };
   };
   // 好友地图：所有角色此刻在做什么（供 pin 定位偏移 + 标签）
@@ -37646,8 +37665,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (metaTriedRef.current.has(song.id)) return;
     metaTriedRef.current.add(song.id);
     try {
-      const r = await fetch(neteaseApi + "/song/detail?ids=" + encodeURIComponent(song.neteaseId) + "&timestamp=" + Date.now());
-      const d = await r.json(); const it = d && d.songs && d.songs[0]; if (!it) return;
+      // ⚠️走 musicRequest，别自己 fetch（群友 2026-12-29 报：一起听搜歌放歌都正常，情侣空间刻歌
+      //   「/song/detail 搜歌报 400」）。病根就是这一枪是全库唯一一处绕开公共入口的：
+      //   公共那一份会带上 realIP，有 cookie 时还把 cookie 一起带上，而这儿两样都没有——
+      //   同一个接口地址，别的路都过得去，只有这一枪被挡在外面（施工规则/one-public-mechanism.md）。
+      const d = await musicRequest("/song/detail?ids=" + encodeURIComponent(song.neteaseId));
+      const it = d && d.songs && d.songs[0]; if (!it) return;
       const patch = {};
       const cover = (it.al || it.album || {}).picUrl; if (cover && !song.cover) patch.cover = cover;
       if (placeholder && it.name) patch.title = it.name;
@@ -38255,19 +38278,30 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       };
     }).filter(s2 => s2.title);
   };
+  // ⚠️搜歌往接口上打哪条路，只许这一处说了算（她 2026-12-29：「问题是我们刻歌不是 search 吗」）。
+  //   病根正是这个：一起听那一页搜的是 /cloudsearch，刻歌、限时动态挂歌、让TA刻走的是 /search——
+  //   同一个接口的【两条不同的路】。自己部的那些接口上，老的 /search 比 /cloudsearch 更容易被挡，
+  //   于是群友那台「一起听搜歌放歌全正常，只有刻歌报 400」（2026-12-29 报）。
+  //   现在先走 /cloudsearch，它这条路不通才退回 /search；两边从此是同一条路。
+  //   两种返回的字段名不一样（artists/album ↔ ar/al），neteaseTrackInfo 两种都认，不用各自解析。
+  const neteaseSearchRows = async (kw, limit, { cacheBust = true } = {}) => {
+    const ask = async path => {
+      const d = await musicRequest(path + "?keywords=" + encodeURIComponent(kw) + "&limit=" + limit, { cacheBust });
+      return (d && d.result && d.result.songs) || [];
+    };
+    try { return await ask("/cloudsearch"); } catch (e) { return await ask("/search"); }
+  };
   // 搜第一首共用入口。GD 请求失败立即中止批量任务，避免限流被当成搜不到而追加模型推荐。
   const neteaseSearchOne = async (kw, { throwOnError = false, cacheBust = true } = {}) => {
     try {
-      const d = await musicRequest("/search?keywords=" + encodeURIComponent(kw) + "&limit=1", { cacheBust });
-      return (d && d.result && d.result.songs && d.result.songs[0]) || null;
+      return (await neteaseSearchRows(kw, 1, { cacheBust }))[0] || null;
     } catch (e) { if (throwOnError || musicProvider === "gd") throw e; return null; }
   };
   // 「歌名 歌手」只取第一条会搜歪（她 2026-12-17：要《简单爱》周杰伦，放出来是蛋堡《爱简单》）：
   //   多拿几条，歌名对得上、歌手也在关键词里的排前面；一条都对不上才退回第一条。
   const neteaseSearchBest = async (kw, opts) => {
     try {
-      const d = await musicRequest("/search?keywords=" + encodeURIComponent(kw) + "&limit=10", { cacheBust: !(opts && opts.cacheBust === false) });
-      const list = (d && d.result && d.result.songs) || [];
+      const list = await neteaseSearchRows(kw, 10, { cacheBust: !(opts && opts.cacheBust === false) });
       if (!list.length) return null;
       const K = String(kw).toLowerCase().replace(/\s+/g, " ").trim();
       const head = K.split(" ")[0];
@@ -43985,13 +44019,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 近况、礼物、朋友圈那些不带（BieceKit.pickCtx）；记忆照这篇的梗去翻，不照最近聊天——不然每篇翻出来的都是同几条
       return runProbe(offlineApiFor(w.id) || apiFor(w.id), { ...window.BieceKit.pickCtx(ctxFor(w, { loreScope: "creative", loreText: _bLoreText, ...(_bLoreText ? { queryText: _bLoreText } : {}) }), st), worldbook: _bLore, loreWith: () => _bLore, recentChat: "" }, { voice: true, prose: true, story: true, noBi: true, tag: "biece", logLabel: "别册·番外",
         // 关系网里这几个人之间、跟她之间是什么关系（她 2026-12-05「写多人有把他们的关系带进去吗」）：群聊同一个取法，只取出场的这几位
-        instruction: instruction(st, { userName: userName(profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true }), schemaHint: window.BieceKit.SCHEMA });
+        instruction: instruction(st, { userName: userName(profileFor(w.id) || profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profileFor(w.id) || profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true }), schemaHint: window.BieceKit.SCHEMA });
     },
     // 进不进记忆由她定（她 2026-12-05「可以选进不进记忆」）：记成「给她写过这样一篇番外」，不当成真发生过
     onRemember: st => {
       const K = window.BieceKit; if (!K) return;
       if (st.memId) saveMemLib(memLibRef.current.filter(m => m.id !== st.memId));
-      const e = addMemEntry({ text: "我给" + userName(profile) + "写过一篇番外《" + (st.title || "无题") + "》" + (st.gist ? "：" + st.gist : "") + "（番外，不是我们真发生过的事）", tags: ["番外"], charIds: [st.writerId], knownBy: [st.writerId], source: "manual" });
+      const e = addMemEntry({ text: "我给" + userName(profileFor(st.writerId) || profile) + "写过一篇番外《" + (st.title || "无题") + "》" + (st.gist ? "：" + st.gist : "") + "（番外，不是我们真发生过的事）", tags: ["番外"], charIds: [st.writerId], knownBy: [st.writerId], source: "manual" });
       K.patchOne(st.id, () => ({ memId: e ? e.id : "" }));
     },
     onForget: st => {
@@ -45885,7 +45919,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onEditNote: (id, text) => offlineEditNote(activeOfflineScopeKey, id, text),
     onChangeStyle: patch => offlineSetStyle(activeOfflineScopeKey, patch),
     onSaveExample: m => saveOfflineStyleExample(offlineChar.id, m && m.content),
-    onPinShike: ms => pinToShike(offlineChar.id, ms, x => x.role === "user" ? (profile.name || "我") : x.role === "narration" ? "旁白" : offlineChar.name),
+    onPinShike: ms => pinToShike(offlineChar.id, ms, x => x.role === "user" ? ((profileFor(offlineChar.id) || profile).name || "我") : x.role === "narration" ? "旁白" : offlineChar.name),
     ...((() => { window.__offToChat = m => forwardEachTo([m], { type: "char", id: offlineChar.id }); return {}; })()),
     // 线下多选 → 转发（她 2026-11-22）：跟线上多选同一张 ForwardPickSheet、同一套逐条／合并；照片原图原样带过去，不重画
     fwdChars: [offlineChar].concat(liveChars.filter(c => c.id !== offlineChar.id)), fwdGroups: groups,

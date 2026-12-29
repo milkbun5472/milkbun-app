@@ -13485,7 +13485,7 @@ function ChatThread({
       text: m.who === "char" && window.ActLine
         ? window.ActLine.as(m.content,
             actPerson === "ta" ? (window.PhonePronoun ? window.PhonePronoun.ta(character) : "TA") : "",
-            userPerson === "ta" ? [] : ["她", (profile && profile.name) || ""],
+            userPerson === "ta" ? [] : ["她", (_me && _me.name) || (profile && profile.name) || ""],
             userPerson === "ta" ? "她" : "")
         : m.content });
     // 系统提示这一族全走 SysNote（v63.49）：单聊 / 群聊 / 线下同一个长相，右上角都能 ✕ 掉
@@ -13809,7 +13809,7 @@ function ChatThread({
     },
     part === 0 && h(GameChatSource, { m }),
     // 名字：单聊平常不显示（只有两个人），留着给排版「名字写在气泡上面」和写 CSS 的人打开
-    h("div", { "data-wk": "name", "data-me": isU ? "1" : "0", style: { display: "none", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, isU ? ((profile && profile.name) || "我") : cName),
+    h("div", { "data-wk": "name", "data-me": isU ? "1" : "0", style: { display: "none", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, isU ? ((_me && _me.name) || (profile && profile.name) || "我") : cName),
     m.replyTo && h("div", {
       "data-wk": "quote", "data-me": isU ? "1" : "0", "data-from": quoteFromOf(messages, i, m) || undefined,
       style: {
@@ -16537,26 +16537,44 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
   const fg = ink || (isU ? BUBBLE_SKIN.myText : (BUBBLE_SKIN.charText || t.ink));
   const MONO = "'Archivo','SF Mono',ui-monospace,monospace";
   const tap = e => { e.stopPropagation(); setOpen(v => !v); };
-  return h("span", { "data-wk": "translation" },
+  // 样式不写死在元素上（她 2026-12-29「翻译栏的样式能不能自由点」→ 1）：默认样子放进一张零权重的样式表（:where），
+  //   随这一条变的颜色、分隔线、字号走 CSS 变量（--tr-fg / --tr-line / --tr-size）；她自己写的 CSS 不加 !important 也盖得住
+  transStyleOnce();
+  return h("span", { "data-wk": "translation", "data-me": isU ? "1" : "0", style: { "--tr-fg": fg, "--tr-line": isU ? "rgba(0,0,0,0.13)" : t.line, "--tr-size": typeof size === "number" ? size + "px" : (size || "14px"), "--tr-mono": MONO, "--tr-body": typeof F_BODY === "string" ? F_BODY : "inherit" } },
     // btnOnly：原文已经摆在别处（能改的输入框里），这里只要那颗「译」和点开后的中文（2026-12-09 相机格子）
-    btnOnly ? null : h("span", { onClick: tap, style: { cursor: "pointer" } }, text),
-    h("span", {
-      "data-wk": "translatebutton", onClick: tap, className: "active:opacity-60",
-      style: { display: "inline-block", marginLeft: btnOnly ? 0 : 6, verticalAlign: "middle", cursor: "pointer",
-        fontFamily: MONO, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "0.08em", lineHeight: 1.6,
-        padding: "0 5px", borderRadius: 5, border: "1px solid " + fg, opacity: 0.42, color: fg }
-    }, open ? "收起" : "译"),
+    btnOnly ? null : h("span", { "data-wk": "translatesrc", onClick: tap }, text),
+    h("span", { "data-wk": "translatebutton", "data-solo": btnOnly ? "1" : "0", onClick: tap, className: "active:opacity-60" }, open ? "收起" : "译"),
     // 夹在一行里的那几处（线下台词、「某某：一句话」）：译文接在原文后面、跟着这一行走，不另起一块——
     //   原来这儿也是一整块，块落在台词那个带底色的 span 里，把这句和后面的字都盖住了（群里 2026-10-22 截图）
-    open && inline && h("span", { "data-wk": "translatebody", "data-part": "inline", style: { fontWeight: 400, fontStyle: "normal", background: "none", color: fg, opacity: 0.72, fontSize: "0.92em", marginLeft: 4 } },
+    open && inline && h("span", { "data-wk": "translatebody", "data-part": "inline" },
       "（" + (busy ? "翻译中…" : err ? transErrZh(err) : (zh || "没有译文")) + "）",
-      busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 3, opacity: 0.55, cursor: "pointer" } }, "↻")),
-    open && !inline && h("span", { "data-wk": "translatebody", style: { display: "block", marginTop: 8, paddingTop: 7, borderTop: "1px solid " + (isU ? "rgba(0,0,0,0.13)" : t.line) } },
-      h("span", { style: { display: "block", fontFamily: MONO, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: "0.25em", color: fg, opacity: 0.45, marginBottom: 4 } }, "译自" + lang + (by ? " · " + by : ""),
+      busy ? null : h("span", { "data-wk": "translateredo", "data-part": "inline", onClick: redo, "aria-label": "重译" }, "↻")),
+    open && !inline && h("span", { "data-wk": "translatebody" },
+      // 「译自日文 · 某某」那一行单独一个挂点（她 2026-12-29「翻译栏不能多做点吗样式」）
+      h("span", { "data-wk": "translatefrom" }, "译自" + lang + (by ? " · " + by : ""),
         // 重译（她 2026-12-01「重译的按钮能不能不会太显眼太丑」）：一个小 ↻ 挂在「译自…」那行末尾，跟那行一样淡
-        busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 6, letterSpacing: 0, cursor: "pointer" } }, "↻")),
-      h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: size || 14, lineHeight: 1.55, color: fg, opacity: err ? 0.75 : 1, whiteSpace: "pre-wrap" } },
+        busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译" }, "↻")),
+      h("span", { "data-wk": "translatetext", "data-part": err ? "err" : busy ? "busy" : "zh" },
         busy ? "翻译中…" : err ? transErrZh(err) : (zh || "（没有译文）"))));
+}
+// 翻译那一块的默认样子：全用 :where() 包着，权重是 0，任何人写的一句 CSS 都排在它前面
+function transStyleOnce() {
+  if (typeof document === "undefined" || document.getElementById("qq-trans-css")) return;
+  const el = document.createElement("style");
+  el.id = "qq-trans-css";
+  el.textContent = [
+    ':where([data-wk="translatesrc"]){cursor:pointer}',
+    ':where([data-wk="translatebutton"]){display:inline-block;margin-left:6px;vertical-align:middle;cursor:pointer;font-family:var(--tr-mono);font-size:calc(9.5px * var(--app-fs, 1));letter-spacing:.08em;line-height:1.6;padding:0 5px;border-radius:5px;border:1px solid var(--tr-fg);opacity:.42;color:var(--tr-fg)}',
+    ':where([data-wk="translatebutton"][data-solo="1"]){margin-left:0}',
+    ':where([data-wk="translatebody"]){display:block;margin-top:8px;padding-top:7px;border-top:1px solid var(--tr-line)}',
+    ':where([data-wk="translatebody"][data-part="inline"]){display:inline;margin:0 0 0 4px;padding:0;border:0;font-weight:400;font-style:normal;background:none;color:var(--tr-fg);opacity:.72;font-size:.92em}',
+    ':where([data-wk="translatefrom"]){display:block;font-family:var(--tr-mono);font-size:calc(8.5px * var(--app-fs, 1));letter-spacing:.25em;color:var(--tr-fg);opacity:.45;margin-bottom:4px}',
+    ':where([data-wk="translateredo"]){margin-left:6px;letter-spacing:0;cursor:pointer}',
+    ':where([data-wk="translateredo"][data-part="inline"]){margin-left:3px;opacity:.55}',
+    ':where([data-wk="translatetext"]){display:block;font-family:var(--tr-body, inherit);font-size:var(--tr-size);line-height:1.55;color:var(--tr-fg);white-space:pre-wrap}',
+    ':where([data-wk="translatetext"][data-part="err"]){opacity:.75}'
+  ].join("\n");
+  document.head.appendChild(el);
 }
 // 翻译失败给人看的那句：说人话，不把每家引擎的报错原样摊出来（她 2026-10-26：「日记翻译也写写中文吧」）
 function transErrZh(err) {
@@ -20991,13 +21009,22 @@ function stateTplFor(charSettings) {
 // 心声卡盲盒（她 2026-12-16「设定好几套，然后随机每一轮出现哪个」→「纯随机可以」）：
 //   聊天设置里从「我存的心声卡」勾几张进盲盒（stateTplBox：那几张的 id），勾了两张以上就每轮随机抽一张（纯随机，可能连着出同一张）；
 //   抽中的 id 记在这一轮的心声上（tplId），往回翻也照当时那张。不够两张就照旧用上面那一套
+// 勾着的那几张里，架子上【还在】的（群友 2026-12-29 报：从「我存的心声卡」里删掉一张之后，
+//   盲盒那排不显示它了，可是「N 张轮着出」那个数还把它算在里头）。
+//   勾的是 id，删卡只删架子上那张、不回头清各个角色勾的名单——所以这一层要每次照架子问一遍。
+//   ⚠️数和抽必须问同一个人：抽卡那头本来就只从活着的里抽，所以那次只是数错、没抽错；
+//     各算各的话，哪天抽那头一改，这个数又会悄悄对不上（施工规则/one-public-mechanism.md）。
+function stateTplBoxLive(ids) {
+  const list = Array.isArray(ids) ? ids : [];
+  if (!list.length) return [];
+  const shelf = stateTplShelf();
+  return list.map(id => shelf.find(x => x.id === id)).filter(Boolean)
+    .map(x => ({ id: x.id, name: x.name, tpl: cleanStateTpl(x.tpl) })).filter(x => x.tpl);
+}
 function stateTplBoxOf(charSettings) {
   // 「启用」关着（她 2026-12-18「选了六个然后要启用才会抽，不启用就是用原来框里那一栏」）：勾的那几张留着，这一阵照上面那一套
   if (charSettings && charSettings.stateTplBoxOff) return [];
-  const ids = Array.isArray(charSettings && charSettings.stateTplBox) ? charSettings.stateTplBox : [];
-  if (!ids.length) return [];
-  const shelf = stateTplShelf();
-  return ids.map(id => shelf.find(x => x.id === id)).filter(Boolean).map(x => ({ id: x.id, name: x.name, tpl: cleanStateTpl(x.tpl) })).filter(x => x.tpl);
+  return stateTplBoxLive(charSettings && charSettings.stateTplBox);
 }
 function stateTplRoll(charSettings, lastId) {
   const box = stateTplBoxOf(charSettings);
@@ -21227,7 +21254,9 @@ function StateTplBoxPick({ box, onBox, boxOff, onBoxOff }) {
   const [dir, setDir] = useState(""), dirs = stateTplDirs(all), shelf = dir ? all.filter(x => String(x.folder || "").trim() === dir) : all;
   return h("div", { "data-wk": "statetplbox", style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
     h("div", { className: "flex items-center", style: { gap: 8 } },
-      h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (!box.length ? "" : boxOff ? " · 没启用，勾的 " + box.length + " 张留着，现在用上面那一套" : box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : " · 固定用勾的这一张")),
+      // ⚠️这几个数一律走 stateTplBoxLive：勾过的卡后来被删掉，id 还留在名单里，拿 box.length 会把它一起数进去
+      h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, (() => { const n = stateTplBoxLive(box).length;
+        return "盲盒" + (!n ? "" : boxOff ? " · 没启用，勾的 " + n + " 张留着，现在用上面那一套" : n >= 2 ? " · 开着，" + n + " 张轮着出" : " · 固定用勾的这一张"); })()),
       // 启用：勾着的不动，只是先不抽（她 2026-12-18：想单测一张，不用把六张全取消再一个个点回去）
       onBoxOff && box.length ? h("span", { "data-wk": "statetplboxon", "data-on": boxOff ? "0" : "1" }, h(Toggle, { on: !boxOff, onChange: () => onBoxOff(!boxOff), wk: "statetplboxon" })) : null),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
@@ -23313,7 +23342,16 @@ function OffPickBar({ t, pick, setPick, onPin, fwd }) {
       h("button", { onClick: () => { if (pick.length) { onPin(pick.slice().sort((a, b) => a - b)); setPick(null); } }, disabled: !pick.length, className: "disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "收进时刻"),
       fwd && fwd.onForward ? h("button", { "data-wk": "offselfwd", "aria-label": "转发", title: "转发", onClick: () => pick.length && setFwdPick(true), disabled: !pick.length, className: "disabled:opacity-40 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "转发") : null)));
 }
-function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenState, stateCardEl, onEdit, onReroll, onRerollOne, onDelete, onSaveExample, onPinShike, editable, photoEditable, sending, onOpenState, showReason, hideThought }) {
+// 线下那一段里夹着 HTML：正文照旧画，那块 HTML 接在底下画成卡片。改字只改正文那半，存的时候把 HTML 接回去，一个字不丢
+function OffCard(props) {
+  const m = props.m, sp = m && !m.__html && typeof m.content === "string" && typeof proseHtmlSplit === "function" ? proseHtmlSplit(m.content) : null;
+  if (!sp) return h(OffCardBody, props);
+  const html = sp.html, onEdit = props.onEdit ? (id, txt) => props.onEdit(id, String(txt || "").trim() + "\n" + html) : props.onEdit;
+  return h(React.Fragment, null,
+    sp.rest ? h(OffCardBody, Object.assign({}, props, { m: Object.assign({}, m, { content: sp.rest, __html: html }), onEdit })) : null,
+    h("div", { "data-wk": "offhtml", style: { margin: "10px 0" } }, h(HtmlCardBox, { html })));
+}
+function OffCardBody({ m, msgIndex, t, char, clockId, meProfile, members, canOpenState, stateCardEl, onEdit, onReroll, onRerollOne, onDelete, onSaveExample, onPinShike, editable, photoEditable, sending, onOpenState, showReason, hideThought }) {
   const [editing, setEditing] = useState(false);
   const [txt, setTxt] = useState(m.content || "");
   const [photoView, setPhotoView] = useState(null);   // 点开那张照片：大图／描述／存到手机
@@ -25925,7 +25963,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
       step: dir => (window.__lookStep ? window.__lookStep("group", group.id, dir) : null),
       toast: window.__toast,
       onDone: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || ""); } }) : null),
-    gCard({ title: "心声卡 · 群里点成员头像", char: "心", tint: "#c48a6a", state: gStateTplBox.length && !gStateTplBoxOff ? "盲盒 · " + gStateTplBox.length + " 张" : gStateTpl.html ? "用这个群自己写的" : "没写，用各人自己的" }, null,
+    gCard({ title: "心声卡 · 群里点成员头像", char: "心", tint: "#c48a6a", state: (() => { const n = stateTplBoxLive(gStateTplBox).length; return n && !gStateTplBoxOff ? "盲盒 · " + n + " 张" : gStateTpl.html ? "用这个群自己写的" : "没写，用各人自己的"; })() }, null,
     h(StateTplEditor, { value: gStateTpl, onChange: setGStateTpl, group: true, box: gStateTplBox, onBox: setGStateTplBox, boxOff: gStateTplBoxOff, onBoxOff: setGStateTplBoxOff }))),
     gSection("记得什么", "世界书 · 记忆库 · 群规矩",
     // 世界书只给这个群（群友 2026-11-16 许愿：群里的小房间单独绑世界书，玩平行世界那间要一整套世界观）
