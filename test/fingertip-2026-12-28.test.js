@@ -79,3 +79,8 @@ test("认过图的立绘把下巴和胸口的位置一起给出去，没认过�
   const at = P(F.looksOf("1")).map(l => l.at); assert.deepEqual(at[0], { chin: .27, x: .5067, y: .43 }); assert.ok(at[1].chin > .29 && at[1].chin < .31); assert.equal(at[2], null);
   assert.match(R("js/maker.js"), /key: l\.img, at: l\.at,/);
 });
+test("画表情直说是什么表情，不一处处点名五官；要照TA定好的画细才写细节（她 2026-12-29）", () => {
+  const s = R("造物集作品/近在指尖.html"), a = s.indexOf("const FSAY="), src = s.slice(a, s.indexOf("// 眼睛那句跟着表情走：", a)), mk = set => new Function("set", "FACES", "FKEEP", "faceLook", src + "; return faceSay;")(set, { 笑: "x", 惊讶: "x", 闭眼: "x" }, { 闭眼: "两只眼睛都闭上" }, f => ({ 笑: "嘴角先动一边", 憋着: "嘴抿成一条线" })[f] || "");
+  const say = mk({}); assert.equal(say("惊讶"), "有点惊讶。淡淡的，像平时过日子时脸上会有的那样。"); assert.equal(say("闭眼"), "闭着眼睛。"); assert.ok(!say("笑").includes("嘴角")); assert.match(say("憋着"), /「憋着」.*嘴抿成一条线/); assert.match(say("咬嘴唇"), /「咬嘴唇」/);
+  assert.match(mk({ fw: 0 })("笑"), /很淡/); assert.match(mk({ fd: true })("笑"), /嘴角先动一边.*不用一处处都做满/);
+});
