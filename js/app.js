@@ -43989,13 +43989,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 近况、礼物、朋友圈那些不带（BieceKit.pickCtx）；记忆照这篇的梗去翻，不照最近聊天——不然每篇翻出来的都是同几条
       return runProbe(offlineApiFor(w.id) || apiFor(w.id), { ...window.BieceKit.pickCtx(ctxFor(w, { loreScope: "creative", loreText: _bLoreText, ...(_bLoreText ? { queryText: _bLoreText } : {}) }), st), worldbook: _bLore, loreWith: () => _bLore, recentChat: "" }, { voice: true, prose: true, story: true, noBi: true, tag: "biece", logLabel: "别册·番外",
         // 关系网里这几个人之间、跟她之间是什么关系（她 2026-12-05「写多人有把他们的关系带进去吗」）：群聊同一个取法，只取出场的这几位
-        instruction: instruction(st, { userName: userName(profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true }), schemaHint: window.BieceKit.SCHEMA });
+        instruction: instruction(st, { userName: userName(profileFor(w.id) || profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profileFor(w.id) || profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true }), schemaHint: window.BieceKit.SCHEMA });
     },
     // 进不进记忆由她定（她 2026-12-05「可以选进不进记忆」）：记成「给她写过这样一篇番外」，不当成真发生过
     onRemember: st => {
       const K = window.BieceKit; if (!K) return;
       if (st.memId) saveMemLib(memLibRef.current.filter(m => m.id !== st.memId));
-      const e = addMemEntry({ text: "我给" + userName(profile) + "写过一篇番外《" + (st.title || "无题") + "》" + (st.gist ? "：" + st.gist : "") + "（番外，不是我们真发生过的事）", tags: ["番外"], charIds: [st.writerId], knownBy: [st.writerId], source: "manual" });
+      const e = addMemEntry({ text: "我给" + userName(profileFor(st.writerId) || profile) + "写过一篇番外《" + (st.title || "无题") + "》" + (st.gist ? "：" + st.gist : "") + "（番外，不是我们真发生过的事）", tags: ["番外"], charIds: [st.writerId], knownBy: [st.writerId], source: "manual" });
       K.patchOne(st.id, () => ({ memId: e ? e.id : "" }));
     },
     onForget: st => {
@@ -45889,7 +45889,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onEditNote: (id, text) => offlineEditNote(activeOfflineScopeKey, id, text),
     onChangeStyle: patch => offlineSetStyle(activeOfflineScopeKey, patch),
     onSaveExample: m => saveOfflineStyleExample(offlineChar.id, m && m.content),
-    onPinShike: ms => pinToShike(offlineChar.id, ms, x => x.role === "user" ? (profile.name || "我") : x.role === "narration" ? "旁白" : offlineChar.name),
+    onPinShike: ms => pinToShike(offlineChar.id, ms, x => x.role === "user" ? ((profileFor(offlineChar.id) || profile).name || "我") : x.role === "narration" ? "旁白" : offlineChar.name),
     ...((() => { window.__offToChat = m => forwardEachTo([m], { type: "char", id: offlineChar.id }); return {}; })()),
     // 线下多选 → 转发（她 2026-11-22）：跟线上多选同一张 ForwardPickSheet、同一套逐条／合并；照片原图原样带过去，不重画
     fwdChars: [offlineChar].concat(liveChars.filter(c => c.id !== offlineChar.id)), fwdGroups: groups,

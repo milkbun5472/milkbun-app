@@ -13485,7 +13485,7 @@ function ChatThread({
       text: m.who === "char" && window.ActLine
         ? window.ActLine.as(m.content,
             actPerson === "ta" ? (window.PhonePronoun ? window.PhonePronoun.ta(character) : "TA") : "",
-            userPerson === "ta" ? [] : ["她", (profile && profile.name) || ""],
+            userPerson === "ta" ? [] : ["她", (_me && _me.name) || (profile && profile.name) || ""],
             userPerson === "ta" ? "她" : "")
         : m.content });
     // 系统提示这一族全走 SysNote（v63.49）：单聊 / 群聊 / 线下同一个长相，右上角都能 ✕ 掉
@@ -13809,7 +13809,7 @@ function ChatThread({
     },
     part === 0 && h(GameChatSource, { m }),
     // 名字：单聊平常不显示（只有两个人），留着给排版「名字写在气泡上面」和写 CSS 的人打开
-    h("div", { "data-wk": "name", "data-me": isU ? "1" : "0", style: { display: "none", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, isU ? ((profile && profile.name) || "我") : cName),
+    h("div", { "data-wk": "name", "data-me": isU ? "1" : "0", style: { display: "none", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, margin: "0 4px 2px" } }, isU ? ((_me && _me.name) || (profile && profile.name) || "我") : cName),
     m.replyTo && h("div", {
       "data-wk": "quote", "data-me": isU ? "1" : "0", "data-from": quoteFromOf(messages, i, m) || undefined,
       style: {
