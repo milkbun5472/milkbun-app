@@ -521,3 +521,9 @@ test("单独展开的回信能存图", () => {
   const v = cp.slice(cp.indexOf("function YlReplyView("), cp.indexOf("function YlFoldedReply("));
   assert.ok(v.includes("loadShotLib()") && v.includes("saveImgOriginal") && v.includes('"yearletterreplyshot"'));
 });
+
+test("他写回信时也看得到原信里夹的和后来做的", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const hr = app.slice(app.indexOf("const ylHisReply = async"), app.indexOf("// 夹着的四样漏了"));
+  assert.ok(hr.includes("【这封信里还有】") && hr.includes("it.keepsake") && hr.includes("it.gift"));
+});

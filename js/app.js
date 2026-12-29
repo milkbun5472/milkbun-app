@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.039";
+const APP_VERSION = "v92.040";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7665,6 +7665,17 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const me = profileFor(c.id) || profile, uN = (me && me.name) || userName(profile);
     const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·回信",
       instruction: "【你写给 " + uN + " 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 2400)
+        // 信封里夹的、后来做的也给他（她 2026-12-29「也知道原来的信有啥」）：她回信里提到哪样，他接得上
+        + (() => { const sn = v => String(v || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), b = [];
+            if (it.keepsake && it.keepsake.name) b.push("随信夹的：" + it.keepsake.name + (it.keepsake.back ? "（背面：" + it.keepsake.back + "）" : ""));
+            if (it.word) b.push("替这一年挑的字：" + it.word);
+            if ((it.plans || []).length) b.push("明年想一起做的事：" + it.plans.map((t, k) => t + ((it.plansOk || []).indexOf(k) >= 0 ? "（Ta 勾了好呀）" : "")).join("；"));
+            if (it.fortune && it.fortune.poem) b.push("新年签：" + (it.fortune.level ? it.fortune.level + "，" : "") + sn(it.fortune.poem));
+            if (it.photoPlan && it.photoPlan.scene && it.photo) b.push("新年合照：" + it.photoPlan.scene);
+            if (it.song) b.push("写给 Ta 的歌《" + (it.song.title || "无题") + "》");
+            if (it.report) b.push("年度小报：" + sn(it.report).slice(0, 300));
+            if (it.gift && it.gift.name) b.push("造的 app「" + it.gift.name + "」" + (it.gift.desc ? "：" + it.gift.desc : ""));
+            return b.length ? "\n【这封信里还有】\n" + b.join("\n") : ""; })()
         + "\n\n【" + uN + " 给你的回信】\n" + it.herReply.body.slice(0, 4000)
         + "\n\n你读完了 Ta 的回信，再给 Ta 写一封回信。这是在接着 Ta 信里的话说，Ta 写到的你都读进去了；照你这个人写，平时怎么说话就怎么写，称呼和落款是你自己的，落款写在最后一段。没有的事不编。至少写六百字。"
         + (typeof YL_SHEETS !== "undefined" ? "\n信纸从这几张里挑一张，把 id 填进 sheet：" + YL_SHEETS.map(x => x.id + "（" + x.name + "：" + x.note + "）").join("；") + "。" : ""),
