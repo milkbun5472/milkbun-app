@@ -7664,7 +7664,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
     const me = profileFor(c.id) || profile, uN = (me && me.name) || userName(profile);
     const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·回信",
-      instruction: "【你写给 " + uN + " 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 2400)
+      instruction: "【你写给 " + uN + " 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 12000)
         // 信封里夹的、后来做的也给他（她 2026-12-29「也知道原来的信有啥」）：她回信里提到哪样，他接得上
         + (() => { const sn = v => String(v || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), b = [];
             if (it.keepsake && it.keepsake.name) b.push("随信夹的：" + it.keepsake.name + (it.keepsake.back ? "（背面：" + it.keepsake.back + "）" : ""));
@@ -7676,7 +7676,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             if (it.report) b.push("年度小报：" + sn(it.report).slice(0, 300));
             if (it.gift && it.gift.name) b.push("造的 app「" + it.gift.name + "」" + (it.gift.desc ? "：" + it.gift.desc : ""));
             return b.length ? "\n【这封信里还有】\n" + b.join("\n") : ""; })()
-        + "\n\n【" + uN + " 给你的回信】\n" + it.herReply.body.slice(0, 4000)
+        + "\n\n【" + uN + " 给你的回信】\n" + it.herReply.body.slice(0, 6000)
         + "\n\n你读完了 Ta 的回信，再给 Ta 写一封回信。这是在接着 Ta 信里的话说，Ta 写到的你都读进去了；照你这个人写，平时怎么说话就怎么写，称呼和落款是你自己的，落款写在最后一段。没有的事不编。至少写六百字。"
         + (typeof YL_SHEETS !== "undefined" ? "\n信纸从这几张里挑一张，把 id 填进 sheet：" + YL_SHEETS.map(x => x.id + "（" + x.name + "：" + x.note + "）").join("；") + "。" : ""),
       schemaHint: "{\"sheet\":\"信纸的 id\",\"title\":\"标题（可空）\",\"body\":\"回信正文，可以分段\"}" });
@@ -7695,7 +7695,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
     const want = { keepsake: "一样你随信夹进去的小东西（跟你们这一年真有关系的一样，背面写一句话）", plans: "三到五件明年想和 Ta 一起做的事，是你新想的，照你们这一年和 Ta 这个人来想；已经说好还没做的那些 Ta 都知道，不用再列，想到的事可以跟你们聊过的有关系，但要是新的" + ((it.plans || []).length ? "（已经写了：" + it.plans.join("；") + "，别重复，凑够三到五件）" : ""), word: "你替你们这一年挑的一个字", fortune: "你给 Ta 写的一支新年签，签长什么样、写几句、吉不吉利，都照你这个人来" };
     const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·补上夹着的",
-      instruction: "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600) + "\n\n信封里还要夹上这几样，照这封信、照你们这一年、照你这个人来：" + miss.map(k => want[k]).join("；") + "。",
+      instruction: "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 12000) + "\n\n信封里还要夹上这几样，照这封信、照你们这一年、照你这个人来：" + miss.map(k => want[k]).join("；") + "。",
       schemaHint: "{\"keepsake\":{\"name\":\"\",\"back\":\"\"},\"plans\":[\"\"],\"word\":\"\",\"fortune\":{\"level\":\"\",\"poem\":\"\",\"read\":\"\"}}（只交要补的那几栏）" });
     const patch = {};
     if (miss.indexOf("keepsake") >= 0 && d && d.keepsake && d.keepsake.name) patch.keepsake = { name: String(d.keepsake.name).trim().slice(0, 30), back: String(d.keepsake.back || "").trim().slice(0, 120) };
@@ -7816,7 +7816,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
     const it = ylItem(year, cid);
     if (it.status !== "done") throw new Error("先拆开这封信");
-    const gist = "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 1600);
+    const gist = "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 12000);
     if (kind === "photoNew") { ylPut(year, cid, { photoPlan: null }); kind = "photo"; it.photoPlan = null; }   // 换个想法重拍：让他重新想
     if (kind === "photo") {
       // 新年合照（她 2026-12-26「新年合照的 prompt 和衣服是啥」→ 改吧）：先让他照这封信和你们俩，自己写这张照片的画面和两个人各穿什么，
