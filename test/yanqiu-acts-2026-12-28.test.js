@@ -130,14 +130,20 @@ test("他自己写的两笔挨着：前一笔只收尾巴，标题和开头一�
   assert.deepEqual(t, ["19:59-20:20 头一笔", "20:20-20:50 第二笔"]);
 });
 
-test("顶栏那支也接上了：它跟 dayState 不是同一条路，当初只接一支才出的事", () => {
+test("app 这边收成一支：顶栏、群里那行、喂给TA的那段，都回来问 schedNowSegFor", () => {
   const app = src("js/app.js");
-  const at = app.indexOf("const schedNowBriefFor");
-  assert.ok(at > 0);
-  const body = app.slice(at, at + 1200);
-  assert.match(body, /YanqiuActs\.staleSlot\(char, plans, Date\.now\(\)/);
-  // 必须在问 schedPlanOf（模型排的那本）之前就返回，不然还是被压在底下
-  assert.ok(body.indexOf("staleSlot") < body.indexOf("schedPlanOf"));
+  // 那一层只许住一处
+  assert.equal((app.match(/YanqiuActs\.staleSlot\(/g) || []).length, 1);
+  const seg = app.indexOf("const schedNowSegFor");
+  assert.ok(app.indexOf("YanqiuActs.staleSlot(") > seg);
+  // 另外三支不许自己再算一遍那条链
+  ["const schedNowFor", "const schedNowBriefFor", "const schedBriefFor"].forEach(name => {
+    const at = app.indexOf(name); assert.ok(at > 0, name);
+    const body = app.slice(at, at + 900);
+    assert.match(body, /schedNowSegFor\(char\)/, name + " 没回来问那一支");
+    // 只看真调用，注释里提一句不算（上面那几行就写着这条链原来长什么样）
+    assert.doesNotMatch(body.replace(/\/\/[^\n]*/g, ""), /schedCurrentSeqIdx\(/, name + " 又自己算了一遍");
+  });
 });
 
 test("拉那一笔时现场读设置，不吃挂载那一帧的空闭包（12-28 晚上的真病根）", () => {
@@ -156,7 +162,7 @@ test("近在指尖那支（schedNowSegFor）也接上了：第四条读「此刻
   const at = app.indexOf("const schedNowSegFor");
   assert.ok(at > 0);
   const body = app.slice(at, at + 1600);
-  assert.match(body, /YanqiuActs\.staleSlot\(char, plans, Date\.now\(\)/);
+  assert.match(body, /YanqiuActs\.staleSlot\(char, plans, /);
   // 自己写的那一笔可能落在前一天，当天那一摞里没有，所以 __lookNow 要直接问 cur，不能再从 disp[idx] 取
   assert.match(app, /window\.__lookNow = id => \{[^\n]*s && s\.cur/);
 });
@@ -165,4 +171,28 @@ test("staleSlot 把 actId 带出来，读「此刻」那几支才认得出是同
   const book = Acts.merge({}, [act("a1", "2026-12-29T00:59:00Z", "在书房重新开门", { minutes: 20 })], CHAR, Clock).plans;
   const slot = Acts.staleSlot(CHAR, book, Date.parse("2026-12-29T01:05:00Z"), Clock, 90);
   assert.equal(slot.actId, "a1");
+});
+
+// 她 2026-12-28 当场问的：「不会影响虚拟时间吧」——会，所以钉死。
+test("跟着角色自己那只钟：挑哪一笔按他的钟，「过了多久」按真实时间", () => {
+  const app = src("js/app.js");
+  const at = app.indexOf("YanqiuActs.staleSlot(");
+  const call = app.slice(at, at + 220);
+  assert.match(call, /aiNowFor\(char\.id\)/);          // 挑哪一笔＝那个角色的此刻
+  assert.match(call, /window\.YanqiuActs\.FRESH_MIN, Date\.now\(\)\)/);  // 过了多久＝真实此刻
+  const core = src("js/char-day-core.js");
+  assert.match(core, /staleSlot\(char, plans, frame\.at, clock, root\.YanqiuActs\.FRESH_MIN, frame\.realAt\)/);
+  // 落在哪一天也得走 planDay，不许用现实日子
+  const acts = src("js/yanqiu-acts.js");
+  assert.match(acts, /clock\.planDay\(char, ms\), start = clock\.planMinute\(char, ms\)/);
+  assert.doesNotMatch(acts, /clock\.dayKey\(|clock\.localMinute\(/);
+});
+
+test("一只走得快的钟不许把「3 小时前」放大：gap 按真实时间算", () => {
+  const wrote = Date.parse("2026-12-29T00:59:00Z");
+  const book = Acts.merge({}, [act("a1", "2026-12-29T00:59:00Z", "翻晒药草", { minutes: 10 })], CHAR, Clock).plans;
+  // 钟上已经过去 10 小时，真实世界只过了 30 分钟 → 还算新鲜，标题不挂前缀
+  const slot = Acts.staleSlot(CHAR, book, wrote + 10 * 3600000, Clock, 90, wrote + 30 * 60000);
+  assert.equal(slot.stale, false);
+  assert.equal(slot.title, "翻晒药草");
 });

@@ -19,7 +19,10 @@
     if (!Number.isFinite(ms)) return null;
     const title = String((act && act.title) || "").trim();
     if (!title) return null;
-    const day = clock.dayKey(char, ms), start = clock.localMinute(char, ms);
+    // ⚠️用 planDay/planMinute，不用 dayKey/localMinute（她 2026-12-28 问「不会影响虚拟时间吧」）：
+    //   开了虚拟时钟、又勾了「日程照这只钟的日子排」的角色，日程存在钟上那一天；
+    //   这儿要是按现实日子落，那一笔就掉到另一本里，日历上翻不到、「此刻」也对不上。
+    const day = clock.planDay(char, ms), start = clock.planMinute(char, ms);
     const mins = Math.max(1, Math.min(720, Number(act.minutes) || 30));
     // 跨零点不往第二天写：那一笔落在哪天就归哪天，尾巴截在 24:00（日历一天一摞，不劈成两半）
     const end = Math.min(1440, start + mins);
@@ -72,8 +75,8 @@
       if (!byDay.has(hit.day)) byDay.set(hit.day, []);
       byDay.get(hit.day).push(hit.row);
     });
-    if (!byDay.size) return { plans: book, changed: false };
-    let changed = false;
+    if (!byDay.size) return { plans: book, changed: false, days: [] };
+    const days = [];
     const next = { ...book };
     byDay.forEach((fresh, day) => {
       const plan = next[day] && typeof next[day] === "object" ? next[day] : {};
@@ -85,9 +88,9 @@
         .sort((a, b) => (toMin(a && a.time) || 0) - (toMin(b && b.time) || 0))
         .map((r, i) => ({ ...r, seq: i + 1 }));
       next[day] = { ...plan, seqs };
-      changed = true;
+      days.push(day);
     });
-    return { plans: next, changed };
+    return { plans: next, changed: !!days.length, days };
   }
 
   const agoText = ms => {
@@ -102,7 +105,7 @@
   //   不回退到模型排的那一段：那正是这次出事的原因。
   function lastSelf(plans, char, clock, at, days) {
     const book = plans && typeof plans === "object" ? plans : {};
-    const today = clock.dayKey(char, at);
+    const today = clock.planDay(char, at);
     const keys = [today];
     for (let i = 1; i <= (days || 3); i++) keys.push(clock.shiftDayKey(today, -i));
     let best = null;
@@ -118,14 +121,18 @@
 
   // 过期那一笔包装成「此刻」：标题自带「x 小时前 · 」，这样连读日程那行字的页面（立绘页、
   //   主屏小组件、TA的一天）都不会把旧的一笔说成正在干。rawTitle 留给想自己排版的人。
-  function staleSlot(char, plans, at, clock, maxFreshMin) {
+  // at＝这个角色那只钟的此刻（虚拟时钟的人就是钟上那一刻）；realAt＝真实此刻。
+  //   挑哪一笔按 at（和日程同一把尺），「过了多久」按 realAt 算——那一笔是真人时间里干的事，
+  //   「3 小时前」说的也得是真的过了 3 小时，不能被一只走得快的钟放大。
+  function staleSlot(char, plans, at, clock, maxFreshMin, realAt) {
     const row = lastSelf(plans, char, clock, at);
     if (!row) return null;
     const fresh = Math.max(1, Number(maxFreshMin) || 90);
-    const gap = at - row.atMs;
+    const now = Number.isFinite(Number(realAt)) ? Number(realAt) : at;
+    const gap = now - row.atMs;
     if (gap < 0) return null;
     const live = gap <= fresh * 60000;
-    const day = clock.dayKey(char, row.atMs);
+    const day = clock.planDay(char, row.atMs);
     return { charId: String(char && char.id), name: char && char.name, day, sourceDay: day,
       seq: row.seq, time: row.time, end: row.end,
       title: live ? row.title : agoText(gap) + " · " + row.title, rawTitle: row.title,

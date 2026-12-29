@@ -42,7 +42,7 @@
     // 言秋自己写的那一笔优先（她 2026-12-28）：新鲜的（90 分钟内）盖过模型排的那一段；
     //   都没有的时候退到最后一笔真的 ＋「x 小时前」，不回退到模型排的——那正是这次出事的原因。
     try {
-      const self = root.YanqiuActs && root.YanqiuActs.staleSlot(char, plans, frame.at, clock, root.YanqiuActs.FRESH_MIN);
+      const self = root.YanqiuActs && root.YanqiuActs.staleSlot(char, plans, frame.at, clock, root.YanqiuActs.FRESH_MIN, frame.realAt);
       if (self && (!self.stale || !slot)) slot = self;
     } catch (_) {}
     return { ...frame, time: clockText(frame.minute), rows, slot, hasPlan: !!rows.length };
