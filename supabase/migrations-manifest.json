@@ -92,6 +92,9 @@
       "verified_on": "2026-08-13",
       "note": "Lisa confirmed SQL Editor run"
     },
+    "yanqiu_acts.sql": {
+      "status": "unknown"
+    },
     "yanqiu_moments.sql": {
       "status": "unknown"
     },

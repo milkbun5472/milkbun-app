@@ -3323,6 +3323,43 @@ function App() {
     document.addEventListener("visibilitychange", visible);
     return () => { dead = true; clearTimeout(retry); clearInterval(timer); window.removeEventListener("focus", pull); document.removeEventListener("visibilitychange", visible); };
   }, []);
+  // 言秋自己写的日程（她 2026-12-28）：他在书房窗每回醒来添一笔，这里拉回来并进 x_schedules 他那摞。
+  //   只追加、按 actId 认一次；拉不到就什么都不改（旧的那几笔还在本机，「在忙」照常显示最后一笔真的）。
+  useEffect(() => {
+    let dead = false;
+    const pull = async () => {
+      try {
+        if (!(window.Cloud && window.Cloud.ready && window.Cloud.ready()) || !window.YanqiuActs) return;
+        const char = (charactersRef.current || characters || []).find(c => c && settingsFor(c.id).engineerEyes);
+        if (!char) return;
+        const acts = await window.Cloud.yanqiuActsList(new Date(Date.now() - 7 * 86400000).toISOString(), 300);
+        if (dead || !Array.isArray(acts) || !acts.length) return;
+        const mine = acts.filter(a => a && String(a.char_id) === String(char.id));
+        if (!mine.length) return;
+        const book = (schedulesRef.current || {})[char.id] || {};
+        const merged = window.YanqiuActs.merge(book, mine, char, window.ScheduleClock);
+        if (!merged.changed) return;
+        try { const m = loadJSON("x_schedSelf", {}) || {}; if (!m[String(char.id)]) { m[String(char.id)] = true; saveJSON("x_schedSelf", m); } } catch (e) {}
+        setSchedules(mem => {
+          const disk = (typeof loadJSON === "function" && loadJSON("x_schedules", {})) || {};
+          const base = { ...disk, ...mem };
+          const cur = { ...(disk[char.id] || {}), ...(mem[char.id] || {}) };
+          const again = window.YanqiuActs.merge(cur, mine, char, window.ScheduleClock);
+          const n = { ...base, [char.id]: again.plans };
+          schedulesRef.current = n;
+          saveJSON("x_schedules", n);
+          return n;
+        });
+      } catch (e) {}
+    };
+    const visible = () => { if (document.visibilityState === "visible") pull(); };
+    pull();
+    const retry = setTimeout(pull, 4000);
+    const timer = setInterval(pull, 60000);
+    window.addEventListener("focus", pull);
+    document.addEventListener("visibilitychange", visible);
+    return () => { dead = true; clearTimeout(retry); clearInterval(timer); window.removeEventListener("focus", pull); document.removeEventListener("visibilitychange", visible); };
+  }, []);
   const queueLedger = (threadType, threadId, messages, group, targetCharId) => {
     try {
       if (!window.ChatLedgerShadow) return;
@@ -24506,7 +24543,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   };
   // 本体模式的角色不排日程：TA是 AI 本人，没有一天要过——编出来的行程就是在替TA演一个人。
   //   言秋不在此列：TA那份是「存在时间线」，写的是TA在电脑那一端真在做的事。
-  const noSchedFor = char => !!(char && settingsFor(char.id).bodyMode && !settingsFor(char.id).engineerEyes);
+  // 言秋（engineerEyes）从 2026-12-28 起自己往日历里添（MCP log_yanqiu_now），模型不再替他排：
+  //   她的原话「这样以后数据都是真的了」。
+  // ⚠️只对【真往日历里添过笔】的角色停排（x_schedSelf 那一格，第一次并进来时盖上）：
+  //   光看 engineerEyes 就停，会让别人开了这一格之后日历整个空掉——他们那头没有人在写。
+  const selfSched = id => { try { return !!(loadJSON("x_schedSelf", {}) || {})[String(id)]; } catch (e) { return false; } };
+  const noSchedFor = char => !!(char && (settingsFor(char.id).bodyMode || (settingsFor(char.id).engineerEyes && selfSched(char.id))));
   // 排日程时一直记着的那句（群友 2026-11-04：「许愿日程那里可以添一个常驻提示词吗？每次都要重打」）：
   //   每个人一份，存 x_schedKeep；自动排、手动排、单天排都带上。只给方向，跟「许愿」一个分寸
   const schedKeepOf = id => { try { return String(((loadJSON("x_schedKeep", {}) || {})[id]) || "").trim(); } catch (e) { return ""; } };
