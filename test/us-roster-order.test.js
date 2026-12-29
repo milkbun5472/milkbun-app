@@ -11,3 +11,10 @@ test("排过的照 x_usOrder，置顶／上移／下移存回去", () => {
   const i = ui.indexOf("const moveUs = "), f = ui.slice(ui.indexOf("const entries = entries0"), ui.indexOf("\n", ui.indexOf("const moveUs = ") + 200));
   assert.ok(f.length > 0);
 });
+
+test("名册按关系分段，段头能收起；段里挪只跟同一段的换", () => {
+  assert.match(ui, /\["lover", "bestie", "friend", "family"\]\.map\(k => \(\{ k, list: entries\.filter/);
+  assert.match(ui, /"data-wk": "usgroup"/);
+  assert.match(ui, /saveJSON\("x_usGroupFold", n\)/);
+  assert.match(ui, /moveUsIn\(e\.char\.id, k\)/);
+});

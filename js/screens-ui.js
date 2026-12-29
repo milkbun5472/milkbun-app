@@ -17279,6 +17279,13 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
     .filter(e => e.char)
     .sort((a, b) => (b.st.status === "together" ? 1 : 0) - (a.st.status === "together" ? 1 : 0));
   const entries = entries0.slice().sort((a, b) => { const i = usOrder.indexOf(a.char.id), j = usOrder.indexOf(b.char.id); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); });
+  const [usGrpFold, setUsGrpFold] = useState(() => loadJSON("x_usGroupFold", {}) || {});
+  const usRk = e => (window.spaceRelKey ? window.spaceRelKey(e.st) : "lover");
+  const usGroups = ["lover", "bestie", "friend", "family"].map(k => ({ k, list: entries.filter(e => usRk(e) === k) })).filter(g => g.list.length);
+  // 段里挪：置顶＝挪到这一段最前；上移下移＝跟这一段里挨着的那个换位置
+  const moveUsIn = (id, how) => { const e0 = entries.find(e => e.char.id === id); if (!e0) return; const mates = entries.filter(e => usRk(e) === usRk(e0)).map(e => e.char.id), at = mates.indexOf(id);
+    const target = how === "top" ? mates[0] : how === "up" ? mates[at - 1] : mates[at + 1]; if (!target || target === id) return;
+    const ids = entries.map(e => e.char.id); ids.splice(ids.indexOf(id), 1); const ti = ids.indexOf(target); ids.splice(how === "down" ? ti + 1 : ti, 0, id); setUsOrder(ids); saveJSON("x_usOrder", ids); };
   const moveUs = (id, how) => { const ids = entries.map(e => e.char.id), at = ids.indexOf(id); if (at < 0) return; ids.splice(at, 1);
     ids.splice(how === "top" ? 0 : how === "up" ? Math.max(0, at - 1) : Math.min(ids.length, at + 1), 0, id); setUsOrder(ids); saveJSON("x_usOrder", ids); };
   const invitable = characters.filter(c => !cp[c.id]);
@@ -18238,7 +18245,14 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.8, color: t.fog } }, "还没有情侣关系。点右上角 ♥ 选一位角色发送邀请——邀请会出现在你和 TA 的聊天里，TA 会依据关系与好感决定接不接受。"),
             characters.length > 0 && h("button", { onClick: () => setPick(true), className: "mt-4 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, borderBottom: "1.5px solid " + t.ink, paddingBottom: 2 } }, "♥ 发送情侣邀请"))
         : h(Fragment, null,
-            entries.map((e, idx) => {
+            // 按关系分段（她 2026-12-29「要不要也搞个夹子」→ 1）：恋人、闺蜜、挚友、家人各一段，段头点一下收起；只有一种关系就不分段
+            (usGroups.length > 1 ? usGroups : [{ k: "", list: entries }]).map(gp => h(Fragment, { key: gp.k || "all" },
+              gp.k ? h("button", { "data-wk": "usgroup", "data-part": gp.k, "aria-expanded": !usGrpFold[gp.k], onClick: () => { const n = Object.assign({}, usGrpFold, { [gp.k]: !usGrpFold[gp.k] }); setUsGrpFold(n); saveJSON("x_usGroupFold", n); },
+                className: "w-full flex items-center active:opacity-70", style: { gap: 8, padding: "14px 0 4px", background: "transparent", border: "none", textAlign: "left" } },
+                h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: (window.SPACE_RELS[gp.k] || {}).tone || t.sub } }, (window.SPACE_RELS[gp.k] || {}).space || ""),
+                h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, gp.list.length + " 段"),
+                h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, usGrpFold[gp.k] ? "展开" : "收起")) : null,
+              usGrpFold[gp.k] && gp.k ? null : gp.list.map((e, idx) => {
               const tog = e.st.status === "together";
               const n = tog ? (daysWith(e.st, e.char.id) || 0) : 0;
               const tags = tog ? unreadTagsFor(e.char.id) : [];
@@ -18267,12 +18281,12 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                         trail(n))
                     : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "邀请还没有回应")),
                 usSorting ? h("div", { "data-wk": "ussortmove", className: "shrink-0 flex items-center", style: { gap: 2, alignSelf: "center" } },
-                  [["top", "置顶", idx === 0], ["up", "上移", idx === 0], ["down", "下移", idx === entries.length - 1]].map(([k, zh, off]) => h("button", { key: k, "data-part": k, disabled: off, onClick: ev => { ev.stopPropagation(); moveUs(e.char.id, k); },
+                  [["top", "置顶", idx === 0], ["up", "上移", idx === 0], ["down", "下移", idx === gp.list.length - 1]].map(([k, zh, off]) => h("button", { key: k, "data-part": k, disabled: off, onClick: ev => { ev.stopPropagation(); moveUsIn(e.char.id, k); },
                     className: "active:opacity-60 disabled:opacity-25", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, padding: "6px 7px", minHeight: 34 } }, zh)))
                 : tog && onUnlink ? h("button", { onClick: ev => { ev.stopPropagation(); setUnlinkChar(e.char); },
                   "aria-label": "解除" + (window.spaceRel ? window.spaceRel(e.st).space : "情侣关系"), className: "shrink-0 active:opacity-60 flex items-start justify-center",
                   style: { width: 34, height: 34, marginTop: -2 } }, h(CGlyph, { k: "heartbreak", size: 17, color: t.fog })) : null);
-            }))),
+            }))))),
     unlinkChar && onUnlink ? h(Sheet, { onClose: () => setUnlinkChar(null) },
       h(Eyebrow, { style: { marginBottom: 10 } }, "解除和 " + unlinkChar.name + " 的" + (window.spaceRel ? window.spaceRel(cp[unlinkChar.id]).space : "情侣关系")),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginBottom: 14 } }, "情侣空间的记录会全部保留（复合后还在）。解除会降低好感。一周内想复合要写一封信，TA 读完自己决定；被退回来要过一天才能再写。你想怎么解除？"),
