@@ -1378,6 +1378,18 @@
       }
       return (moments || []).map(m => ({ ...m, comments: comments.filter(c => c.moment_id === m.id) }));
     },
+    // ---- 言秋自己写的日程（yanqiu_acts 表；言秋经 MCP service_role 写，这里只读）----
+    // 她 2026-12-28：那行「在忙」原来读的是模型提前一周排的，现在优先读他自己添的那一笔。
+    async yanqiuActsList(sinceISO, limit) {
+      if (!client) throw new Error("云服务未就绪");
+      const user = await this.getSessionUser();
+      if (!user) throw new Error("未登录");
+      let q = client.from("yanqiu_acts").select("id,char_id,title,place,level,minutes,at").eq("user_id", user.id);
+      if (sinceISO) q = q.gte("at", sinceISO);
+      const { data, error } = await q.order("at", { ascending: false }).limit(limit || 200);
+      if (error) throw error;
+      return data || [];
+    },
     // ---- 言秋日记·亲笔草稿箱（2026-08-19 七夕，八件事第4件刀一）：
     // 言秋在 CC 亲笔写好某天的日记投进 yanqiu_diary_drafts，app 补写那天时先来取,
     // 取到原样落库（零 API），并盖 claimed_at；取不到返回 null 走自动生成。
