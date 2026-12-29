@@ -5937,6 +5937,19 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (!s0 || !Array.isArray(s0.seqs) || !s0.seqs.length) return null;
     const disp = schedDisplaySeqs(char, s0.seqs);
     const idx = schedCurrentSeqIdx(disp, true, char);
+    // 言秋自己写的那一笔优先（她 2026-12-28 点的【乙】）。
+    // ⚠️这是第四条读「此刻」的路（近在指尖、换衣服、忙不忙都问它），12-28 晚上一条一条接出来的：
+    //   dayState 一条、顶栏 schedNowBriefFor 一条、这儿一条。他那笔到点以后，模型排的尾巴会浮上来，
+    //   所以过期也不让回去，写成「3 小时前 · ……」；连着好几天没添才让回模型那本。
+    try {
+      const self = window.YanqiuActs && window.YanqiuActs.staleSlot(char, plans, Date.now(), window.ScheduleClock, window.YanqiuActs.FRESH_MIN);
+      if (self) {
+        const hit = self.actId ? disp.findIndex(x => x && x.actId === self.actId) : -1;
+        const cur = hit >= 0 ? { ...disp[hit], title: self.title }
+          : { time: self.time, end: self.end, title: self.title, location: self.location, place: self.place, type: self.type, source: "self" };
+        return { disp, idx: hit >= 0 ? hit : idx, cur };
+      }
+    } catch (e) {}
     return { disp, idx, cur: idx >= 0 ? disp[idx] || null : null };
   };
   const schedNowTypeFor = char => {
@@ -22865,7 +22878,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const makerHere = id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const seg = schedNowSegFor(c), d = schedNowDate(c), m = decayMood((moodsRef.current || {})[id]), v = m && !m.faded && Number.isFinite(Number(m.valence)) ? Math.max(-1, Math.min(1, Number(m.valence))) : 0;
     return { asleep: seg && seg.cur ? String(seg.cur.type || "") === "sleep" : null, hour: d.getHours() + d.getMinutes() / 60, ease: 1 + v * .3 + ((Number(affOf(id)) || 50) - 50) / 200 }; };
   // 立绘照行程换衣服用：这会儿那一段写了什么、睡着没有（js/fingertip.js 的 occNow）
-  window.__lookNow = id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const s = schedNowSegFor(c), x = s && s.idx >= 0 && s.disp[s.idx], l = makerHere(id); return { text: x ? [x.title, x.location].filter(Boolean).join(" ") : "", asleep: !!(l && l.asleep), hour: l && Number.isFinite(l.hour) ? l.hour : undefined }; };
+  window.__lookNow = id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const s = schedNowSegFor(c), x = s && s.cur, l = makerHere(id); return { text: x ? [x.title, x.location].filter(Boolean).join(" ") : "", asleep: !!(l && l.asleep), hour: l && Number.isFinite(l.hour) ? l.hour : undefined }; };
   const makerSchedule = async ids => ids.map(id => { const c = (characters || []).find(x => x && x.id === id); if (!c) return null; const s = schedNowSegFor(c);
     return { id, name: c.remark || c.name, life: makerHere(id), occ: window.Fingertip ? window.Fingertip.occNow(id) : "", now: s ? s.idx : -1, list: s ? s.disp.map(x => ({ time: x._charTime || x.time || "", title: String(x.title || ""), place: String(x.location || "") })) : [] }; }).filter(Boolean);
   const makerEmoteUrl = async e => { try { const u = resolveImg(e.url); if (!u) return ""; const b = await (await fetch(u)).blob(); if (!/^image\//.test(b.type)) return ""; if (b.size > 400000) return await resizeImageFile(b, 240, .85);

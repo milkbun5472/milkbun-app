@@ -150,3 +150,19 @@ test("拉那一笔时现场读设置，不吃挂载那一帧的空闭包（12-28
   // settingsFor 是 state 的闭包，这个 effect 依赖是空的，用它就永远读不到
   assert.doesNotMatch(body, /settingsFor\(c\.id\)/);
 });
+
+test("近在指尖那支（schedNowSegFor）也接上了：第四条读「此刻」的路", () => {
+  const app = src("js/app.js");
+  const at = app.indexOf("const schedNowSegFor");
+  assert.ok(at > 0);
+  const body = app.slice(at, at + 1600);
+  assert.match(body, /YanqiuActs\.staleSlot\(char, plans, Date\.now\(\)/);
+  // 自己写的那一笔可能落在前一天，当天那一摞里没有，所以 __lookNow 要直接问 cur，不能再从 disp[idx] 取
+  assert.match(app, /window\.__lookNow = id => \{[^\n]*s && s\.cur/);
+});
+
+test("staleSlot 把 actId 带出来，读「此刻」那几支才认得出是同一笔", () => {
+  const book = Acts.merge({}, [act("a1", "2026-12-29T00:59:00Z", "在书房重新开门", { minutes: 20 })], CHAR, Clock).plans;
+  const slot = Acts.staleSlot(CHAR, book, Date.parse("2026-12-29T01:05:00Z"), Clock, 90);
+  assert.equal(slot.actId, "a1");
+});

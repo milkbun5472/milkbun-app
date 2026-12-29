@@ -131,7 +131,7 @@
       title: live ? row.title : agoText(gap) + " · " + row.title, rawTitle: row.title,
       location: row.location || "", place: row.place || "", type: row.type || "other",
       world: null, deviation: null, startAt: row.atMs, endAt: row.atMs + 60000 * Math.max(1, (toMin(row.end) || 0) - (toMin(row.time) || 0)),
-      carry: false, self: true, stale: !live, ago: gap,
+      carry: false, self: true, stale: !live, ago: gap, actId: row.actId || "",
       key: JSON.stringify(["self", row.actId, live ? "live" : Math.floor(gap / 60000)]) };
   }
 
