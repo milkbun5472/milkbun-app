@@ -781,7 +781,10 @@ function stripLeakedThoughts(t) {
 const BLOCKED_FINISH_RE = /^(content_filter|safety|prohibited_content|blocklist|spii|recitation|image_safety|other)$/i;
 function assertNotBlocked(reason, t, model, diag) {
   if (!reason || !BLOCKED_FINISH_RE.test(String(reason))) return;
-  throw new Error("写到一半被线路那头拦下了（停止原因：" + reason + "），只回来 " + String(t || "").length + " 个字。多半是这次内容碰了上游的审查——换个模型或线路再试。" + (diag ? "\n" + diag : ""));
+  // 已经写出来的那一截跟着报错带走（她 2026-12-29：番外写了四万多字被拦下，一个字都没留）：调用处想捡就捡，不想捡照旧当失败
+  const _blk = String(t || "");
+  try { if (typeof window !== "undefined" && _blk.length > 200) window.__lastBlockedPartial = { t: _blk, ts: Date.now() }; } catch (e) {}
+  throw Object.assign(new Error("写到一半被线路那头拦下了（停止原因：" + reason + "），只回来 " + String(t || "").length + " 个字。多半是这次内容碰了上游的审查——换个模型或线路再试。" + (diag ? "\n" + diag : "")), { partial: _blk });
 }
 function assertNotUpstreamError(t, model, diag) {
   t = stripLeakedThoughts(t);
