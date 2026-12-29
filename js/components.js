@@ -17772,51 +17772,71 @@ function GiftCard({ m, isU, now, avatar, myAvatar, onOpenGift, onSignGift }) {
       : m.arriveTs ? (left > 0 ? "在路上 · 还有 " + giftFmtLeft(left) : "送到了 · 点一下签收") : "TA 给你寄的");
   }
   const canSign = !toChar && !canOpen && !m.fate && !!m.orderId && !!m.arriveTs && m.arriveTs <= (now || Date.now()) && typeof onSignGift === "function";
-  // ⚠️礼物这一张【故意不挂 data-wk="card"】：它不是一块圆角卡面，是盒身／丝带／盖子
-  //   分层画出来的一个包裹。套上统一圆角只会把这张画切坏。
-  const KRAFT = "#e6d8bd", KRAFT_D = "#d8c6a3", RIBBON = "#b8443c", RIBBON_D = "#93332d";
-  const RIB_X = 40;                       // 丝带压在离左边这么远的地方
-  const band = extra => h("div", { style: Object.assign({ position: "absolute", left: RIB_X - 9, width: 18,
-    background: "linear-gradient(90deg," + RIBBON_D + "," + RIBBON + " 42%," + RIBBON_D + ")" }, extra) });
+  // ⚠️礼物这一张【故意不挂 data-wk="card"】：它不是一块圆角卡面，是盒身／丝带／盖子分层画出来的一个包裹，套上统一圆角只会把这张画切坏。
+  // 挂点（她 2026-12-29「送礼卡挂点是啥」→「补吧，但是不想做礼物盒的话咋办」）：每一层一个 data-wk，默认样子放进零权重样式表（:where），
+  //   她写的 CSS 不加 !important 就盖得住；不想要盒子的，把 giftbody/giftlid/giftribbon/giftbow 藏掉、giftpack 的内边距清掉，
+  //   剩下的吊牌（gifttag）就是一张普通卡片
+  giftStyleOnce();
+  const state = { "data-open": open ? "1" : "0", "data-me": isU ? "1" : "0", "data-sign": canSign ? "1" : "0", "data-sealed": canOpen ? "1" : "0" };
   return h("div", { className: "py-1 flex items-start gap-2 " + (isU ? "justify-end" : "justify-start") },
     !isU && avatar ? avatar : null,
-    h(canOpen || canSign ? "button" : "div", Object.assign({ style: { width: 224, textAlign: "left" } },
+    h(canOpen || canSign ? "button" : "div", Object.assign({ "data-wk": "giftcard", style: { "--gift-display": F_DISPLAY, "--gift-body": F_BODY, "--gift-accent": t.accent, "--gift-fog": t.fog } }, state,
       canSign ? { onClick: () => onSignGift(m), className: "active:opacity-80", "aria-label": "签收这份礼物" } : {},
       canOpen ? { onClick: () => onOpenGift(m), className: "active:opacity-80", "aria-label": "拆开这份礼物" } : {}),
       // 她给这件东西画过图：封着的盒子不露，送出去的（她送TA的）和拆开了的挂在盒子上面
-      m.imageRef && open ? h(GoodsPic, { imgKey: m.imageRef, style: { width: "100%", height: 132, borderRadius: 9, marginBottom: 6 } }) : null,
+      m.imageRef && open ? h("div", { "data-wk": "giftpic" }, h(GoodsPic, { imgKey: m.imageRef, style: { width: "100%", height: "100%", borderRadius: "inherit" } })) : null,
       // 寄语长了盒子跟着长高：原来吊牌是浮着的，会撑出盒子、盖住底下那行「点一下签收」（2026-12-25）
-      h("div", { style: { position: "relative", minHeight: 118, boxSizing: "border-box", padding: "50px 12px 12px " + (RIB_X + 20) + "px", filter: "drop-shadow(0 2px 4px rgba(46,38,29,.16))" } },
-        // 盒身
-        h("div", { style: { position: "absolute", left: 0, right: 0, top: 28, bottom: 0, borderRadius: "3px 3px 9px 9px",
-          background: "linear-gradient(180deg," + KRAFT + "," + KRAFT_D + ")" } }),
-        band({ top: 28, bottom: 0 }),
-        // 盖子（掀开那一档：抬起来、歪一点，底下露出一线暗）
-        open ? h("div", { style: { position: "absolute", left: 6, right: 6, top: 26, height: 8, borderRadius: 3, background: "#2a2119", opacity: .55 } }) : null,
-        h("div", { style: { position: "absolute", left: -3, right: -3, top: open ? 2 : 18, height: 27, borderRadius: 5,
-          background: "linear-gradient(180deg," + KRAFT_D + "," + KRAFT + ")", border: "1px solid rgba(70,52,28,.14)",
-          transform: open ? "rotate(-2.4deg)" : "none", transformOrigin: "6% 100%", transition: "top .28s ease, transform .28s ease" } },
-          band({ top: 0, bottom: 0, left: RIB_X - 6 })),
+      h("div", Object.assign({ "data-wk": "giftpack" }, state),
+        h("div", { "data-wk": "giftbody" }),
+        h("div", { "data-wk": "giftribbon", "data-part": "body" }),
+        open ? h("div", { "data-wk": "giftgap" }) : null,
+        h("div", Object.assign({ "data-wk": "giftlid" }, state), h("div", { "data-wk": "giftribbon", "data-part": "lid" })),
         // 蝴蝶结压在盖子上：两个耳朵 + 一个结
-        h("div", { style: { position: "absolute", left: RIB_X - 3, top: open ? 4 : 20, transform: open ? "rotate(-2.4deg)" : "none", transformOrigin: "0 100%", transition: "top .28s ease, transform .28s ease" } },
-          h("div", { style: { position: "absolute", left: -17, top: -3, width: 17, height: 12, borderRadius: "9px 3px 9px 9px", background: RIBBON, transform: "rotate(-12deg)" } }),
-          h("div", { style: { position: "absolute", left: 6, top: -3, width: 17, height: 12, borderRadius: "3px 9px 9px 9px", background: RIBBON, transform: "rotate(12deg)" } }),
-          h("div", { style: { position: "absolute", left: -3, top: 0, width: 12, height: 8, borderRadius: 4, background: RIBBON_D } })),
+        h("div", Object.assign({ "data-wk": "giftbow" }, state),
+          h("div", { "data-wk": "giftbowear", "data-part": "l" }), h("div", { "data-wk": "giftbowear", "data-part": "r" }), h("div", { "data-wk": "giftbowknot" })),
         // 吊牌：一张挂在丝带上的小纸片，名字写在上面
-        h("div", { style: { position: "relative", padding: "11px 11px 12px 16px",
-          background: "#fbf7ee", borderRadius: "2px 8px 8px 2px", border: "1px solid rgba(70,52,28,.16)",
-          boxShadow: "0 1px 2px rgba(46,38,29,.10)", transform: "rotate(-1.2deg)" } },
-          // 吊牌上只写名字（她 2026-09-03：「礼物盒上这个英文 for u 不要了」）。
-          // 名字长了就两行打住：吊牌撑破盒子就不是吊牌了
-          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", lineHeight: 1.3, color: canOpen ? "#8b7d66" : "#3a3025", wordBreak: "break-word",
-            display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, canOpen ? "给你的" : name),
+        h("div", Object.assign({ "data-wk": "gifttag" }, state),
+          // 吊牌上只写名字（她 2026-09-03：「礼物盒上这个英文 for u 不要了」）。名字长了就两行打住
+          h("div", Object.assign({ "data-wk": "giftname" }, state), canOpen ? "给你的" : name),
           // 寄语＝随盒子附的那张小卡片。拆开才有，而且只在他寄来的那一路上
-          (open && note) ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", lineHeight: 1.65, color: "#6d5f4b", marginTop: 6,
-            paddingTop: 6, borderTop: "1px dashed rgba(70,52,28,.22)", wordBreak: "break-word" } }, transShow(note)) : null,
-          // 吊牌上打的那个孔
-          h("div", { style: { position: "absolute", left: 6, top: "50%", marginTop: -2.5, width: 5, height: 5, borderRadius: 999, background: "rgba(70,52,28,.22)" } }))),
-      h("div", { style: { marginTop: 5, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: "0.04em", color: canSign ? t.accent : t.fog, textAlign: isU ? "right" : "left" } }, footer)),
+          (open && note) ? h("div", { "data-wk": "giftnote" }, transShow(note)) : null,
+          h("div", { "data-wk": "gifthole" }))),
+      h("div", Object.assign({ "data-wk": "giftstatus" }, state), footer)),
     isU && myAvatar ? myAvatar : null);
+}
+// 礼物盒的默认样子：全在 :where() 里，权重 0
+function giftStyleOnce() {
+  if (typeof document === "undefined" || document.getElementById("qq-gift-css")) return;
+  const K = "#e6d8bd", KD = "#d8c6a3", R = "#b8443c", RD = "#93332d", X = 40;
+  const el = document.createElement("style");
+  el.id = "qq-gift-css";
+  el.textContent = [
+    ':where([data-wk="giftcard"]){display:block;width:224px;text-align:left;padding:0;background:none;border:0;font:inherit;color:inherit}',
+    ':where([data-wk="giftpic"]){width:100%;height:132px;border-radius:9px;overflow:hidden;margin-bottom:6px}',
+    ':where([data-wk="giftpack"]){position:relative;min-height:118px;box-sizing:border-box;padding:50px 12px 12px ' + (X + 20) + 'px;filter:drop-shadow(0 2px 4px rgba(46,38,29,.16))}',
+    ':where([data-wk="giftbody"]){position:absolute;left:0;right:0;top:28px;bottom:0;border-radius:3px 3px 9px 9px;background:linear-gradient(180deg,' + K + ',' + KD + ')}',
+    ':where([data-wk="giftribbon"]){position:absolute;width:18px;background:linear-gradient(90deg,' + RD + ',' + R + ' 42%,' + RD + ')}',
+    ':where([data-wk="giftribbon"][data-part="body"]){left:' + (X - 9) + 'px;top:28px;bottom:0}',
+    ':where([data-wk="giftribbon"][data-part="lid"]){left:' + (X - 6) + 'px;top:0;bottom:0}',
+    ':where([data-wk="giftgap"]){position:absolute;left:6px;right:6px;top:26px;height:8px;border-radius:3px;background:#2a2119;opacity:.55}',
+    ':where([data-wk="giftlid"]){position:absolute;left:-3px;right:-3px;top:18px;height:27px;border-radius:5px;background:linear-gradient(180deg,' + KD + ',' + K + ');border:1px solid rgba(70,52,28,.14);transform-origin:6% 100%;transition:top .28s ease,transform .28s ease}',
+    ':where([data-wk="giftlid"][data-open="1"]){top:2px;transform:rotate(-2.4deg)}',
+    ':where([data-wk="giftbow"]){position:absolute;left:' + (X - 3) + 'px;top:20px;transform-origin:0 100%;transition:top .28s ease,transform .28s ease}',
+    ':where([data-wk="giftbow"][data-open="1"]){top:4px;transform:rotate(-2.4deg)}',
+    ':where([data-wk="giftbowear"]){position:absolute;top:-3px;width:17px;height:12px;background:' + R + '}',
+    ':where([data-wk="giftbowear"][data-part="l"]){left:-17px;border-radius:9px 3px 9px 9px;transform:rotate(-12deg)}',
+    ':where([data-wk="giftbowear"][data-part="r"]){left:6px;border-radius:3px 9px 9px 9px;transform:rotate(12deg)}',
+    ':where([data-wk="giftbowknot"]){position:absolute;left:-3px;top:0;width:12px;height:8px;border-radius:4px;background:' + RD + '}',
+    ':where([data-wk="gifttag"]){position:relative;padding:11px 11px 12px 16px;background:#fbf7ee;border-radius:2px 8px 8px 2px;border:1px solid rgba(70,52,28,.16);box-shadow:0 1px 2px rgba(46,38,29,.10);transform:rotate(-1.2deg)}',
+    ':where([data-wk="giftname"]){font-family:var(--gift-display, inherit);font-size:calc(15.5px * var(--app-fs, 1));line-height:1.3;color:#3a3025;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+    ':where([data-wk="giftname"][data-sealed="1"]){color:#8b7d66}',
+    ':where([data-wk="giftnote"]){font-family:var(--gift-body, inherit);font-size:calc(11px * var(--app-fs, 1));line-height:1.65;color:#6d5f4b;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(70,52,28,.22);word-break:break-word}',
+    ':where([data-wk="gifthole"]){position:absolute;left:6px;top:50%;margin-top:-2.5px;width:5px;height:5px;border-radius:999px;background:rgba(70,52,28,.22)}',
+    ':where([data-wk="giftstatus"]){margin-top:5px;font-family:var(--gift-body, inherit);font-size:calc(10.5px * var(--app-fs, 1));letter-spacing:.04em;color:var(--gift-fog);text-align:left}',
+    ':where([data-wk="giftstatus"][data-me="1"]){text-align:right}',
+    ':where([data-wk="giftstatus"][data-sign="1"]){color:var(--gift-accent)}'
+  ].join("\n");
+  document.head.appendChild(el);
 }
 // 外卖小票（她 2026-09-27：角色给她点外卖，要跟购物的礼物盒分开）。
 // 礼物是一个盒子，外卖在现实里是【订在袋子上的那张小票】：店名、点了什么、多少钱，
