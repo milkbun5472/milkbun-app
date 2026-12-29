@@ -1,11 +1,11 @@
 // 自己搓的 app 在主屏上的图标：画过线稿就用它，没画过用名字头一个字。同一个 app 要拿到同一个组件，不然每次重画主屏图标都会重挂一遍
 const _makerGlyphs = {};
 function makerGlyph(a) {
-  const k = a.id + "|" + a.name + "|" + (a.icon || "").length;
+  const k = a.id + "|" + a.name + "|" + (a.icon || "");
   // 涂满颜色的图标（不是照 currentColor 画的线条）跟自带的实心图标一样大、一样带投影；线条的照旧 27
   const solid = !!a.icon && !/currentColor/i.test(a.icon), px = p => { const n = (p && p.size) || 24; return solid && n >= 27 ? Math.round(n * 1.85) : n; };
   return _makerGlyphs[k] || (_makerGlyphs[k] = p => a.icon
-    ? h("span", { style: { display: "block", width: px(p), height: px(p), color: p && p.color, filter: solid && px(p) > 30 ? "drop-shadow(0 2px 2px hsla(214,40%,35%,.25))" : undefined }, dangerouslySetInnerHTML: { __html: String(a.icon).replace(/<svg/i, '<svg width="100%" height="100%"') } })
+    ? h("span", { style: { display: "block", width: px(p), height: px(p), color: p && p.color, filter: solid && px(p) > 30 ? "drop-shadow(0 2px 2px hsla(214,40%,35%,.25))" : undefined }, dangerouslySetInnerHTML: { __html: (solid && !isClassicLook() ? tintIconSvg(a.icon, a.hue) : String(a.icon)).replace(/<svg/i, '<svg width="100%" height="100%"') } })
     : h("span", { style: { fontFamily: F_DISPLAY, fontSize: Math.round(((p && p.size) || 24) * 0.92), lineHeight: 1, color: p && p.color } }, String(a.name || "?").slice(0, 1)));
 }
 // ============================================================

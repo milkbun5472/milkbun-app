@@ -552,12 +552,23 @@ function filledIconSvg(key, hue) {
     return st.length ? "<" + tag + rest + " style='" + st.join(";") + "'" + close + ">" : all;
   });
 }
+// 自己搓的 app 画的实心图标也跟着美化走（她 2026-12-29：「没有办法跟着主题色走吗」）。
+//   图标里用这四个颜色填的地方按上面同一套变量现染，别的颜色（腮红、嘴）原样留着；老版本不认识这一步，看到的就是这几个冰白原色。
+//   #f3f5f9 主色、#c9d4e3 深一档、#fdfeff 浅一档、#5f7799 最深（眼睛这种）
+function tintIconSvg(svg, hue) {
+  const H = "var(--iconfill-hue," + (Number(hue) || 0) + ")", S = "var(--iconfill-sat,52%)", D = "var(--iconfill-ld,44%)";
+  const col = { "#f3f5f9": "hsl(" + H + "," + S + ",var(--iconfill-lm,64%))", "#c9d4e3": "hsl(" + H + ",calc(" + S + " * .77)," + D + ")", "#fdfeff": "hsl(" + H + ",calc(" + S + " * 1.35),var(--iconfill-ll,86%))", "#5f7799": "hsl(" + H + ",calc(" + S + " * .8),max(16%,calc(" + D + " - 38%)))" };
+  return String(svg || "").replace(/<(\w+)([^>]*?)(\/?)>/g, function (all, tag, attrs, close) {
+    const st = [], rest = attrs.replace(/\s(fill|stroke)\s*=\s*["'](#[0-9a-f]{6})["']/gi, function (m0, a, c) { const v = col[c.toLowerCase()]; if (!v) return m0; st.push(a.toLowerCase() + ":" + v); return ""; });
+    return st.length ? "<" + tag + rest + " style='" + st.join(";") + "'" + close + ">" : all;
+  });
+}
 // 出厂冰白那几个值。:where(:root) 是零权重，任何美化写的 :root 都压得住它。
 const ICONFILL_DEFAULT_CSS = ":where(:root:not([data-look=classic])){--iconfill-hue:214;--iconfill-sat:30%;--iconfill-lm:96%;--iconfill-ld:84%;--iconfill-ll:100%;--iconfill-dot:#9fb6d3}";
 if (typeof document !== "undefined" && document.head && !document.getElementById("iconfill-default")) {
   const st = document.createElement("style"); st.id = "iconfill-default"; st.textContent = ICONFILL_DEFAULT_CSS; document.head.appendChild(st);
 }
-if (typeof window !== "undefined") { window.FILLED_ICONS = FILLED_ICONS; window.filledIconSvg = filledIconSvg; }
+if (typeof window !== "undefined") { window.FILLED_ICONS = FILLED_ICONS; window.filledIconSvg = filledIconSvg; window.tintIconSvg = tintIconSvg; }
 
 // 「米白」旧版那套线稿（她 2026-11-17：「你把以前那个界面恢复一下放预设里，就是那个线稿」）。
 //   冰白（出厂）画实心图；配色里选了「米白」，FG 就改画这一套。别再删。
