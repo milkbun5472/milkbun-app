@@ -1483,12 +1483,18 @@ function WeChatViewFull({ d, char, t, profile, onBack, onRefresh, refreshing, dr
   //   所以每一帧都按名字把它认回来：认名字走公共那条规矩。
   const liveThread = thread ? (watchPick(chats, thread.name, c => c && c.name) || thread) : null;
   const meName = userName(profile);
-  const selfNames = new Set([char.name, d.me && d.me.wechatName, "我", "本人"].filter(Boolean));
+  const selfNames = new Set([char.name, char.remark, d.me && d.me.wechatName, d.me && d.me.name, "我", "本人"].filter(Boolean));
+  // 他自己发的那几条摆右边（群友 2026-12-29：有一个对话框里他的话也在左边）：模型给他写的名字跟本名差一点（日文名、昵称、带了空格）就认不出。
+  //   单聊里只有两个人：不是对面那个人说的，就是他；群里照名字认，去掉空格标点，一个是另一个的一截（两个字以上）也算
+  const selfKey = x => String(x || "").replace(/[\s·・.。、,，_\-（）()]/g, "").toLowerCase();
+  const isSelfFrom = (m, th) => { const f = m && m.from; if (!f) return false; if (selfNames.has(f)) return true;
+    if (th && th.type !== "group" && th.name) { const a = selfKey(f), b = selfKey(th.name); return f !== meName && !(a && b && (a === b || (a.indexOf(b) >= 0 || b.indexOf(a) >= 0))); }
+    const k = selfKey(f); return k.length >= 2 && [...selfNames].some(n => { const nk = selfKey(n); return nk.length >= 2 && (k === nk || k.indexOf(nk) >= 0 || nk.indexOf(k) >= 0); }); };
   // 联系人的脸（群里 2026-10-17 许愿）：她给这一位换过的那张 → 同名的配角／角色那张 → 没有就是色块
   const [, bumpFace] = useState(0);
   const faceOf = name => (typeof window !== "undefined" && typeof window.__phoneFaceOf === "function") ? window.__phoneFaceOf(char && char.id, name) : null;
   const person = (name, avatarImage) => ({ name: name || "?", avatarImage: faceOf(name) || avatarImage, color: strColor(name) });
-  const avatarForMessage = (m, c) => m.avatarImage || (selfNames.has(m.from) ? selfFace.avatarImage : m.from === meName ? herAv : c.avatarImage);
+  const avatarForMessage = (m, c) => m.avatarImage || (isSelfFrom(m, c) ? selfFace.avatarImage : m.from === meName ? herAv : c.avatarImage);
   // ⚠️查手机里这些内层 app【不换成公共 Head】：它们扮的是真手机上的微信、便签、相册……
   //   换成这个 app 自己的标题栏，扮演就散了（界面装修工单：「判据在这一处是反过来的」）。
   //   挂点还是要有——只加属性，长相一个像素没动。
@@ -1561,7 +1567,7 @@ function WeChatViewFull({ d, char, t, profile, onBack, onRefresh, refreshing, dr
         isGone(th.name) ? "恢复" : "解散这个群")) : null,h("div", { ref: threadRef, "data-wk": "pdetail", "data-watch": "thread", className: "flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-4" }, arr(th.messages).concat(driveSent).map((m, i) => {
     // 一行灰字（删好友那种）：不是谁说的话，居中摆着
     if (m.kind === "sysline") return h("div", { key: "sl" + i, "data-wk": "psysline", style: { textAlign: "center", fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#9a9a9a" } }, (typeof transShow === "function" ? transShow(m.text) : m.text));
-    const self = selfNames.has(m.from);
+    const self = isSelfFrom(m, th);
     // 表情包不套气泡：真微信里表情就是光秃秃一张图（走公共那份 EmoteBubble，
     // 跟主聊天同一颗——她 2026-09-15 要的「渲染成聊天真发了的表情包」）
     // 转账卡：微信那种橙色卡。她转给TA、还挂着的那一笔，TA手机上这张卡能替TA点「收下 / 退回」

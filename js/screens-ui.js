@@ -8069,7 +8069,8 @@ function Config(props) {
       page === "bubble" && section(h(BubbleSkinConfig, { toast: props.toast })),
       page === "auto" && h(QuietHoursBox, { t: t, toast: props.toast }),
       // 编曲试听、试写一封年末的信两块测试撤了（她 2026-12-26「删掉那几个测试吧」）；唱过的歌留在一起听「TA 写的歌」
-      // 看新年动画那一块又撤了（她 2026-12-28「去掉试试看动画」）：组件还在 components.js，没挂
+      // 看新年动画：12-28 撤过，12-29 又开回来（她「入口给我开回来吧」）
+      page === "auto" && typeof YlDemoSetting === "function" ? h(YlDemoSetting) : null,
       // 年末的信（她 2026-12-24）：收不收、先拆一封看看
       page === "auto" && h(AutoRefreshConfig, { characters: props.autoCharacters || props.characters, policy: props.autoRefreshPolicy, onSetGlobal: props.onSetAutoRefreshGlobal, onSetRate: props.onSetAutoRefreshRate, onSetChar: props.onSetAutoRefreshChar, toast: props.toast }),
       page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, mediaBusy: props.mediaBusy, onExportMediaShare: props.onExportMediaShare, onMediaMode: props.onMediaMode, onMediaSize: props.onMediaSize, onExportMediaNext: props.onExportMediaNext, onExportMediaAll: props.onExportMediaAll, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
@@ -17270,10 +17271,23 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
     try { if (typeof window !== "undefined" && window.capsuleDueCount && window.capsuleDueCount(cid, (characters.find(c => c.id === cid) || {}).name) > 0) a.push("时光胶囊"); } catch (e) {}
     return a;
   };
-  const entries = Object.keys(cp)
+  // 人的先后能自己排（她 2026-12-29「情侣空间能不能排序一下」→「人的顺序」）：排过的照 x_usOrder，没排过的照旧在一起的在前、跟在排过的后面
+  const [usOrder, setUsOrder] = useState(() => { const v = loadJSON("x_usOrder", []); return Array.isArray(v) ? v : []; });
+  const [usSorting, setUsSorting] = useState(false);
+  const entries0 = Object.keys(cp)
     .map(id => ({ char: characters.find(c => c.id === id), st: cp[id] }))
     .filter(e => e.char)
     .sort((a, b) => (b.st.status === "together" ? 1 : 0) - (a.st.status === "together" ? 1 : 0));
+  const entries = entries0.slice().sort((a, b) => { const i = usOrder.indexOf(a.char.id), j = usOrder.indexOf(b.char.id); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); });
+  const [usGrpFold, setUsGrpFold] = useState(() => loadJSON("x_usGroupFold", {}) || {});
+  const usRk = e => (window.spaceRelKey ? window.spaceRelKey(e.st) : "lover");
+  const usGroups = ["lover", "bestie", "friend", "family"].map(k => ({ k, list: entries.filter(e => usRk(e) === k) })).filter(g => g.list.length);
+  // 段里挪：置顶＝挪到这一段最前；上移下移＝跟这一段里挨着的那个换位置
+  const moveUsIn = (id, how) => { const e0 = entries.find(e => e.char.id === id); if (!e0) return; const mates = entries.filter(e => usRk(e) === usRk(e0)).map(e => e.char.id), at = mates.indexOf(id);
+    const target = how === "top" ? mates[0] : how === "up" ? mates[at - 1] : mates[at + 1]; if (!target || target === id) return;
+    const ids = entries.map(e => e.char.id); ids.splice(ids.indexOf(id), 1); const ti = ids.indexOf(target); ids.splice(how === "down" ? ti + 1 : ti, 0, id); setUsOrder(ids); saveJSON("x_usOrder", ids); };
+  const moveUs = (id, how) => { const ids = entries.map(e => e.char.id), at = ids.indexOf(id); if (at < 0) return; ids.splice(at, 1);
+    ids.splice(how === "top" ? 0 : how === "up" ? Math.max(0, at - 1) : Math.min(ids.length, at + 1), 0, id); setUsOrder(ids); saveJSON("x_usOrder", ids); };
   const invitable = characters.filter(c => !cp[c.id]);
   const daysWith = (c2, id) => coupleDays(c2, id) || 1;
 
@@ -18222,14 +18236,23 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
     // 列表里不全是恋人时，标题不叫「情侣」（她 2026-10-16 截图「这里还是显示情侣」）
     h(Head, { zh: entries.some(e => window.spaceRelKey && window.spaceRelKey(e.st) !== "lover") ? "我们的空间" : "情侣", sub: entries.length ? entries.length + " 段 · 最久的走了 " + maxDays + " 天" : "",
       bg: "transparent", noLine: true, onBack,
-      right: characters.length > 0 ? h("button", { onClick: () => setPick(true), className: "active:opacity-50 flex items-center justify-center", style: { width: 34, height: 38 } }, h(IHeart, { size: 19, color: t.ink })) : null }),
+      right: h("span", { className: "flex items-center" },
+        entries.length > 1 ? h("button", { "data-wk": "ussortbtn", "data-on": usSorting ? "1" : "0", onClick: () => setUsSorting(v => !v), className: "active:opacity-50", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: usSorting ? t.accent : t.sub, padding: "0 8px", minHeight: 38 } }, usSorting ? "排好了" : "排顺序") : null,
+        characters.length > 0 ? h("button", { onClick: () => setPick(true), className: "active:opacity-50 flex items-center justify-center", style: { width: 34, height: 38 } }, h(IHeart, { size: 19, color: t.ink })) : null) }),
     h("div", { ref: keepScroll("us:roster"), "data-part": "usroster", className: "flex-1 min-h-0 overflow-y-auto px-6 pb-8" },
       entries.length === 0
         ? h("div", { className: "pt-8" },
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.8, color: t.fog } }, "还没有情侣关系。点右上角 ♥ 选一位角色发送邀请——邀请会出现在你和 TA 的聊天里，TA 会依据关系与好感决定接不接受。"),
             characters.length > 0 && h("button", { onClick: () => setPick(true), className: "mt-4 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, borderBottom: "1.5px solid " + t.ink, paddingBottom: 2 } }, "♥ 发送情侣邀请"))
         : h(Fragment, null,
-            entries.map((e, idx) => {
+            // 按关系分段（她 2026-12-29「要不要也搞个夹子」→ 1）：恋人、闺蜜、挚友、家人各一段，段头点一下收起；只有一种关系就不分段
+            (usGroups.length > 1 ? usGroups : [{ k: "", list: entries }]).map(gp => h(Fragment, { key: gp.k || "all" },
+              gp.k ? h("button", { "data-wk": "usgroup", "data-part": gp.k, "aria-expanded": !usGrpFold[gp.k], onClick: () => { const n = Object.assign({}, usGrpFold, { [gp.k]: !usGrpFold[gp.k] }); setUsGrpFold(n); saveJSON("x_usGroupFold", n); },
+                className: "w-full flex items-center active:opacity-70", style: { gap: 8, padding: "14px 0 4px", background: "transparent", border: "none", textAlign: "left" } },
+                h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: (window.SPACE_RELS[gp.k] || {}).tone || t.sub } }, (window.SPACE_RELS[gp.k] || {}).space || ""),
+                h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, gp.list.length + " 段"),
+                h("span", { style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, usGrpFold[gp.k] ? "展开" : "收起")) : null,
+              usGrpFold[gp.k] && gp.k ? null : gp.list.map((e, idx) => {
               const tog = e.st.status === "together";
               const n = tog ? (daysWith(e.st, e.char.id) || 0) : 0;
               const tags = tog ? unreadTagsFor(e.char.id) : [];
@@ -18257,10 +18280,13 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "天 · 从 " + dayFmt(coupleStart(e.st, e.char.id)) + " 起")),
                         trail(n))
                     : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "邀请还没有回应")),
-                tog && onUnlink ? h("button", { onClick: ev => { ev.stopPropagation(); setUnlinkChar(e.char); },
+                usSorting ? h("div", { "data-wk": "ussortmove", className: "shrink-0 flex items-center", style: { gap: 2, alignSelf: "center" } },
+                  [["top", "置顶", idx === 0], ["up", "上移", idx === 0], ["down", "下移", idx === gp.list.length - 1]].map(([k, zh, off]) => h("button", { key: k, "data-part": k, disabled: off, onClick: ev => { ev.stopPropagation(); moveUsIn(e.char.id, k); },
+                    className: "active:opacity-60 disabled:opacity-25", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, padding: "6px 7px", minHeight: 34 } }, zh)))
+                : tog && onUnlink ? h("button", { onClick: ev => { ev.stopPropagation(); setUnlinkChar(e.char); },
                   "aria-label": "解除" + (window.spaceRel ? window.spaceRel(e.st).space : "情侣关系"), className: "shrink-0 active:opacity-60 flex items-start justify-center",
                   style: { width: 34, height: 34, marginTop: -2 } }, h(CGlyph, { k: "heartbreak", size: 17, color: t.fog })) : null);
-            }))),
+            }))))),
     unlinkChar && onUnlink ? h(Sheet, { onClose: () => setUnlinkChar(null) },
       h(Eyebrow, { style: { marginBottom: 10 } }, "解除和 " + unlinkChar.name + " 的" + (window.spaceRel ? window.spaceRel(cp[unlinkChar.id]).space : "情侣关系")),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.7, color: t.fog, marginBottom: 14 } }, "情侣空间的记录会全部保留（复合后还在）。解除会降低好感。一周内想复合要写一封信，TA 读完自己决定；被退回来要过一天才能再写。你想怎么解除？"),

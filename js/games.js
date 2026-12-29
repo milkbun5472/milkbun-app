@@ -7591,9 +7591,12 @@
     };
     const push = function (l) { setLines(function (L) { return L.concat([Object.assign({ at: Date.now() }, l)]); }); };
 
+    // 同一个词连着出两回（群友 2026-12-29：上一张他画「猫」，下一张又轮到她画「猫」，他照图猜不出来、整局卡住）：
+    //   词库里前后带空格、写了两遍的算同一个，出过的不再出
     const pickWord = function (usedNow) {
-      const src = pool.words.length ? pool.words : DRAW_BUILTIN;
-      const left = src.filter(function (w) { return usedNow.indexOf(w) < 0; });
+      const key = function (w) { return String(w || "").replace(/\s+/g, ""); }, seen = new Set((usedNow || []).map(key));
+      const src = (pool.words.length ? pool.words : DRAW_BUILTIN).map(function (w) { return String(w || "").trim(); }).filter(function (w, i, a) { return w && a.findIndex(function (x) { return key(x) === key(w); }) === i; });
+      const left = src.filter(function (w) { return !seen.has(key(w)); });
       const from = left.length ? left : src;
       return from[Math.floor(Math.random() * from.length)];
     };
@@ -7757,6 +7760,7 @@
           + "\n\n你在跟 " + uName + " 玩你画我猜，这一张是 " + uName + " 画、你猜。图是 TA 现在画到的样子（可能还没画完）。"
           + (easy ? "这局你让着 TA，猜不中就夸夸画。" : "")
           + (tries ? "你已经猜过 " + tries + " 次了，都不对，换个方向。" : "")
+          + "这一张的词跟前面哪一张一样也是可能的，照图上画的猜就行，别因为前面猜过就避开。"
           + said() + (v ? "\nTA 刚说：「" + v.slice(0, 120) + "」。" : "")
           + "\n看图猜一个词（guess），再说一句话（say），照你自己的性子。看不出来也得猜一个。\n只输出 JSON：{\"guess\":\"一个词\",\"say\":\"一句\"}";
         // 言秋那一座：图发不进票，把她画的念成一段话给本人

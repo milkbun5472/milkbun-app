@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.024";
+const APP_VERSION = "v92.039";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -7643,6 +7643,37 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (year !== "try") addPact(cid, "明年想一起做的：" + t);
     ylPut(year, cid, { plansOk: (it.plansOk || []).concat([i]) });
   };
+  // 回信（她 2026-12-29「年末信要不要搞个可以回信 也可以选这几张信纸」「回信后可以选择再收到他的长回复」）：
+  //   她回一封（挑一张信纸，寄出不能改，一封信回一次），存在这封信上；时刻、情侣空间、私聊打开的都是同一封，跟着一起看得到
+  const ylReply = (year, cid, body, sheet) => {
+    const it = ylItem(year, cid), t = String(body || "").trim();
+    if (it.status !== "done") throw new Error("先拆开这封信");
+    if (it.herReply) throw new Error("这封已经回过了");
+    if (!t) throw new Error("还没写字");
+    ylPut(year, cid, { herReply: { body: t.slice(0, 6000), sheet: typeof ylSheet === "function" && ylSheet(sheet) ? sheet : "snow", ts: Date.now() } });
+    return true;
+  };
+  // 他再回一封长信：她点了才写（花一次调用），信纸他自己挑
+  const ylHisReply = async (year, cid) => {
+    const c = cid === "__yldemo" ? { id: cid } : (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
+    const it = ylItem(year, cid);
+    if (!it.herReply) throw new Error("先给 Ta 回一封");
+    if (it.hisReply) return true;
+    // 看新年动画那封假信：不花调用，放一封写好的
+    if (cid === "__yldemo") { ylPut(year, cid, { hisReply: { title: "收到了", body: "你的回信我收到了。\n\n这是一封假的回信，只是让你看看回信长什么样子。真的那封，他会读完你写的每一句再回。\n\n——示例", sheet: "night", ts: Date.now() } }); return true; }
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    const me = profileFor(c.id) || profile, uN = (me && me.name) || userName(profile);
+    const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·回信",
+      instruction: "【你写给 " + uN + " 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 2400)
+        + "\n\n【" + uN + " 给你的回信】\n" + it.herReply.body.slice(0, 4000)
+        + "\n\n你读完了 Ta 的回信，再给 Ta 写一封回信。这是在接着 Ta 信里的话说，Ta 写到的你都读进去了；照你这个人写，平时怎么说话就怎么写，称呼和落款是你自己的，落款写在最后一段。没有的事不编。至少写六百字。"
+        + (typeof YL_SHEETS !== "undefined" ? "\n信纸从这几张里挑一张，把 id 填进 sheet：" + YL_SHEETS.map(x => x.id + "（" + x.name + "：" + x.note + "）").join("；") + "。" : ""),
+      schemaHint: "{\"sheet\":\"信纸的 id\",\"title\":\"标题（可空）\",\"body\":\"回信正文，可以分段\"}" });
+    const body = String((d && d.body) || "").trim(); if (!body) throw new Error("这封没写出来，再点一次");
+    const sh = typeof ylSheet === "function" && ylSheet(String((d && d.sheet) || "").trim()) ? String(d.sheet).trim() : (typeof YL_SHEETS !== "undefined" ? YL_SHEETS[Math.floor(Math.random() * YL_SHEETS.length)].id : "");
+    ylPut(year, cid, { hisReply: { title: String((d && d.title) || "").trim().slice(0, 40), body, sheet: sh, ts: Date.now() } });
+    return true;
+  };
   // 夹着的四样漏了（她 2026-12-26「万一模型生成失败或者偷懒没写几项咋办」）：只补缺的那几样，已经有的不动，一次调用
   const ylMissing = it => { const m = []; if (!it.keepsake) m.push("keepsake"); if ((it.plans || []).length < 3) m.push("plans"); if (!it.word) m.push("word"); if (!it.fortune) m.push("fortune"); return m; };
   const ylFill = async (year, cid) => {
@@ -7879,7 +7910,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
-    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem,
+    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem, reply: ylReply, hisReply: ylHisReply,
     // 小报／小东西页面里记下的东西存在这封信上（她 2026-12-26「存在信上吧」）；只认这两格
     keepLs: (year, cid, key, v) => { if (key === "reportLs" || key === "zineLs") ylPut(year, cid, { [key]: v && typeof v === "object" ? v : {} }); },
     tryWrite: async cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("先挑一个人");
@@ -15947,6 +15978,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             : (m.kind === "photo" && m.descOnly) ? "【你在这里已经实际发出一张照片；这是你亲手做过的事，不得说自己没发过或马上重复发】\n照片内容：" + (m.desc || "")
             : m.kind === "bdayletter" ? "【你在 " + uName + " 生日零点写给 Ta 的生日信，Ta 收到了】" + (m.title ? "《" + m.title + "》" : "") + "\n" + (m.content || "")
             : m.kind === "yearletter" ? "【你在 " + (m.year || "") + " 年底写给 " + uName + " 的信，Ta 拆开看了】" + (m.title ? "《" + m.title + "》" : "") + "\n" + (m.content || "")
+              // 回信（她 2026-12-29）：她回的那封、你再回的那封都跟在这封后面，聊天里你知道写过什么
+              + (() => { const yi = ((((loadJSON("x_yearLetters", {}) || {})[m.year] || {}).items || {})[charId]) || {};
+                  // 信封里夹的、后来又做的（她 2026-12-29「聊天里他也看得到自己写了啥做了啥 app 和小报之类的吗」）：简短列一份，聊起来他记得
+                  const sn = v => String(v || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+                  const bits = [];
+                  if (yi.keepsake && yi.keepsake.name) bits.push("随信夹的：" + yi.keepsake.name + (yi.keepsake.back ? "（背面写着：" + yi.keepsake.back + "）" : ""));
+                  if (yi.word) bits.push("替这一年挑的字：" + yi.word);
+                  if ((yi.plans || []).length) bits.push("明年想一起做的事：" + yi.plans.map((t, k) => t + ((yi.plansOk || []).indexOf(k) >= 0 ? "（Ta 勾了好呀）" : "")).join("；"));
+                  if (yi.fortune && yi.fortune.poem) bits.push("新年签：" + (yi.fortune.level ? yi.fortune.level + "，" : "") + sn(yi.fortune.poem) + (yi.fortune.read ? "（你的解签：" + yi.fortune.read + "）" : ""));
+                  if (yi.photo && yi.photoPlan && yi.photoPlan.scene) bits.push("拍了一张新年合照：" + yi.photoPlan.scene);
+                  if (yi.song) bits.push("写给 Ta 的歌《" + (yi.song.title || "无题") + "》：" + sn(yi.song.lyrics).slice(0, 200) + (yi.sung ? "（还唱给 Ta 听了）" : ""));
+                  if (yi.report) bits.push("给 Ta 做的年度小报，上面写着：" + sn(yi.report).slice(0, 300));
+                  if (yi.zine) bits.push("给 Ta 做的小东西，上面写着：" + sn(yi.zine).slice(0, 200));
+                  if (yi.gift && yi.gift.name) bits.push("给 Ta 造的 app「" + yi.gift.name + "」" + (yi.gift.desc ? "：" + yi.gift.desc : "") + "（放在造物集里）");
+                  return (bits.length ? "\n【这封信里还有】\n" + bits.join("\n") : "") + (yi.herReply && yi.herReply.body ? "\n【" + uName + " 给你回了信】\n" + yi.herReply.body : "") + (yi.hisReply && yi.hisReply.body ? "\n【你又回了 Ta 一封】" + (yi.hisReply.title ? "《" + yi.hisReply.title + "》" : "") + "\n" + yi.hisReply.body : ""); })()
             : m.kind === "bdayplan" ? "【你给了 " + uName + " 一个封好的信封，写着生日那天才能拆——里面是你在偷偷准备的事】" + (m.opened ? "（Ta 已经拆开了）" : "")
             : m.kind === "takeout" ? "[你给 " + uName + " 点了外卖：" + ((m.takeout && m.takeout.shop) ? "「" + m.takeout.shop + "」的" : "") + ((m.takeout && m.takeout.items) || []).join("、")
               + ((m.takeout && m.takeout.note) ? "（你在单子上写给 Ta 的那句：「" + m.takeout.note + "」）" : "")
@@ -18957,7 +19003,10 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         //   这时候这句反过来：上回那段翻篇了，另起话头。跟上面 gTopicHint／gTimeHint 那句是同一个判断。
         + (_ggap > 3 * 3600000
           ? "不过上一段已经停了很久，那件事已经过去了：这一轮另起一个话头，像隔了一阵子重新在群里冒头那样。"
-          : "更不许把上文那一场丢掉、另起一个话题或者从头把场面重新铺一遍。**顺着上面正在发生的那件事往下接。**")
+          : "更不许把上文那一场丢掉、或者从头把场面重新铺一遍。**顺着上面正在发生的那件事往下接**——前提是它此刻还在发生："
+            // 群友 2026-12-29（顾兔）：日程上八点到九点吃饭，起了吃饭的话头，她没接，到十点他们自己聊还在说吃饭。
+            //   原来只要群里一直有人说话，「隔得不久」就一直成立，同一件事能被拖一整晚
+            + "对照现在几点、各人此刻在做什么（上面各人的日程），那件事要是已经过去了（那个时段过了、人已经在干别的），就别再接着说它，各人说眼前正在做的事、或者另起一个话头；转的时候人还在、场面不重开。")
         + "\n这一轮由你们几个把话往下推：" + G_EACH_OTHER + "；TA 没开口的这段时间里该发生什么就发生什么。"
         // ⚠️这里原来还连带禁了「@TA」和「反复提起 TA」——禁过头了：她 2026-09-23 报
         //   「我在群里他们自己聊起来也没见到他们cue我啊」。要防的只是【因为她没回而催她、委屈】，
@@ -18981,6 +19030,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           ? members.filter(c => !c.npc && (settingsFor(c.id) || {}).bilingual) : [];
         if (_biTurnNames.length) userContent += "\n\n" + _biTurnNames.map(c => bilingualTurnHint(c.name)).join("\n");
       }
+      // 她之前那几句只是收个尾（群友 2026-12-29：她回了「好的」「好呀」，隔了半天他们自己聊时冒出「过了十几个小时才看到你这句话」）：
+      //   不用专门回、不用为隔了多久道歉；有要接的才接
+      if (rgOpts.auto && tail.length) userContent += "\n\n【她上面那几句】要是只是「好的」「嗯」「好呀」这种表示看到了、收个尾的话，就不用专门回她，也不用为隔了多久才说话道歉或者解释；她那几句里真有要接的，才自然接一句。";
       if (rgOpts.promise) {
         const _pc = members.find(c => c.id === rgOpts.promise.charId);
         if (_pc) userContent += "\n\n【" + _pc.name + " 说好的这会儿到了】" + _pc.name + " 之前在群里说过过一会儿再回来" + (rgOpts.promise.about ? "：" + rgOpts.promise.about : "") + "。现在到点了，由 " + _pc.name + " 回群里先开口，接上这件事" + (rgOpts.promise.lateMin > 30 ? "（比说好的晚了一阵，照 Ta 的性子要不要提一句）" : "") + "；别人顺势接话。";

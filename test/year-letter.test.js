@@ -410,7 +410,7 @@ test("新年动画：没拆封时信纸整张藏在信封里；零点火星落�
 
 test("设置·动：编曲试听、试写一封撤了；看新年动画接回来", () => {
   const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
-  assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && !ui.includes("h(YlDemoSetting)"));   // 2026-12-28 看新年动画又撤了
+  assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && ui.includes("h(YlDemoSetting)"));   // 2026-12-29 看新年动画开回来
 });
 
 test("信封换成雪夜深蓝：图都在 assets/yearletter，信封和拆信那只都用", () => {
@@ -474,4 +474,50 @@ test("小报、小东西、app 共用一只雪夜框；印章烫金；示例里�
   assert.ok(ex.includes('"ylsealg-" + yid.cid') && !ex.includes('"#a8323a"'));
   const demo = cp.slice(cp.indexOf("function ylDemoItem("), cp.indexOf("function YlDemoSetting("));
   assert.ok(demo.includes("report:") && demo.includes('appId: "__yldemo_app"'));
+});
+
+test("回信：她挑信纸写一封（寄出不改、一封一次），点了才收他的长回信；聊天上下文带上两封", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(app.includes("const ylReply = (year, cid, body, sheet) => {") && app.includes('if (it.herReply) throw new Error("这封已经回过了");'));
+  const hr = app.slice(app.indexOf("const ylHisReply = async"), app.indexOf("// 夹着的四样漏了"));
+  assert.ok(hr.includes("YL_SHEETS.map(") && hr.includes("hisReply: { title:") && !/maxTokens/.test(hr));
+  assert.ok(app.includes("reply: ylReply, hisReply: ylHisReply,") && app.includes("给你回了信】"));
+  const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
+  assert.ok(ex.includes("h(YlFoldedReply,") && ex.includes("h(YlReplyView, { mine: true") && ex.includes("h(YlReplyComposer,") && ex.includes("YL.hisReply(yid.year, yid.cid)"));
+  const rl = cp.slice(cp.indexOf("function YlReplyLetter("), cp.indexOf("function YlReplyComposer("));
+  assert.ok(rl.includes("transShow(v)"));
+});
+
+test("聊天上下文里年末的信带上夹着的和后来做的：小东西、字、明年的事、签、合照、歌、小报、app", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i = app.indexOf('m.kind === "yearletter" ? "【你在 '), seg = app.slice(i, i + 4000);
+  for (const k of ["yi.keepsake", "yi.word", "yi.plans", "yi.fortune", "yi.photoPlan", "yi.song", "yi.report", "yi.gift", "【这封信里还有】"]) assert.ok(seg.includes(k), k);
+});
+
+test("他的回信寄到放纸飞机，不跟收信那套一样", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function YlPlaneArrive(") && cp.includes("@keyframes ylplane{") && cp.includes("setPlane(true)"));
+  const pl = cp.slice(cp.indexOf("function YlPlaneArrive("), cp.indexOf("function YlReplyComposer("));
+  assert.ok(!pl.includes("ylBoom(") && !pl.includes("YlFxLayer"));
+});
+
+test("存图先收起跳过的几块再量高；纸飞机用 rAF 沿曲线飞、不带投影滤镜", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const sv = cp.slice(cp.indexOf("const saveShot = async () => {"), cp.indexOf("const saveShot = async () => {") + 1600);
+  assert.ok(sv.includes('querySelectorAll("[data-yl-noshot]")') && sv.includes("height: H0,") && sv.includes("hid.forEach(f => f())"));
+  const pl = cp.slice(cp.indexOf("function YlPlaneArrive("), cp.indexOf("function YlReplyComposer("));
+  assert.ok(pl.includes("requestAnimationFrame(step)") && !pl.includes("drop-shadow"));
+});
+
+test("回信单独一张展开、收好折回原信里变成折好的小信，随时再点开；纸飞机落下直接展开他那张", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function YlReplyView(") && cp.includes("function YlFoldedReply(") && cp.includes('"收好"'));
+  assert.ok(cp.includes('onDone: () => { setPlane(false); setView("his"); }'));
+});
+
+test("单独展开的回信能存图", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const v = cp.slice(cp.indexOf("function YlReplyView("), cp.indexOf("function YlFoldedReply("));
+  assert.ok(v.includes("loadShotLib()") && v.includes("saveImgOriginal") && v.includes('"yearletterreplyshot"'));
 });
