@@ -66,7 +66,7 @@ test("播放键不再需要知道底色：半透明 currentColor 的圆底 + cur
 });
 
 test("展开转录那条分隔线不用 border：currentColor 带不了透明度，会变成一条实线", () => {
-  assert.match(vm, /height: 1, background: "currentColor", opacity: 0\.18/);
+  assert.ok(src.includes('\':where([data-wk="voiceline"]){height:1px;background:currentColor;opacity:.18'), "2026-12-29 挪进零权重样式表");
   assert.ok(!/borderTop: `1px solid \$\{line\}`/.test(vm));
 });
 

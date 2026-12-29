@@ -16713,12 +16713,26 @@ function VoiceMsg({ m, isU, speaker }) {
     // ⚠️这条分隔线不能用 border + currentColor：currentColor 没法带透明度，
     //   画出来就是一条实线。改成一个 1px 高、压到 .18 的自己的 div——
     //   什么底色上都是「淡淡一道」，而且照样跟着文字色走。
-    open && h("div", { className: "px-3.5 pb-3" },
-      h("div", { "aria-hidden": "true", style: { height: 1, background: "currentColor", opacity: 0.18, margin: "0 -14px" } }),
-      pErr ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#c25a4a", margin: "8px 0 2px" } }, "没出声：" + pErr) : null,
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: fg, opacity: 0.45, margin: "8px 0 5px" } },
+    // 转文字那一块的挂点（她 2026-12-29「语音转文字有挂点吧」）：默认样子在零权重样式表里，写 CSS 不用 !important
+    open && (voiceStyleOnce(), h("div", { "data-wk": "voicetext", "data-me": isU ? "1" : "0", style: { "--vt-fg": fg, "--vt-body": F_BODY } },
+      h("div", { "data-wk": "voiceline", "aria-hidden": "true" }),
+      pErr ? h("div", { "data-wk": "voiceerr" }, "没出声：" + pErr) : null,
+      h("div", { "data-wk": "voicelabel" },
         (isU ? "我" : (window.PhonePronoun && speaker ? window.PhonePronoun.ta(speaker) : "TA")) + (emoZh || "说的是")),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.55, color: fg } }, h(TransText, { text: say, isU, zhReady: vZh, ink: fg }))));
+      h("div", { "data-wk": "voicesay" }, h(TransText, { text: say, isU, zhReady: vZh, ink: fg })))));
+}
+function voiceStyleOnce() {
+  if (typeof document === "undefined" || document.getElementById("qq-voice-css")) return;
+  const el = document.createElement("style");
+  el.id = "qq-voice-css";
+  el.textContent = [
+    ':where([data-wk="voicetext"]){display:block;padding:0 14px 12px}',
+    ':where([data-wk="voiceline"]){height:1px;background:currentColor;opacity:.18;margin:0 -14px}',
+    ':where([data-wk="voiceerr"]){font-family:var(--vt-body, inherit);font-size:calc(11.5px * var(--app-fs, 1));color:#c25a4a;margin:8px 0 2px}',
+    ':where([data-wk="voicelabel"]){font-family:var(--vt-body, inherit);font-size:calc(10px * var(--app-fs, 1));color:var(--vt-fg);opacity:.45;margin:8px 0 5px}',
+    ':where([data-wk="voicesay"]){font-family:var(--vt-body, inherit);font-size:calc(14px * var(--app-fs, 1));line-height:1.55;color:var(--vt-fg)}'
+  ].join("\n");
+  document.head.appendChild(el);
 }
 // 气泡上的播放键(v60.29 她 2026-09-02 要的)
 // 「能不能给TA气泡上面显示一个播放键跟比如塔罗差不多，这样我才知道哪些是缓存过的，
