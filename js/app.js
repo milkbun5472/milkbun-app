@@ -38259,19 +38259,30 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       };
     }).filter(s2 => s2.title);
   };
+  // ⚠️搜歌往接口上打哪条路，只许这一处说了算（她 2026-12-29：「问题是我们刻歌不是 search 吗」）。
+  //   病根正是这个：一起听那一页搜的是 /cloudsearch，刻歌、限时动态挂歌、让TA刻走的是 /search——
+  //   同一个接口的【两条不同的路】。自己部的那些接口上，老的 /search 比 /cloudsearch 更容易被挡，
+  //   于是群友那台「一起听搜歌放歌全正常，只有刻歌报 400」（2026-12-29 报）。
+  //   现在先走 /cloudsearch，它这条路不通才退回 /search；两边从此是同一条路。
+  //   两种返回的字段名不一样（artists/album ↔ ar/al），neteaseTrackInfo 两种都认，不用各自解析。
+  const neteaseSearchRows = async (kw, limit, { cacheBust = true } = {}) => {
+    const ask = async path => {
+      const d = await musicRequest(path + "?keywords=" + encodeURIComponent(kw) + "&limit=" + limit, { cacheBust });
+      return (d && d.result && d.result.songs) || [];
+    };
+    try { return await ask("/cloudsearch"); } catch (e) { return await ask("/search"); }
+  };
   // 搜第一首共用入口。GD 请求失败立即中止批量任务，避免限流被当成搜不到而追加模型推荐。
   const neteaseSearchOne = async (kw, { throwOnError = false, cacheBust = true } = {}) => {
     try {
-      const d = await musicRequest("/search?keywords=" + encodeURIComponent(kw) + "&limit=1", { cacheBust });
-      return (d && d.result && d.result.songs && d.result.songs[0]) || null;
+      return (await neteaseSearchRows(kw, 1, { cacheBust }))[0] || null;
     } catch (e) { if (throwOnError || musicProvider === "gd") throw e; return null; }
   };
   // 「歌名 歌手」只取第一条会搜歪（她 2026-12-17：要《简单爱》周杰伦，放出来是蛋堡《爱简单》）：
   //   多拿几条，歌名对得上、歌手也在关键词里的排前面；一条都对不上才退回第一条。
   const neteaseSearchBest = async (kw, opts) => {
     try {
-      const d = await musicRequest("/search?keywords=" + encodeURIComponent(kw) + "&limit=10", { cacheBust: !(opts && opts.cacheBust === false) });
-      const list = (d && d.result && d.result.songs) || [];
+      const list = await neteaseSearchRows(kw, 10, { cacheBust: !(opts && opts.cacheBust === false) });
       if (!list.length) return null;
       const K = String(kw).toLowerCase().replace(/\s+/g, " ").trim();
       const head = K.split(" ")[0];
