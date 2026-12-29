@@ -23326,7 +23326,16 @@ function OffPickBar({ t, pick, setPick, onPin, fwd }) {
       h("button", { onClick: () => { if (pick.length) { onPin(pick.slice().sort((a, b) => a - b)); setPick(null); } }, disabled: !pick.length, className: "disabled:opacity-40", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "收进时刻"),
       fwd && fwd.onForward ? h("button", { "data-wk": "offselfwd", "aria-label": "转发", title: "转发", onClick: () => pick.length && setFwdPick(true), disabled: !pick.length, className: "disabled:opacity-40 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "转发") : null)));
 }
-function OffCard({ m, msgIndex, t, char, clockId, meProfile, members, canOpenState, stateCardEl, onEdit, onReroll, onRerollOne, onDelete, onSaveExample, onPinShike, editable, photoEditable, sending, onOpenState, showReason, hideThought }) {
+// 线下那一段里夹着 HTML：正文照旧画，那块 HTML 接在底下画成卡片。改字只改正文那半，存的时候把 HTML 接回去，一个字不丢
+function OffCard(props) {
+  const m = props.m, sp = m && !m.__html && typeof m.content === "string" && typeof proseHtmlSplit === "function" ? proseHtmlSplit(m.content) : null;
+  if (!sp) return h(OffCardBody, props);
+  const html = sp.html, onEdit = props.onEdit ? (id, txt) => props.onEdit(id, String(txt || "").trim() + "\n" + html) : props.onEdit;
+  return h(React.Fragment, null,
+    sp.rest ? h(OffCardBody, Object.assign({}, props, { m: Object.assign({}, m, { content: sp.rest, __html: html }), onEdit })) : null,
+    h("div", { "data-wk": "offhtml", style: { margin: "10px 0" } }, h(HtmlCardBox, { html })));
+}
+function OffCardBody({ m, msgIndex, t, char, clockId, meProfile, members, canOpenState, stateCardEl, onEdit, onReroll, onRerollOne, onDelete, onSaveExample, onPinShike, editable, photoEditable, sending, onOpenState, showReason, hideThought }) {
   const [editing, setEditing] = useState(false);
   const [txt, setTxt] = useState(m.content || "");
   const [photoView, setPhotoView] = useState(null);   // 点开那张照片：大图／描述／存到手机

@@ -4034,6 +4034,19 @@ function htmlCardUnwrap(text) {
     .replace(/^html[ \t]*\n\s*(?=<)/i, "")
     .replace(/^(?:<!--[\s\S]*?-->\s*)+(?=<)/, "").trim();
 }
+// 一段故事正文里夹着一块 HTML（线下一段、别册番外，她 2026-12-29「做吧」）：文风、预设里让模型带个小状态栏、小卡片的，
+//   原来整串代码露在正文里。劈成「前面的正文」和「那块 HTML」，各画各的；提示词一个字不改，没写 HTML 的什么都不变
+function proseHtmlSplit(text) {
+  const s = String(text == null ? "" : text);
+  if (s.indexOf("<") < 0) return null;
+  const whole = htmlCardOf(s);
+  if (whole) return { rest: "", html: whole };
+  const fence = s.search(/```[ \t]*html?\b/i);
+  const i = fence >= 0 ? fence : s.search(new RegExp("<(" + HTML_CARD_HEAD + ")\\b", "i"));
+  if (i <= 0) return null;
+  const card = htmlCardOf(s.slice(i));
+  return card ? { rest: s.slice(0, i).trim(), html: card } : null;
+}
 function htmlCardOf(text) {
   const s = htmlCardUnwrap(text);
   if (s.length < HTML_CARD_MIN) return null;
