@@ -535,7 +535,10 @@
     useEffect(() => { ensureFont(cfg.font); }, [cfg.font]);
     const nm = writer ? writer.name : "TA";
     const redo = () => write(Object.assign({}, st, { title: "", body: "", gist: "", plan: "" }), props.gen, done => { if (done.memId && props.onRemember) props.onRemember(done); });
-    const paras = unesc(String(st.body || "")).split(/\n\s*\n|\n/).map(S).filter(Boolean);
+    // 番外正文里夹着一块 HTML（她 2026-12-29「做吧」）：正文照旧一段段排，那块 HTML 画成卡片接在正文后面，不再整串代码露出来
+    const _bh = typeof proseHtmlSplit === "function" ? proseHtmlSplit(unesc(String(st.body || ""))) : null;
+    const paras = (_bh ? _bh.rest : unesc(String(st.body || ""))).split(/\n\s*\n|\n/).map(S).filter(Boolean);
+    const htmlEl = _bh && typeof HtmlCardBox === "function" ? h("div", { "data-wk": "biecehtml", style: { margin: "14px 0 18px" } }, h(HtmlCardBox, { html: _bh.html })) : null;
     const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
     // 正文能长按选字复制（她 2026-12-14「是开放可以复制正文」）：全 app 默认不让选字，这一页的题目和正文单独放开
@@ -587,7 +590,7 @@
             h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 10), color: P.ink, lineHeight: 1.3, marginTop: 30, fontWeight: 700, wordBreak: "break-all" }) }, tx(st.title || "无题")),
             h("div", { style: Object.assign({}, body, { fontSize: fs(12.5), color: P.ink, marginTop: 12, opacity: .8 }) }, "by: " + nm),
             h("div", { "aria-hidden": "true", style: { width: 36, height: 1.5, background: P.ink, opacity: .7, margin: "22px 0 24px" } }),
-            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 1.95, textIndent: "2em", margin: "0 0 .7em", textAlign: "justify", wordBreak: "break-word" }) }, tx(p))),
+            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 1.95, textIndent: "2em", margin: "0 0 .7em", textAlign: "justify", wordBreak: "break-word" }) }, tx(p))), htmlEl,
             h("div", { style: Object.assign({}, body, { fontSize: fs(13), color: P.ink, textAlign: "right", marginTop: 26, opacity: .85 }) }, "—— " + nm),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, textAlign: "center", marginTop: 34, letterSpacing: ".1em" } }, dayOf(st.ts) + " · " + String(st.body || "").replace(/\s/g, "").length + " 字")) : null,
           st.body && lay !== "book" ? h(React.Fragment, null,
@@ -595,7 +598,7 @@
             h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 7), color: P.ink, lineHeight: 1.4, textAlign: "center", marginTop: 18, wordBreak: "break-all" }) }, tx(st.title || "无题")),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, textAlign: "center", marginTop: 8, letterSpacing: ".1em" } }, nm + " 写 · " + dayOf(st.ts)),
             h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "22px 0 24px", letterSpacing: ".6em", fontSize: fs(11) } }, "· · ·"),
-            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 2, textIndent: "2em", margin: "0 0 1em", wordBreak: "break-word" }) }, tx(p))),
+            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 2, textIndent: "2em", margin: "0 0 1em", wordBreak: "break-word" }) }, tx(p))), htmlEl,
             h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "34px 0 6px", fontSize: fs(11), letterSpacing: ".3em" } }, nextSeg ? "—— 未完 ——" : "—— 完 ——")) : null,
           st.body ? serBar("bottom") : null,
           st.plan ? h("details", { "data-wk": "bieceplan", style: { marginTop: 30 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, nm + " 动笔前的小稿"),
