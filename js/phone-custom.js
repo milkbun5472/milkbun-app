@@ -119,9 +119,9 @@
   const h = (...a) => React.createElement(...a);
   // 图标那一块：画过图标就照它（线条跟着 ink 的颜色），没画过是名字头一个字配一块颜色
   function IconFace({ app, ink, bg, size }) {
-    const z = size || 46;
+    const z = size || 46, iz = app && app.icon && !/currentColor/i.test(app.icon) ? 0.78 : 0.5; // 涂满颜色的画大一点，线条的留白
     if (app && app.icon) return h("div", { style: { width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: bg || "rgba(255,255,255,.62)", color: ink || "#333" } },
-      h("span", { "data-wk": "phonecustomicon", style: { width: Math.round(z * 0.5), height: Math.round(z * 0.5), display: "block" }, dangerouslySetInnerHTML: { __html: S(app.icon).replace(/<svg/i, '<svg width="100%" height="100%"') } }));
+      h("span", { "data-wk": "phonecustomicon", style: { width: Math.round(z * iz), height: Math.round(z * iz), display: "block" }, dangerouslySetInnerHTML: { __html: S(app.icon).replace(/<svg/i, '<svg width="100%" height="100%"') } }));
     return h("div", { style: { width: "100%", height: "100%", background: "hsl(" + ((app && app.hue) || 0) + ",42%,62%)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: typeof F_BODY !== "undefined" ? F_BODY : "inherit", fontSize: "calc(" + Math.round(z * 0.4) + "px * var(--app-fs, 1))" } }, S(app && app.name).slice(0, 1));
   }
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
