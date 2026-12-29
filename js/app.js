@@ -5613,6 +5613,24 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return t && t <= Date.now() ? t : 0;
   };
   const pastMemEntry = (e, when) => ({ ...e, tags: [...new Set([...(e.tags || []), "过去"])], past: true, when: String(when || "").trim().slice(0, 40), open: false });
+  // 新记忆旁边那两格落盘（她 2026-12-29）：他当时心里 → x_memMind；接着哪件事／新开一件 → x_memEvents
+  const memSideSave = (charId, entries, tmp, openEvents) => {
+    const mind = loadJSON("x_memMind", {}) || {}, box = loadJSON("x_memEvents", null) || {}, ev = Object.assign({}, box.ev || {}), of = Object.assign({}, box.of || {});
+    let mindDirty = false, evDirty = false;
+    entries.forEach(e => {
+      const x = tmp.get(e.id); if (!x) return;
+      if (x.mine) { mind[e.id] = { t: x.mine, by: "live", ts: Date.now() }; mindDirty = true; }
+      let k = null;
+      const n = Number(x.ev);
+      if (Number.isInteger(n) && n >= 1 && openEvents[n - 1]) k = openEvents[n - 1].id;
+      else if (x.ev && typeof x.ev === "object" && String(x.ev.new || "").trim()) { k = "ev_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); ev[k] = { title: String(x.ev.new).trim().slice(0, 20), charId, done: false, ts: e.ts || Date.now(), items: [] }; }
+      if (!k || !ev[k]) return;
+      ev[k] = Object.assign({}, ev[k], { ts: Math.max(Number(ev[k].ts) || 0, e.ts || Date.now()), items: (ev[k].items || []).concat([{ id: e.id, text: String(e.text).slice(0, 80), ts: e.ts || Date.now() }]).slice(-MEM_EV_ITEMS), ...(x.done ? { done: true } : {}) });
+      of[e.id] = k; evDirty = true;
+    });
+    if (mindDirty) saveJSON("x_memMind", mind);
+    if (evDirty) saveJSON("x_memEvents", { ev, of });
+  };
   const extractAndAddForChar = async (charId, msgs, exOpts = {}) => {
     const char = characters.find(c => c.id === charId);
     if (!char || !msgs || !msgs.length) return 0;
@@ -5624,7 +5642,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // openEntries 保序，编号即下标+1；喂给模型的是带编号的文本
       const openEntries = memLibRef.current.filter(e => e.open && e.text && memShareChar([charId], e.charIds)).slice(0, 30); // 编号必须与 RepairGate 的 openEntries 严格同序
       const openList = openEntries.map(e => e.text);
-      const rawItems = await extractMemories(bgActive, ctxFor(char), msgs, { existing: existing, openList: openList });
+      const openEvents = typeof memOpenEvents === "function" ? memOpenEvents(charId, 12) : [];
+      const rawItems = await extractMemories(bgActive, ctxFor(char), msgs, { existing: existing, openList: openList, events: openEvents });
       const items = (rawItems || []).map(it => window.MemoryExtractionGate && window.MemoryExtractionGate.normalizeEvidence ? window.MemoryExtractionGate.normalizeEvidence(it, msgs) : it);
       // v51.40 RepairGate live：模型只提候选；本机逐项核验“旧 open 编号 + 消息 ID + 逐字引文”。
       // 通过后只把旧行 open=false，正文与旧条原位留档；行级同步会把这一次软闭环送上权威表。
@@ -5643,6 +5662,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       } } catch (e) {}
       const now = Date.now();
       const batchSeen = [];
+      const memSideTmp = new Map();
       // 审查修：resolveOpen 用 == null 判（空串/0 也是 resolveOpen 元素），且必须真有 text——
       // 否则 {"resolveOpen":""} 会漏进来变成一条 text="undefined" 的垃圾记忆入库上云
       // 抽取期间若用户 reroll 掉旧分支，旧结果即使稍后返回也不得落库。
@@ -5660,6 +5680,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           evidenceMessageIds: Array.isArray(it.evidence_message_ids) ? it.evidence_message_ids.map(String) : [],
           ...memTtlPatch(it, now)
         };
+        // 他当时心里、属于哪件事：先挂在旁边，入库以后另存（memSideSave），记忆本身不带这两格
+        memSideTmp.set(entry.id, { mine: String(it.mine || "").trim().slice(0, 60), ev: it.ev, done: it.ev_done === true });
         const ent = window.OpenLoopGate ? window.OpenLoopGate.normalize(entry) : entry;
         // 演以前的事那间房（她 2026-10-11）：贴「过去」、记那间房填的时候；以前的事没有「还没了结」这一说
         return exOpts.past ? pastMemEntry(ent, exOpts.past.when) : ent;
@@ -5677,6 +5699,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       try { window.MemoryV2Shadow && window.MemoryV2Shadow.observeExtraction({ charId, candidates: items, acceptedTexts: entries.map(e => e.text), messages: msgs, liveMessages }); } catch (e) {}
       if (entries.length) {
         saveMemLib([...entries, ...pruneSubsumed(memLibRef.current, entries)]);
+        try { memSideSave(charId, entries, memSideTmp, openEvents); } catch (e) {}
         const assignments = window.RerollBranch ? window.RerollBranch.journalAssignments(entries, msgs) : {};
         if (Object.keys(assignments).length) {
           const journal = loadJSON("x_rerollMemoryJournal", {});

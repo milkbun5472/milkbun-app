@@ -1,0 +1,28 @@
+// 她 2026-12-29：新记忆顺手写「他当时心里」、挂到「事」上；记忆本身不改
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const R = f => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
+const eng = R("js/engine.js"), app = R("js/app.js"), ui = R("js/screens-ui.js");
+test("提取那一枪顺带要 mine 和 ev，不另调用", () => {
+  assert.match(eng, /"· \*\*mine\*\*：这件事上「"/);
+  assert.match(eng, /"· \*\*ev\*\*：这条是不是一件要过好几天/);
+  assert.match(app, /extractMemories\(bgActive, ctxFor\(char\), msgs, \{ existing: existing, openList: openList, events: openEvents \}\)/);
+});
+test("另存在 x_memMind / x_memEvents，记忆行不带这两格", () => {
+  assert.match(app, /saveJSON\("x_memMind", mind\)/);
+  assert.match(app, /saveJSON\("x_memEvents", \{ ev, of \}\)/);
+  const i = app.indexOf("const entry = {", app.indexOf("const extractAndAddForChar")), b = app.slice(i, app.indexOf("};", i));
+  assert.ok(!/mine|\bev:/.test(b), "记忆本身多了字段");
+});
+test("给他看的时候带心里那句、事只带一次", () => {
+  const i = eng.indexOf("const MEM_EV_ITEMS"), j = eng.indexOf("function formatMemLib");
+  const store = { x_memMind: { m1: { t: "其实挺怕她生气", by: "live" } }, x_memEvents: { ev: { e1: { title: "搬家", charId: "c", done: false, ts: 1, items: [{ id: "m0", text: "她说要搬家" }, { id: "m1", text: "吵了一架" }] } }, of: { m1: "e1", m0: "e1" } } };
+  const api = new Function("loadJSON", eng.slice(i, j) + "; return { memMindOf, memEventOf, memOpenEvents };")(k => store[k]);
+  assert.equal(api.memMindOf("m1").t, "其实挺怕她生气");
+  assert.equal(api.memEventOf("m1").title, "搬家");
+  assert.equal(api.memOpenEvents("c").length, 1);
+  assert.match(eng, /"；你当时心里："/);
+  assert.match(ui, /"data-wk": "memmind"/);
+});
