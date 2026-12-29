@@ -239,9 +239,38 @@
       if (onDone) onDone(Object.assign({}, base, load().find(x => x.id === id) || {}));
       return true;
     } catch (e) {
+      // 写到一半被线路拦下、前面已经写了一大截（她 2026-12-29「加吧」）：捡回来存成一篇「没写完」的，重复打转的尾巴剪掉
+      const got = salvageCut(e);
+      if (got) {
+        patchOne(id, () => ({ status: "done", cut: true, title: got.title || "无题", body: got.body, gist: got.gist, doneTs: Date.now(), err: "写到一半被线路拦下了，这是前面写成的部分" }));
+        if (onDone) onDone(Object.assign({}, base, load().find(x => x.id === id) || {}));
+        return true;
+      }
       patchOne(id, () => ({ status: "fail", err: String((e && e.message) || e).slice(0, 120) }));
       return false;
     }
+  }
+  // 被拦下的那一截：先当 JSON 能读多少读多少，读不出就当正文；同一段、同一句来回出现的地方往后全剪掉；剩下不到三百字的不算
+  function salvageCut(e) {
+    let raw = e && e.partial;
+    if (!raw) { const lb = typeof window !== "undefined" && window.__lastBlockedPartial; if (lb && Date.now() - lb.ts < 120000) raw = lb.t; }
+    raw = S(raw); if (raw.length < 300) return null;
+    let o = null; try { o = typeof window !== "undefined" && window.looseJSONWalk ? window.looseJSONWalk(raw) : null; } catch (x) {}
+    let body = o && typeof o.body === "string" ? o.body : (/^\s*[{\[]/.test(raw) ? "" : raw);
+    if (!body) { const m = /"body"\s*:\s*"([\s\S]*)/.exec(raw); body = m ? m[1].replace(/\\n/g, "\n").replace(/\\"/g, "\"") : ""; }
+    body = unesc(S(body));
+    const paras = body.split(/\n\s*\n|\n/), keep = [], seenP = new Set(), seenS = new Map();
+    outer: for (const p0 of paras) {
+      const p = S(p0); if (!p) continue;
+      const pk = p.replace(/\s+/g, ""); if (pk.length > 12 && seenP.has(pk)) break; seenP.add(pk);
+      const sents = p.match(/[^。！？!?…]+[。！？!?…」』”]*/g) || [p]; let line = "";
+      for (const st of sents) { const sk = st.replace(/\s+/g, ""); if (sk.length > 3) { const n = (seenS.get(sk) || 0) + 1; seenS.set(sk, n); if (n >= 3) { if (line) keep.push(line); break outer; } } line += st; }
+      keep.push(line);
+    }
+    const out = keep.join("\n\n").trim();
+    if (out.replace(/\s/g, "").length < 300) return null;
+    const tm = /"title"\s*:\s*"([^"]{1,60})"/.exec(raw);
+    return { body: out, title: (o && S(o.title).slice(0, 40)) || (tm ? tm[1].slice(0, 40) : ""), gist: (o && S(o.gist).slice(0, 80)) || "" };
   }
 
   // 画封面（她 2026-12-05「封面图可以」）：点了才画、一次生图；存进本机图库 img_biece_…，读的时候走 useIdbImgUrl。
@@ -538,6 +567,8 @@
     // 番外正文里夹着一块 HTML（她 2026-12-29「做吧」）：正文照旧一段段排，那块 HTML 画成卡片接在正文后面，不再整串代码露出来
     const _bh = typeof proseHtmlSplit === "function" ? proseHtmlSplit(unesc(String(st.body || ""))) : null;
     const paras = (_bh ? _bh.rest : unesc(String(st.body || ""))).split(/\n\s*\n|\n/).map(S).filter(Boolean);
+    // 被线路拦下、捡回来的那一篇：正文后面说一声没写完
+    const cutEl = st.cut ? h("div", { "data-wk": "biececut", style: { margin: "18px 0 6px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.7 } }, "（写到这里被线路拦下了，后面没写完；想要完整的就重写一篇）") : null;
     const htmlEl = _bh && typeof HtmlCardBox === "function" ? h("div", { "data-wk": "biecehtml", style: { margin: "14px 0 18px" } }, h(HtmlCardBox, { html: _bh.html })) : null;
     const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
@@ -590,7 +621,7 @@
             h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 10), color: P.ink, lineHeight: 1.3, marginTop: 30, fontWeight: 700, wordBreak: "break-all" }) }, tx(st.title || "无题")),
             h("div", { style: Object.assign({}, body, { fontSize: fs(12.5), color: P.ink, marginTop: 12, opacity: .8 }) }, "by: " + nm),
             h("div", { "aria-hidden": "true", style: { width: 36, height: 1.5, background: P.ink, opacity: .7, margin: "22px 0 24px" } }),
-            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 1.95, textIndent: "2em", margin: "0 0 .7em", textAlign: "justify", wordBreak: "break-word" }) }, tx(p))), htmlEl,
+            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 1.95, textIndent: "2em", margin: "0 0 .7em", textAlign: "justify", wordBreak: "break-word" }) }, tx(p))), htmlEl, cutEl,
             h("div", { style: Object.assign({}, body, { fontSize: fs(13), color: P.ink, textAlign: "right", marginTop: 26, opacity: .85 }) }, "—— " + nm),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, textAlign: "center", marginTop: 34, letterSpacing: ".1em" } }, dayOf(st.ts) + " · " + String(st.body || "").replace(/\s/g, "").length + " 字")) : null,
           st.body && lay !== "book" ? h(React.Fragment, null,
@@ -598,7 +629,7 @@
             h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 7), color: P.ink, lineHeight: 1.4, textAlign: "center", marginTop: 18, wordBreak: "break-all" }) }, tx(st.title || "无题")),
             h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, textAlign: "center", marginTop: 8, letterSpacing: ".1em" } }, nm + " 写 · " + dayOf(st.ts)),
             h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "22px 0 24px", letterSpacing: ".6em", fontSize: fs(11) } }, "· · ·"),
-            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 2, textIndent: "2em", margin: "0 0 1em", wordBreak: "break-word" }) }, tx(p))), htmlEl,
+            paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 2, textIndent: "2em", margin: "0 0 1em", wordBreak: "break-word" }) }, tx(p))), htmlEl, cutEl,
             h("div", { "aria-hidden": "true", style: { textAlign: "center", color: P.fog, margin: "34px 0 6px", fontSize: fs(11), letterSpacing: ".3em" } }, nextSeg ? "—— 未完 ——" : "—— 完 ——")) : null,
           st.body ? serBar("bottom") : null,
           st.plan ? h("details", { "data-wk": "bieceplan", style: { marginTop: 30 } }, h("summary", { style: { fontFamily: F_BODY, fontSize: fs(12), color: P.fog } }, nm + " 动笔前的小稿"),
