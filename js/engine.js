@@ -47,7 +47,19 @@ function detectFormat(u) {
   u = String((p ? p.baseUrl : u) || "").toLowerCase();
   if (u.includes("anthropic")) return "anthropic";
   if (u.includes("generativelanguage") || u.includes("googleapis")) return "gemini";
+  // 自己架的 Gemini 协议网关（她 2026-12-29 接本机那个反代时立的）：域名什么样都有，猜不出来，
+  //   所以给一条显式标识——地址结尾写 #gemini 就按 Gemini 方言发。
+  //   这正是上面那段注释留的那条路（「桥哪天真学会别的方言，再显式改它的 baseUrl 标识」），
+  //   也跟 OpenAI 那边「结尾写 # 就一个字不补」是同一套约定（见 oaRootOf）。
+  if (GEMINI_MARK.test(u)) return "gemini";
   return "openai";
+}
+// 结尾那个标识只是给上面认方言用的，发请求前要摘掉，不然会拼成 .../host#gemini/v1beta/...
+//   ⚠️摘它只许在这一处（施工规则/one-public-mechanism.md）：拉模型和真正发消息两条路都问它要根，
+//     各写一份的话又是「拉得出模型、一说话就挂」那个老形状（见 cleanBaseUrl 上面那段）。
+const GEMINI_MARK = /#\s*gemini\s*$/i;
+function geminiRootOf(value) {
+  return cleanBaseUrl(String(value == null ? "" : value).replace(GEMINI_MARK, ""));
 }
 const CATS_HOSTS = ["catsapi.com", "artart.icu"];
 function isCatsImageProvider(value) {
@@ -152,7 +164,7 @@ async function fetchModelListRaw(p) {
   const base = normalizedOpenAIBase(p.baseUrl);
   const fmt = detectFormat(p);
   if (fmt === "gemini") {
-    const r = await fetch(base + "/v1beta/models", {
+    const r = await fetch(geminiRootOf(p.baseUrl) + "/v1beta/models", {
       headers: {
         "x-goog-api-key": p.apiKey
       }
@@ -1526,7 +1538,7 @@ async function callAIOnce(p, system, messages, opts) {
         safetySettings: GEMINI_SAFETY_OFF
       };
       if (gTools) gBody.tools = gTools;
-      const gUrl = base + "/v1beta/models/" + model + (stream ? ":streamGenerateContent?alt=sse" : ":generateContent");
+      const gUrl = geminiRootOf(p.baseUrl) + "/v1beta/models/" + model + (stream ? ":streamGenerateContent?alt=sse" : ":generateContent");
       captureWirePayload("gemini", gUrl, gBody, opts, stream ? "stream" : "primary");
       if (stream) _gStreamTried = true;
       // 走代理时函数按 ROUTES 里该引用名的 style 贴钥匙（google 原生线要 goog 头风格）
