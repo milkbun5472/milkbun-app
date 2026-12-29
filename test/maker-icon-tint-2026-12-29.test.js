@@ -12,3 +12,9 @@ test("主屏只染实心的，线条和经典外观不动；换了图标认得�
   const c = read("js/components.js"), g = c.slice(c.indexOf("function makerGlyph"), c.indexOf("// atoms"));
   assert.match(g, /solid && !isClassicLook\(\) \? tintIconSvg\(a\.icon, a\.hue\)/); assert.match(g, /const k = a\.id \+ "\|" \+ a\.name \+ "\|" \+ \(a\.icon \|\| ""\);/);
 });
+// 只有连了TA声音才给「听TA说」（她 2026-12-29）：app 先问得到配没配，不花钱
+test("qiu.voiced：配了语音又给这个人填了声音才是 true", () => {
+  const m = read("js/maker.js"), g = read("js/gen-frame.js"); assert.match(g, /voiced:function\(w\)\{return call\('voiced',\[w\]\)\}/);
+  const body = /voiced: async \(\[w\]\) => \{([^\n]*)\},\n/.exec(m)[1], run = (chars, tts) => new Function("allow", "pr", "ttsReady", "S", "return (async w => {" + body + "})('a')")(x => [x], { current: { allChars: chars } }, () => tts, v => String(v || ""));
+  return Promise.all([run([{ id: "a", voiceId: "v" }], true), run([{ id: "a", voiceId: " " }], true), run([{ id: "a", voiceId: "v" }], false), run([], true)]).then(r => assert.deepEqual(r, [true, false, false, false]));
+});
