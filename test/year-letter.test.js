@@ -515,3 +515,9 @@ test("回信单独一张展开、收好折回原信里变成折好的小信，�
   assert.ok(cp.includes("function YlReplyView(") && cp.includes("function YlFoldedReply(") && cp.includes('"收好"'));
   assert.ok(cp.includes('onDone: () => { setPlane(false); setView("his"); }'));
 });
+
+test("单独展开的回信能存图", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const v = cp.slice(cp.indexOf("function YlReplyView("), cp.indexOf("function YlFoldedReply("));
+  assert.ok(v.includes("loadShotLib()") && v.includes("saveImgOriginal") && v.includes('"yearletterreplyshot"'));
+});
