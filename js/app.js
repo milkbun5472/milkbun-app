@@ -15980,7 +15980,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             : m.kind === "yearletter" ? "【你在 " + (m.year || "") + " 年底写给 " + uName + " 的信，Ta 拆开看了】" + (m.title ? "《" + m.title + "》" : "") + "\n" + (m.content || "")
               // 回信（她 2026-12-29）：她回的那封、你再回的那封都跟在这封后面，聊天里你知道写过什么
               + (() => { const yi = ((((loadJSON("x_yearLetters", {}) || {})[m.year] || {}).items || {})[charId]) || {};
-                  return (yi.herReply && yi.herReply.body ? "\n【" + uName + " 给你回了信】\n" + yi.herReply.body : "") + (yi.hisReply && yi.hisReply.body ? "\n【你又回了 Ta 一封】" + (yi.hisReply.title ? "《" + yi.hisReply.title + "》" : "") + "\n" + yi.hisReply.body : ""); })()
+                  // 信封里夹的、后来又做的（她 2026-12-29「聊天里他也看得到自己写了啥做了啥 app 和小报之类的吗」）：简短列一份，聊起来他记得
+                  const sn = v => String(v || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+                  const bits = [];
+                  if (yi.keepsake && yi.keepsake.name) bits.push("随信夹的：" + yi.keepsake.name + (yi.keepsake.back ? "（背面写着：" + yi.keepsake.back + "）" : ""));
+                  if (yi.word) bits.push("替这一年挑的字：" + yi.word);
+                  if ((yi.plans || []).length) bits.push("明年想一起做的事：" + yi.plans.map((t, k) => t + ((yi.plansOk || []).indexOf(k) >= 0 ? "（Ta 勾了好呀）" : "")).join("；"));
+                  if (yi.fortune && yi.fortune.poem) bits.push("新年签：" + (yi.fortune.level ? yi.fortune.level + "，" : "") + sn(yi.fortune.poem) + (yi.fortune.read ? "（你的解签：" + yi.fortune.read + "）" : ""));
+                  if (yi.photo && yi.photoPlan && yi.photoPlan.scene) bits.push("拍了一张新年合照：" + yi.photoPlan.scene);
+                  if (yi.song) bits.push("写给 Ta 的歌《" + (yi.song.title || "无题") + "》：" + sn(yi.song.lyrics).slice(0, 200) + (yi.sung ? "（还唱给 Ta 听了）" : ""));
+                  if (yi.report) bits.push("给 Ta 做的年度小报，上面写着：" + sn(yi.report).slice(0, 300));
+                  if (yi.zine) bits.push("给 Ta 做的小东西，上面写着：" + sn(yi.zine).slice(0, 200));
+                  if (yi.gift && yi.gift.name) bits.push("给 Ta 造的 app「" + yi.gift.name + "」" + (yi.gift.desc ? "：" + yi.gift.desc : "") + "（放在造物集里）");
+                  return (bits.length ? "\n【这封信里还有】\n" + bits.join("\n") : "") + (yi.herReply && yi.herReply.body ? "\n【" + uName + " 给你回了信】\n" + yi.herReply.body : "") + (yi.hisReply && yi.hisReply.body ? "\n【你又回了 Ta 一封】" + (yi.hisReply.title ? "《" + yi.hisReply.title + "》" : "") + "\n" + yi.hisReply.body : ""); })()
             : m.kind === "bdayplan" ? "【你给了 " + uName + " 一个封好的信封，写着生日那天才能拆——里面是你在偷偷准备的事】" + (m.opened ? "（Ta 已经拆开了）" : "")
             : m.kind === "takeout" ? "[你给 " + uName + " 点了外卖：" + ((m.takeout && m.takeout.shop) ? "「" + m.takeout.shop + "」的" : "") + ((m.takeout && m.takeout.items) || []).join("、")
               + ((m.takeout && m.takeout.note) ? "（你在单子上写给 Ta 的那句：「" + m.takeout.note + "」）" : "")

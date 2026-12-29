@@ -488,3 +488,9 @@ test("回信：她挑信纸写一封（寄出不改、一封一次），点了�
   const rl = cp.slice(cp.indexOf("function YlReplyLetter("), cp.indexOf("function YlReplyComposer("));
   assert.ok(rl.includes("transShow(v)"));
 });
+
+test("聊天上下文里年末的信带上夹着的和后来做的：小东西、字、明年的事、签、合照、歌、小报、app", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i = app.indexOf('m.kind === "yearletter" ? "【你在 '), seg = app.slice(i, i + 4000);
+  for (const k of ["yi.keepsake", "yi.word", "yi.plans", "yi.fortune", "yi.photoPlan", "yi.song", "yi.report", "yi.gift", "【这封信里还有】"]) assert.ok(seg.includes(k), k);
+});
