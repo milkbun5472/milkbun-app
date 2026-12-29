@@ -18,9 +18,9 @@ test("CallScreen 的 hook 全部排在提前 return 之前", () => {
   const early = body.indexOf("if (minimized) {");
   assert.ok(early > 0, "找不到 minimized 那一支");
   const after = body.slice(early);
-  const hooks = after.match(/\b(useState|useEffect|useRef|useMemo|useCallback|useIdbImgUrl|useTtsPlayer|useTheme|useKbLift)\(/g) || [];
+  const hooks = after.match(/\b(useState|useEffect|useRef|useMemo|useCallback|useIdbImgUrl|useTtsPlayer|useTheme|useKbLift|useLook)\(/g) || [];
   assert.deepEqual(hooks, [], "提前 return 后面还有 hook：" + hooks.join("/"));
-  assert.match(body.slice(0, early), /const bgUrl = useIdbImgUrl\(bg\);/, "取底图那个 hook 得排在早退前面");
+  assert.match(body.slice(0, early), /const shotUrl = useIdbImgUrl\(bg\), bgUrl = shotUrl \|\| lookUrl;/, "取底图那个 hook 得排在早退前面");
 });
 
 // 她同一条：「明明已经回到家给我喝抹茶了，电话里还是说刚带了抹茶回来」

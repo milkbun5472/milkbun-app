@@ -998,6 +998,21 @@
     const ban = () => requestAppConfirm("停用这个号？", "停用后她不能再传、不能再留言，已经贴的东西还在（要删去那一条里删）。", async () => {
       try { await api("/admin/ban", { method: "POST", body: { user: uid } }); props.toast("停用了"); } catch (e) { props.toast(e.message); }
     }, "停用");
+    // 改昵称（她 2026-12-28：「我们小窝能改id吗」）。⚠️昵称同时是登录名：
+    //   改完要用新名字登录，所以这句话一定要说在前头，不然第二天就有人问怎么登不上。
+    //   贴出去那些东西的署名不用管，墙上显示的是现查的昵称，一改全跟着变。
+    const changeName = () => requestAppPrompt("改昵称", "起个新昵称（2 到 16 个字）。改完以后登录也得用新的这个，贴过的东西署名会一起跟着变。", d && d.user ? d.user.name : "", neu => {
+      if (!neu) return;
+      requestAppPrompt("改昵称", "填一下现在的密码，确认是你本人。", "", async pw => {
+        if (!pw) return;
+        try {
+          const r = await api("/auth/name", { method: "POST", body: { name: neu, password: pw } });
+          const nm = (r && r.user && r.user.name) || neu;
+          setD(x => x ? Object.assign({}, x, { user: Object.assign({}, x.user, { name: nm }) }) : x);
+          props.toast("改好了，以后用「" + nm + "」登录");
+        } catch (e) { props.toast(e.message); }
+      }, "改好");
+    }, "下一步");
     const changePw = () => requestAppPrompt("改密码", "先填现在的密码。", "", old => {
       if (!old) return;
       requestAppPrompt("改密码", "再填新密码（至少 6 位）。", "", async neu => {
@@ -1022,7 +1037,7 @@
               self ? null : h(Btn, { t, solid: !d.followed, onClick: doFollow, wk: "nestfollow" }, d.followed ? "已关注" : "＋ 关注")),
             h("div", { className: "flex justify-around", style: { marginTop: 10 } }, stat(d.items.length, "贴的"), stat(d.following, "关注"), stat(d.followers, "粉丝"))),
           self ? h("div", { className: "flex", style: { gap: 8, marginTop: 10 } },
-            h(Btn, { t, onClick: changePw, wk: "nestpw" }, "改密码"), h(Btn, { t, onClick: onLogout, wk: "nestlogout" }, "退出登录")) : null,
+            h(Btn, { t, onClick: changeName, wk: "nestname" }, "改昵称"), h(Btn, { t, onClick: changePw, wk: "nestpw" }, "改密码"), h(Btn, { t, onClick: onLogout, wk: "nestlogout" }, "退出登录")) : null,
           !self && adminToken() ? h("div", { style: { marginTop: 10 } }, h(Btn, { t, onClick: ban, wk: "nestban" }, "停用这个号")) : null,
           self && adminToken() ? h(BadgeSet, { t, props, cur: d.user.badge || "", onSet: b => setD(x => Object.assign({}, x, { user: Object.assign({}, x.user, { badge: b }) })) }) : null,
           self ? h("div", { style: { marginTop: 16 } }, h(Cubbies, { t, kind: tab, onPick: setTab, cols: 3, flush: true,
@@ -1182,7 +1197,7 @@
               pill(d.on, d.on ? "开着" : "打开", () => setOn(!d.on), "nestverifyon")),
             h("div", { style: Object.assign({}, small, { marginTop: 8 }) },
               "今天来了 " + d.dayTotal + " 次，过了 " + (d.dayPassed || 0) + "；一共 " + d.total + " 次，过了 " + (d.passed || 0) + " 次、" + (d.people || 0) + " 个人（同一个号验两次只算一个人）。"),
-            h("div", { style: Object.assign({}, small, { marginTop: 4 }) }, "手写那张和她们的密钥都不到这儿来。留底那张只有你看得到，" + (d.shotDays || 14) + " 天自动删。"),
+            h("div", { style: Object.assign({}, small, { marginTop: 4 }) }, "手写那张和她们的密钥都不到这儿来。留底那张只有你看得到，" + (d.shotDays || 14) + " 天自动删。" + "每一行底下的「原图」是从她手机上那个原文件的头里扫的：写着「改过」就是被修图软件存过，点开细看；没写不代表没改。"),
             d.shots ? h("div", { className: "flex items-center justify-between", style: { gap: 8, marginTop: 10 } },
               h("div", { style: small }, "现在留着 " + d.shots + " 张截图"),
               pill(false, "清空留底", () => dropShot(0, true), "nestverifydropall")) : null),
@@ -1199,7 +1214,14 @@
               // 没过的那一行：模型到底抄出来了什么。看一眼就知道是「模型没抄到数字」还是
               //   「她写的是上一张的码」，不用去猜。过了的不记，14 天跟留底一起抹掉。
               r.seen ? h("div", { style: Object.assign({}, small, { whiteSpace: "normal", wordBreak: "break-all", marginTop: 2, color: t.ink, opacity: .75 }) },
-                "模型抄出来的：" + r.seen) : null),
+                "模型抄出来的：" + r.seen) : null,
+              // 留底那张的原文件头扫出来的那一句（她 2026-12-28：「能不能做一个可以 detect 图痕迹的东西」）。
+              //   页面压图时元数据就没了，所以门那边另外把原文件的头几 KB 带上来扫一遍、扫完就扔。
+              //   ⚠️单向判据：写着「改过」＝这张一定被那个修图软件存过，值得点开细看；
+              //     没写不代表没改（截图本来就没签名，微信转一手也会抹干净）。所以它不拦人，只标红。
+              r.flag ? h("div", { style: Object.assign({}, small, { whiteSpace: "normal", wordBreak: "break-all", marginTop: 2 },
+                  r.flag.indexOf("改过") >= 0 ? { color: "#c0392b", opacity: 1 } : null) },
+                "原图：" + r.flag) : null),
             r.shot ? pill(false, "看留底", () => openShot(r.id), "nestverifyshot") : null)),
           d.rows.length < d.total ? h("div", { style: { textAlign: "center", marginTop: 12 } }, pill(false, "再往下看", () => load(true), "nestverifymore")) : null)));
   }

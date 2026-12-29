@@ -58,7 +58,7 @@ test("聊天里那条通话记录把画面端出来，点开看整张", () => {
 
 test("通话页把画面铺成底，字还读得清", () => {
   const cs = comp.slice(comp.indexOf("function CallScreen("), comp.indexOf("// 懒 TTS 小播放器"));
-  assert.match(cs, /const bgUrl = useIdbImgUrl\(bg\);/);
+  assert.match(cs, /const shotUrl = useIdbImgUrl\(bg\), bgUrl = shotUrl \|\| lookUrl;/);
   assert.match(cs, /objectFit: "cover"/);
   assert.match(cs, /background: CALL_BG_SHADE \}/, "没有暗罩，白字压在照片上读不出来");
   assert.match(cs, /pointerEvents: "none"/, "底图不能吃掉点击");

@@ -41,5 +41,8 @@ test("「此刻照哪天的日程」只问 schedPlanOf：钟上那天没排就�
   // 2026-12-21 收窄：只在跨日那几个小时借前后一天（凌晨 6 点前借昨天、晚上 6 点后借明天）
   assert.ok(/if \(isFinite\(m\) && m < 360 && plans\[schedShiftDayKey\(k, -1\)\]\)/.test(scr) && /if \(isFinite\(m\) && m >= 1080 && plans\[schedShiftDayKey\(k, 1\)\]\)/.test(scr));
   assert.ok(!/plans\[schedLocalDayKey\(char\)\] \|\| \(schedFollowOn/.test(app), "还有自己另算一遍的");
-  assert.ok((app.match(/schedPlanOf\(char, plans/g) || []).length >= 6);
+  // 她 2026-12-28 把「此刻在干嘛」收成一支（schedNowSegFor），问 schedPlanOf 的地方从 6 处降到 3 处。
+  //   这个数字只许往下走：往上长就是又有人自己另算了一遍。
+  assert.ok((app.match(/schedPlanOf\(char, plans/g) || []).length <= 3);
+  assert.match(app.slice(app.indexOf("const schedNowSegFor")), /schedPlanOf\(char, plans\)/);
 });

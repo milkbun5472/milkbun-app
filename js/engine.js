@@ -47,7 +47,19 @@ function detectFormat(u) {
   u = String((p ? p.baseUrl : u) || "").toLowerCase();
   if (u.includes("anthropic")) return "anthropic";
   if (u.includes("generativelanguage") || u.includes("googleapis")) return "gemini";
+  // 自己架的 Gemini 协议网关（她 2026-12-29 接本机那个反代时立的）：域名什么样都有，猜不出来，
+  //   所以给一条显式标识——地址结尾写 #gemini 就按 Gemini 方言发。
+  //   这正是上面那段注释留的那条路（「桥哪天真学会别的方言，再显式改它的 baseUrl 标识」），
+  //   也跟 OpenAI 那边「结尾写 # 就一个字不补」是同一套约定（见 oaRootOf）。
+  if (GEMINI_MARK.test(u)) return "gemini";
   return "openai";
+}
+// 结尾那个标识只是给上面认方言用的，发请求前要摘掉，不然会拼成 .../host#gemini/v1beta/...
+//   ⚠️摘它只许在这一处（施工规则/one-public-mechanism.md）：拉模型和真正发消息两条路都问它要根，
+//     各写一份的话又是「拉得出模型、一说话就挂」那个老形状（见 cleanBaseUrl 上面那段）。
+const GEMINI_MARK = /#\s*gemini\s*$/i;
+function geminiRootOf(value) {
+  return cleanBaseUrl(String(value == null ? "" : value).replace(GEMINI_MARK, ""));
 }
 const CATS_HOSTS = ["catsapi.com", "artart.icu"];
 function isCatsImageProvider(value) {
@@ -152,7 +164,7 @@ async function fetchModelListRaw(p) {
   const base = normalizedOpenAIBase(p.baseUrl);
   const fmt = detectFormat(p);
   if (fmt === "gemini") {
-    const r = await fetch(base + "/v1beta/models", {
+    const r = await fetch(geminiRootOf(p.baseUrl) + "/v1beta/models", {
       headers: {
         "x-goog-api-key": p.apiKey
       }
@@ -1526,7 +1538,7 @@ async function callAIOnce(p, system, messages, opts) {
         safetySettings: GEMINI_SAFETY_OFF
       };
       if (gTools) gBody.tools = gTools;
-      const gUrl = base + "/v1beta/models/" + model + (stream ? ":streamGenerateContent?alt=sse" : ":generateContent");
+      const gUrl = geminiRootOf(p.baseUrl) + "/v1beta/models/" + model + (stream ? ":streamGenerateContent?alt=sse" : ":generateContent");
       captureWirePayload("gemini", gUrl, gBody, opts, stream ? "stream" : "primary");
       if (stream) _gStreamTried = true;
       // 走代理时函数按 ROUTES 里该引用名的 style 贴钥匙（google 原生线要 goog 头风格）
@@ -4033,6 +4045,19 @@ function htmlCardUnwrap(text) {
     .replace(/^```[ \t]*html?[ \t]*\n?/i, "").replace(/\n?[ \t]*```\s*$/, "")
     .replace(/^html[ \t]*\n\s*(?=<)/i, "")
     .replace(/^(?:<!--[\s\S]*?-->\s*)+(?=<)/, "").trim();
+}
+// 一段故事正文里夹着一块 HTML（线下一段、别册番外，她 2026-12-29「做吧」）：文风、预设里让模型带个小状态栏、小卡片的，
+//   原来整串代码露在正文里。劈成「前面的正文」和「那块 HTML」，各画各的；提示词一个字不改，没写 HTML 的什么都不变
+function proseHtmlSplit(text) {
+  const s = String(text == null ? "" : text);
+  if (s.indexOf("<") < 0) return null;
+  const whole = htmlCardOf(s);
+  if (whole) return { rest: "", html: whole };
+  const fence = s.search(/```[ \t]*html?\b/i);
+  const i = fence >= 0 ? fence : s.search(new RegExp("<(" + HTML_CARD_HEAD + ")\\b", "i"));
+  if (i <= 0) return null;
+  const card = htmlCardOf(s.slice(i));
+  return card ? { rest: s.slice(0, i).trim(), html: card } : null;
 }
 function htmlCardOf(text) {
   const s = htmlCardUnwrap(text);
@@ -6782,6 +6807,17 @@ function pullPhotoEcho(list) {
   if (i < 0) return { words: list, photo: null };
   const scene = list[i].replace(/^\s*照片内容\s*[:：]\s*/, "").trim().slice(0, 300);
   return { words: list.slice(0, i).concat(list.slice(i + 1)), photo: { kind: "none", scene } };
+}
+// 模型自己出了图、写成一条 markdown 图片链接（群友 2026-12-29 截图：「[image](<https://…/xxx.jpg>)」原样摆在气泡里）：
+//   有的中转接的是会画图的模型，图回来是一串链接。认出来就从正文里摘掉，交给调用处当照片发；整泡只剩链接的那一泡不留
+const MD_IMG_RE = /!?\[[^\]\n]{0,40}\]\(\s*<?(https?:\/\/[^\s<>()]+?)>?\s*\)/g;
+function pullMdImages(words) {
+  const urls = [];
+  const out = (Array.isArray(words) ? words : []).map(w => {
+    if (typeof w !== "string" || w.indexOf("](") < 0) return w;
+    return w.replace(MD_IMG_RE, (m, u) => { if (/\.(?:png|jpe?g|webp|gif)(?:[?#]|$)/i.test(u) || /^!?\[(?:image|img|图片|照片)/i.test(m)) { urls.push(u); return ""; } return m; }).trim();
+  }).filter(w => typeof w !== "string" || w);
+  return { words: out, urls: urls.slice(0, 4) };
 }
 function pullPhotoMarker(words) {
   // 一整泡只剩个占位「[photo]」「[图片]」（她 2026-11-18 截图）：照片走 photo 那一格另发，这一泡是模型把位置也写成了字，丢掉
@@ -12131,6 +12167,8 @@ async function generateOffline(p, ctx, session) {
       + ((!isDigital && session.listenOn) ? "\n【songSwitch 格式】你正和 " + userName + " 一起听歌（放着的是哪首见【此刻正放着的歌】）。Ta 让你切歌、点歌，或者你自己此刻想放某首时，songSwitch 填那首歌名；想跳下一首填「下一首」、回上一首填「上一首」；不换就 songSwitch:null，别频繁乱切。"
         + ((session.listenSongs || []).length ? "歌单里现成的有：" + session.listenSongs.join(" / ") + "。" : "") + "不在歌单里的照样能放，写歌名就会去搜；按你自己的品味来。" : "")
       + ((!isDigital && ctx.photoSeenSpec) ? "\n\n" + ctx.photoSeenSpec.trim() : "")
+      // 画过立绘的人：顺手从画好的表情里挑一个（js/fingertip.js 的 faceSpec），见面那页的立绘照它换
+      + (!isDigital && typeof window !== "undefined" && window.Fingertip && ctx.char && window.Fingertip.faceSpec(ctx.char.id) ? "\n" + window.Fingertip.faceSpec(ctx.char.id) : "")
       // 回应选项（群友 2026-10-16）：她开了才写。这三条是给【她】挑的，不进正文、不算你替她说话。
       + ((!isDigital && session.replyOpts) ? "\n【replyOpts·上面输出形状的追加项】再写 replyOpts：三条 " + userName + " 接下来可能的回应（字符串数组），用她的口吻、第一人称，每条一两句，可以带一个括号里的小动作。三条要走不同方向：一条顺着你这一拍、一条反着或逗你、一条把事情往别处带。只是给她挑的，正文 scene 里照旧不写她的话。" : "")
       // 心声卡自己加的那几栏（她 2026-12-21「线下也可以 html 心声卡」→「都做了」）：线上那张卡的栏，线下这一拍也填

@@ -7,7 +7,10 @@ test("两边读的不是同一份日程，所以「此刻」那一句得先问�
   // 所以不能各说各的：此刻那一句以 sleepPhaseOf 为准。
   assert.match(cut("const charAwakeState = char =>", "const sleepPhaseOf"), /plans\[schedLocalDayKey\(char\)\]/, "醒没醒改成借别天了？那这条就得重写");
   const now = cut("const schedNowFor = char =>", "// 结构化「此刻在做什么/在哪」");
-  assert.match(now, /schedPlanOf\(char, plans\)/, "此刻那一路不再借别天了？那这条就得重写");
+  // 「借别天」那一步 2026-12-28 收进 schedNowSegFor 了（她：「把这四个收成一条公共的」），
+  //   schedNowFor 回来问它；不变量没变，只是搬了家。
+  assert.match(now, /schedNowSegFor\(char\)/, "此刻那一路不再问那一支了？那这条就得重写");
+  assert.match(cut("const schedNowSegFor = char =>", "const schedNowTypeFor"), /schedPlanOf\(char, plans\)/, "此刻那一路不再借别天了？那这条就得重写");
   assert.match(now, /const _asleepNow = \(\(\) => \{ try \{ return sleepPhaseOf\(char\) === "asleep"/);
   assert.match(now, /if \(_asleepNow\) out \+= "\\n\\n此刻" \+ \(_hereHM \? "（你当地约 " \+ _hereHM \+ "）" : ""\) \+ " Ta 在睡觉/);
   assert.match(now, /\} else if \(cur\) out \+=|else if \(cur\) out \+=/, "睡着那一档要排在「正在做什么」前面");

@@ -17270,10 +17270,16 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
     try { if (typeof window !== "undefined" && window.capsuleDueCount && window.capsuleDueCount(cid, (characters.find(c => c.id === cid) || {}).name) > 0) a.push("时光胶囊"); } catch (e) {}
     return a;
   };
-  const entries = Object.keys(cp)
+  // 人的先后能自己排（她 2026-12-29「情侣空间能不能排序一下」→「人的顺序」）：排过的照 x_usOrder，没排过的照旧在一起的在前、跟在排过的后面
+  const [usOrder, setUsOrder] = useState(() => { const v = loadJSON("x_usOrder", []); return Array.isArray(v) ? v : []; });
+  const [usSorting, setUsSorting] = useState(false);
+  const entries0 = Object.keys(cp)
     .map(id => ({ char: characters.find(c => c.id === id), st: cp[id] }))
     .filter(e => e.char)
     .sort((a, b) => (b.st.status === "together" ? 1 : 0) - (a.st.status === "together" ? 1 : 0));
+  const entries = entries0.slice().sort((a, b) => { const i = usOrder.indexOf(a.char.id), j = usOrder.indexOf(b.char.id); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); });
+  const moveUs = (id, how) => { const ids = entries.map(e => e.char.id), at = ids.indexOf(id); if (at < 0) return; ids.splice(at, 1);
+    ids.splice(how === "top" ? 0 : how === "up" ? Math.max(0, at - 1) : Math.min(ids.length, at + 1), 0, id); setUsOrder(ids); saveJSON("x_usOrder", ids); };
   const invitable = characters.filter(c => !cp[c.id]);
   const daysWith = (c2, id) => coupleDays(c2, id) || 1;
 
@@ -18222,7 +18228,9 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
     // 列表里不全是恋人时，标题不叫「情侣」（她 2026-10-16 截图「这里还是显示情侣」）
     h(Head, { zh: entries.some(e => window.spaceRelKey && window.spaceRelKey(e.st) !== "lover") ? "我们的空间" : "情侣", sub: entries.length ? entries.length + " 段 · 最久的走了 " + maxDays + " 天" : "",
       bg: "transparent", noLine: true, onBack,
-      right: characters.length > 0 ? h("button", { onClick: () => setPick(true), className: "active:opacity-50 flex items-center justify-center", style: { width: 34, height: 38 } }, h(IHeart, { size: 19, color: t.ink })) : null }),
+      right: h("span", { className: "flex items-center" },
+        entries.length > 1 ? h("button", { "data-wk": "ussortbtn", "data-on": usSorting ? "1" : "0", onClick: () => setUsSorting(v => !v), className: "active:opacity-50", style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: usSorting ? t.accent : t.sub, padding: "0 8px", minHeight: 38 } }, usSorting ? "排好了" : "排顺序") : null,
+        characters.length > 0 ? h("button", { onClick: () => setPick(true), className: "active:opacity-50 flex items-center justify-center", style: { width: 34, height: 38 } }, h(IHeart, { size: 19, color: t.ink })) : null) }),
     h("div", { ref: keepScroll("us:roster"), "data-part": "usroster", className: "flex-1 min-h-0 overflow-y-auto px-6 pb-8" },
       entries.length === 0
         ? h("div", { className: "pt-8" },
@@ -18257,7 +18265,10 @@ function Us({ fridgeProps, sweetDuoOf, onSettleSweetBoth, onPutDrawerMine, onRep
                           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "天 · 从 " + dayFmt(coupleStart(e.st, e.char.id)) + " 起")),
                         trail(n))
                     : h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, marginTop: 4 } }, "邀请还没有回应")),
-                tog && onUnlink ? h("button", { onClick: ev => { ev.stopPropagation(); setUnlinkChar(e.char); },
+                usSorting ? h("div", { "data-wk": "ussortmove", className: "shrink-0 flex items-center", style: { gap: 2, alignSelf: "center" } },
+                  [["top", "置顶", idx === 0], ["up", "上移", idx === 0], ["down", "下移", idx === entries.length - 1]].map(([k, zh, off]) => h("button", { key: k, "data-part": k, disabled: off, onClick: ev => { ev.stopPropagation(); moveUs(e.char.id, k); },
+                    className: "active:opacity-60 disabled:opacity-25", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, padding: "6px 7px", minHeight: 34 } }, zh)))
+                : tog && onUnlink ? h("button", { onClick: ev => { ev.stopPropagation(); setUnlinkChar(e.char); },
                   "aria-label": "解除" + (window.spaceRel ? window.spaceRel(e.st).space : "情侣关系"), className: "shrink-0 active:opacity-60 flex items-start justify-center",
                   style: { width: 34, height: 34, marginTop: -2 } }, h(CGlyph, { k: "heartbreak", size: 17, color: t.fog })) : null);
             }))),

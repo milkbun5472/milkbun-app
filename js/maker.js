@@ -181,7 +181,7 @@
     + "\n- qiu.remember({ who, text })：让角色记住一件事，记进TA的长期记忆，以后聊天时想得起来。text 用第三人称把谁、什么时候、发生了什么说完整，单独拿出来也看得懂；同样先给用户看、能改，点了才记。返回 true 或 false。这两样不花模型调用，放成按钮让用户自己点，不自动弹。"
     + "\n- qiu.photo({ max, title, ask })：请用户给照片，从手机里选、或者当场让模型画一张都行，返回图片地址的数组，没选就是空数组；ask＝用户要画的话先替TA填好的一句画面，可以不填；直接给 <img> 用，要留下来就 qiu.save。要让模型或者角色看见这张照片，把地址放进 write、say 的 images 里（数组，最多 9 张）；放进 draw 的 images 里就是照着它画。"
     + "\n- qiu.remind({ title, date, time, repeat, note, who })：给用户记一条提醒，到点弹一下；qiu.event({ title, date, time, end, place, note, repeat })：写进用户的日历。date 写成 2027-01-31 这样，time、end 写成 08:30 这样，不填 time 就是一整天；repeat 填 none、daily（只有提醒能用）、weekly、biweekly、monthly、monthlyEnd、yearly；who＝让谁也知道，填 id 的数组。都会先弹一页给用户看、能改，点了才写进去，返回 true 或 false。"
-    + "\n- qiu.speak({ who, text })：用这个角色的声音把一段字念出来，who 是一个 id，念完返回 true，被停掉返回 false；没配声音会报错，把原因显示给用户。放成一颗按钮，用户点了才念，一次念一段，不一打开就念；用户自己开了「自动念」的，带上 quiet: true，底下就不弹「在念」那一条。念过的同一段再念不花钱。qiu.hush()：停。"
+    + "\n- qiu.speak({ who, text })：用这个角色的声音把一段字念出来，who 是一个 id，念完返回 true，被停掉返回 false；没配声音会报错，把原因显示给用户。放成一颗按钮，用户点了才念，一次念一段，不一打开就念；用户自己开了「自动念」的，带上 quiet: true，底下就不弹「在念」那一条。念过的同一段再念不花钱。qiu.voiced(id)：这个角色配没配声音，返回 true / false，不花钱；没配的就别摆念的按钮。qiu.hush()：停。"
     + "\n- qiu.life({ what })：看一眼用户最近的日子，只读。what 是数组，用得上哪样填哪样：calendar 这个月的日历，weather 今天的天气，ledger 这个月的账。第一次会问用户给不给看。返回 { calendar: [{ date, time, title, kind }], weather: { text, now, low, high }, ledger: [{ money, out, in, cats: [{ name, amount }] }] }；用户没给、或者没有数据的那一样是 null，页面照样要能用。"
     + "\n- qiu.widget({ html, size, update })：把一小块画面摆到用户的主屏上，不打开也看得见，点它就打开这个 app。html＝那一小块的画面，样式写在里面的 <style> 或 style 里，不能有脚本，铺满整块（宽高都用 100%），图片用 data: 地址；size 填 \"short\" 2×1、\"square\" 2×2、\"wide\" 4×1、\"large\" 4×2，一格大约 85px。第一次摆会给用户看一眼、点了才摆，所以放成按钮；内容变了就带 update: true 再调一次，已经摆着的悄悄换掉，没摆就什么都不做、返回 false。跟着日子走的字用记号写：{{until:2027-01-31}} 还有几天、{{since:2026-01-31}} 过了几天、{{month}} 月、{{day}} 日、{{weekday}} 星期几、{{daily:一句|另一句|再一句}} 每天换一句；每天会自己变，不用打开。要摆一个能在主屏上直接戳的摆件（人物、宠物、小玩意），就不给 html，给 poke: { image 图片的 data: 地址, fit: \"stand\" 透明底的小人站着／\"cover\" 照片铺满, name 名字, focus: [横, 纵] 铺满时别裁掉的那一点, spots: [{ x, y, w, h, lines: [戳这儿时说的话] }]（x、y 是那一块的正中，w、h 是多宽多高，可以不填）, lines: [连着戳时说的话] }，位置都按图片的 0 到 1 算；戳了会晃、会说一句，不花调用，点角上的箭头才打开 app。qiu.pokes()：上次打开以后在主屏上被戳了几下，返回 { total, spots: { 第几个: 几下 } }，读完清零。"
     + "\n- qiu.float({ key, poke, update, off })：放一个小人浮在秋秋机上面，哪一页都看得见，能拖、戳了会说话，不打开这个 app 也在；一个 app 能放好几个，key 各写各的。poke＝{ image 一张图（透明底的小人最好）, fit: \"stand\" 站着的小人 / \"cover\" 圆窗里的脸, name, focus: [脸在图里的横竖位置，0 到 1], lines: [连着戳好多下说的], spots: [{ x, y, lines }] 戳哪儿说什么, times: [{ from, to, lines }] 几点到几点说的, days: [{ m, d, lines }] 哪天说的, idle: [没人戳时自己说的], poses: { sleep, mad, happy, sit, own1 到 own12 } 睡着、生气、开心、坐着和自己加的样子的图（跟站着那张一样高的透明底图，矮的在画布里靠底放）, tm: { sleep: [[几点睡, 几点醒]] 按这个人的钟点（行程写了就照行程）, wake: \"clear\" 戳醒就清醒 / \"doze\" 接着睡 / \"grumpy\" 起床气, mad: 戳几下会烦，0 是不会, madFor: 气几秒, sit: 0 到 1 走完坐下的可能, react: { 碰上什么事: [换成哪几个样子] } 事的名字跟 on 一样，另有 poke 被戳、chat 跟别人聊天、rest 歇着 } 这个人的脾气，不给就不睡也不生气；spots 里 sore: true 是最碰不得的地方, on: { song 开始听歌（话里的 {歌} {人} 会换成正在放的）, back 隔了好久才回来, long 用了很久, low 快没电（苹果手机读不到）, read 在看书, study 在学习, ledger 在记账, forum 在逛论坛, takeout 在点外卖, shop 在逛商店, camera 在照相, wake 睡着被戳醒 } 每样一组话 }，话都由这个 app 先备好，戳的时候不花调用。off: true 收起来。qiu.floats() 看现在浮着哪几个；qiu.pokes() 里的 floats 是每个 key 被戳了几下。qiu.floatChat({ who: [两到四个 key], list: [[{ k: 谁的 key, s: 说什么 }]] })：备好他们之间的对话，这几个浮着的小人凑到一起就放一段，不花调用；每次交整份，空的就是删掉。"
@@ -198,6 +198,7 @@
     + "\n- qiu.log(一句话)：用户在这个 app 里做成了一件事，就记一句给角色知道，聊天时TA会顺口提起。第三人称、写具体的那件事、四十字以内，不写「用户」，直接从做了什么写起；做成一件记一句，点来点去不记。不花调用。第一次会问用户让谁知道，用户不要就什么都不记，不用管返回什么。做得成事情的 app 都该记。"
     + "\n- qiu.daily({ title, ask, who, json, weather, saveAs })：让秋秋机每天自己把一份新的备好，用户不用等。第一次会问用户要不要开（一天花一次调用），返回 true 开着、false 没开；放成一颗用户自己点的开关，说清楚一天花一次。参数跟 write 一样，title＝备的是什么（八个字以内），weather 填 true 就把当天天气一起交给模型；从第二天起，每天写好存成 { date: \"2027-01-31\", value } 放在 saveAs 那个名字下，打开时 qiu.load 出来，date 是今天就直接摆上。日期、上一次写的那份会自动带上，不用写进 ask；ask 里提到的东西变了（多了一件、换了人）就再调一次把新的 ask 交上来，开着的时候不会再问。qiu.daily(null)：关掉。"
     + "\n- qiu.closet(id 的数组)：看衣柜，返回 [{ id, sets: [{ name, note, occasion }] }]，只有文字没有照片；用户自己的填 \"me\"，第一次会问给不给看，没给就是空的。穿搭、照相、换装用得上就别让用户重填一遍。"
+    + "\n- qiu.looks(id 或 id 的数组)：看选过的角色在「近在指尖」里画好的立绘，返回 [{ id, looks: [{ name 哪一身, now 是不是正穿着, key, at: { chin 下巴, x 和 y 胸口，都是在图里的位置 0 到 1 } 没认过是 null, faces: [{ name 表情, key }] }] }]，没画过的 looks 是空的；qiu.look(key) 拿到那张图的地址，给 <img> 用，要留就 qiu.save。不花调用。要立绘的 app 先问这个，没有再让用户画。"
     + "\n- qiu.schedule(id 或 id 的数组)：看选过的角色今天的行程，返回 [{ id, name, now: 正在做第几段（从 0 数，没有是 -1）, list: [{ time, title, place }], life: { asleep 行程写着在睡没有（没行程是 null）, hour 那边几点（带小数）, ease 这会儿的耐心，1 是平常 } }]，没排过行程的 list 是空的。不花调用。"
     + "\n- qiu.emotes({ who, max })：TA能用的表情包，返回 [{ name, url }]，url 直接给 <img>，可能是空的。qiu.say 里加 emote: true，TA就可以顺手配一张，这时返回的是 { text, emote: { name, url } 或 null }，不再是一段字。"
     + "\n- qiu.post({ text, image, title, to })：起个稿发朋友圈或论坛，to 填 \"moments\" 或 \"forum\"，发论坛要有 title。先弹一页给用户看、能改能换地方，点了才发，返回 true 或 false。放成按钮。"
@@ -560,6 +561,8 @@
     const MM = () => g.MakerMore, ML = () => g.MakerLink, others = () => listAll().filter(a => a.id !== app.id);
     const API = {
       photo: async ([o]) => handAsk(MH.PhotoPage, { req: o || {}, early: soon.current, draw: (key, d) => work(() => BG().start(key, { label: "在画" }, () => pr.current.onDraw({ app: app.name, ask: d.ask, ids: d.ids, lore: loreOf({}), images: [], size: d.size }))) }), remind: async ([o]) => planAsk("remind", o), event: async ([o]) => planAsk("event", o),
+      // 这个人念不念得出来（她 2026-12-29：「只有连了他声音才给不然根本听不到」）：只看配没配，不花钱
+      voiced: async ([w]) => { const id = allow(w && w.who || w)[0], p = id && pr.current.allChars.find(x => x.id === id); return !!(p && ttsReady() && S(p.voiceId).trim()); },
       speak: async ([o]) => { o = o || {}; const id = allow(o.who)[0], p = id && pr.current.allChars.find(x => x.id === id), text = S(o.text).trim().slice(0, MH.SAY_MAX); if (!p) throw new Error("要先选一个角色"); if (!text) throw new Error("没有要念的字");
         if (!ttsReady()) throw new Error("还没配语音：去 设置 · 语音 TTS 配一家"); if (!S(p.voiceId).trim()) throw new Error((p.remark || p.name) + "还没有声音：去 TA 的角色档案里填声音 ID"); return voice.speak(p, text, S(o.emo), gate, !!o.quiet); },
       hush: async () => { voice.stop(false); return true; },
@@ -571,6 +574,9 @@
         const d = MM().cleanDaily(o, allow(o.who), loreOf(o)), put = () => { if (saveJSON(YK, d) === false) throw new Error("没存进去"); };
         if ((appOf(app.id) || {}).daily) { put(); return true; }
         return new Promise(ok => requestAppConfirm("每天给你备一份？", "「" + app.name + "」想从明天起，每天第一次打开秋秋机的时候在后台写好" + d.title + "，一天花一次调用。三天没打开它就自己停，再打开又接着备。随时在「改一改」里关。", () => { try { put(); } catch (e) { say(S(e.message)); ok(false); return; } patchApp(app.id, { daily: 1, opened: Date.now() }); if (g.AutoGate) g.AutoGate.claim("maker|" + app.id, schedDayKey(new Date())); ok(true); }, "开", () => ok(false), { danger: false })); },
+      // 近在指尖里画好的立绘（她 2026-12-28）：先给名单，图一张一张拿；拿走的跟指尖用同一张，不存第二份
+      looks: async ([w]) => allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me").map(id => ({ id, looks: FT ? FT.looksOf(id).map(l => ({ name: l.name, now: l.now, key: l.img, at: l.at, faces: l.faces.map(f => ({ name: f.name, key: f.img })) })) : [] })),
+      look: async ([k]) => { k = S(k); if (!FT || !grants().some(id => FT.looksOf(id).some(l => l.img === k || l.faces.some(f => f.img === k)))) throw new Error("没有这张立绘"); const u = S(await imageRefToDataUrl(k)); if (!u) throw new Error("这张图没取到"); known.current.set(u, k); return u; },
       closet: async ([w]) => { const l = Array.isArray(w) ? w.map(S) : w ? [S(w)] : ["me"]; allow(l.filter(x => x !== "me")); const mine = l.indexOf("me") >= 0 && (await seeOk(["closet"])).indexOf("closet") >= 0; return pr.current.onCloset(l.filter(x => x !== "me" || mine)); },
       schedule: async ([w]) => pr.current.onSchedule(allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me")),
       emotes: async ([o]) => pr.current.onEmotes(allow(o && o.who).filter(x => x !== "me"), Math.max(1, Math.min(40, Number(o && o.max) || 24))),
@@ -608,7 +614,7 @@
       send: async ([o]) => outAsk("send", o), remember: async ([o]) => outAsk("mem", o),
       wait: async ([k], part) => { const key = taskOf(S(k)), s = BG().state(key); if (!s.busy) return null; const off = part ? BG().subscribe(key, x => { if (x.busy && x.progress) part(x.progress.text); }) : null;
         try { return await new Promise((ok, no) => { const un = BG().subscribe(key, x => { if (x.busy) return; un(); x.status === "done" ? ok(x.result) : no(new Error(x.error || "没写成")); }); }); } finally { if (off) off(); } },
-      pick: ([o]) => new Promise(ok => setPick({ req: o || {}, done: async ids => { setPick(null); if (ids.length) patchApp(app.id, { cast: [...new Set(grants().concat(ids))].slice(-60) }); ok(await people(ids)); } })),
+      pick: ([o]) => new Promise(ok => setPick({ req: o || {}, done: async ids => { setPick(null); if (ids.length) patchApp(app.id, { cast: [...new Set(grants().concat(ids))].slice(-CAST_MAX) }); ok(await people(ids)); } })),
       cast: () => people(grants()), me: async () => { const m = (await people(["me"]))[0]; return { name: m.name, avatar: m.avatar }; }, now: async () => pr.current.now(),
       save: async ([k, v]) => { if (!S(k)) throw new Error("save 要有名字"); return inLine(async () => { putKept(app.id, S(k).slice(0, 120), await stow(app.id, v, known.current), known.current); return true; }); },
       load: ([k]) => inLine(() => { const v = cellOf(app.id, S(k)); return v === null || v === undefined ? null : unstow(v, known.current); }),
@@ -677,6 +683,9 @@
       if (doc && !htmlOf(app.id).trim()) setBlank("这个 app 的代码没读出来。先划掉秋秋机重新打开；还是这样就去「改一改」里的「以前的版本」退一份，它存的东西不会动。");
       const tm = setTimeout(() => { if (hello.current || !doc) return; if (depth === 2) setDepth(1); else setErr(oops(app.id, "这个 app 打不开")); }, 6000);
       return () => { live.current = false; g.removeEventListener("message", on); clearTimeout(tm); if (g.MakerRoom) g.MakerRoom.rest(app.id); }; }, [doc]);
+    // 离开时手上还有排着的活（app 存着 job 那一格，近在指尖就是）：交给后台那一份接着开着画完（她 2026-12-29「指尖离开界面立绘就不画了」→「可以」）。
+    //   只在点过「可以用模型」的才交：后台那份开着的时候不能弹窗问她
+    useEffect(() => () => { if (props.__bg) return; try { if (cellOf(app.id, "job") && (app.src === "mine" || granted.current || (appOf(app.id) || {}).callOk)) { g.__makerBg = { app: appOf(app.id) || app, props: pr.current, c }; g.dispatchEvent(new Event("maker-bg")); } } catch (e) {} }, []);
     // 顶栏用 app 自己最上边的颜色，记在名片上，下次一打开就是对的；字和箭头照深浅挑黑白
     const bar = Array.isArray(app.bar) ? app.bar : null, barBg = bar ? "rgb(" + bar.join(",") + ")" : t.bg || c.bg, barInk = bar ? (bar[0] * .299 + bar[1] * .587 + bar[2] * .114 < 150 ? "#ffffff" : "#1c1c1e") : undefined;
     // 小窗里打字时键盘盖住底下的输入框（她 2026-12-25 截图「说话键盘不会顶出来对话框」）：焦点在小窗里，外面这层不知道有人在打字，
@@ -1180,5 +1189,16 @@
   }
   g.MakerBits = { Top, css, Face };
   window.MakerApp = MakerApp;
+  // 后台接着画的那一份：屏幕外开着同一个 app，它自己接上存着的活、一串画完；画完（job 那格空了）或者她回到造物集就收掉
+  function MakerBgKeeper({ screen }) {
+    const [bg, setBg] = useState(null);
+    useEffect(() => { const on = () => setBg(g.__makerBg || null); g.addEventListener("maker-bg", on); return () => g.removeEventListener("maker-bg", on); }, []);
+    useEffect(() => { if (!bg) return; const iv = setInterval(() => { if (!appOf(bg.app.id) || !cellOf(bg.app.id, "job")) { g.__makerBg = null; setBg(null); } }, 4000); return () => clearInterval(iv); }, [bg]);
+    useEffect(() => { if (screen === "maker" && bg) { g.__makerBg = null; setBg(null); } }, [screen]);
+    if (!bg || screen === "maker" || typeof ReactDOM === "undefined") return null;
+    return ReactDOM.createPortal(h("div", { "aria-hidden": "true", style: { position: "fixed", left: -10000, top: 0, width: 390, height: 760, opacity: 0, pointerEvents: "none", overflow: "hidden" } },
+      h(Runner, { key: bg.app.id, app: bg.app, props: Object.assign({}, bg.props, { __bg: true }), c: bg.c, onBack: () => {}, onFix: () => {}, onJump: () => {} })), document.body);
+  }
+  window.MakerBgKeeper = MakerBgKeeper;
   g.Maker = { putBack, putCard, nestFile, slim, fatten, arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
 })(window);

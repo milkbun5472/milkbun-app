@@ -90,6 +90,9 @@ test("群里那一场不掺好感：思念冲的是群里的人，不是 Lisa", 
 test("「此刻在做什么」只算一份：schedNowFor 那几行抽出来了，没写第二遍", () => {
   assert.equal((app.match(/const schedNowTypeFor = char => \{/g) || []).length, 1);
   assert.match(app, /seqType: schedNowTypeFor\(char\)/);
-  assert.equal((app.match(/schedCurrentSeqIdx\(disp, true, char\)/g) || []).length, 4,
+  // 她 2026-12-28：「你能不能把这四个收成一条公共的给全部角色」——app 这边收成一支了，
+  //   schedNowFor / schedNowBriefFor / schedBriefFor 都回来问 schedNowSegFor。
+  //   这个数字只许往下走，不许往上：又变回 2 就是哪儿又抄了一遍。
+  assert.equal((app.match(/schedCurrentSeqIdx\(disp, true, char\)/g) || []).length, 1,
     "算「此刻哪一段」的地方变多了——多出来那处多半又抄了一遍");
 });

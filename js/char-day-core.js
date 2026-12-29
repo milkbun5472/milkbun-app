@@ -34,11 +34,17 @@
     //   旧钉子（多半是打开开关之前钉的现实日子）不许再盖——群里 2026-10-21：日历上排好了，「今天的日程」却说没有。
     if(frame.followVirtual&&frame.paused&&pinned&&!frame.schedFollow)frame.sourceDay=pinned.sourceDay;
     const plan = (plans || {})[frame.sourceDay], rows = typeof schedFillEnds === "function" ? schedFillEnds(plan?.seqs || []) : plan?.seqs || [];
-    const slot = clock.currentSlot(char, plans, frame.at, frame.offset, {
+    let slot = clock.currentSlot(char, plans, frame.at, frame.offset, {
       planDay:frame.sourceDay,
       fillEnds: typeof schedFillEnds === "function" ? schedFillEnds : x => x,
       sleepCarry: typeof schedSleepCarry === "function" ? schedSleepCarry : undefined
     });
+    // 言秋自己写的那一笔优先（她 2026-12-28）：新鲜的（90 分钟内）盖过模型排的那一段；
+    //   都没有的时候退到最后一笔真的 ＋「x 小时前」，不回退到模型排的——那正是这次出事的原因。
+    try {
+      const self = root.YanqiuActs && root.YanqiuActs.staleSlot(char, plans, frame.at, clock, root.YanqiuActs.FRESH_MIN, frame.realAt);
+      if (self && (!self.stale || !slot)) slot = self;
+    } catch (_) {}
     return { ...frame, time: clockText(frame.minute), rows, slot, hasPlan: !!rows.length };
   }
   function presentation(slot) { return root.CharDayLink.presentation(slot); }

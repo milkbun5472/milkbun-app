@@ -70,7 +70,7 @@ test("坏颜色不许把整页画崩", () => {
 });
 
 test("她自己选的背景图那一路不动——不该被我压一层东西上去", () => {
-  const shells = (comp.match(/style: os\.bg \? \{ backgroundImage: "url/g) || []);
+  const shells = (comp.match(/(?:style: |: )os\.bg \? \{ backgroundImage: "url/g) || []);
   assert.equal(shells.length, 2, "单人线下和群线下两个外壳没都改到");
   assert.equal((comp.match(/: offSceneBg\(t\) \}/g) || []).length, 2, "有一个外壳还是纯色底");
   assert.equal((comp.match(/backgroundRepeat: "no-repeat" \} : offSceneBg\(t\)/g) || []).length, 2,
