@@ -1197,7 +1197,7 @@
               pill(d.on, d.on ? "开着" : "打开", () => setOn(!d.on), "nestverifyon")),
             h("div", { style: Object.assign({}, small, { marginTop: 8 }) },
               "今天来了 " + d.dayTotal + " 次，过了 " + (d.dayPassed || 0) + "；一共 " + d.total + " 次，过了 " + (d.passed || 0) + " 次、" + (d.people || 0) + " 个人（同一个号验两次只算一个人）。"),
-            h("div", { style: Object.assign({}, small, { marginTop: 4 }) }, "手写那张和她们的密钥都不到这儿来。留底那张只有你看得到，" + (d.shotDays || 14) + " 天自动删。"),
+            h("div", { style: Object.assign({}, small, { marginTop: 4 }) }, "手写那张和她们的密钥都不到这儿来。留底那张只有你看得到，" + (d.shotDays || 14) + " 天自动删。" + "每一行底下的「原图」是从她手机上那个原文件的头里扫的：写着「改过」就是被修图软件存过，点开细看；没写不代表没改。"),
             d.shots ? h("div", { className: "flex items-center justify-between", style: { gap: 8, marginTop: 10 } },
               h("div", { style: small }, "现在留着 " + d.shots + " 张截图"),
               pill(false, "清空留底", () => dropShot(0, true), "nestverifydropall")) : null),
@@ -1214,7 +1214,14 @@
               // 没过的那一行：模型到底抄出来了什么。看一眼就知道是「模型没抄到数字」还是
               //   「她写的是上一张的码」，不用去猜。过了的不记，14 天跟留底一起抹掉。
               r.seen ? h("div", { style: Object.assign({}, small, { whiteSpace: "normal", wordBreak: "break-all", marginTop: 2, color: t.ink, opacity: .75 }) },
-                "模型抄出来的：" + r.seen) : null),
+                "模型抄出来的：" + r.seen) : null,
+              // 留底那张的原文件头扫出来的那一句（她 2026-12-28：「能不能做一个可以 detect 图痕迹的东西」）。
+              //   页面压图时元数据就没了，所以门那边另外把原文件的头几 KB 带上来扫一遍、扫完就扔。
+              //   ⚠️单向判据：写着「改过」＝这张一定被那个修图软件存过，值得点开细看；
+              //     没写不代表没改（截图本来就没签名，微信转一手也会抹干净）。所以它不拦人，只标红。
+              r.flag ? h("div", { style: Object.assign({}, small, { whiteSpace: "normal", wordBreak: "break-all", marginTop: 2 },
+                  r.flag.indexOf("改过") >= 0 ? { color: "#c0392b", opacity: 1 } : null) },
+                "原图：" + r.flag) : null),
             r.shot ? pill(false, "看留底", () => openShot(r.id), "nestverifyshot") : null)),
           d.rows.length < d.total ? h("div", { style: { textAlign: "center", marginTop: 12 } }, pill(false, "再往下看", () => load(true), "nestverifymore")) : null)));
   }
