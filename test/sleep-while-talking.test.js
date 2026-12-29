@@ -15,3 +15,8 @@ test("还没睡那段不催睡；快睡了也不催；顶上显示还没睡", ()
   assert.match(app, /drowsy: "【此刻你快睡了】[\s\S]{0,400}不催她睡觉/);
   assert.match(app, /title: "还没睡，在跟你聊"/);
 });
+
+test("群里、小房间里聊着也算", () => {
+  assert.match(app, /k\.indexOf\(pre\) === 0 && fresh\(C\[k\], one\)/);
+  assert.match(app, /\(g\.memberIds \|\| \[\]\)\.map\(String\)\.includes\(String\(char\.id\)\) && fresh\(\(groupChatsRef\.current \|\| \{\}\)\[g\.id\]/);
+});
