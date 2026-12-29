@@ -6104,13 +6104,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 正聊着就不算睡着（她 2026-12-29「本来还在聊天或者干啥的，突然到点就显示他困了或者被吵醒」→「可以，但是不要催睡觉」）：
   //   跟她最近半小时内还在说话，到了睡觉点也当他没睡、陪着聊（lateawake）；聊停了半小时以上才算睡着
   const TALK_KEEP_MS = 30 * 60000;
-  //   群里聊着、小房间里聊着也算（她 2026-12-29「群里聊的也要算」）：他在的那几个群、他的小房间，最近一句是她说的或者他说的就算
+  //   群里聊着也算（她 2026-12-29「群里聊的也要算」）：他在的那几个群，最近一句是她说的或者他说的就算。
+  //   小房间不算（同一天「小房间不要算啊，本来就是平行世界」）
   const talkingNow = char => {
     const fresh = (L, mine) => { if (!Array.isArray(L)) return false; for (let i = L.length - 1; i >= 0 && i >= L.length - 30; i--) { const m = L[i]; if (m && Number(m.ts) && mine(m)) return Date.now() - Number(m.ts) < TALK_KEEP_MS; } return false; };
     try {
-      const C = chatsRef.current || {}, pre = String(char.id) + "::room::", one = m => m.role === "user" || m.role === "assistant";
+      const C = chatsRef.current || {}, one = m => m.role === "user" || m.role === "assistant";
       if (fresh(C[char.id], one)) return true;
-      if (Object.keys(C).some(k => k.indexOf(pre) === 0 && fresh(C[k], one))) return true;
       return (groupsRef.current || []).some(g => g && (g.memberIds || []).map(String).includes(String(char.id)) && fresh((groupChatsRef.current || {})[g.id], m => m.role === "user" || String(m.senderId || "") === String(char.id)));
     } catch (e) { return false; }
   };
