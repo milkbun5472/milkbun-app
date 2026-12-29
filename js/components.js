@@ -18423,9 +18423,12 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, sheet, 
     setShotBusy(true);
     try {
       const lib = await loadShotLib();
-      const url = await lib.domToPng(el, { width: el.clientWidth, height: el.scrollHeight, scale: 2, backgroundColor: getComputedStyle(el).backgroundColor || "#fff",
+      // 存图跳过的那几块（小报、小东西、按钮）先收起来再量高（她 2026-12-29 存出来底下一大块空白：原来照没收起时的高度画）
+      const hid = [...el.querySelectorAll("[data-yl-noshot]")].map(n => { const d = n.style.display; n.style.display = "none"; return () => { n.style.display = d; }; });
+      const H0 = el.scrollHeight;
+      let url; try { url = await lib.domToPng(el, { width: el.clientWidth, height: H0, scale: 2, backgroundColor: getComputedStyle(el).backgroundColor || "#fff",
         filter: n => !(n && n.getAttribute && n.getAttribute("data-yl-noshot")),
-        style: { height: el.scrollHeight + "px", maxHeight: "none", overflow: "visible", animation: "none", borderRadius: "0" } });
+        style: { height: H0 + "px", maxHeight: "none", overflow: "visible", animation: "none", borderRadius: "0" } }); } finally { hid.forEach(f => f()); }
       const ok = window.saveImgOriginal && await window.saveImgOriginal(url, "年末的信-" + String(who || "TA").slice(0, 12).replace(/[\\/:*?"<>|]/g, ""));
       if (!ok) throw new Error("没存下来，再点一次");
     } catch (er) { if (typeof window.__toast === "function") window.__toast("存图失败：" + ((er && er.message) || er)); }
@@ -18596,12 +18599,25 @@ function YlReplyLetter({ sheetId, label, title, body, sign, fc, mine }) {
 function YlPlaneArrive({ sheetId, onDone }) {
   const sh = ylSheet(sheetId) || YL_SHEETS[0];
   const [stage, setStage] = useState("fly");   // fly → open → out
+  const ref = useRef(null);
+  // 飞的那一段用 requestAnimationFrame 沿一条曲线算位置、机头跟着切线转（她 2026-12-29「纸飞机好卡」：原来 CSS 关键帧几个点之间硬转大角度、还带投影滤镜）
   useEffect(() => { ylFestiveCss(); if (ylReduced()) { onDone && onDone(); return; }
-    const T = [setTimeout(() => setStage("open"), 2300), setTimeout(() => setStage("out"), 3500), setTimeout(() => onDone && onDone(), 4000)]; return () => T.forEach(clearTimeout); }, []);
+    const W = window.innerWidth, H = window.innerHeight, D = 2300, t0 = performance.now();
+    // 三段三次贝塞尔：左下进来 → 右上绕一个圈 → 落到正中
+    const P = [[[-.15, .75], [.2, .55], [.75, .35], [.82, .18]], [[.82, .18], [.86, .05], [.58, .02], [.55, .16]], [[.55, .16], [.52, .3], [.47, .38], [.5, .42]]];
+    const bz = (q, u) => { const m = 1 - u; return [0, 1].map(k => m * m * m * q[0][k] + 3 * m * m * u * q[1][k] + 3 * m * u * u * q[2][k] + u * u * u * q[3][k]); };
+    const at = t => { const seg = Math.min(2, Math.floor(t * 3)), u = t * 3 - seg; return bz(P[seg], u); };
+    let raf = 0, last = null;
+    const step = now => { const r = Math.min(1, (now - t0) / D), e = r < .5 ? 2 * r * r : 1 - Math.pow(-2 * r + 2, 2) / 2;
+      const [x, y] = at(e), [x2, y2] = at(Math.min(1, e + .004)), ang = Math.atan2((y2 - y) * H, (x2 - x) * W) * 180 / Math.PI;
+      const el = ref.current; if (el) el.style.transform = "translate3d(" + (x * W - 46) + "px," + (y * H - 31) + "px,0) rotate(" + (last == null || Math.abs(ang - last) < 90 ? ang : last) + "deg) scale(" + (.75 + .25 * e) + ")";
+      last = ang; if (r < 1) raf = requestAnimationFrame(step); else setStage("open"); };
+    raf = requestAnimationFrame(step);
+    const T = [setTimeout(() => setStage("out"), D + 1200), setTimeout(() => onDone && onDone(), D + 1700)];
+    return () => { cancelAnimationFrame(raf); T.forEach(clearTimeout); }; }, []);
   const edge = sh.dark ? "#cbbb9c" : "rgba(42,53,80,.45)";
   return ReactDOM.createPortal(h("div", { "data-wk": "yearletterplane", "aria-hidden": "true", style: { position: "fixed", inset: 0, zIndex: 99995, pointerEvents: "none", background: stage === "out" ? "rgba(8,12,26,0)" : "rgba(8,12,26,.45)", transition: "background .5s" } },
-    stage === "fly" ? h("svg", { "data-yl-anim": "1", viewBox: "0 0 60 40", style: { position: "absolute", left: 0, top: 0, width: 92, height: 62, marginLeft: -46, marginTop: -31, animation: "ylplane 2.3s cubic-bezier(.45,.05,.4,1) both", filter: "drop-shadow(0 6px 8px rgba(0,0,0,.35))", overflow: "visible" } },
-      h("path", { d: "M-40 22 C-20 26 -8 20 4 21", fill: "none", stroke: "#efe6d4", strokeWidth: 1, strokeDasharray: "2 4", strokeLinecap: "round", style: { animation: "ylplanetrail 2.3s linear both" } }),
+    stage === "fly" ? h("svg", { ref, viewBox: "0 0 60 40", style: { position: "absolute", left: 0, top: 0, width: 92, height: 62, willChange: "transform", transform: "translate3d(-200px,0,0)" } },
       h("path", { d: "M2 20 L58 4 L22 26 Z", fill: sh.bg, stroke: edge, strokeWidth: .8, strokeLinejoin: "round" }),
       h("path", { d: "M22 26 L58 4 L26 36 Z", fill: sh.dark ? "#141d38" : "#e6e1d6", stroke: edge, strokeWidth: .8, strokeLinejoin: "round" }),
       h("path", { d: "M22 26 L30 31", stroke: edge, strokeWidth: .8 })) : null,

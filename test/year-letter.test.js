@@ -501,3 +501,11 @@ test("他的回信寄到放纸飞机，不跟收信那套一样", () => {
   const pl = cp.slice(cp.indexOf("function YlPlaneArrive("), cp.indexOf("function YlReplyComposer("));
   assert.ok(!pl.includes("ylBoom(") && !pl.includes("YlFxLayer"));
 });
+
+test("存图先收起跳过的几块再量高；纸飞机用 rAF 沿曲线飞、不带投影滤镜", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const sv = cp.slice(cp.indexOf("const saveShot = async () => {"), cp.indexOf("const saveShot = async () => {") + 1600);
+  assert.ok(sv.includes('querySelectorAll("[data-yl-noshot]")') && sv.includes("height: H0,") && sv.includes("hid.forEach(f => f())"));
+  const pl = cp.slice(cp.indexOf("function YlPlaneArrive("), cp.indexOf("function YlReplyComposer("));
+  assert.ok(pl.includes("requestAnimationFrame(step)") && !pl.includes("drop-shadow"));
+});
