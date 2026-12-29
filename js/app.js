@@ -37646,8 +37646,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     if (metaTriedRef.current.has(song.id)) return;
     metaTriedRef.current.add(song.id);
     try {
-      const r = await fetch(neteaseApi + "/song/detail?ids=" + encodeURIComponent(song.neteaseId) + "&timestamp=" + Date.now());
-      const d = await r.json(); const it = d && d.songs && d.songs[0]; if (!it) return;
+      // ⚠️走 musicRequest，别自己 fetch（群友 2026-12-29 报：一起听搜歌放歌都正常，情侣空间刻歌
+      //   「/song/detail 搜歌报 400」）。病根就是这一枪是全库唯一一处绕开公共入口的：
+      //   公共那一份会带上 realIP，有 cookie 时还把 cookie 一起带上，而这儿两样都没有——
+      //   同一个接口地址，别的路都过得去，只有这一枪被挡在外面（施工规则/one-public-mechanism.md）。
+      const d = await musicRequest("/song/detail?ids=" + encodeURIComponent(song.neteaseId));
+      const it = d && d.songs && d.songs[0]; if (!it) return;
       const patch = {};
       const cover = (it.al || it.album || {}).picUrl; if (cover && !song.cover) patch.cover = cover;
       if (placeholder && it.name) patch.title = it.name;

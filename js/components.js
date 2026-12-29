@@ -16539,7 +16539,7 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
   const tap = e => { e.stopPropagation(); setOpen(v => !v); };
   return h("span", { "data-wk": "translation" },
     // btnOnly：原文已经摆在别处（能改的输入框里），这里只要那颗「译」和点开后的中文（2026-12-09 相机格子）
-    btnOnly ? null : h("span", { onClick: tap, style: { cursor: "pointer" } }, text),
+    btnOnly ? null : h("span", { "data-wk": "translatesrc", onClick: tap, style: { cursor: "pointer" } }, text),
     h("span", {
       "data-wk": "translatebutton", onClick: tap, className: "active:opacity-60",
       style: { display: "inline-block", marginLeft: btnOnly ? 0 : 6, verticalAlign: "middle", cursor: "pointer",
@@ -16552,10 +16552,12 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
       "（" + (busy ? "翻译中…" : err ? transErrZh(err) : (zh || "没有译文")) + "）",
       busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 3, opacity: 0.55, cursor: "pointer" } }, "↻")),
     open && !inline && h("span", { "data-wk": "translatebody", style: { display: "block", marginTop: 8, paddingTop: 7, borderTop: "1px solid " + (isU ? "rgba(0,0,0,0.13)" : t.line) } },
-      h("span", { style: { display: "block", fontFamily: MONO, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: "0.25em", color: fg, opacity: 0.45, marginBottom: 4 } }, "译自" + lang + (by ? " · " + by : ""),
+      // 「译自日文 · 某某」那一行单独一个挂点（她 2026-12-29「翻译栏不能多做点吗样式」）：
+      //   原来它和译文正文都裸着，只能拿 translatebody 一把刷下去，想让出处淡、正文正常就办不到
+      h("span", { "data-wk": "translatefrom", style: { display: "block", fontFamily: MONO, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: "0.25em", color: fg, opacity: 0.45, marginBottom: 4 } }, "译自" + lang + (by ? " · " + by : ""),
         // 重译（她 2026-12-01「重译的按钮能不能不会太显眼太丑」）：一个小 ↻ 挂在「译自…」那行末尾，跟那行一样淡
         busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 6, letterSpacing: 0, cursor: "pointer" } }, "↻")),
-      h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: size || 14, lineHeight: 1.55, color: fg, opacity: err ? 0.75 : 1, whiteSpace: "pre-wrap" } },
+      h("span", { "data-wk": "translatetext", "data-part": err ? "err" : busy ? "busy" : "zh", style: { display: "block", fontFamily: F_BODY, fontSize: size || 14, lineHeight: 1.55, color: fg, opacity: err ? 0.75 : 1, whiteSpace: "pre-wrap" } },
         busy ? "翻译中…" : err ? transErrZh(err) : (zh || "（没有译文）"))));
 }
 // 翻译失败给人看的那句：说人话，不把每家引擎的报错原样摊出来（她 2026-10-26：「日记翻译也写写中文吧」）
@@ -20991,13 +20993,22 @@ function stateTplFor(charSettings) {
 // 心声卡盲盒（她 2026-12-16「设定好几套，然后随机每一轮出现哪个」→「纯随机可以」）：
 //   聊天设置里从「我存的心声卡」勾几张进盲盒（stateTplBox：那几张的 id），勾了两张以上就每轮随机抽一张（纯随机，可能连着出同一张）；
 //   抽中的 id 记在这一轮的心声上（tplId），往回翻也照当时那张。不够两张就照旧用上面那一套
+// 勾着的那几张里，架子上【还在】的（群友 2026-12-29 报：从「我存的心声卡」里删掉一张之后，
+//   盲盒那排不显示它了，可是「N 张轮着出」那个数还把它算在里头）。
+//   勾的是 id，删卡只删架子上那张、不回头清各个角色勾的名单——所以这一层要每次照架子问一遍。
+//   ⚠️数和抽必须问同一个人：抽卡那头本来就只从活着的里抽，所以那次只是数错、没抽错；
+//     各算各的话，哪天抽那头一改，这个数又会悄悄对不上（施工规则/one-public-mechanism.md）。
+function stateTplBoxLive(ids) {
+  const list = Array.isArray(ids) ? ids : [];
+  if (!list.length) return [];
+  const shelf = stateTplShelf();
+  return list.map(id => shelf.find(x => x.id === id)).filter(Boolean)
+    .map(x => ({ id: x.id, name: x.name, tpl: cleanStateTpl(x.tpl) })).filter(x => x.tpl);
+}
 function stateTplBoxOf(charSettings) {
   // 「启用」关着（她 2026-12-18「选了六个然后要启用才会抽，不启用就是用原来框里那一栏」）：勾的那几张留着，这一阵照上面那一套
   if (charSettings && charSettings.stateTplBoxOff) return [];
-  const ids = Array.isArray(charSettings && charSettings.stateTplBox) ? charSettings.stateTplBox : [];
-  if (!ids.length) return [];
-  const shelf = stateTplShelf();
-  return ids.map(id => shelf.find(x => x.id === id)).filter(Boolean).map(x => ({ id: x.id, name: x.name, tpl: cleanStateTpl(x.tpl) })).filter(x => x.tpl);
+  return stateTplBoxLive(charSettings && charSettings.stateTplBox);
 }
 function stateTplRoll(charSettings, lastId) {
   const box = stateTplBoxOf(charSettings);
@@ -21227,7 +21238,9 @@ function StateTplBoxPick({ box, onBox, boxOff, onBoxOff }) {
   const [dir, setDir] = useState(""), dirs = stateTplDirs(all), shelf = dir ? all.filter(x => String(x.folder || "").trim() === dir) : all;
   return h("div", { "data-wk": "statetplbox", style: { marginTop: 12, padding: "10px 12px", borderRadius: 12, border: "1px dashed " + t.line } },
     h("div", { className: "flex items-center", style: { gap: 8 } },
-      h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, "盲盒" + (!box.length ? "" : boxOff ? " · 没启用，勾的 " + box.length + " 张留着，现在用上面那一套" : box.length >= 2 ? " · 开着，" + box.length + " 张轮着出" : " · 固定用勾的这一张")),
+      // ⚠️这几个数一律走 stateTplBoxLive：勾过的卡后来被删掉，id 还留在名单里，拿 box.length 会把它一起数进去
+      h("div", { style: { flex: 1, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink } }, (() => { const n = stateTplBoxLive(box).length;
+        return "盲盒" + (!n ? "" : boxOff ? " · 没启用，勾的 " + n + " 张留着，现在用上面那一套" : n >= 2 ? " · 开着，" + n + " 张轮着出" : " · 固定用勾的这一张"); })()),
       // 启用：勾着的不动，只是先不抽（她 2026-12-18：想单测一张，不用把六张全取消再一个个点回去）
       onBoxOff && box.length ? h("span", { "data-wk": "statetplboxon", "data-on": boxOff ? "0" : "1" }, h(Toggle, { on: !boxOff, onChange: () => onBoxOff(!boxOff), wk: "statetplboxon" })) : null),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, margin: "2px 0 8px" } },
@@ -25925,7 +25938,7 @@ function GroupSettingsSheet({ onOpenStyleLab, apiProfiles, onSuggestName, onDraw
       step: dir => (window.__lookStep ? window.__lookStep("group", group.id, dir) : null),
       toast: window.__toast,
       onDone: L => { setChatBg(L.chatBg || ""); setGLayout(Object.assign({}, CHAT_LAYOUT_DEFAULT, L.layout || {})); setGCss(L.customCSS || ""); } }) : null),
-    gCard({ title: "心声卡 · 群里点成员头像", char: "心", tint: "#c48a6a", state: gStateTplBox.length && !gStateTplBoxOff ? "盲盒 · " + gStateTplBox.length + " 张" : gStateTpl.html ? "用这个群自己写的" : "没写，用各人自己的" }, null,
+    gCard({ title: "心声卡 · 群里点成员头像", char: "心", tint: "#c48a6a", state: (() => { const n = stateTplBoxLive(gStateTplBox).length; return n && !gStateTplBoxOff ? "盲盒 · " + n + " 张" : gStateTpl.html ? "用这个群自己写的" : "没写，用各人自己的"; })() }, null,
     h(StateTplEditor, { value: gStateTpl, onChange: setGStateTpl, group: true, box: gStateTplBox, onBox: setGStateTplBox, boxOff: gStateTplBoxOff, onBoxOff: setGStateTplBoxOff }))),
     gSection("记得什么", "世界书 · 记忆库 · 群规矩",
     // 世界书只给这个群（群友 2026-11-16 许愿：群里的小房间单独绑世界书，玩平行世界那间要一整套世界观）
