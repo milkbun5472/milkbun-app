@@ -35,3 +35,8 @@ test("点格子预览不把页面拽回顶上，大图钉在上面", () => {
   assert.ok(!/if\(sh&&fPrev\)sh\.scrollTop=0/.test(src));
   assert.match(src, /\.fprev\{[^}]*position:sticky/);
 });
+
+test("换姿势：说清原图只认人和衣服，姿势不照它", () => {
+  assert.match(src, /给的图只用来认人和衣服，姿势一点都不照它/);
+  assert.ok(built.includes("姿势一点都不照它"));
+});

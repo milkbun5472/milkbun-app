@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.008";
+const APP_VERSION = "v92.010";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -45192,7 +45192,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     // 浮窗歌词（群友 2026-10-26）：跟悬浮屏一样是 fixed 的兄弟节点、点得穿；通话和看TA玩时不出
     if (!window.FloatLyric || call || ringing || watching || !player.songId || !player.playing) return null;
     return h(window.FloatLyric, { player: player, song: resolveSong(player.songId), read: musicRequest, ready: musicReady });
-  })(), window.MakerFloatLayer ? h(window.MakerFloatLayer, { now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()), hidden: !!(call || ringing || watching), screen: screen, chars: characters, life: makerHere, song: player.playing && player.songId && player.songId !== KEEPALIVE_ID ? resolveSong(player.songId) : null, onOpen: id => { window.__makerFrom = screen === "maker" || screen === "home" ? "" : "@" + screen; window.__openSub = { screen: "maker", sub: id }; if (screen === "maker") { setScreen("home"); setTimeout(() => setScreen("maker"), 0); } else setScreen("maker"); } }) : null, (function () {
+  })(), window.MakerBgKeeper ? h(window.MakerBgKeeper, { screen: screen }) : null, window.MakerFloatLayer ? h(window.MakerFloatLayer, { now: () => (typeof vclockNow === "function" ? vclockNow() : new Date()), hidden: !!(call || ringing || watching), screen: screen, chars: characters, life: makerHere, song: player.playing && player.songId && player.songId !== KEEPALIVE_ID ? resolveSong(player.songId) : null, onOpen: id => { window.__makerFrom = screen === "maker" || screen === "home" ? "" : "@" + screen; window.__openSub = { screen: "maker", sub: id }; if (screen === "maker") { setScreen("home"); setTimeout(() => setScreen("maker"), 0); } else setScreen("maker"); } }) : null, (function () {
     // 帮手的小悬浮屏（她 2026-09-03：「做个小悬浮屏可以拖动，边和它聊边改动或者研究功能」）。
     // ⚠️挂在这儿是照上面配件浮层那一层的做法：一个 position:fixed 的兄弟节点，
     //   不碰根节点的 background/height，也不碰那条 safe-area 空带

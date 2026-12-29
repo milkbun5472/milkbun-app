@@ -681,6 +681,9 @@
       if (doc && !htmlOf(app.id).trim()) setBlank("这个 app 的代码没读出来。先划掉秋秋机重新打开；还是这样就去「改一改」里的「以前的版本」退一份，它存的东西不会动。");
       const tm = setTimeout(() => { if (hello.current || !doc) return; if (depth === 2) setDepth(1); else setErr(oops(app.id, "这个 app 打不开")); }, 6000);
       return () => { live.current = false; g.removeEventListener("message", on); clearTimeout(tm); if (g.MakerRoom) g.MakerRoom.rest(app.id); }; }, [doc]);
+    // 离开时手上还有排着的活（app 存着 job 那一格，近在指尖就是）：交给后台那一份接着开着画完（她 2026-12-29「指尖离开界面立绘就不画了」→「可以」）。
+    //   只在点过「可以用模型」的才交：后台那份开着的时候不能弹窗问她
+    useEffect(() => () => { if (props.__bg) return; try { if (cellOf(app.id, "job") && (app.src === "mine" || granted.current || (appOf(app.id) || {}).callOk)) { g.__makerBg = { app: appOf(app.id) || app, props: pr.current, c }; g.dispatchEvent(new Event("maker-bg")); } } catch (e) {} }, []);
     // 顶栏用 app 自己最上边的颜色，记在名片上，下次一打开就是对的；字和箭头照深浅挑黑白
     const bar = Array.isArray(app.bar) ? app.bar : null, barBg = bar ? "rgb(" + bar.join(",") + ")" : t.bg || c.bg, barInk = bar ? (bar[0] * .299 + bar[1] * .587 + bar[2] * .114 < 150 ? "#ffffff" : "#1c1c1e") : undefined;
     // 小窗里打字时键盘盖住底下的输入框（她 2026-12-25 截图「说话键盘不会顶出来对话框」）：焦点在小窗里，外面这层不知道有人在打字，
@@ -1184,5 +1187,16 @@
   }
   g.MakerBits = { Top, css, Face };
   window.MakerApp = MakerApp;
+  // 后台接着画的那一份：屏幕外开着同一个 app，它自己接上存着的活、一串画完；画完（job 那格空了）或者她回到造物集就收掉
+  function MakerBgKeeper({ screen }) {
+    const [bg, setBg] = useState(null);
+    useEffect(() => { const on = () => setBg(g.__makerBg || null); g.addEventListener("maker-bg", on); return () => g.removeEventListener("maker-bg", on); }, []);
+    useEffect(() => { if (!bg) return; const iv = setInterval(() => { if (!appOf(bg.app.id) || !cellOf(bg.app.id, "job")) { g.__makerBg = null; setBg(null); } }, 4000); return () => clearInterval(iv); }, [bg]);
+    useEffect(() => { if (screen === "maker" && bg) { g.__makerBg = null; setBg(null); } }, [screen]);
+    if (!bg || screen === "maker" || typeof ReactDOM === "undefined") return null;
+    return ReactDOM.createPortal(h("div", { "aria-hidden": "true", style: { position: "fixed", left: -10000, top: 0, width: 390, height: 760, opacity: 0, pointerEvents: "none", overflow: "hidden" } },
+      h(Runner, { key: bg.app.id, app: bg.app, props: Object.assign({}, bg.props, { __bg: true }), c: bg.c, onBack: () => {}, onFix: () => {}, onJump: () => {} })), document.body);
+  }
+  window.MakerBgKeeper = MakerBgKeeper;
   g.Maker = { putBack, putCard, nestFile, slim, fatten, arrange, shelfOf, moveApp, putCat, patchApp, dupApp, pingsAll, dropPings, setHtml, putNest, listAll, appOf, newApp, htmlOf, dataOf, putData, delApp, packFile, readFileText, parseBuilt, buildInstruction, newDesk, deskOf, desksOpen, deskSay, deskWant, dropDesk, newPlan, planOf, plansOpen, dropPlan, stow, unstow, putKept, refsIn, picsIn, startSteps, startPlan, startPolish, startBuild, startTalk, halfOf, writeCode, SPEC };
 })(window);
