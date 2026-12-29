@@ -16537,28 +16537,44 @@ function TransTextState({ text, isU, zhReady, ink, autoShow: autoShowAll = false
   const fg = ink || (isU ? BUBBLE_SKIN.myText : (BUBBLE_SKIN.charText || t.ink));
   const MONO = "'Archivo','SF Mono',ui-monospace,monospace";
   const tap = e => { e.stopPropagation(); setOpen(v => !v); };
-  return h("span", { "data-wk": "translation" },
+  // 样式不写死在元素上（她 2026-12-29「翻译栏的样式能不能自由点」→ 1）：默认样子放进一张零权重的样式表（:where），
+  //   随这一条变的颜色、分隔线、字号走 CSS 变量（--tr-fg / --tr-line / --tr-size）；她自己写的 CSS 不加 !important 也盖得住
+  transStyleOnce();
+  return h("span", { "data-wk": "translation", "data-me": isU ? "1" : "0", style: { "--tr-fg": fg, "--tr-line": isU ? "rgba(0,0,0,0.13)" : t.line, "--tr-size": typeof size === "number" ? size + "px" : (size || "14px"), "--tr-mono": MONO, "--tr-body": typeof F_BODY === "string" ? F_BODY : "inherit" } },
     // btnOnly：原文已经摆在别处（能改的输入框里），这里只要那颗「译」和点开后的中文（2026-12-09 相机格子）
-    btnOnly ? null : h("span", { "data-wk": "translatesrc", onClick: tap, style: { cursor: "pointer" } }, text),
-    h("span", {
-      "data-wk": "translatebutton", onClick: tap, className: "active:opacity-60",
-      style: { display: "inline-block", marginLeft: btnOnly ? 0 : 6, verticalAlign: "middle", cursor: "pointer",
-        fontFamily: MONO, fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: "0.08em", lineHeight: 1.6,
-        padding: "0 5px", borderRadius: 5, border: "1px solid " + fg, opacity: 0.42, color: fg }
-    }, open ? "收起" : "译"),
+    btnOnly ? null : h("span", { "data-wk": "translatesrc", onClick: tap }, text),
+    h("span", { "data-wk": "translatebutton", "data-solo": btnOnly ? "1" : "0", onClick: tap, className: "active:opacity-60" }, open ? "收起" : "译"),
     // 夹在一行里的那几处（线下台词、「某某：一句话」）：译文接在原文后面、跟着这一行走，不另起一块——
     //   原来这儿也是一整块，块落在台词那个带底色的 span 里，把这句和后面的字都盖住了（群里 2026-10-22 截图）
-    open && inline && h("span", { "data-wk": "translatebody", "data-part": "inline", style: { fontWeight: 400, fontStyle: "normal", background: "none", color: fg, opacity: 0.72, fontSize: "0.92em", marginLeft: 4 } },
+    open && inline && h("span", { "data-wk": "translatebody", "data-part": "inline" },
       "（" + (busy ? "翻译中…" : err ? transErrZh(err) : (zh || "没有译文")) + "）",
-      busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 3, opacity: 0.55, cursor: "pointer" } }, "↻")),
-    open && !inline && h("span", { "data-wk": "translatebody", style: { display: "block", marginTop: 8, paddingTop: 7, borderTop: "1px solid " + (isU ? "rgba(0,0,0,0.13)" : t.line) } },
-      // 「译自日文 · 某某」那一行单独一个挂点（她 2026-12-29「翻译栏不能多做点吗样式」）：
-      //   原来它和译文正文都裸着，只能拿 translatebody 一把刷下去，想让出处淡、正文正常就办不到
-      h("span", { "data-wk": "translatefrom", style: { display: "block", fontFamily: MONO, fontSize: "calc(8.5px * var(--app-fs, 1))", letterSpacing: "0.25em", color: fg, opacity: 0.45, marginBottom: 4 } }, "译自" + lang + (by ? " · " + by : ""),
+      busy ? null : h("span", { "data-wk": "translateredo", "data-part": "inline", onClick: redo, "aria-label": "重译" }, "↻")),
+    open && !inline && h("span", { "data-wk": "translatebody" },
+      // 「译自日文 · 某某」那一行单独一个挂点（她 2026-12-29「翻译栏不能多做点吗样式」）
+      h("span", { "data-wk": "translatefrom" }, "译自" + lang + (by ? " · " + by : ""),
         // 重译（她 2026-12-01「重译的按钮能不能不会太显眼太丑」）：一个小 ↻ 挂在「译自…」那行末尾，跟那行一样淡
-        busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译", style: { marginLeft: 6, letterSpacing: 0, cursor: "pointer" } }, "↻")),
-      h("span", { "data-wk": "translatetext", "data-part": err ? "err" : busy ? "busy" : "zh", style: { display: "block", fontFamily: F_BODY, fontSize: size || 14, lineHeight: 1.55, color: fg, opacity: err ? 0.75 : 1, whiteSpace: "pre-wrap" } },
+        busy ? null : h("span", { "data-wk": "translateredo", onClick: redo, "aria-label": "重译" }, "↻")),
+      h("span", { "data-wk": "translatetext", "data-part": err ? "err" : busy ? "busy" : "zh" },
         busy ? "翻译中…" : err ? transErrZh(err) : (zh || "（没有译文）"))));
+}
+// 翻译那一块的默认样子：全用 :where() 包着，权重是 0，任何人写的一句 CSS 都排在它前面
+function transStyleOnce() {
+  if (typeof document === "undefined" || document.getElementById("qq-trans-css")) return;
+  const el = document.createElement("style");
+  el.id = "qq-trans-css";
+  el.textContent = [
+    ':where([data-wk="translatesrc"]){cursor:pointer}',
+    ':where([data-wk="translatebutton"]){display:inline-block;margin-left:6px;vertical-align:middle;cursor:pointer;font-family:var(--tr-mono);font-size:calc(9.5px * var(--app-fs, 1));letter-spacing:.08em;line-height:1.6;padding:0 5px;border-radius:5px;border:1px solid var(--tr-fg);opacity:.42;color:var(--tr-fg)}',
+    ':where([data-wk="translatebutton"][data-solo="1"]){margin-left:0}',
+    ':where([data-wk="translatebody"]){display:block;margin-top:8px;padding-top:7px;border-top:1px solid var(--tr-line)}',
+    ':where([data-wk="translatebody"][data-part="inline"]){display:inline;margin:0 0 0 4px;padding:0;border:0;font-weight:400;font-style:normal;background:none;color:var(--tr-fg);opacity:.72;font-size:.92em}',
+    ':where([data-wk="translatefrom"]){display:block;font-family:var(--tr-mono);font-size:calc(8.5px * var(--app-fs, 1));letter-spacing:.25em;color:var(--tr-fg);opacity:.45;margin-bottom:4px}',
+    ':where([data-wk="translateredo"]){margin-left:6px;letter-spacing:0;cursor:pointer}',
+    ':where([data-wk="translateredo"][data-part="inline"]){margin-left:3px;opacity:.55}',
+    ':where([data-wk="translatetext"]){display:block;font-family:var(--tr-body, inherit);font-size:var(--tr-size);line-height:1.55;color:var(--tr-fg);white-space:pre-wrap}',
+    ':where([data-wk="translatetext"][data-part="err"]){opacity:.75}'
+  ].join("\n");
+  document.head.appendChild(el);
 }
 // 翻译失败给人看的那句：说人话，不把每家引擎的报错原样摊出来（她 2026-10-26：「日记翻译也写写中文吧」）
 function transErrZh(err) {

@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.017";
+const APP_VERSION = "v92.019";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -6101,6 +6101,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   //   · 没排作息的一律算醒着——v72.22 起不再拿钟点替他编一份作息（见 charAwakeState）。
   // ⚠️C 只有 source==="schedule" 时才算数——没行程时它会拿「睡意压力」猜一个出来，那是编的。
   // ⚠️言秋不睡觉（TA不是被扮演的角色）。
+  // 正聊着就不算睡着（她 2026-12-29「本来还在聊天或者干啥的，突然到点就显示他困了或者被吵醒」→「可以，但是不要催睡觉」）：
+  //   跟她最近半小时内还在说话，到了睡觉点也当他没睡、陪着聊（lateawake）；聊停了半小时以上才算睡着
+  const TALK_KEEP_MS = 30 * 60000;
+  const talkingNow = char => { try { const L = (chatsRef.current || {})[char.id] || []; for (let i = L.length - 1; i >= 0 && i >= L.length - 30; i--) { const m = L[i]; if (m && (m.role === "user" || m.role === "assistant") && Number(m.ts)) return Date.now() - Number(m.ts) < TALK_KEEP_MS; } } catch (e) {} return false; };
   const sleepPhaseOf = char => {
     try {
       if (!char || !char.id) return "awake";
@@ -6117,11 +6121,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //    ⚠️不许反过来让 C 说了算：C 要【明天那份日程】才知道今晚这觉睡到几点，
       //      而日程是一天一份的——22:00 排了睡觉，22:30 去问 C，它答「醒着」
       //      （今天这份里 22:00 之后没有下一项，明天那份还没生成）。实测过。
-      if (charAwakeState(char) === "asleep") return "asleep";
+      if (charAwakeState(char) === "asleep") return talkingNow(char) ? "lateawake" : "asleep";
       // ② 醒着的时候再问 C：是不是【快睡了】或【刚醒】那两截。
       //    这两档是旧尺子没有的东西，也是 C 唯一比它多出来的价值。
       const st = window.SleepShadow && window.SleepShadow.stateOf ? window.SleepShadow.stateOf(char.id) : null;
-      if (st && st.source === "schedule" && (st.phase === "drowsy" || st.phase === "waking")) return st.phase;
+      if (st && st.source === "schedule" && (st.phase === "drowsy" || st.phase === "waking")) return st.phase === "drowsy" && talkingNow(char) ? "lateawake" : st.phase;
     } catch (e) {}
     return "awake";
   };
@@ -6133,12 +6137,16 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     drowsy: "【此刻你快睡了】你那边已经是该睡的点，你多半已经躺下、灯关了。\n"
       + "· 回得比平时短、比平时慢，注意力是散的：容易抓错重点、答上一句、说着说着跑题。\n"
       + "· 困到什么程度看这条消息多要紧：随口一句就含糊应着；真出事了照样撑起来。\n"
-      + "· 别用「我困了」三个字交差——把困写进反应里（慢、短、答非所问），不是写进说明里。",
+      + "· 别用「我困了」三个字交差——把困写进反应里（慢、短、答非所问），不是写进说明里。\n"
+      + "· 不催她睡觉。",
     asleep: "【此刻你在睡觉】你那边是深夜，这条消息是把你从睡里拽出来的。\n"
       + "· 反应慢半拍、话短、脑子没完全醒：先弄明白发生了什么，别一上来就给完整的分析或长段安慰。\n"
       + "· 醒的程度跟着事情走：随口一句就是含糊地应一声；真出事了会一下子清醒过来。\n"
       + "· 别拿「我刚睡醒」这几个字交差——把没睡醒写进反应里（隔一句才反应过来、抓错重点、话没说完），不是写进说明里。\n"
       + "· 但不许因为在睡就不回、也不许一句「明天再说」把人打发走。人被吵醒了还是会应的。",
+    lateawake: "【此刻已经过了你平时睡觉的点】你们一直聊着，你还没去睡，还在跟她说话。\n"
+      + "· 你是醒着的、在聊天的那个状态，接着刚才的话说；有点困的话，只从反应里透一点（慢一点、短一点），不用说出来。\n"
+      + "· 不催她睡觉，也不提自己要去睡，聊到哪儿是你们自己的事。",
     waking: "【此刻你刚醒】你那边刚起来没多久，人还没完全清醒。\n"
       + "· 说话比白天钝一点、慢一点，先接上眼前这件事，别一上来就精神饱满。\n"
       + "· 同样别写「我刚起」当说明，让它从反应里透出来。"
@@ -6306,6 +6314,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (cy) return { time: "", title: cy.title, location: cy.location, type: "sleep", dev: false };
       return { time: "", title: "还没开始今天的安排", location: "", dev: false };
     }
+    // 到了睡觉那一段、可你们还聊着：顶上不显示在睡觉，显示还没睡
+    if (cur.type === "sleep" && talkingNow(char)) return { time: cur._myLabel || cur.time || "", title: "还没睡，在跟你聊", location: cur.location || "", place: cur.place || "", type: "other", dev: true };
     return { time: cur._myLabel || cur.time || "", title: cur.title || "", location: cur.location || "", place: cur.place || "", type: cur.type || "other", dev: !!cur.deviation };
   };
   // 好友地图：所有角色此刻在做什么（供 pin 定位偏移 + 标签）
