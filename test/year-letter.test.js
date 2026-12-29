@@ -484,7 +484,7 @@ test("回信：她挑信纸写一封（寄出不改、一封一次），点了�
   assert.ok(hr.includes("YL_SHEETS.map(") && hr.includes("hisReply: { title:") && !/maxTokens/.test(hr));
   assert.ok(app.includes("reply: ylReply, hisReply: ylHisReply,") && app.includes("给你回了信】"));
   const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
-  assert.ok(ex.includes("h(YlReplyLetter, { mine: true") && ex.includes("h(YlReplyComposer,") && ex.includes("YL.hisReply(yid.year, yid.cid)"));
+  assert.ok(ex.includes("h(YlFoldedReply,") && ex.includes("h(YlReplyView, { mine: true") && ex.includes("h(YlReplyComposer,") && ex.includes("YL.hisReply(yid.year, yid.cid)"));
   const rl = cp.slice(cp.indexOf("function YlReplyLetter("), cp.indexOf("function YlReplyComposer("));
   assert.ok(rl.includes("transShow(v)"));
 });
@@ -508,4 +508,10 @@ test("存图先收起跳过的几块再量高；纸飞机用 rAF 沿曲线飞、
   assert.ok(sv.includes('querySelectorAll("[data-yl-noshot]")') && sv.includes("height: H0,") && sv.includes("hid.forEach(f => f())"));
   const pl = cp.slice(cp.indexOf("function YlPlaneArrive("), cp.indexOf("function YlReplyComposer("));
   assert.ok(pl.includes("requestAnimationFrame(step)") && !pl.includes("drop-shadow"));
+});
+
+test("回信单独一张展开、收好折回原信里变成折好的小信，随时再点开；纸飞机落下直接展开他那张", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function YlReplyView(") && cp.includes("function YlFoldedReply(") && cp.includes('"收好"'));
+  assert.ok(cp.includes('onDone: () => { setPlane(false); setView("his"); }'));
 });
