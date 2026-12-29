@@ -475,3 +475,16 @@ test("小报、小东西、app 共用一只雪夜框；印章烫金；示例里�
   const demo = cp.slice(cp.indexOf("function ylDemoItem("), cp.indexOf("function YlDemoSetting("));
   assert.ok(demo.includes("report:") && demo.includes('appId: "__yldemo_app"'));
 });
+
+test("回信：她挑信纸写一封（寄出不改、一封一次），点了才收他的长回信；聊天上下文带上两封", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(app.includes("const ylReply = (year, cid, body, sheet) => {") && app.includes('if (it.herReply) throw new Error("这封已经回过了");'));
+  const hr = app.slice(app.indexOf("const ylHisReply = async"), app.indexOf("// 夹着的四样漏了"));
+  assert.ok(hr.includes("YL_SHEETS.map(") && hr.includes("hisReply: { title:") && !/maxTokens/.test(hr));
+  assert.ok(app.includes("reply: ylReply, hisReply: ylHisReply,") && app.includes("给你回了信】"));
+  const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
+  assert.ok(ex.includes("h(YlReplyLetter, { mine: true") && ex.includes("h(YlReplyComposer,") && ex.includes("YL.hisReply(yid.year, yid.cid)"));
+  const rl = cp.slice(cp.indexOf("function YlReplyLetter("), cp.indexOf("function YlReplyComposer("));
+  assert.ok(rl.includes("transShow(v)"));
+});

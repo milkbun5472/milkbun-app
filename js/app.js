@@ -7570,6 +7570,37 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (year !== "try") addPact(cid, "明年想一起做的：" + t);
     ylPut(year, cid, { plansOk: (it.plansOk || []).concat([i]) });
   };
+  // 回信（她 2026-12-29「年末信要不要搞个可以回信 也可以选这几张信纸」「回信后可以选择再收到他的长回复」）：
+  //   她回一封（挑一张信纸，寄出不能改，一封信回一次），存在这封信上；时刻、情侣空间、私聊打开的都是同一封，跟着一起看得到
+  const ylReply = (year, cid, body, sheet) => {
+    const it = ylItem(year, cid), t = String(body || "").trim();
+    if (it.status !== "done") throw new Error("先拆开这封信");
+    if (it.herReply) throw new Error("这封已经回过了");
+    if (!t) throw new Error("还没写字");
+    ylPut(year, cid, { herReply: { body: t.slice(0, 6000), sheet: typeof ylSheet === "function" && ylSheet(sheet) ? sheet : "snow", ts: Date.now() } });
+    return true;
+  };
+  // 他再回一封长信：她点了才写（花一次调用），信纸他自己挑
+  const ylHisReply = async (year, cid) => {
+    const c = cid === "__yldemo" ? { id: cid } : (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
+    const it = ylItem(year, cid);
+    if (!it.herReply) throw new Error("先给 Ta 回一封");
+    if (it.hisReply) return true;
+    // 看新年动画那封假信：不花调用，放一封写好的
+    if (cid === "__yldemo") { ylPut(year, cid, { hisReply: { title: "收到了", body: "你的回信我收到了。\n\n这是一封假的回信，只是让你看看回信长什么样子。真的那封，他会读完你写的每一句再回。\n\n——示例", sheet: "night", ts: Date.now() } }); return true; }
+    const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
+    const me = profileFor(c.id) || profile, uN = (me && me.name) || userName(profile);
+    const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·回信",
+      instruction: "【你写给 " + uN + " 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 2400)
+        + "\n\n【" + uN + " 给你的回信】\n" + it.herReply.body.slice(0, 4000)
+        + "\n\n你读完了 Ta 的回信，再给 Ta 写一封回信。这是在接着 Ta 信里的话说，Ta 写到的你都读进去了；照你这个人写，平时怎么说话就怎么写，称呼和落款是你自己的，落款写在最后一段。没有的事不编。至少写六百字。"
+        + (typeof YL_SHEETS !== "undefined" ? "\n信纸从这几张里挑一张，把 id 填进 sheet：" + YL_SHEETS.map(x => x.id + "（" + x.name + "：" + x.note + "）").join("；") + "。" : ""),
+      schemaHint: "{\"sheet\":\"信纸的 id\",\"title\":\"标题（可空）\",\"body\":\"回信正文，可以分段\"}" });
+    const body = String((d && d.body) || "").trim(); if (!body) throw new Error("这封没写出来，再点一次");
+    const sh = typeof ylSheet === "function" && ylSheet(String((d && d.sheet) || "").trim()) ? String(d.sheet).trim() : (typeof YL_SHEETS !== "undefined" ? YL_SHEETS[Math.floor(Math.random() * YL_SHEETS.length)].id : "");
+    ylPut(year, cid, { hisReply: { title: String((d && d.title) || "").trim().slice(0, 40), body, sheet: sh, ts: Date.now() } });
+    return true;
+  };
   // 夹着的四样漏了（她 2026-12-26「万一模型生成失败或者偷懒没写几项咋办」）：只补缺的那几样，已经有的不动，一次调用
   const ylMissing = it => { const m = []; if (!it.keepsake) m.push("keepsake"); if ((it.plans || []).length < 3) m.push("plans"); if (!it.word) m.push("word"); if (!it.fortune) m.push("fortune"); return m; };
   const ylFill = async (year, cid) => {
@@ -7806,7 +7837,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
-    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem,
+    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem, reply: ylReply, hisReply: ylHisReply,
     // 小报／小东西页面里记下的东西存在这封信上（她 2026-12-26「存在信上吧」）；只认这两格
     keepLs: (year, cid, key, v) => { if (key === "reportLs" || key === "zineLs") ylPut(year, cid, { [key]: v && typeof v === "object" ? v : {} }); },
     tryWrite: async cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("先挑一个人");
@@ -15874,6 +15905,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             : (m.kind === "photo" && m.descOnly) ? "【你在这里已经实际发出一张照片；这是你亲手做过的事，不得说自己没发过或马上重复发】\n照片内容：" + (m.desc || "")
             : m.kind === "bdayletter" ? "【你在 " + uName + " 生日零点写给 Ta 的生日信，Ta 收到了】" + (m.title ? "《" + m.title + "》" : "") + "\n" + (m.content || "")
             : m.kind === "yearletter" ? "【你在 " + (m.year || "") + " 年底写给 " + uName + " 的信，Ta 拆开看了】" + (m.title ? "《" + m.title + "》" : "") + "\n" + (m.content || "")
+              // 回信（她 2026-12-29）：她回的那封、你再回的那封都跟在这封后面，聊天里你知道写过什么
+              + (() => { const yi = ((((loadJSON("x_yearLetters", {}) || {})[m.year] || {}).items || {})[charId]) || {};
+                  return (yi.herReply && yi.herReply.body ? "\n【" + uName + " 给你回了信】\n" + yi.herReply.body : "") + (yi.hisReply && yi.hisReply.body ? "\n【你又回了 Ta 一封】" + (yi.hisReply.title ? "《" + yi.hisReply.title + "》" : "") + "\n" + yi.hisReply.body : ""); })()
             : m.kind === "bdayplan" ? "【你给了 " + uName + " 一个封好的信封，写着生日那天才能拆——里面是你在偷偷准备的事】" + (m.opened ? "（Ta 已经拆开了）" : "")
             : m.kind === "takeout" ? "[你给 " + uName + " 点了外卖：" + ((m.takeout && m.takeout.shop) ? "「" + m.takeout.shop + "」的" : "") + ((m.takeout && m.takeout.items) || []).join("、")
               + ((m.takeout && m.takeout.note) ? "（你在单子上写给 Ta 的那句：「" + m.takeout.note + "」）" : "")

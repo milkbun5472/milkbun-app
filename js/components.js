@@ -18514,11 +18514,60 @@ function YearLetterEnvelope({ c, it, year, onRead, small, openWith }) {
     h("div", { style: { position: "absolute", right: 12, bottom: 9, textAlign: "right", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: done ? "rgba(240,224,186,.6)" : "#f0e0ba", letterSpacing: ".06em" } },
       st === "writing" ? who + " 正在落笔…" : err ? "没写出来：" + err : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who)));
 }
+// 回信（她 2026-12-29）：她回的、他再回的，都画成一张小信纸接在原信后面；信纸照各自挑的那张
+function YlReplyLetter({ sheetId, label, title, body, sign, fc, mine }) {
+  const sh = ylSheet(sheetId) || YL_SHEETS[0], LH = 30, fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const T = v => (mine || typeof transShow !== "function" ? v : transShow(v));
+  const rule = sh.rule === "dots" ? "radial-gradient(circle at 3px " + (LH - 1) + "px, " + sh.line + " 1px, transparent 1.4px)"
+    : sh.rule === "none" ? "none" : "repeating-linear-gradient(to bottom, transparent 0, transparent " + (LH - 1) + "px, " + sh.line + " " + (LH - 1) + "px, " + sh.line + " " + LH + "px)";
+  return h("div", { "data-wk": mine ? "yearletterherreply" : "yearletterhisreply", style: { position: "relative", margin: "26px 18px 0", padding: "18px 18px 22px", borderRadius: 4, background: sh.bg, color: sh.ink,
+      backgroundImage: sh.dark ? "url(assets/yearletter/snow.png)" : "none", boxShadow: "0 10px 24px rgba(20,25,45,.2), 0 1px 3px rgba(20,25,45,.14)", transform: mine ? "rotate(.6deg)" : "rotate(-.6deg)" } },
+    h("div", { "aria-hidden": "true", style: { position: "absolute", inset: 7, border: "1px solid " + sh.line, borderRadius: 2, pointerEvents: "none" } }),
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(9.5), letterSpacing: ".34em", opacity: .6, textAlign: "center" } }, label),
+    title ? h("div", { style: { fontFamily: fc, fontSize: fz(17), textAlign: "center", marginTop: 6 } }, T(title)) : null,
+    h("div", { style: { marginTop: 10, fontFamily: fc, fontSize: fz(14.5), lineHeight: LH + "px", whiteSpace: "pre-wrap", wordBreak: "break-word", backgroundImage: rule, backgroundSize: sh.rule === "dots" ? "7px " + LH + "px" : "auto" } }, T(body)),
+    sign ? h("div", { style: { fontFamily: fc, fontSize: fz(14.5), textAlign: "right", marginTop: 6 } }, sign) : null);
+}
+// 写回信：整页（不做半窗），顶上一排六张信纸，写字的地方跟着变成那张纸
+function YlReplyComposer({ who, fc, onSend, onClose }) {
+  const [sheet, setSheet] = useState("snow"), [txt, setTxt] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [ask, setAsk] = useState(false);
+  const sh = ylSheet(sheet), LH = 32, fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  // 确认就画在这一页里（公共确认层压在这页底下，看不见）
+  const send = () => { if (!txt.trim() || busy) return; setAsk(true); };
+  const really = async () => { setAsk(false); setBusy(true); setErr(""); try { await onSend(txt, sheet); onClose(); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); setBusy(false); } };
+  const bar = { minHeight: 40, padding: "0 14px", border: "none", background: "none", fontFamily: F_BODY, fontSize: fz(14) };
+  return ReactDOM.createPortal(h("div", { "data-wk": "yearletterreplycompose", onClick: e => e.stopPropagation(), style: { position: "fixed", inset: 0, zIndex: 99996, display: "flex", flexDirection: "column", background: "#141d38" } },
+    h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "calc(env(safe-area-inset-top, 0px) + 6px) 6px 6px", color: "#efe6d4" } },
+      h("button", { type: "button", onClick: onClose, className: "active:opacity-60", style: Object.assign({}, bar, { color: "#efe6d4", opacity: .75 }) }, "取消"),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(15), letterSpacing: ".2em" } }, "给 " + who + " 回信"),
+      h("button", { type: "button", "data-wk": "yearletterreplysend", onClick: send, disabled: !txt.trim() || busy, className: "active:opacity-60 disabled:opacity-40", style: Object.assign({}, bar, { color: "#e8dcc4", fontWeight: 600 }) }, busy ? "在寄…" : "寄出")),
+    // 信纸：一排小样，点哪张换哪张
+    h("div", { style: { display: "flex", gap: 10, overflowX: "auto", padding: "4px 16px 12px" } },
+      YL_SHEETS.map(x => h("button", { key: x.id, type: "button", "data-wk": "yearletterreplysheet", "data-on": x.id === sheet ? "1" : "0", onClick: () => setSheet(x.id), className: "active:opacity-70",
+          style: { flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 5, padding: 0, border: "none", background: "none", color: "#efe6d4", fontFamily: F_BODY, fontSize: fz(11), opacity: x.id === sheet ? 1 : .6 } },
+        h("span", { style: { display: "block", width: 46, height: 58, borderRadius: 4, background: x.bg, backgroundImage: x.dark ? "url(assets/yearletter/snow.png)" : "repeating-linear-gradient(to bottom, transparent 0 9px, " + x.line + " 9px 10px)",
+          boxShadow: x.id === sheet ? "0 0 0 2px #e8dcc4" : "0 0 0 1px rgba(255,255,255,.15)" } }), x.name))),
+    h("div", { style: { flex: 1, minHeight: 0, margin: "0 12px calc(env(safe-area-inset-bottom, 0px) + 12px)", borderRadius: 6, background: sh.bg, backgroundImage: sh.dark ? "url(assets/yearletter/snow.png)" : "none", color: sh.ink, display: "flex", flexDirection: "column", overflow: "hidden" } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(10), letterSpacing: ".34em", opacity: .55, textAlign: "center", padding: "16px 0 4px" } }, "给 " + who + " 的回信"),
+      h("textarea", { "data-wk": "yearletterreplytext", value: txt, onChange: e => setTxt(e.target.value), placeholder: "写给 " + who + "……", maxLength: 6000,
+        style: { flex: 1, minHeight: 0, margin: "6px 20px 18px", padding: 0, border: "none", outline: "none", resize: "none", background: "transparent", color: sh.ink, caretColor: sh.ink, fontFamily: fc, fontSize: fz(16), lineHeight: LH + "px",
+          backgroundImage: sh.rule === "dots" ? "radial-gradient(circle at 3px " + (LH - 1) + "px, " + sh.line + " 1px, transparent 1.4px)" : "repeating-linear-gradient(to bottom, transparent 0, transparent " + (LH - 1) + "px, " + sh.line + " " + (LH - 1) + "px, " + sh.line + " " + LH + "px)",
+          backgroundSize: sh.rule === "dots" ? "7px " + LH + "px" : "auto", backgroundAttachment: "local" } }),
+      err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#c0533e", textAlign: "center", paddingBottom: 10 } }, err) : null),
+    ask ? h("div", { onClick: () => setAsk(false), style: { position: "absolute", inset: 0, background: "rgba(8,12,26,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 } },
+      h("div", { "data-wk": "yearletterreplyask", onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 300, borderRadius: 14, background: "#fbf9f4", color: "#2a3550", padding: "20px 18px 14px", textAlign: "center", boxShadow: "0 16px 40px rgba(0,0,0,.4)" } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(16) } }, "寄给 " + who + "？"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fz(12.5), opacity: .7, marginTop: 8, lineHeight: 1.6 } }, "寄出去就改不了了，一封信只能回一次。"),
+        h("div", { style: { display: "flex", gap: 10, marginTop: 16 } },
+          h("button", { type: "button", onClick: () => setAsk(false), className: "active:opacity-60", style: { flex: 1, minHeight: 40, borderRadius: 999, border: "1px solid rgba(42,53,80,.3)", background: "transparent", color: "#2a3550", fontFamily: F_BODY, fontSize: fz(13) } }, "再想想"),
+          h("button", { type: "button", "data-wk": "yearletterreplyyes", onClick: really, className: "active:opacity-70", style: { flex: 1, minHeight: 40, borderRadius: 999, border: "none", background: "#1d2a4a", color: "#efe6d4", fontFamily: F_BODY, fontSize: fz(13) } }, "寄出去")))) : null), document.body);
+}
 // 信封里夹着的那几样 ＋ 拆开以后另外再要的三样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：
 //   一个字（印章）、夹进去的小东西（点一下翻到背面）、明年想一起做的事（点「好呀」存成约定）、新年签；
 //   底下三颗：拍一张新年合照、给我做个小东西、写一首歌，各花一次调用，做好了存在这封信上
 function YearLetterExtras({ yid, pp, fc, who }) {
   const YL = useYearLetters();
+  const [writing, setWriting] = useState(false);
   const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [planOpen, setPlanOpen] = useState(false), [repErr, setRepErr] = useState("");
   if (!YL || !yid) return null;
   const it = typeof YL.item === "function" ? YL.item(yid.year, yid.cid) : (((YL.load()[yid.year] || {}).items || {})[yid.cid] || {});
@@ -18656,6 +18705,16 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       [["photo", "拍一张新年合照", it.photo], ["report", "做一张年度小报", it.report], ["app", "给我造个 app", it.gift], ["song", "给我写一首歌", it.song]].map(([k, zh, has]) => has ? null :
         h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",
           style: { minHeight: 36, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === k ? (k === "app" ? "在造，要等一会儿…" : k === "report" ? "在排版…" : "在做…") : zh))),
+    // 回信：她的、他的，接在最后；时刻、情侣空间、私聊打开的都是这一封，所以都跟着有
+    it.herReply ? h(YlReplyLetter, { mine: true, sheetId: it.herReply.sheet, label: "你 的 回 信", body: it.herReply.body, fc }) : null,
+    it.hisReply ? h(YlReplyLetter, { sheetId: it.hisReply.sheet, label: who + " 又 回 你", title: it.hisReply.title, body: it.hisReply.body, fc }) : null,
+    h("div", { "data-yl-noshot": "1", style: { textAlign: "center", margin: "18px 22px 0" } },
+      !it.herReply ? h("button", { type: "button", "data-wk": "yearletterreply", onClick: () => setWriting(true), className: "active:opacity-60",
+          style: { minHeight: 38, padding: "0 20px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".1em" } }, "给 " + who + " 回信")
+      : !it.hisReply && typeof YL.hisReply === "function" ? h("button", { type: "button", "data-wk": "yearletterhisreplygo", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
+          onClick: async () => { if (busy) return; setBusy("his"); setErr(""); try { await YL.hisReply(yid.year, yid.cid); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } },
+          style: { minHeight: 38, padding: "0 20px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12.5) } }, busy === "his" ? who + " 在写回信…" : "收 " + who + " 的回信") : null),
+    writing && typeof YL.reply === "function" ? h(YlReplyComposer, { who, fc, onSend: (t, sh) => YL.reply(yid.year, yid.cid, t, sh), onClose: () => setWriting(false) }) : null,
     err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", textAlign: "center", marginTop: 6 } }, err) : null);
 }
 // ── 编曲（她 2026-12-26「不做唱出来，就是根据歌词曲风做编曲」→ A：他写谱，app 自己演奏）──────────────
