@@ -494,3 +494,10 @@ test("聊天上下文里年末的信带上夹着的和后来做的：小东西�
   const i = app.indexOf('m.kind === "yearletter" ? "【你在 '), seg = app.slice(i, i + 4000);
   for (const k of ["yi.keepsake", "yi.word", "yi.plans", "yi.fortune", "yi.photoPlan", "yi.song", "yi.report", "yi.gift", "【这封信里还有】"]) assert.ok(seg.includes(k), k);
 });
+
+test("他的回信寄到放纸飞机，不跟收信那套一样", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("function YlPlaneArrive(") && cp.includes("@keyframes ylplane{") && cp.includes("setPlane(true)"));
+  const pl = cp.slice(cp.indexOf("function YlPlaneArrive("), cp.indexOf("function YlReplyComposer("));
+  assert.ok(!pl.includes("ylBoom(") && !pl.includes("YlFxLayer"));
+});

@@ -18076,6 +18076,9 @@ function ylFestiveCss() {
     + "@keyframes ylburst{0%{transform:scale(.15) translateY(0);opacity:0}8%{opacity:1}40%{transform:scale(1) translateY(0);opacity:.95}75%{transform:scale(1.08) translateY(8px);opacity:0}100%{transform:scale(1.08) translateY(8px);opacity:0}}"
     + "@keyframes ylshine{0%{background-position:-160% 0}60%,100%{background-position:260% 0}}"
     + "@keyframes yldrop{0%{transform:translateY(-140px) rotate(-8deg) scale(.6);opacity:0}55%{transform:translateY(10px) rotate(2deg) scale(1.02);opacity:1}78%{transform:translateY(-4px) rotate(-1deg)}100%{transform:none;opacity:1}}"
+    + "@keyframes ylplane{0%{transform:translate(-30vw,62vh) rotate(-18deg) scale(.7);opacity:0}8%{opacity:1}35%{transform:translate(30vw,30vh) rotate(-28deg) scale(.9)}52%{transform:translate(78vw,14vh) rotate(40deg) scale(.85)}66%{transform:translate(60vw,4vh) rotate(170deg) scale(.8)}80%{transform:translate(30vw,22vh) rotate(200deg) scale(.95)}100%{transform:translate(43vw,40vh) rotate(350deg) scale(1)}}"
+    + "@keyframes ylplanetrail{0%{opacity:0}30%{opacity:.5}100%{opacity:0}}"
+    + "@keyframes ylunfoldpaper{0%{transform:scale(.25) rotate(-12deg);opacity:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}40%{opacity:1;clip-path:polygon(30% 0,100% 30%,70% 100%,0 70%)}100%{transform:none;opacity:1;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}"
     + "@keyframes yltwinkle{0%,100%{opacity:.25}50%{opacity:1}}"
     + "@keyframes ylink{0%{width:0;opacity:.9}70%{width:70%;opacity:.9}100%{width:70%;opacity:0}}"
     + "@keyframes ylunfold{0%{transform:perspective(900px) rotateX(78deg) scaleY(.34);opacity:.2}55%{transform:perspective(900px) rotateX(-6deg) scaleY(1.02);opacity:1}100%{transform:none;opacity:1}}"
@@ -18588,6 +18591,24 @@ function YlReplyLetter({ sheetId, label, title, body, sign, fc, mine }) {
     h("div", { style: { marginTop: 10, fontFamily: fc, fontSize: fz(14.5), lineHeight: LH + "px", whiteSpace: "pre-wrap", wordBreak: "break-word", backgroundImage: rule, backgroundSize: sh.rule === "dots" ? "7px " + LH + "px" : "auto" } }, T(body)),
     sign ? h("div", { style: { fontFamily: fc, fontSize: fz(14.5), textAlign: "right", marginTop: 6 } }, sign) : null);
 }
+// 他的回信寄到（她 2026-12-29「做个别的动画，不要和收信一样」）：不用信封和烟花——他挑的那张信纸折成一架纸飞机，
+//   从左下飞进来，绕一个圈，落在正中，再一下展开成信纸，淡掉以后滚到他的回信那里
+function YlPlaneArrive({ sheetId, onDone }) {
+  const sh = ylSheet(sheetId) || YL_SHEETS[0];
+  const [stage, setStage] = useState("fly");   // fly → open → out
+  useEffect(() => { ylFestiveCss(); if (ylReduced()) { onDone && onDone(); return; }
+    const T = [setTimeout(() => setStage("open"), 2300), setTimeout(() => setStage("out"), 3500), setTimeout(() => onDone && onDone(), 4000)]; return () => T.forEach(clearTimeout); }, []);
+  const edge = sh.dark ? "#cbbb9c" : "rgba(42,53,80,.45)";
+  return ReactDOM.createPortal(h("div", { "data-wk": "yearletterplane", "aria-hidden": "true", style: { position: "fixed", inset: 0, zIndex: 99995, pointerEvents: "none", background: stage === "out" ? "rgba(8,12,26,0)" : "rgba(8,12,26,.45)", transition: "background .5s" } },
+    stage === "fly" ? h("svg", { "data-yl-anim": "1", viewBox: "0 0 60 40", style: { position: "absolute", left: 0, top: 0, width: 92, height: 62, marginLeft: -46, marginTop: -31, animation: "ylplane 2.3s cubic-bezier(.45,.05,.4,1) both", filter: "drop-shadow(0 6px 8px rgba(0,0,0,.35))", overflow: "visible" } },
+      h("path", { d: "M-40 22 C-20 26 -8 20 4 21", fill: "none", stroke: "#efe6d4", strokeWidth: 1, strokeDasharray: "2 4", strokeLinecap: "round", style: { animation: "ylplanetrail 2.3s linear both" } }),
+      h("path", { d: "M2 20 L58 4 L22 26 Z", fill: sh.bg, stroke: edge, strokeWidth: .8, strokeLinejoin: "round" }),
+      h("path", { d: "M22 26 L58 4 L26 36 Z", fill: sh.dark ? "#141d38" : "#e6e1d6", stroke: edge, strokeWidth: .8, strokeLinejoin: "round" }),
+      h("path", { d: "M22 26 L30 31", stroke: edge, strokeWidth: .8 })) : null,
+    stage !== "fly" ? h("div", { "data-yl-anim": "1", style: { position: "absolute", left: "50%", top: "42%", width: 200, height: 250, marginLeft: -100, marginTop: -125, borderRadius: 4, background: sh.bg, backgroundImage: sh.dark ? "url(assets/yearletter/snow.png)" : "repeating-linear-gradient(to bottom, transparent 0 23px, " + sh.line + " 23px 24px)",
+        boxShadow: "0 18px 40px rgba(0,0,0,.4)", animation: "ylunfoldpaper .9s cubic-bezier(.25,.9,.3,1) both", opacity: stage === "out" ? 0 : 1, transition: "opacity .5s" } },
+      h("div", { style: { position: "absolute", left: 0, right: 0, top: "50%", height: 1, background: "rgba(0,0,0,.07)" } }), h("div", { style: { position: "absolute", top: 0, bottom: 0, left: "50%", width: 1, background: "rgba(0,0,0,.06)" } })) : null), document.body);
+}
 // 写回信：整页（不做半窗），顶上一排六张信纸，写字的地方跟着变成那张纸
 function YlReplyComposer({ who, fc, onSend, onClose }) {
   const [sheet, setSheet] = useState("snow"), [txt, setTxt] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [ask, setAsk] = useState(false);
@@ -18627,7 +18648,7 @@ function YlReplyComposer({ who, fc, onSend, onClose }) {
 //   底下三颗：拍一张新年合照、给我做个小东西、写一首歌，各花一次调用，做好了存在这封信上
 function YearLetterExtras({ yid, pp, fc, who }) {
   const YL = useYearLetters();
-  const [writing, setWriting] = useState(false);
+  const [writing, setWriting] = useState(false), [plane, setPlane] = useState(false);
   const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [planOpen, setPlanOpen] = useState(false), [repErr, setRepErr] = useState("");
   if (!YL || !yid) return null;
   const it = typeof YL.item === "function" ? YL.item(yid.year, yid.cid) : (((YL.load()[yid.year] || {}).items || {})[yid.cid] || {});
@@ -18772,8 +18793,9 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       !it.herReply ? h("button", { type: "button", "data-wk": "yearletterreply", onClick: () => setWriting(true), className: "active:opacity-60",
           style: { minHeight: 38, padding: "0 20px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".1em" } }, "给 " + who + " 回信")
       : !it.hisReply && typeof YL.hisReply === "function" ? h("button", { type: "button", "data-wk": "yearletterhisreplygo", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
-          onClick: async () => { if (busy) return; setBusy("his"); setErr(""); try { await YL.hisReply(yid.year, yid.cid); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } },
+          onClick: async () => { if (busy) return; setBusy("his"); setErr(""); try { await YL.hisReply(yid.year, yid.cid); setPlane(true); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } },
           style: { minHeight: 38, padding: "0 20px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12.5) } }, busy === "his" ? who + " 在写回信…" : "收 " + who + " 的回信") : null),
+    plane ? h(YlPlaneArrive, { sheetId: (it.hisReply || {}).sheet, onDone: () => { setPlane(false); try { const el = document.querySelector('[data-wk="yearletterhisreply"]'); el && el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} } }) : null,
     writing && typeof YL.reply === "function" ? h(YlReplyComposer, { who, fc, onSend: (t, sh) => YL.reply(yid.year, yid.cid, t, sh), onClose: () => setWriting(false) }) : null,
     err ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11.5), color: "#a4442e", textAlign: "center", marginTop: 6 } }, err) : null);
 }
