@@ -25,3 +25,8 @@ test("电话、聊天背景、见面：同一张立绘上贴嘴和眼皮；放�
   const c = R("js/components.js"), ft = R("js/fingertip.js"); assert.match(c, /window\.LookTalk\.buffer\(abuf, st\.ttsCtx\)/); assert.match(c, /window\.LiveFace, \{ id: primary\.id, kind: "call", py: 14 \}/); assert.equal((c.match(/window\.LookBg, \{[^}]*kind:/g) || []).length, 2); assert.match(ft, /if \(!g\.LookTalk\.users\) return;/); assert.match(R("js/engine.js"), /window\.LookTalk\.element\(aud, blob\)/);
   assert.match(src, /async function liveAll\(\)/); assert.match(R("js/maker.js"), /Object\.values\(l\.live \|\| \{\}\)\.some\(x => x\.img === k\)/);
 });
+test("没画嘴的那一身要说清楚是哪一身、摆在哪儿；说的话里露出来的神情认得出，不乱认", () => {
+  const ft = R("js/fingertip.js"); assert.match(ft, /这会儿穿的「" \+ n \+ "」还没有/); assert.match(ft, /，会动嘴/); assert.ok(!/\(\?<[!=]/.test(ft), "老 iOS 不认后顾断言");
+  const i = ft.indexOf("const cueOf ="), cue = new Function("S", "return " + ft.slice(i + 14, ft.indexOf("\n", i)).trim().replace(/;$/, ""))(v => String(v || ""));
+  assert.deepEqual(["他笑着看你", "皱了皱眉", "愣了一下", "耳尖有点红", "别开脸", "嘴角往上翘"].map(cue), ["笑", "不高兴", "惊讶", "羞", "看别处", "笑"]); assert.deepEqual(["今天吃什么", "别笑了", "腰弯了", "不生气了", "擦擦嘴角"].map(cue), ["", "", "", "", ""]);
+});
