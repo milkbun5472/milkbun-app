@@ -14883,9 +14883,10 @@ function CallScreen({
   //   （她 2026-09-02：「从视频界面按缩小键页面会崩」）。
   //   仓库里已经吃过一次同样的亏，见 test/translate-detect.test.js 那条。
   // 近在指尖画过的立绘铺满整页（她 2026-12-28）：拍出来的画面、单独设的通话背景、动态形象都排在它前面
-  const lastSaid = (() => { for (let i = (msgs || []).length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role === "assistant") return String(msgs[i].content || ""); return ""; })();
+  // ⚠️通话里TA的消息 role 是 "char"，不是聊天那边的 "assistant"（按 assistant 找，表情从来没换过）
+  const lastMsg = (() => { for (let i = (msgs || []).length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role !== "user" && msgs[i].content) return msgs[i]; return null; })(), lastSaid = lastMsg ? String(lastMsg.content) : "";
   const lookOk = !isGroup && !fixedBg && !(isVideo && window.VideoApi && window.VideoApi.slotFor(primary.id, "call"));
-  const lookUrl = window.useLook ? window.useLook(lookOk ? primary.id : "", "call", null, window.Fingertip.cueOf(lastSaid)) : "";
+  const lookUrl = window.useLook ? window.useLook(lookOk ? primary.id : "", "call", null, lastMsg && lastMsg.face ? "=" + lastMsg.face : window.Fingertip.cueOf(lastSaid)) : "";
   const shotUrl = useIdbImgUrl(bg), bgUrl = shotUrl || lookUrl;
   // ── 有画面时，字得自己站得住（她 2026-09-06：「视频画画会把聊天框和聊天记录
   //    盖住」，追问后确认是【台词和通话框】看不见）─────────────────────────

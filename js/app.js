@@ -28512,7 +28512,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           setStateFor(cid, ns);
           pushStateHist(cid, ns);
         }
-        if (ml) { try { setMoodFor(cid, { label: ml, ts: now }); } catch (e) {} }
+        if (ml) { try { setMoodFor(cid, { label: ml, ts: now, ...(d.face ? { face: String(d.face).trim() } : {}) }); } catch (e) {} }
       };
       const uName = userName(cur.groupId ? groupProfileFor(cur.groupId) : profile);   // 群里打的：用群挑的那张面具
       const callMe = cur.groupId ? groupProfileFor(cur.groupId) : profile;
@@ -28541,6 +28541,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 1:1：口语化对话，可一次多说几句把话说完；视频另给动作/神态
         const char = people[0];
         // 通话里的转账（她 2026-10-06）：卡只有一张、住在聊天里（带 inCall），通话这边只留一行指针。
+        const callFace = window.Fingertip ? window.Fingertip.faceSpec(char.id, true) : "";   // 画过立绘、通话开着用立绘的才问
         const callTfOk = !cur.groupId && (!cur.room || cur.room.main);
         const callTfCard = () => [...(chatsRef.current[char.id] || [])].reverse().find(m => m.kind === "transfer" && m.inCall === cur.sessionId && m.dir === "toChar" && m.status === "pending");
         const callTfPending = callTfOk && !!callTfCard();
@@ -28564,17 +28565,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + "\n【状态卡】跟平时聊天一样，每轮都要更新：mood 此刻中文心情词；thought " + (!isBody(char.id) && typeof THOUGHT_VOICE === "string" ? "＝" + THOUGHT_MEANING_CHAR + THOUGHT_VOICE : "你心里那一句（第一人称，你自己的话）") + "；"
           + "place 人在哪一句短的；action 此刻正在做什么（每轮都更新，别照抄上一轮）；wearing 此刻穿着（跟场合时间对得上；没换就照旧）；condition 身体状态（只在确实不同于平常时才填，否则 null）。"
           + (callTfOk ? "\n【通话里也能转账】跟平时聊天是同一个钱包、同一张转账单：你真想在电话里给 " + uName + " 转钱（不是嘴上说说），填 transfer:{\"amount\":数字,\"note\":\"附言\"}，否则 null。" + (callTfPending ? "上面通话里 " + uName + " 刚给你转了一笔还没收：这一轮决定收不收，transferAccept 填 true（收下）或 false（退回）；还没想好就 null。" : "transferAccept 填 null。") : "")
-          + "\n【输出】只输出 JSON：{\"say\":[\"气泡1\",\"气泡2\"],\"action\":\"此刻动作神态一句\",\"mood\":\"心情词\",\"thought\":\"心里没说出口的念头\",\"place\":\"在哪\",\"wearing\":\"穿着\",\"condition\":null,\"hangup\":null" + (callTfOk ? ",\"transfer\":null,\"transferAccept\":null" : "") + "}。**say 的每一条都必须是你【能原样念出口的话】**——写你在做什么、什么表情、脸红没红、手在干嘛的字，一个都不许出现在 say 里，那些只属于 action。判据：这一条念出来对方在电话里听得见吗？听不见就不是台词。也别加名字前缀。";
+          + (callFace ? "\n【脸上】" + callFace : "")
+          + "\n【输出】只输出 JSON：{" + (callFace ? "\"face\":\"\"," : "") + "\"say\":[\"气泡1\",\"气泡2\"],\"action\":\"此刻动作神态一句\",\"mood\":\"心情词\",\"thought\":\"心里没说出口的念头\",\"place\":\"在哪\",\"wearing\":\"穿着\",\"condition\":null,\"hangup\":null" + (callTfOk ? ",\"transfer\":null,\"transferAccept\":null" : "") + "}。**say 的每一条都必须是你【能原样念出口的话】**——写你在做什么、什么表情、脸红没红、手在干嘛的字，一个都不许出现在 say 里，那些只属于 action。判据：这一条念出来对方在电话里听得见吗？听不见就不是台词。也别加名字前缀。";
         // v56.26 GPT-Live 流式：语音通话轮开 stream，增量解析 say 数组——每凑齐一条完整台词
         // 就立刻落气泡（CallScreen 的逐气泡 TTS 流水线自然跟上=模型还在写后半句，前半句已经开口）。
         // 视频轮不流式（action 必须先于台词落地）；流式解析失败零损失——结尾按全文重新对账补齐。
         let streamedLines = 0;
+        // TA自己挑的那张脸（她 2026-12-30「不能跟聊天背景一样让他顺手选张脸吗」）：写在 say 前面，头一句落下来的时候就带着；挂在这一轮的每条上，通话页的立绘照它换
+        let roundFace = "";
+        const faceIn = t => { if (!callFace) return; const m = /"face"\s*:\s*"([^"]{1,12})"/.exec(String(t || "")); if (m) roundFace = m[1].trim(); };
         const pushSayNow = sy => {
           const ls = callLines(stripName(sy) || "", char);
           for (const ln of ls) {
-            if (ln.act) pushMsg({ role: "char", act: true, senderId: char.id, senderName: char.name, content: ln.act });
+            if (ln.act) pushMsg({ role: "char", act: true, senderId: char.id, senderName: char.name, content: ln.act, ...(roundFace ? { face: roundFace } : {}) });
             else {
-              pushMsg({ role: "char", senderId: char.id, senderName: char.name, content: ln.speech, zh: ln.zh });
+              pushMsg({ role: "char", senderId: char.id, senderName: char.name, content: ln.speech, zh: ln.zh, ...(roundFace ? { face: roundFace } : {}) });
               // v56.70 首句提速：气泡落地瞬间就预热 TTS 合成（ttsWarm 自带缓存与合流），
               // 播放循环轮到它时直接缓存命中——首句等待从「合成+播放」缩到只剩「播放」
               try { if (char.voiceId && typeof ttsWarm === "function") ttsWarm(ln.speech, char.voiceId); } catch (e) {}
@@ -28590,6 +28595,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
             if (!inArr) {
               const m2 = /"say"\s*:\s*\[/.exec(all);
               if (!m2) return;
+              faceIn(all.slice(0, m2.index));
               all = all.slice(m2.index + m2[0].length); inArr = true;
             }
             // 逐字符找完整 JSON 字符串元素；撞到 ] （数组收尾）就停
@@ -28617,17 +28623,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         const callMessages = window.CallCamera.withFrame(hist, cameraFrame);
         const raw = await callAI(apiFor(char.id), callSystem, callMessages, { use: "call", logWho: char.name || "", ...(isVideo ? {} : { stream: true, onDelta: sayStreamer }) });
         const d = extractJSON(raw) || {};
+        if (!roundFace && callFace && d.face) roundFace = String(d.face).trim().slice(0, 12);
+        const faceOn = roundFace ? { face: roundFace } : {};
         let says = Array.isArray(d.say) ? d.say : (d.say ? [d.say] : []);
         says = says.map(stripName).filter(Boolean);
         if (!says.length && !streamedLines) says = sayFallback(raw); // 解析失败也别吐生 JSON，正则抠出气泡（流式已落过的轮不再兜底，防双份）
-        if (isVideo && d.action) pushMsg({ role: "char", act: true, senderId: char.id, senderName: char.name, content: String(d.action).replace(/[（）()]/g, "").trim() });
+        if (isVideo && d.action) pushMsg({ role: "char", act: true, senderId: char.id, senderName: char.name, content: String(d.action).replace(/[（）()]/g, "").trim(), ...faceOn });
         // 把每条 say 里夹带的动作/多句摊平成有序气泡（动作单独居中、说话各自成条）
         // 流式轮已实时落过 streamedLines 条——这里只补对账后多出来的尾巴（通常为 0）
         const lines = says.reduce((acc, sy) => acc.concat(callLines(sy, char)), []);
         for (let i = streamedLines; i < lines.length; i++) {
           if (i > streamedLines) await new Promise(r => setTimeout(r, 550));
-          if (lines[i].act) pushMsg({ role: "char", act: true, senderId: char.id, senderName: char.name, content: lines[i].act });
-          else pushMsg({ role: "char", senderId: char.id, senderName: char.name, content: lines[i].speech, zh: lines[i].zh });
+          if (lines[i].act) pushMsg({ role: "char", act: true, senderId: char.id, senderName: char.name, content: lines[i].act, ...faceOn });
+          else pushMsg({ role: "char", senderId: char.id, senderName: char.name, content: lines[i].speech, zh: lines[i].zh, ...faceOn });
         }
         // TA自己要挂(v60.24 她点名)：这里只【立个牌子】，真正挂断由 CallScreen 做——
         // 通话时长只有它数着(secRef)，而且最后那句得留一会儿让她看完/听完。

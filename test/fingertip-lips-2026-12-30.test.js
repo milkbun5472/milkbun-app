@@ -34,3 +34,9 @@ test("没画嘴的那一身要说清楚是哪一身、摆在哪儿；说的话�
   const i = ft.indexOf("const cueOf ="), cue = new Function("S", "return " + ft.slice(i + 14, ft.indexOf("\n", i)).trim().replace(/;$/, ""))(v => String(v || ""));
   assert.deepEqual(["他笑着看你", "皱了皱眉", "愣了一下", "耳尖有点红", "别开脸", "嘴角往上翘"].map(cue), ["笑", "不高兴", "惊讶", "羞", "看别处", "笑"]); assert.deepEqual(["今天吃什么", "别笑了", "腰弯了", "不生气了", "擦擦嘴角"].map(cue), ["", "", "", "", ""]);
 });
+test("电话里TA自己挑脸：写在 say 前面，头一句就带着；通话的消息按 char 找，不按 assistant（她 2026-12-30「不能跟聊天背景一样让他顺手选张脸吗」）", () => {
+  const app = R("js/app.js"), c = R("js/components.js"), ft = R("js/fingertip.js");
+  assert.match(app, /window\.Fingertip\.faceSpec\(char\.id, true\)/); assert.match(app, /\(callFace \? "\\"face\\":\\"\\"," : ""\) \+ "\\"say\\":/); assert.match(app, /faceIn\(all\.slice\(0, m2\.index\)\);\n\s*all = all\.slice/);
+  const i = app.indexOf("const faceIn = t =>"), line = app.slice(i, app.indexOf("\n", i)), run = t => new Function("callFace", "t", 'let roundFace = "";' + line + "faceIn(t); return roundFace;")("x", t); assert.equal(run('{"face": "坏笑","'), "坏笑"); assert.equal(run('{"'), "");
+  assert.match(c, /msgs\[i\]\.role !== "user" && msgs\[i\]\.content\) return msgs\[i\]/); assert.match(c, /lastMsg\.face \? "=" \+ lastMsg\.face/); assert.match(ft, /S\(cue\)\[0\] === "="/);
+});
