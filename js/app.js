@@ -21671,7 +21671,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   pose：她写的一句姿势，空着就自然站着
   // 相机里挑衣服（她 2026-11-26「给个选衣服的地方，跟情侣空间一样选衣柜或者生成一套新的」）：
   //   衣柜读 TA 自己那一格（carry[id].outfit，跟衣柜页、照相馆同一份）；挑好的那身锁进这一张（outfit/photoOutfit，跟钉住常服同一把锁）
-  const cameraClosetOf = id => { const out = []; (closetGroups(((carry || {})[id] || {}).outfit) || []).forEach(g => (g.sets || []).forEach(x => out.push({ occasion: g.occasion || "", name: x.name, note: x.note || "" }))); return out; };
+  // 「me」＝我自己的衣柜（她 2026-12-30「多人合照我怎么选不了自己的衣柜」）：照相机此刻用的那张面具的柜子
+  const cameraClosetOf = id => { const out = []; (closetGroups(id === "me" ? myBoxOf(camMe()) : ((carry || {})[id] || {}).outfit) || []).forEach(g => (g.sets || []).forEach(x => out.push({ occasion: g.occasion || "", name: x.name, note: x.note || "" }))); return out; };
   const cameraGenFit = async (id, hint) => {
     const char = (characters || []).find(c => c.id === id); if (!char) throw new Error("先挑是谁");
     const route = apiFor(id); if (!route) throw new Error("请先到设置配置 API");

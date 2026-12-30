@@ -503,7 +503,7 @@
       const st = { id: "s" + Date.now() + Math.random().toString(36).slice(2, 5), pid, k, x: 0.5 + (stickers.length % 3 - 1) * 0.18, y: 0.6, s: 0.5, r: 0, style: "cut" };
       setStickers(l => l.concat([st])); setSel(st.id);
     };
-    const closetOf = id => id && id !== "me" && props.onClosetOf ? props.onClosetOf(id) || [] : [];
+    const closetOf = id => id && props.onClosetOf ? props.onClosetOf(id) || [] : [];
     const fitText = id => { const sets = closetOf(id), names = fitPick[id] || []; return names.map(n => { const x = sets.find(y => y.name === n); return x ? x.name + (x.note ? "（" + x.note + "）" : "") : n; }).join("、"); };
     const fitsFor = ids => { const o = {}; ids.forEach(id => { const t = fitText(id); if (t) o[id] = t; }); return o; };
     const togFit = (id, n) => setFitPick(m => { const l = m[id] || []; return Object.assign({}, m, { [id]: l.indexOf(n) >= 0 ? l.filter(x => x !== n) : l.concat([n]) }); });
@@ -513,8 +513,8 @@
       if (fitBusy || !props.onGenFit) return;
       camJobRun("fit", { id }, () => props.onGenFit(id, hint));
     };
-    const outfitFor = (id, hint, dark) => { const p = people.find(x => x.id === id); if (!p || id === "me") return null;
-      return h(OutfitPick, { key: "fit" + id, name: p.name, sets: closetOf(id), picked: fitPick[id] || [], onToggle: n => togFit(id, n), onClear: () => setFitPick(m => Object.assign({}, m, { [id]: [] })), onGen: props.onGenFit ? () => genFit(id, hint) : null, busy: fitBusy === id, dark }); };
+    const outfitFor = (id, hint, dark) => { const p = people.find(x => x.id === id); if (!p) return null;
+      return h(OutfitPick, { key: "fit" + id, name: p.name, sets: closetOf(id), picked: fitPick[id] || [], onToggle: n => togFit(id, n), onClear: () => setFitPick(m => Object.assign({}, m, { [id]: [] })), onGen: props.onGenFit && id !== "me" ? () => genFit(id, hint) : null, busy: fitBusy === id, dark }); };
     // 生抠图在页外跑：抠好的那张先存进他的抠图库（cutSave 只写图库），回到相机再贴上
     const cutJob = useCamJob("cut", j => { if (j.err) { props.toast && props.toast("没抠成：" + j.err.slice(0, 80)); return; } if (j.v) { setCutRev(n => n + 1); if (modeNow.current !== "lihui") addCut(j.meta.pid, j.v); } });
     const cutBusy = cutJob ? "gen" : cutBusy0;
@@ -1009,7 +1009,7 @@
           genArt ? null : card("frame", "拍多少", "",
             h("div", { style: { display: "flex", gap: 8 } }, FRAMES.map(([k, zh]) => h("button", { key: k, "data-wk": "cambtn", "data-part": "frame", "data-on": genFrame === k ? "1" : "0", onClick: () => setGenFrame(k),
               style: { flex: 1, height: 36, borderRadius: 12, border: "1.5px solid " + (genFrame === k ? PINK : "#f1e4ea"), background: genFrame === k ? "#fff1f6" : "#fff", color: INK, fontSize: FS(13), fontWeight: genFrame === k ? 600 : 400 } }, zh)))),
-          !genArt && genIds.some(id => id !== "me") ? card("outfit", "穿什么", "从衣柜挑，或者配一套新的",
+          !genArt && genIds.length ? card("outfit", "穿什么", "从衣柜挑，或者配一套新的",
             h("div", { style: { marginTop: -10 } }, genIds.map(id => outfitFor(id, genScene, false)))) : null,
           card("scene", "画面", "选填：在哪、在干嘛",
             h("div", null,
