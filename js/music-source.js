@@ -88,3 +88,29 @@ const MusicSource = (() => {
   }
   return { request, cover, realIP };
 })();
+
+// 从搜回来的几条里、或者歌单里，挑出真是「要的那首」（她 2026-12-30：要 Kesha 的《TiK ToK》，放出来是一首韩语的同名歌）。
+//   同名的歌一大把，只比歌名就是碰运气；歌手的写法又各家不一样（Kesha / Ke$ha），所以先把写法抹平再比。
+//   want＝「歌名」或「歌名 歌手」，hint＝旁边别的话（邀请里说的那句），里头提到歌手也算数。
+const SongPick = (() => {
+  const norm = t => String(t == null ? "" : t).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\$/g, "s").replace(/&/g, "and").replace(/[^\p{L}\p{N}]/gu, "");
+  const bare = t => String(t == null ? "" : t).replace(/[(（\[【].*?[)）\]】]/g, " ").replace(/\s+(feat|ft)\.?\s.*$/i, "");
+  const EXTRA = /cover|翻自|翻唱|伴奏|karaoke|instrumental|纯音乐|remix|mix\b|live|现场|片段|dj|sped|slowed|加速|降调|铃声|钢琴|吉他|8d/i;
+  const artistsOf = s => { const l = s && (s.artists || s.ar); return (Array.isArray(l) ? l.map(a => (a && a.name) || a) : String((s && s.artist) || "").split(/[\/、,，&]| feat\.? | x /i)).map(norm).filter(a => a.length > 1 || /[^\x00-\x7f]/.test(a)); };
+  const titleOf = s => String((s && (s.name || s.title)) || "");
+  // same 歌名对上没有（要的那句里除了歌名、歌手没剩下别的字）；by 歌手对上没有；odd 要的那句里有歌手、可这首不是这个人唱的
+  function look(s, want, hint) {
+    const W = norm(want), H = norm(hint), full = norm(titleOf(s)), T = norm(bare(titleOf(s))) || full, A = artistsOf(s), by = A.some(a => W.includes(a) && W !== T || H.includes(a));
+    let rest = W.startsWith(T) ? W.slice(T.length) : W.endsWith(T) ? W.slice(0, W.length - T.length) : null;
+    if (!T) rest = null;
+    const left = rest == null ? null : A.reduce((r, a) => r.replace(a, ""), rest), same = W === full || rest === "" || (left != null && left !== rest && left.length <= 6);
+    return { same, near: same || (T.length > 1 && (W.includes(T) || T.includes(W))), by, odd: !same && rest != null && rest.length > 0 && !by };
+  }
+  const score = (s, want, hint) => { const r = look(s, want, hint), t = titleOf(s); return (r.same ? 5 : r.near ? 2 : 0) + (r.by ? 4 : 0) - (EXTRA.test(t) && !EXTRA.test(String(want)) ? 2 : 0); };
+  // 搜回来的：分一样的保持原来的先后（越前面越热）
+  const best = (list, want, hint) => { let b = null, bs = -1e9; (list || []).forEach(s => { const v = score(s, want, hint); if (v > bs) { b = s; bs = v; } }); return b; };
+  // 歌单里的：歌名真对上才算；说了歌手的，歌手也得对上
+  const own = (list, want, hint) => { const ok = (list || []).filter(s => s && titleOf(s) && look(s, want, hint).same); return best(ok, want, hint); };
+  return { norm, look, score, best, own };
+})();
+if (typeof window !== "undefined") window.SongPick = SongPick;
