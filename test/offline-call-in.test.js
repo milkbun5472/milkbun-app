@@ -21,3 +21,7 @@ test("被叫来的人自己开着的单人线下也一起带", () => {
   assert.match(app, /\.sort\(\(x, y\) => x\.ts - y\.ts\)/);
   assert.match(app, /按时间先后是这样/);
 });
+
+test("接着用的群正开着群线下：接进那一场，不另开把它扔掉", () => {
+  assert.match(app, /if \(liveG\) \{ pGOffline\(g\.id, list => list\.map/);
+});

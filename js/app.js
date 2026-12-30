@@ -21528,6 +21528,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     const opening = (lines ? "（接着刚才" + (many ? "那几场：" + scenes.map(sc => sc.mn + " 和 " + sc.c.name).join("、") + " 各在一处" : "那一场：" + myName + " 和 " + me0.name + " 在一起") + "，按时间先后是这样——\n" + lines : "（" + myName + " 和 " + me0.name + " 在一起。") + "\n\n这时候 " + want.map(nm).join("、") + " 也来了，大家碰到了一起。）";
     setLastPlace(scopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main");
     openGroupOffline(g);
+    // 接着用的那个群要是正开着一场群线下：别另开（startGroupOffline 会把没结束的那场直接扔掉），把这段当旁白接进那一场
+    const liveG = (groupOfflinesRef.current[g.id] || loadJSON("x_goffline:" + g.id, []) || []).find(x => x && !x.endTs);
+    if (liveG) { pGOffline(g.id, list => list.map(x => x && x.id === liveG.id ? { ...x, msgs: [...(x.msgs || []), { id: "n_" + Date.now(), role: "narration", content: opening, ts: Date.now() }] } : x)); return; }
     await startGroupOffline(g.id, { opening, _host: g });
   };
   const startSpaceMeet = async (sp, ids, note) => {
