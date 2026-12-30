@@ -24,6 +24,9 @@
   const NEST = window.NestWatch.NEST;
 
   // 每一类一个色：列表里那枚小印章、详情顶上那条色带都用它（不靠颜色认类别，印章上还写着字）
+  // 这份文档是不是表情包（她 2026-12-30）：我们导出的表情 json，或者至少两行「关键词＋图片链接」
+  const looksEmoteDoc = txt => { const s0 = String(txt || "").trim(); if (/^\{/.test(s0) && /"kind"\s*:\s*"emotes"/.test(s0.slice(0, 400)) && /"__archive"/.test(s0.slice(0, 400))) return true;
+    return (s0.match(/^[^\n]{0,40}?(https?:\/\/\S+\.(?:gif|png|jpe?g|webp)\b|https?:\/\/\S*(?:img|image|pic|photo|sinaimg|imgur|catbox)\S*)/gim) || []).length >= 2; };
   const KINDS = [
     { key: "theme", zh: "主题", seal: "主", color: "#a8794a", hint: "整套主题包：配色、页面 CSS、字体、气泡" },
     { key: "look", zh: "聊天美化", seal: "美", color: "#c0717f", hint: "聊天设置里「整套美化」导出的那一套，或「聊天气泡」导出的气泡包" },
@@ -36,7 +39,7 @@
     { key: "persona", zh: "人设", seal: "人", color: "#4f8e88", hint: "一个角色的名字、一句话简介和人设正文" },
     // 文档（她 2026-10-19：「不能单独一个放各种文档可以下载复制的吗」——有人传的是一整份给角色的玩法提示词，
     //   哪一类都不是）：一段纯文字，不导进哪里，别人点进去整份看、复制、存成文件
-    { key: "doc", zh: "文档", seal: "档", color: "#5d7a8c", hint: "提示词、玩法开局、教程、说明……不导进哪里，别人点进去整份复制或者存成文件" },
+    { key: "doc", zh: "文档", seal: "档", color: "#5d7a8c", hint: "提示词、玩法开局、教程、说明……别人点进去整份复制或者存成文件；表情包导出的 json、一行一个「关键词:链接」的表情清单也放这儿，别人能直接导进表情包" },
     // 桌面组件（她 2026-12-15「桌面组件的html能不能也做个小窝分类」）：主屏「自己写」那件导出的 .html，
     //   连 {{图N}} 的图一起装在文件里；别人点「摆上桌面」就新摆一件，图回到「＋ 加一张图」那一排
     { key: "widget", zh: "桌面组件", seal: "件", color: "#9a6b8a", hint: "主屏「自己写」那件装饰导出的 .html：别人导进来直接摆上桌面" },
@@ -48,6 +51,9 @@
     { key: "maker", zh: "造物集", seal: "造", color: "#3f7d92", hint: "造物集里自己造的 app：别人导进去就能玩、能照着改；不带你在里面存的东西和选过的人", hidden: !(window.NestWatch.makerOn && window.NestWatch.makerOn()) },
     // 梗与话题（她 2026-10-31，群里许愿「上传聊天梗和聊天话题的地方」）：一条一个梗/话题，一段短字＋可配截图；
     //   详情里「放进聊天」能勾好几个人，进到那几个人聊天 ＋ 面板的「话题卡」里，点一张填进输入框（「只我用」那行只给自己用；「我俩都能用」那行 TA 偶尔也会拿来问）
+    // 表情包（她 2026-12-30）：表情包管理页「导出这一版」那份 json，图整张装在文件里；
+    //   别人导进去另加一版，自己原来的一张不动
+    { key: "emote", zh: "表情包", seal: "情", color: "#c08a3e", hint: "一版表情包：图和关键词一起传，别人导进去直接能发；自己那几版一张不动" },
     { key: "topic", zh: "梗与话题", seal: "梗", color: "#b5654a", hint: "一个聊天梗、一个话题、一句能逗 TA 的话；别人能放进自己的聊天里用" },
     // 留言板（她 2026-10-16：「纯发帖子反馈之类的，给不玩 qq 的人也能反馈」）：只有一段字和截图，没有导入；
     //   不进「全部」那面墙（后端就不给），只在这一格里看
@@ -173,10 +179,27 @@
   // ── 从手机里选的那份文件 → 要传的那一份 ─────────────────────
   //   每一类认 app 自己导出的那种文件；文风、人设、世界书、CSS 还认 txt / docx / md 这种纯文字。
   //   返回 { payload, title, note }，note 是给她看的一句「读到了什么」。
+  // 「关键词 + 链接」的单子：一行一张，关键词写在链接前面，也能上一行写名字下一行写链接。
+  //   跟 app 表情包管理页里「贴一串链接」认的是同一种写法，两头别各认各的。
+  const emoteLines = text => {
+    const urlRe = /(https?:\/\/\S+)/;
+    const out = []; let pending = null;
+    for (const line of String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
+      const m = line.match(urlRe);
+      if (m) {
+        let kw = line.slice(0, m.index).replace(/[:：\s]+$/, "").trim();
+        if (!kw) kw = pending || "";
+        pending = null;
+        out.push({ keyword: (kw || "表情").slice(0, 20), url: m[1] });
+      } else { pending = line.replace(/[:：]\s*$/, "").replace(/^\d{1,3}\s*[.、．:：)）]\s*/, "").trim(); }
+    }
+    return out;
+  };
   const ACCEPT = {
     theme: ".json,application/json",
     look: ".json,application/json",
     css: ".css,.html,.htm,.txt,.docx,text/css,text/html,text/plain",
+    emote: ".json,.txt,.md,.docx,application/json,text/plain",
     lore: ".json,.txt,.md,.docx,application/json,text/plain",
     style: ".txt,.md,.docx,.json,text/plain",
     preset: ".json,.txt,.md,.docx,application/json,text/plain",
@@ -216,6 +239,21 @@
       return { payload: t, title: base, note: "心声卡" };
     }
     if (kind === "css") return { payload: /\.docx$/i.test(name || "") ? unWord(t) : t, title: base, note: t.length + " 字的 CSS" };
+    if (kind === "emote") {
+      // 自己「导出这一版」的那份 json：图整张装在里面，原样传
+      if (d && d.kind === "emotes" && Array.isArray(d.packs)) {
+        const n = d.packs.reduce((a, pk) => a + ((pk && pk.emotes) || []).length, 0);
+        if (!n) throw new Error("这份表情包里一张图都没有");
+        return { payload: t, title: base || (d.packs[0] && d.packs[0].name) || "表情包", note: d.packs.length + " 版 · " + n + " 张" };
+      }
+      // 一份「关键词 + 链接」的单子（txt／md／Word）：跟表情包管理页里「贴一串链接导入」认的是同一种写法。
+      //   这种传的是链接不是图——图在别人家服务器上，哪天那头没了这一版就空了，所以详情里写明白。
+      const src = /\.docx$/i.test(name || "") ? unWord(t) : t;
+      const emotes = emoteLines(src);
+      if (!emotes.length) throw new Error("这不是表情包：要表情包管理页里「导出这一版」存的 json，或者一份「关键词 + 链接」的单子");
+      return { payload: JSON.stringify({ kind: "emotes", version: 1, packs: [{ name: base || "表情包", emotes }] }),
+        title: base || "表情包", note: emotes.length + " 张 · 链接" };
+    }
     if (kind === "lore") {
       const list = d ? (typeof loreEntriesFromJson === "function" ? loreEntriesFromJson(d) : (Array.isArray(d) ? d : (d.entries || null))) : null;
       if (d && !(list && list.length)) throw new Error("这份 json 里没有世界书词条");
@@ -290,6 +328,9 @@
       props.onOpenThemeStudio();
       return "";
     }
+    // 另加一版，原来的一张不动。加了几版几张由 app 那头的 importEmotePackFile 自己报，
+    //   这里把它的 Promise 原样交出去（调用方 await 着），别再另报一句盖掉它。
+    if (kind === "emote") return props.onAddEmotePacks(d).then(() => "");
     if (kind === "lore") {
       const now = Date.now();
       const list = (d.entries || []).map((e, i) => Object.assign({}, e, { id: "le_nest_" + now + "_" + i, charIds: [], ts: now + i }));
@@ -806,7 +847,8 @@
         else if (it.kind === "widget") preview = typeof splitDecorImport === "function" ? splitDecorImport(it.payload).code : it.payload;
         else {
           const d = JSON.parse(it.payload);
-          if (it.kind === "lore") preview = (d.entries || []).map(e => "【" + (e.title || "未命名") + "】" + String(e.payload || "").slice(0, 140)).join("\n\n");
+          if (it.kind === "emote") preview = (d.packs || []).map(pk => "【" + (pk.name || "表情包") + "】" + ((pk.emotes || []).length) + " 张：" + (pk.emotes || []).map(e => e.keyword || "没起名").join("、")).join("\n\n");
+          else if (it.kind === "lore") preview = (d.entries || []).map(e => "【" + (e.title || "未命名") + "】" + String(e.payload || "").slice(0, 140)).join("\n\n");
           else if (it.kind === "style") preview = d.prompt;
           else if (it.kind === "persona") preview = (d.tagline ? d.tagline + "\n\n" : "") + (d.persona || d.description || "") + ((d.lore || []).length ? "\n\n自带世界书 " + d.lore.length + " 条：" + d.lore.map(e => e.title || "未命名").join("、") : "") + (d.greeting ? "\n\n开场白：\n" + d.greeting : "");
           else if (it.kind === "preset" && (d.presets || []).length === 1 && !(d.presets[0].mods || []).length && d.presets[0].free) preview = d.presets[0].free;   // 只有一段文风正文的，直接看正文
@@ -848,6 +890,7 @@
           // ⚠️这一排不要再往上面那行挤：导入那颗是整行最宽的，四件并排它就折成两行了（2026-11-29 试过）
           h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },
             isPost ? null : isDoc ? h(Btn, { t, onClick: doSave, wk: "nestdocsave" }, "存成文件") : h(Btn, { t, onClick: doCopy, wk: "nestcopy" }, "复制"),
+            isDoc && looksEmoteDoc(it.payload) && window.__importEmoteDoc ? h(Btn, { t, disabled: busy, onClick: async () => { setBusy(true); try { await window.__importEmoteDoc(it.title, it.payload); } finally { setBusy(false); } }, wk: "nestemoteimport" }, "当表情包导入") : null,
             (it.mine || admin) ? h(Btn, { t, disabled: busy, onClick: () => onEdit(it), wk: "nestedit" }, "编辑") : null,
             (it.mine || admin) ? h(Btn, { t, disabled: busy, onClick: doDelete, wk: "nestdelete" }, "删除") : null),
           admin && !it.returned ? (retOpen
@@ -1466,6 +1509,7 @@
     const rows = kind === "css" ? csses.map(x => ({ id: x.id, name: x.name, sub: x.sub }))
       : kind === "theme" ? [{ id: "cur", name: "我现在用的这套主题", sub: "页面 CSS、配色、气泡、图标、壁纸一起；只有自己传的字体文件不带" }]
       : kind === "look" ? looks.map(x => ({ id: x.id, name: x.name, sub: x.sub }))
+      : kind === "emote" ? (props.emotePacks || []).map(pk => ({ id: pk.id, name: pk.name || "未命名", sub: ((pk.emotes || []).length) + " 张" }))
       : kind === "lore" ? lore.map(e => ({ id: e.id, name: e.title || "未命名", sub: String(e.payload || "").slice(0, 40) }))
       : kind === "style" ? styles.map(s => ({ id: s.key, name: s.name, sub: String(s.prompt).slice(0, 40) }))
       : kind === "preset" ? presets.map(p => ({ id: p.id, name: p.name, sub: (p.mods || []).length ? (p.mods || []).length + " 个模块" : String(p.free || "").slice(0, 40) }))
@@ -1474,7 +1518,7 @@
           const n = personaLore(c).length;
           return { id: c.id, name: c.name, sub: (c.tagline || "") + (n ? (c.tagline ? " · " : "") + "连 " + n + " 条世界书一起传" : "") };
         }) : null;
-    const multi = kind === "lore";
+    const multi = kind === "lore" || kind === "emote";
     const toggle = id => { setFile(null); setText(""); if (kind === "persona") setGreet(props.greetingOf ? String(props.greetingOf(id) || "") : ""); setPick(p => multi ? Object.assign({}, p, { [id]: !p[id] }) : { [id]: true }); };
     const chosen = Object.keys(pick).filter(k => pick[k]);
     useEffect(() => {   // 选了一样就顺手把名字填上（她还能改）
@@ -1560,6 +1604,7 @@
         return kind === "css" || kind === "doc" ? s : fromFile(kind, s, "").payload;   // 桌面组件贴进来的也走 fromFile，图拆掉
       }
       if (!chosen.length) throw new Error("先选一份文件，或者从下面挑一样");
+      if (kind === "emote") return await props.packEmotes(chosen);
       if (kind === "lore") return packLore(lore.filter(e => pick[e.id]));
       if (kind === "style") return packStyle(styles.find(s => s.key === chosen[0]));
       if (kind === "maker") return makerKit().nestFile(mades.find(a => a.id === chosen[0]), makerKit().htmlOf(chosen[0]));
@@ -1606,6 +1651,7 @@
     const where = kind === "theme" ? "「设置 → 主题工作台」点「导出」存的 json（自己传的字体那一样别勾）"
       : kind === "look" ? "聊天设置里「整套美化」导出的 json，「设置 → 聊天气泡」导出的 json（头像框、挂件、背景图都能带），或心声卡的 .html（导进来就换上那个人的心声卡）"
       : kind === "css" ? ".css、.txt，或者老师给的 Word（.docx）；Word 改坏的引号和破折号会自动改回来"
+      : kind === "emote" ? "表情包管理页里「导出这一版」或「导出全部表情包」存的 json（图装在文件里，最稳），或者一份「关键词 + 链接」的 txt／md／Word 单子；也能在下面直接挑自己的几版"
       : kind === "lore" ? "世界书 json，或者 txt／docx（每份当一条词条）；能一次选好几份"
       : kind === "style" ? "一份 txt／docx／md，整份就是这条文风"
       : kind === "preset" ? "文风台导出的预设 json，或者一份 txt／docx／md（整份当一段文风）"

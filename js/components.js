@@ -6226,7 +6226,7 @@ function homeCodeImgData(ref) {
 // srcdoc + sandbox="allow-scripts"（不给 allow-same-origin），里面的脚本跑在一个空白的独立来源里，
 //   读不到这台 app 的 localStorage、IndexedDB、cookie，也碰不到外面这一页。
 //   ⚠️pointerEvents 关掉：iframe 会把触摸吞掉，长按拿起来拖、打开样式页就都失灵了——这一件只看不点。
-function HomeDecorCode({ code, refs, sub }) {
+function HomeDecorCode({ code, refs, sub, tap }) {
   var list = Array.isArray(refs) ? refs : [];
   var need = list.map(function (r, i) { return code.indexOf("{{图" + (i + 1) + "}}") >= 0 ? r : ""; });
   var [urls, setUrls] = useState(function () { return need.map(function (r) { return (r && _homeCodeImg.get(r)) || ""; }); });
@@ -6237,9 +6237,10 @@ function HomeDecorCode({ code, refs, sub }) {
   }, [need.join("|")]);
   if (!code.trim()) return h("div", { style: { width: "100%", height: "100%", minHeight: 54, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: 11, color: sub } }, "还没写内容");
   var html = code.replace(/\{\{图(\d+)\}\}/g, function (m, n) { return urls[+n - 1] || ""; });
-  return h("iframe", { "data-wk": "decorcode", title: "自己写的小组件", sandbox: "allow-scripts", srcDoc: HOME_DECOR_CODE_DOC(html), tabIndex: -1, "aria-hidden": "true",
-    style: { width: "1px", minWidth: "100%", maxWidth: "100%", height: "100%", minHeight: 54, border: 0, display: "block", background: "transparent", pointerEvents: "none", colorScheme: "normal" } });
+  return h("iframe", { "data-wk": "decorcode", title: "自己写的小组件", sandbox: "allow-scripts", srcDoc: HOME_DECOR_CODE_DOC(html), tabIndex: tap ? 0 : -1, "aria-hidden": tap ? "false" : "true", "data-tap": tap ? "1" : "0",
+    style: { width: "1px", minWidth: "100%", maxWidth: "100%", height: "100%", minHeight: 54, border: 0, display: "block", background: "transparent", pointerEvents: tap ? "auto" : "none", colorScheme: "normal" } });
 }
+const HOME_DECOR_TAP_RE = /^\s*<!--tap-->/;
 function HOME_DECOR_CODE_DOC(code) {
   return "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
     + "<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent;}</style></head><body>" + code + "</body></html>";
@@ -7236,7 +7237,8 @@ function HomeDecorItem({ item, preset, now, editMode }) {
   // 自己写的那一件：srcdoc + sandbox="allow-scripts"（不给 allow-same-origin），里面的脚本跑在一个空白的独立来源里，
   //   读不到这台 app 的 localStorage、IndexedDB、cookie，也碰不到外面这一页。
   //   ⚠️pointerEvents 关掉：iframe 会把触摸吞掉，长按拿起来拖、打开样式页就都失灵了——这一件只看不点。
-  if (item.type === "code") return h(HomeDecorCode, { code: String(item.detail || ""), refs: item.imageRefs, sub: sub });
+  //   「让它能点」（她 2026-12-30 群友那件堆雪人）：代码最前面挂着 <!--tap--> 的那件，平时把触摸交给它；进了主屏编辑模式照旧关掉，好拖好改
+  if (item.type === "code") return h(HomeDecorCode, { code: String(item.detail || ""), refs: item.imageRefs, sub: sub, tap: HOME_DECOR_TAP_RE.test(String(item.detail || "")) && !editMode && item.id !== "__preview" });
   if (item.type === "mkapp") return h(HomeMakerWidget, { id: item.id === "__preview" ? item.mkOf : item.id, now: now, sub: sub, editMode: editMode || item.id === "__preview" });
   if (item.type === "spacer") return h("div", { "aria-label": "留白占位", style: { width: "100%", height: "100%", minHeight: 54, background: "transparent" } });
   if (item.type === "countdown" || item.type === "anniversary") {
@@ -9470,6 +9472,10 @@ function Home({
             : A.type === "code" ? h("div", { style: { marginTop: 6 } },
                 h("textarea", { "data-wk": "textarea", "data-part": "decorcode", value: A.detail, onChange: function (e) { A.setDetail(e.target.value); }, rows: 10, maxLength: HOME_DECOR_CODE_MAX, spellCheck: false, autoCapitalize: "off", autoCorrect: "off",
                   placeholder: "贴一段 HTML，可以带 <style> 和 <script>。\n比如：<div style=\"font-size:28px;text-align:center\">早安</div>", style: { width: "100%", resize: "vertical", outline: "none", borderRadius: 14, border: "1px solid " + t.line, background: t.bg2, color: t.ink, padding: "10px 12px", fontFamily: "ui-monospace,Menlo,monospace", fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.5 } }),
+                // 让它能点：勾了就在代码最前面挂一行 <!--tap-->（跟着这件一起存、一起导出，不另开存储）
+                h("label", { "data-wk": "decorcodetap", style: { display: "flex", alignItems: "flex-start", gap: 8, marginTop: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.5 } },
+                  h("input", { type: "checkbox", checked: HOME_DECOR_TAP_RE.test(String(A.detail || "")), onChange: function (e) { var d0 = String(A.detail || "").replace(/^\s*<!--tap-->\n?/, ""); A.setDetail(e.target.checked ? "<!--tap-->\n" + d0 : d0); }, style: { marginTop: 3 } }),
+                  h("span", null, "让它能点", h("span", { style: { display: "block", color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, "点击交给代码里的脚本。勾了以后长按这一件拿不起来，要挪它就长按桌面空白处进编辑模式再拖。"))),
                 h("div", { "data-wk": "decorcodeimgs", style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 9, alignItems: "center" } },
                   (Array.isArray(A.photos) ? A.photos : []).filter(Boolean).map(function (r, i) {
                     return h("div", { key: r + i, style: { position: "relative", width: 52, textAlign: "center" } },
@@ -22098,6 +22104,10 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
       book.on && !pick ? h(OfflineBookView, { pageKey: String((live && (live.id || live.startTs)) || ""), msgs, nameOf: bookName, cfg: book, setCfg: setBookCfg, title: (char && (char.remark || char.name)) || "线下", sub: fmtStamp(session.startTs, char ? char.id : undefined), foot: (() => { const d = new Date(); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; })() }) :
       h("div", { ref: rScroll, className: "flex-1 overflow-y-auto px-5 py-5", onScroll: e => { const el = e.target; if (el.scrollTop < 320) rGrow(); if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) rDown(); } },
         h(ChatJumpArrows, { scroller: rScroll, t, onTop: () => rReveal(0), onBottom: rLatest }),
+        // 叫人来的那一场（她 2026-12-30「群往期回看里也看到单人那几拍」）：碰头之前各自那几场的原话，收着，点开看
+        live.callInPrelude ? h("details", { "data-wk": "offcallprelude", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub } },
+          h("summary", { style: { cursor: "pointer", color: t.ink } }, "碰头之前（各自那几场单人线下）"),
+          h("div", { style: { whiteSpace: "pre-wrap", marginTop: 6 } }, String(live.callInPrelude))) : null,
         session.summary && h("div", { "data-wk": "block", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub } }, "【当时总结】", (typeof transShow === "function" ? transShow(session.summary) : session.summary)),
         showNotes && (session.customNotes || []).length > 0 && h("div", { "data-wk": "block", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, border: "1px solid " + t.line } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog, marginBottom: 6 } }, "当时的短期导演便签"),
@@ -22427,6 +22437,7 @@ function offRoundTag(sess) {
   return n ? " · 第 " + n + " 轮" : "";
 }
 function OfflineMode({
+  callIn,   // 叫人来（2026-12-30）：{ chars, spaces, go(ids, dest) }
   stateInline,   // (turnId) → 这一拍那张心声卡（线下设置开了「每一拍附心声卡」才有）
   onStopGen, onForward, fwdChars, fwdGroups,
   char,
@@ -22494,6 +22505,7 @@ function OfflineMode({
   const [readView, setReadView] = useState(null); // 回看往期
   const [modeOpen, setModeOpen] = useState(false); // 顶栏下拉：切回线上/线下
   const [pastOpen, setPastOpen] = useState(false); // 往期场次选择
+  const [callOpen, setCallOpen] = useState(false), [callIds, setCallIds] = useState([]), [callDest, setCallDest] = useState("group");
   // 查手机的录像点到「线下往期」：进来就把往期那张单子摊开（app.js peekOpen 那头立的旗，用一次就放下）
   useEffect(() => { if (window.__peekOffPast) { window.__peekOffPast = false; setPastOpen(true); } }, []);
   const styleEditor = useOfflineCustomStyles(t, styleKey, setStyleKey);
@@ -22780,7 +22792,7 @@ function OfflineMode({
     setNoteOpen(false);
   };
 
-  const sheet = (title, children) => offSheet(t, title, () => { setPhotoOpen(false); setNoteOpen(false); setEndConfirm(false); setStyleSheet(false); setModeOpen(false); setPastOpen(false); }, children);
+  const sheet = (title, children) => offSheet(t, title, () => { setPhotoOpen(false); setNoteOpen(false); setEndConfirm(false); setStyleSheet(false); setModeOpen(false); setPastOpen(false); setCallOpen(false); }, children);
 
   // ---- 往期回看 ----
   // 线下也只画最近一截（她 2026-10-17：群友跟一个人聊得久，「几分钟了我还没进去他的线下」）：
@@ -22867,7 +22879,28 @@ function OfflineMode({
       h("div", { style: { width: 54, display: "flex", justifyContent: "center", opacity: 0.42 } }, h(IChevR, { size: 20, color: t.ink })),
       h("div", { className: "flex-1 min-w-0" },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16.5px * var(--app-fs, 1))", color: t.ink } }, "往期线下记录"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, "已经结束的那几场，随时回去重看"))))),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, "已经结束的那几场，随时回去重看"))),
+      callIn ? h("button", { "data-wk": "offcallin", onClick: () => { setModeOpen(false); setCallIds([]); setCallDest("group"); setCallOpen(true); },
+        className: "w-full flex items-center gap-2.5 active:opacity-60 text-left", style: { padding: "8px 10px 8px 7px" } },
+        h("div", { style: { width: 3, flexShrink: 0 } }),
+        h("div", { style: { width: 54, display: "flex", justifyContent: "center", opacity: 0.42 } }, h(IPlus, { size: 20, color: t.ink })),
+        h("div", { className: "flex-1 min-w-0" },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16.5px * var(--app-fs, 1))", color: t.ink } }, "叫人来"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, "叫别的人过来，换成大家一起的线下；这一场留着"))) : null)),
+    callOpen && callIn && sheet("叫人来", h("div", { "data-wk": "offcallsheet", className: "px-5 pb-6" },
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "勾要叫来的人。会开一场大家一起的线下，刚才这几拍带过去当开场；这一场单人线下留着，回来还能接着演。"),
+      h("div", { className: "flex flex-wrap", style: { gap: 8 } }, (callIn.chars || []).map(c => { const on = callIds.includes(c.id);
+        return h("button", { key: c.id, "data-wk": "offcallwho", "data-on": on ? "1" : "0", onClick: () => setCallIds(p => on ? p.filter(x => x !== c.id) : [...p, c.id]), className: "active:opacity-60",
+          style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, c.remark || c.name); })),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, margin: "18px 0 8px" } }, "放在哪"),
+      [["group", "纯群聊", "开一个群（同样这几个人的群已经有了就接着用）"]].concat((callIn.spaces || []).map(sp => [sp.id, "放进「" + (sp.name || "空间") + "」", "在这个空间里开一个频道（这几个人的频道已经有了就接着用）"])).map(([id, zh, sub]) => {
+        const on = callDest === id;
+        return h("button", { key: id, "data-wk": "offcalldest", "data-on": on ? "1" : "0", onClick: () => setCallDest(id), className: "w-full text-left active:opacity-60",
+          style: { display: "block", padding: "9px 12px", marginBottom: 6, borderRadius: 8, border: "1px solid " + (on ? t.ink : t.line) } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, zh),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, sub)); }),
+      h("button", { "data-wk": "offcallgo", disabled: !callIds.length, onClick: () => { setCallOpen(false); callIn.go(callIds, callDest); }, className: "w-full py-3 mt-3 disabled:opacity-40",
+        style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.ink, color: t.bg2, borderRadius: 8 } }, "叫过来"))),
     pastOpen && sheet("往期线下记录", h("div", null,
       h(OfflineSearch, { sessions, active: activeSession, t, fmtStamp, clockId: char && char.id,
         nameOf: m => m.role === "narration" ? "旁白" : m.role === "user" ? ((profile || {}).name || "我") : ((char && (char.remark || char.name)) || "TA"),

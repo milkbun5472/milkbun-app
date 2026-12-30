@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.056";
+const APP_VERSION = "v92.069";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -12054,7 +12054,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 刚建好的东道群还没进 groups 这一拍的闭包（空间见面），从 ref 或者调用方递来的那份里认
     const group = groups.find(g => g.id === groupId) || (groupsRef.current || []).find(g => g && g.id === groupId) || (opts && opts._host);
     if (!group) return;
-    const opening = (opts.opening || "").trim();
+    const _callIn = callInPendingRef.current[groupId]; if (_callIn) delete callInPendingRef.current[groupId];
+    const opening = ((opts.opening || "").trim() + (_callIn && _callIn.opening ? ((opts.opening || "").trim() ? "\n" : "") + _callIn.opening : "")).trim();
     // 群线下同一个规矩：上一场选过的文风／预设台，下一场先用它（自动开的那一场也是）
     const gKey = "g_" + groupId, gLast = (osFor(gKey) || {}).lastStyle || {};
     const picked = opts.styleKey != null
@@ -12072,6 +12073,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       taste: opts.taste || osTaste("g_" + groupId),
       customNotes: [],
       onlinePrelude: groupOnlinePrelude(groupId),
+      ...(_callIn && _callIn.prelude ? { callInPrelude: _callIn.prelude } : {}),
       // 邀约出发的那一场只有答应了的人在场（她 2026-10-02：「能确保没选的人不会出现吧」）
       ...(Array.isArray(opts.present) && opts.present.length ? { present: opts.present.slice() } : {}),
       ...(opts.datePlace ? { datePlace: opts.datePlace } : {}),
@@ -12512,8 +12514,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   // 角色卡一键导入（v48.30 搬家器）：建档 + 初始长期记忆 + 记忆库种子（绑定新角色、〔置顶〕生效）一步到位
   const [cardImportOpen, setCardImportOpen] = useState(false);
-  const importCharCard = parsed => {
-    const id = "char_" + Date.now();
+  // o（批量导入，她 2026-12-30「一键批量导入人设」）：idx 让同一毫秒建的几个人 id 不撞；loreSink 先攒着世界书最后一次存（loreRef 这一拍还没更新，逐个存会互相盖掉）；quiet 不关页、不一个个弹提示
+  const importCharCard = (parsed, o = {}) => {
+    const id = "char_" + Date.now() + (o.idx != null ? "_" + o.idx : "");
     pC(p => [...p, CharacterPronoun.newCharacter(Object.assign({ id, name: (parsed.name || "新角色").slice(0, 20), persona: parsed.persona || "", tagline: (parsed.tagline || "").slice(0, 40), color: "#5a6a7d" },
       parsed.avatarImage ? { avatarImage: parsed.avatarImage } : {}))]);
     if (parsed.longMem) setMemFor(id, parsed.longMem);
@@ -12521,12 +12524,20 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 卡里自带的世界书落成真正的世界书词条，只绑这个角色、只进聊天与线下（跟手建一条的默认去向一样）
     const _cardLore = (parsed.lore || []).map((e, i) => Object.assign({ id: "le_card_" + Date.now() + "_" + i, category: "世界观", regex: false, ensemble: false, ts: Date.now() + i,
       scope: { chat: true, subjects: false, lifestyle: false, diary: false, study: false, creative: false, social: false, debate: false } }, e, { charIds: [id] }));
-    if (_cardLore.length) saveLore(_cardLore.concat(loreRef.current || []));
+    if (_cardLore.length) { if (o.loreSink) o.loreSink.push(..._cardLore); else saveLore(_cardLore.concat(loreRef.current || [])); }
     // 卡里的开场白（first_mes）落成 TA 的第一句话——原来直接丢了
     // 一行一条（导入页那一格已经按句拆好、她也可能改过）
     if (parsed.greeting) { const now = Date.now(); pChat(id, () => String(parsed.greeting).split(/\n+/).map(x => x.trim()).filter(Boolean).map((x, i) => ({ role: "assistant", content: x, ts: now + i, read: false }))); }
+    if (o.quiet) return id;
     setCardImportOpen(false);
     toast("已导入「" + (parsed.name || "新角色") + "」：人设" + (parsed.longMem ? "＋长期记忆" : "") + ((parsed.seeds || []).length ? "＋" + parsed.seeds.length + " 条记忆种子" : "") + ((parsed.lore || []).length ? "＋" + parsed.lore.length + " 条世界书" : "") + (parsed.greeting ? "＋开场白" : "") + "，去人格档案馆点开补头像/线路吧");
+  };
+  const importCharCards = list => {
+    const sink = [], ok = (list || []).filter(x => x && String(x.persona || "").trim());
+    ok.forEach((x, i) => importCharCard(x, { idx: i, loreSink: sink, quiet: true }));
+    if (sink.length) saveLore(sink.concat(loreRef.current || []));
+    setCardImportOpen(false);
+    toast("一次建好 " + ok.length + " 个人" + (sink.length ? "，自带世界书 " + sink.length + " 条" : "") + "，在人格档案馆里", 6000);
   };
   // NPC：她填一句「要谁」，一次调用生成简介+双向关系，落成一个 npc:true 的角色。
   // 走后台线路（和记忆整理、翻译同一条），不占聊天线路。
@@ -21489,6 +21500,60 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     setGroups(p => { const n = p.map(x => x && x.id === g.id ? g2 : x); saveJSON("x_groups", n); return n; });
     return g2;
   };
+  // 单人线下「叫人来」（她 2026-12-30「单人线下变多人」「频道的群也能算，可以选加到纯群聊还是放到已有的频道里面」）：
+  //   不另造一套多人线下，开（或接着用）一个群，走群线下原有那套；这一场最近几拍当开场带过去，原来那场单人线下留着不动
+  //   dest："group" 纯群聊（同样这几个人的群有就接着用）｜空间 id：在那个空间里开一个频道
+  const callInPendingRef = useRef({});
+  const callInOffline = async (charId, scopeKey, ids, dest) => {
+    const me0 = (characters || []).find(c => c && c.id === charId); if (!me0) return;
+    const want = [...new Set((ids || []).filter(id => id && id !== charId))]; if (!want.length) { toast("先勾要叫来的人"); return; }
+    const members = [charId, ...want];
+    const nm = id => { const c = (characters || []).find(x => x && x.id === id); return c ? (c.remark || c.name) : ""; };
+    const myName = (profileFor(charId) || profile || {}).name || "我";
+    const same = g => g && !g.roomOf && !g.chKind && (g.memberIds || []).length === members.length && members.every(id => (g.memberIds || []).includes(id));
+    let g = null;
+    if (dest && dest !== "group") {
+      const sp = (spacesRef.current || []).find(x => x && x.id === dest); if (!sp) { toast("那个空间找不到了"); return; }
+      const miss = members.filter(id => !(sp.memberIds || []).includes(id));
+      if (miss.length) saveSpaces(p => p.map(x => x && x.id === sp.id ? { ...x, memberIds: [...(x.memberIds || []), ...miss] } : x));
+      g = (groupsRef.current || []).find(x => same(x) && x.spaceId === sp.id && !x.chArchived) || createChannel({ ...sp, memberIds: [...(sp.memberIds || []), ...miss] }, members.map(nm).join("、").slice(0, 16), "从和" + me0.name + "的线下叫过来的", members);
+    } else {
+      g = (groupsRef.current || []).find(x => same(x) && !x.spaceId && x.roomKind !== "spectate");
+      if (!g) {
+        g = { id: "g_" + Date.now(), name: members.map(nm).join("、").slice(0, 30), memberIds: members, roomKind: "group", namedBy: "me", createdTs: Date.now() };
+        groupsRef.current = [...(groupsRef.current || []), g];
+        setGroups(p => { const n = [...p, g]; saveJSON("x_groups", n); return n; });
+      }
+    }
+    // 几场一起带（她 2026-12-30「这几个人同时开着线下的时候全部都带」「时间戳也带上，按顺序排」）：
+    //   他这一场、被叫来的人各自开着的那一场，最近几拍按时间排成一串，每拍标几点几分、哪一场
+    const hm = ts => { const d = vDate(ts, charId); return (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+    const scenes = [[charId, scopeKey, 8]].concat(want.map(id => [id, id, 6])).map(([id, key, n]) => {
+      const c = (characters || []).find(x => x && x.id === id); if (!c) return null;
+      const live = (offlinesRef.current[key] || loadJSON("x_offline:" + key, []) || []).find(x => x && !x.endTs); if (!live) return null;
+      const mn = (profileFor(id) || profile || {}).name || "我";
+      const ms = (live.msgs || []).filter(m => m && m.content && !m.recalled && m.role !== "system").slice(-n);
+      return ms.length ? { c, mn, ms } : null;
+    }).filter(Boolean);
+    const many = scenes.length > 1;
+    const lines = [].concat(...scenes.map(sc => sc.ms.map(m => ({ ts: Number(m.ts) || 0, txt: "[" + hm(Number(m.ts) || Date.now()) + (many ? " · " + sc.mn + "和" + sc.c.name + "那边" : "") + "] " + (m.role === "user" ? sc.mn : m.role === "narration" ? "旁白" : sc.c.name) + "：" + String(m.content).replace(/\s+/g, " ").slice(0, 160) })))).sort((x, y) => x.ts - y.ts).map(x => x.txt).join("\n");
+    // 那几拍只给他们看（她 2026-12-30「回看记录能看到单人记录」）：挂在这一场的入场衔接里，场景里只落一句谁来了
+    const prelude = lines ? (many ? scenes.map(sc => sc.mn + " 和 " + sc.c.name).join("、") + " 原本各在一处" : myName + " 和 " + me0.name + " 原本在一起") + "，按时间先后最近是这样——\n" + lines : "";
+    const opening = "（这时候 " + want.map(nm).join("、") + " 也来了，跟 " + me0.name + " 和 " + myName + " 碰到了一起。）";
+    // 被叫来的人那一场单人线下不结束（她：「可以叫走但是不用结束，万一后面还要回单人」），落一句旁白，回去时知道他走开过
+    want.forEach(id => { const live = (offlinesRef.current[id] || loadJSON("x_offline:" + id, []) || []).find(x => x && !x.endTs); if (live) pushOffMsg(id, { id: "n_call_" + Date.now() + id, role: "narration", kind: "narration", content: "（" + nm(id) + " 被叫走了，去跟 " + me0.name + " 他们碰头。）", ts: Date.now() }); });
+    setLastPlace(scopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main");
+    // 接着用的那个群要是正开着一场群线下：别另开（startGroupOffline 会把没结束的那场直接扔掉），接进那一场
+    const liveG = (groupOfflinesRef.current[g.id] || loadJSON("x_goffline:" + g.id, []) || []).find(x => x && !x.endTs);
+    if (liveG) {
+      pGOffline(g.id, list => list.map(x => x && x.id === liveG.id ? { ...x, callInPrelude: [x.callInPrelude, prelude].filter(Boolean).join("\n\n"), msgs: [...(x.msgs || []), { id: "n_" + Date.now(), role: "narration", content: opening, ts: Date.now() }] } : x));
+      openGroupOffline(g); return;
+    }
+    // 先进群线下的设置页（她：「3 可以设置一下」）：文风、口味挑好点「进入」才开，开的时候把上面两样带上
+    callInPendingRef.current[g.id] = { prelude, opening };
+    openGroupOffline(g);
+  };
+
   const startSpaceMeet = async (sp, ids, note) => {
     const host = spaceMeetHost(sp, true);
     const want = (ids || []).filter(Boolean);
@@ -21630,7 +21695,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   //   pose：她写的一句姿势，空着就自然站着
   // 相机里挑衣服（她 2026-11-26「给个选衣服的地方，跟情侣空间一样选衣柜或者生成一套新的」）：
   //   衣柜读 TA 自己那一格（carry[id].outfit，跟衣柜页、照相馆同一份）；挑好的那身锁进这一张（outfit/photoOutfit，跟钉住常服同一把锁）
-  const cameraClosetOf = id => { const out = []; (closetGroups(((carry || {})[id] || {}).outfit) || []).forEach(g => (g.sets || []).forEach(x => out.push({ occasion: g.occasion || "", name: x.name, note: x.note || "" }))); return out; };
+  // 「me」＝我自己的衣柜（她 2026-12-30「多人合照我怎么选不了自己的衣柜」）：照相机此刻用的那张面具的柜子
+  const cameraClosetOf = id => { const out = []; (closetGroups(id === "me" ? myBoxOf(camMe()) : ((carry || {})[id] || {}).outfit) || []).forEach(g => (g.sets || []).forEach(x => out.push({ occasion: g.occasion || "", name: x.name, note: x.note || "" }))); return out; };
   const cameraGenFit = async (id, hint) => {
     const char = (characters || []).find(c => c.id === id); if (!char) throw new Error("先挑是谁");
     const route = apiFor(id); if (!route) throw new Error("请先到设置配置 API");
@@ -39856,12 +39922,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     return out;
   };
-  // 只导出表情包（群友 2026-11-06「我只想导出我的表情包」）：图从图库里读出来装进文件，换台手机也带得走
-  const exportEmotePacks = async ids => {
+  // 把挑中的几版装成一份自带图的包：图从图库里读出来转成 data url 塞进去，换台手机、给别人都带得走。
+  //   导出成文件（下面的 exportEmotePacks）和传小窝（nest 那头的 packEmotes）走的是同一份，别各写各的。
+  const buildEmotePacksPayload = async ids => {
     const want = new Set(ids || []);
     const src = (emotePacksRef.current || []).filter(pk => pk && want.has(pk.id));
-    if (!src.length) return;
-    toast("正在打包表情…");
+    if (!src.length) return null;
     let miss = 0, n = 0;
     const packsOut = [];
     for (const pk of src) {
@@ -39878,9 +39944,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }
       packsOut.push({ name: pk.name || "表情包", emotes });
     }
+    return { src, packsOut, n, miss, file: { __archive: 1, kind: "emotes", version: 1, exportedAt: Date.now(), packs: packsOut } };
+  };
+  // 只导出表情包（群友 2026-11-06「我只想导出我的表情包」）：图从图库里读出来装进文件，换台手机也带得走
+  const exportEmotePacks = async ids => {
+    toast("正在打包表情…");
+    const built = await buildEmotePacksPayload(ids);
+    if (!built) return;
+    const { src, n, miss } = built;
     const name = "emotes-" + (src.length === 1 ? String(src[0].name || "pack").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 20) : "all") + "-" + new Date().toISOString().slice(0, 10) + ".json";
     try {
-      const via = await saveTextFile(name, JSON.stringify({ __archive: 1, kind: "emotes", version: 1, exportedAt: Date.now(), packs: packsOut }), "application/json");
+      const via = await saveTextFile(name, JSON.stringify(built.file), "application/json");
       if (via === "cancel") { toast("取消了，什么都没存"); return; }
       toast("导出了 " + n + " 个表情" + (miss ? "（有 " + miss + " 张图本机找不到，没带上）" : "") + savedWhere(via), 6000);
     } catch (e) { toast("没导成：" + ((e && e.message) || e)); }
@@ -39902,6 +39976,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     toast("加进来 " + add.length + " 版、" + n + " 个表情，原来的都还在", 6000);
     return true;
   };
+  // 小窝「文档」里别人传的表情包（她 2026-12-30「之前很多人传的 word 文档」「还要支持导出的 json」）：整份另开一版导进来
+  //   我们导出的那种 json 照「导入表情包文件」走；一行一个「关键词:链接」的照批量导入那套认
+  const importEmoteDoc = async (title, text) => {
+    try { const _p = JSON.parse(String(text || "").trim()); if (_p && _p.__archive && _p.kind === "emotes") return (await importEmotePackFile(_p)) ? 1 : 0; } catch (e) {}
+    let items = parseEmoteImport(text);
+    if (!items.length) { toast("这份里没认出「关键词 + 链接」"); return 0; }
+    if (items.some(x => /^data:image\//.test(x.url))) { toast("在存图…", 2500); items = await Promise.all(items.map(async x => /^data:image\//.test(x.url) ? { ...x, url: await imgToVault(x.url) } : x)); }
+    const pk = { id: "ep_imp_" + Date.now(), name: String(title || "小窝的表情").slice(0, 20), global: true, mine: true, charIds: [], emotes: items };
+    if (!commitEmotePacks([...(emotePacksRef.current || []), pk])) return 0;
+    toast("加进来一版「" + pk.name + "」，" + items.length + " 个表情，在 表情包 里", 5000);
+    return items.length;
+  };
+  useEffect(() => { window.__importEmoteDoc = importEmoteDoc; });
   const importEmotes = async (packId, text) => {
     // 我们自己「导出这一版」的那种文件被读进框里了：照「导入表情包文件」那条走（另加一版，图装回本机）
     try { const _p = JSON.parse(String(text || "").trim()); if (_p && _p.__archive && _p.kind === "emotes") return (await importEmotePackFile(_p)) ? 1 : 0; } catch (e) {}
@@ -44500,6 +44587,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     loreEntries: loreEntries,
     onAddLore: list => saveLore((list || []).concat(loreRef.current || [])),
     onAddChar: o => { importCharCard(o); },   // 跟档案馆导入角色卡同一条：自带世界书绑这个人、开场白、记忆一起落
+    // 表情包那一格（她 2026-12-30）：传的是「导出这一版」那种自带图的 json，导进来另加一版，原来的一张不动
+    emotePacks: emotePacks,
+    packEmotes: async ids => { const b = await buildEmotePacksPayload(ids); if (!b) throw new Error("先挑一版表情包");
+      if (!b.n) throw new Error("这一版里的图本机一张都读不出来，传上去是空的");
+      if (b.miss) toast("有 " + b.miss + " 张图本机找不到，没带上", 6000);
+      return JSON.stringify(b.file); },
+    onAddEmotePacks: parsed => importEmotePackFile(parsed),
     // 从 app 里挑人设上传时的开场白：聊天最前面、她还没开口之前 TA 说的那几句（她 2026-12-19「导入人设的时候把开场白也导入进去」）
     greetingOf: id => { const out = []; for (const m of (chatsRef.current[id] || [])) { if (!m || m.role !== "assistant") break; if (typeof m.content === "string" && m.content.trim()) out.push(m.content.trim()); if (out.length >= 8) break; } return out.join("\n"); },
     onOpenThemeStudio: () => { setConfigPage("themeStudio"); setScreen("config"); },
@@ -45451,7 +45545,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return _card && call && !call.min ? h("div", { style: { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 85 } }, _card) : _card;
   })(), resetAsk ? h(ResetChooser, { character: (characters || []).find(x => x && x.id === resetAsk.id), preset: resetAsk.preset,
     onClose: () => setResetAsk(null), onRun: cats => { const id = resetAsk.id; setResetAsk(null); resetCharData(id, cats); } }) : null,
-  cardImportOpen ? h(CardImportSheet, { onImport: importCharCard, onClose: () => setCardImportOpen(false), userName: (profile && profile.name) || "你" }) : null, // ⚠️不能只认 activeChar：从人格档案馆点进来的那个人未必是当前正在聊的人。
+  cardImportOpen ? h(CardImportSheet, { onImport: importCharCard, onImportMany: importCharCards, existingNames: (characters || []).filter(c => c && !c.npc).map(c => c.name), onClose: () => setCardImportOpen(false), userName: (profile && profile.name) || "你" }) : null, // ⚠️不能只认 activeChar：从人格档案馆点进来的那个人未必是当前正在聊的人。
   //   heartChar 是档案馆那条路指定的；聊天资料卡那条路不指定，退回 activeChar。
   (() => { const hc = heartChar || activeChar; return desireBoxOpen && hc && window.HeartPage ? h(window.HeartPage, {
     char: hc,
@@ -46025,6 +46119,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onDelMsg: (mid, idx) => offlineDelMsg(activeOfflineScopeKey, mid, idx),
     onDelSession: (sid, idx) => offlineDelSession(activeOfflineScopeKey, sid, idx),
     onEnd: () => endOffline(activeOfflineScopeKey),
+    // 小房间里不给（她：「小房间不给」）；跟他在关系网里连着的人排在前面
+    callIn: offlineRoomId !== "main" ? null : { chars: (() => { const rels = loadJSON("x_rels", {}) || {}, tied = c => !!(offlineChar && (rels[offlineChar.id + "->" + c.id] || rels[c.id + "->" + offlineChar.id]));
+      return (characters || []).filter(c => c && offlineChar && c.id !== offlineChar.id && !c.hidden).map((c, i) => ({ c, i, t: tied(c) ? 0 : 1 })).sort((x, y) => x.t - y.t || x.i - y.i).map(x => x.c); })(), spaces: (spaces || []).filter(Boolean), go: (ids, dest) => callInOffline(offlineChar.id, activeOfflineScopeKey, ids, dest) },
     // 「说话」切回线上＝下回从线上进；顶栏「离开」＝退到信息页，下回点进来还在线下（只记主线那一场）
     onClose: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "online"); setOfflineChar(null); setOfflineRoomId("main"); },
     onExit: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main"); setScreen("messages"); },
