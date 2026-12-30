@@ -10338,7 +10338,9 @@ function Messages({
   return /*#__PURE__*/React.createElement("div", {
     "data-wk": "mlpage",
     className: "h-full flex flex-col",
-    style: msgAppBg(t)
+    // 最多和屏幕看得见的一样高（她 2026-12-30 群友截图：有的手机报的高度偏大，底栏被挤到屏幕外只剩一条边）。
+    //   正常的手机页面本来就没这么高，碰不到这个上限；用的是不算键盘的高度，点搜索弹键盘也不缩
+    style: Object.assign({ maxHeight: "var(--app-full-h, 100%)" }, msgAppBg(t))
   }, h(Head, {
     zh: TITLES[tab],
     onBack: onBack,

@@ -1170,6 +1170,8 @@ if (typeof module !== "undefined" && module.exports) {
     root.style.setProperty("--app-w", w + "px");
     root.style.setProperty("--app-vh", (h / 100).toFixed(2) + "px");
     root.style.setProperty("--app-kb", Math.max(0, full - h) + "px");
+    // 不算键盘的可见高度（她 2026-12-30：信息页底栏被挤出屏幕）：给页面当高度上限用，键盘弹起不跟着缩
+    root.style.setProperty("--app-full-h", full + "px");
     const size = full < 700 ? "short" : full > 850 ? "tall" : "mid";
     if (root.getAttribute("data-screen-size") !== size) root.setAttribute("data-screen-size", size);
   };
