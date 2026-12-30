@@ -9404,6 +9404,13 @@ function CloudSync({ toast, onExport }) {
           h("div", { style: { marginTop: 8, lineHeight: 1.7 } }, "复制下来，到 Supabase 后台的 SQL Editor 粘贴并运行：存文字的表和放图片的地方一起建好。已经建过的再跑一次也没事，不会动到已经存在云上的东西。"),
           h("button", { "data-wk": "cloudsetupcopy", onClick: async () => { const ok = await window.copyCloudSetupSQL(); toast && toast(ok ? "建表内容已复制" : "没复制上：长按下面那段全选复制"); }, className: "mt-2 w-full py-3", style: btnLine }, "复制建表内容"),
           h("pre", { style: { marginTop: 8, padding: "8px 10px", borderRadius: 8, background: t.bg2, color: t.sub, fontSize: "calc(10.5px * var(--app-fs, 1))", whiteSpace: "pre-wrap", wordBreak: "break-all", userSelect: "text", WebkitUserSelect: "text", maxHeight: 220, overflowY: "auto" } }, window.CLOUD_SETUP_SQL)) : null,
+        // 备份老超时（她 2026-12-30）：跟「建表内容」摆在一起，同样是复制一段去 SQL Editor 跑。
+        //   只有自己搭 Supabase 的会遇到；内容住 cloud.js 的 CLOUD_TIMEOUT_SQL 一份
+        typeof window.copyCloudTimeoutSQL === "function" ? h("details", { key: "cloudtimeout", "data-wk": "cloudtimeout", className: "mt-1 mb-3", style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.sub } },
+          h("summary", { style: { cursor: "pointer", color: t.fog } }, "备份报「statement timeout」时用"),
+          h("div", { style: { marginTop: 8, lineHeight: 1.7 } }, "自己搭的云才会遇到：东西发到云端了，是云那头写到一半被它自己掐断的，本机一个字没少。它给「一句话最多跑多久」定了个默认的 8 秒，存档攒大了整份写进去一次就超过。复制下面这段，到 Supabase 后台的 SQL Editor 粘贴并运行，抬到 60 秒（接口那头的上限，再大没用），回来再点一次备份。跑完还超时，就是存档真的太大了，去「本地空间」看谁占地方。"),
+          h("button", { "data-wk": "cloudtimeoutcopy", onClick: async () => { const ok = await window.copyCloudTimeoutSQL(); toast && toast(ok ? "已复制" : "没复制上：长按下面那段全选复制"); }, className: "mt-2 w-full py-3", style: btnLine }, "复制这一句"),
+          h("pre", { style: { marginTop: 8, padding: "8px 10px", borderRadius: 8, background: t.bg2, color: t.sub, fontSize: "calc(10.5px * var(--app-fs, 1))", whiteSpace: "pre-wrap", wordBreak: "break-all", userSelect: "text", WebkitUserSelect: "text", maxHeight: 220, overflowY: "auto" } }, window.CLOUD_TIMEOUT_SQL)) : null,
         !confirmPull
           ? h("button", { key: "pull", onClick: () => { setConfirmPull(true); setSaved(""); }, disabled: !!busy, className: "mt-3 w-full py-3", style: btnLine },
               "从云端恢复")
