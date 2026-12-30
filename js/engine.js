@@ -6462,14 +6462,19 @@ async function extractMemories(p, ctx, msgs, opts = {}) {
       ? "\n\n【当前还没了结的约定/心事（下面每条前有编号）】若下面对话显示某条确实【已经兑现/完成、问题得到实质解决、或双方明确决定不再继续】，就在输出数组里加一个 RepairGate 候选：{\"resolveOpen\":编号,\"repair_kind\":\"fulfilled|resolved|abandoned\",\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"]}。只道歉、暂时安静、时间过去、情绪缓和都不算修复；证据 ID/原话规则与上面相同。候选还会由本机逐字核验，通过后才软关闭旧条；正文和审计记录永远保留。能确定哪几条就各加一个，没完成的别加：\n" + opts.openList.slice(0, 30).map((s, i) => (i + 1) + ". " + s).join("\n")
       : "") +
     // 他当时心里、这条属于哪件事（她 2026-12-29「先做新记忆那一半」）：跟这一枪一起写，不多花调用
-    "· **mine**：这件事上「" + charName + "」当时心里是怎么想的，用他自己的口气、第一人称写一句（四十字以内）；只写对话里他的话和反应看得出来的，看不出来就填空字符串，别替他编。\n" +
+    // 第二版（她 2026-12-29「你觉得怎么样」→「试试」「全部人设都给吧」）：第一版写出来像替他写的旁白（「是我唯一能感觉到和她相连的方式」），
+    //   人人一个腔调。改成他心里闪过的那一下，照他的人设和他在上面对话里说话的样子写；概括出来的习惯不写
+    "· **mine**：这件事发生那一刻，「" + charName + "」心里闪过的那一下，第一人称一句（四十字以内）。照他的人设（下面【" + charName + " 的人设】）和他在上面对话里说话的样子写：他平时什么用词、句子多长、会不会嘴硬、会不会没说完，心里就是那样；"
+      + "写的是那一刻具体冒出来的念头，不总结这件事对他意味着什么，不解释自己为什么这么做，不往深情上拔。只写对话里他的话和反应看得出来的；看不出来，或者这条记的是「习惯」「经常」这种概括出来的事实、不是具体某一次，就填空字符串。\n" +
     "· **ev**：这条是不是一件要过好几天、还会接着发展的事里的一段（吵架和好、准备一件事、一个在推进的计划……）。" +
     (Array.isArray(opts.events) && opts.events.length
       ? "下面是他们之间还没了结的几件事（每件前有编号），这条接着哪件就填那个编号：\n" + opts.events.map((e, i) => (i + 1) + ". 「" + String(e.title || "").slice(0, 20) + "」最近：" + String(((e.items || []).slice(-1)[0] || {}).text || "").replace(/\s+/g, " ").slice(0, 50)).join("\n") + "\n"
       : "") +
     "接着上面哪件就填编号；是一件新开头、往后还会有下文的事，就填 {\"new\":\"给这件事起个短名字（十个字以内）\"}；只是一件当下就完了的事，填 null。这条要是让那件事有了结果、到此为止了，再加 ev_done:true。\n" +
     "【输出】只输出合法 JSON 数组，无 markdown：\n[{\"text\":\"一句话事实（开头带主语真名）\",\"tags\":[\"标签1\"],\"v\":0,\"a\":1,\"open\":false,\"ttl_days\":null,\"mine\":\"\",\"ev\":null,\"kind\":\"fact\",\"confidence\":0.9,\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"],\"proposed_action\":\"accept\"}]\n没有值得记的、或全都已记过，就输出 []。";
-  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·提取" });
+  const _c = ctx.char || {}, _seen = new Set(), _sheet = [_c.persona, _c.personality, _c.tagline, _c.background].map(x => String(x || "").trim()).filter(v => v && !_seen.has(v) && _seen.add(v)).join("\n");
+  const personaBlock = _sheet ? "\n\n【" + charName + " 的人设】（只用来写 mine 那一句像他；别的格照旧只照对话）\n" + _sheet : "";
+  const raw = await callAI(p, system + personaBlock + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·提取" });
   const parsed = extractJSON(raw);
   // resolveOpen 没有 text；必须保留给 RepairGate 做逐字证据核验与软闭环。
   return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)).map(x => x.text ? Object.assign({}, x, { text: memStripAboutLead(x.text) }) : x) : [];
