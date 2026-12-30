@@ -15,3 +15,8 @@ test("指尖：两处念都报响度，念的时候先退回平时的脸、底�
 test("贴的那块比嘴宽，嘴角也盖住；以前画好的自己重裁，不用再画", () => {
   assert.match(src, /rx=clamp\(\(x1-x0\)\/2\*1\.8,fw\*\.35,fw\*\.42\)/); assert.match(src, /pow\(abs\(mv\.x\),3\.2\)/); assert.match(src, /if\(w&&w\.mouth\.v!==2\)await lipMend\(w\)/); assert.match(src, /Object\.assign\(\{\},l\.mouth,\{v:2\}\)/);
 });
+test("眨眼：用画过的「闭眼」那张，不另花调用；挂着表情不眨（她 2026-12-30「能不能做到眨眼」）", () => {
+  assert.match(src, /faceSrc\(l,"闭眼"\)/); const a = src.indexOf("function blkTick("), tick = new Function("GL", "lip", "blk", "const Math=Object.create(globalThis.Math,{random:{value:()=>.5}});" + src.slice(a, src.indexOf("\n", a)) + "; return blkTick;"), b = { ok: true, v: 0, t: -1, next: .05 }, GL = { face: "", mix: 0, m2: 0 }, T = tick(GL, { q: 0 }, b);
+  let top = 0; for (let i = 0; i < 30; i++) { T(.016); top = Math.max(top, b.v); } assert.equal(top, 1); assert.equal(b.v, 0);
+  Object.assign(GL, { face: "笑", mix: 1 }); b.next = 0; for (let i = 0; i < 20; i++) T(.016); assert.equal(b.v, 0);
+});
