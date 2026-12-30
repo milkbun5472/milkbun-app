@@ -14403,7 +14403,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (_peekTurn) opts = { ...opts, proactive: false };
     // ⚠️这几条是【没跑】，不是「跑完了什么都没送到」——返回 null，外面那层才不会拿它去重来
     if (laneBusy("c:" + chatKey)) return null;
-    if (opts.proactive && !autoRefreshOn("proactive", charId)) return null;
+    if (opts.proactive && !opts.rerollAvoid && !autoRefreshOn("proactive", charId)) return null;   // 她手动重写主动那一轮不拦
     // 线下还开着、最后一拍在 6 小时内：天气卡、健康提醒都不发（她 2026-11-22「我在线下然后现实出门了他给我来了一句你就这样跑了」「或者设个隔6个小时后」）；
     //   挂着超过 6 小时没动，就当这场散了，照常来
     if (opts.proactive && (opts.wx || opts.health) && !opts.room && ((offlinesRef.current[charId] || loadJSON("x_offline:" + charId, [])) || []).some(s0 => s0 && !s0.endTs && (s0.msgs || []).length
@@ -14486,7 +14486,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   杀掉「连发两轮/你还在打字TA就冒泡」。豁免转账即时反应(tf，是对你动作的直接回应)。正经主动本就 45min+，闸不误伤。
     // ⚠️phoneAs 跟 promise 同理：它是对【她刚做过的一件事】的回应，不是随机冒泡。
     //   卡在这儿的话，她刚跟TA聊过天再去用TA手机，这一条就永远发不出来。
-    if (opts.proactive && !opts.promise && !opts.phoneAs && history.length) {
+    if (opts.proactive && !opts.rerollAvoid && !opts.promise && !opts.phoneAs && history.length) {
       const _lastTs = history[history.length - 1].ts || 0;
       if (Date.now() - _lastTs < 12 * 60000 && !callTalkable(charId, chatKey)) return null;   // 从电话里说的不算连发；没说成、改回发消息时底下再问一遍
     }
@@ -14726,7 +14726,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // ⚠️并进 proactiveHint 本身，不另起一个变量：多一个变量就多一处会忘记接上
       // 的地方（「一层写在两处，第二处没跟上」在这份文件里已经犯过太多次）。
       // 单聊主动的收件人固定是当前用户；群聊/线下保留各自场景，不在这里改路由。
-      const proactiveHintAll = proactiveHint + offTailHint + openerAvoid + (opts.proactive && !currentlyTogetherWithChar(charId) ? lastMeetFact(charId) : "") + (opts.proactive && currentlyTogetherWithChar(charId)
+      // 隔得久的主动开口：开新话头（她 2026-12-29「根本没开新话题」——隔了一天，还是接着昨天的话、还是在说她没影了）。
+      //   放在这一段最后，离输出最近：前面「上次聊到哪儿你记得、顺着开口也行」那句管隔得不久的
+      const _gapH = _lastAnyInteractionTs ? (Date.now() - _lastAnyInteractionTs) / 3600000 : 0;
+      // 她按「回复」让他先开口、隔了很久没新消息的那种（她同一天「过很久我按回复键让他先说话他也不会开新话题」）也一样
+      const longGapHint = (opts.proactive ? proactiveFreshStart : contMode && !firstWord) && _gapH >= 6 && !opts.promise && !opts.phoneAs
+        ? "\n\n【隔了约 " + Math.round(_gapH) + " 小时】上回聊的那件事已经过去了：这次开一个新的话头，说你此刻想说的事。不提 Ta 多久没来找你、多久没说话。" : "";
+      const proactiveHintAll = proactiveHint + offTailHint + openerAvoid + longGapHint + (opts.proactive && !currentlyTogetherWithChar(charId) ? lastMeetFact(charId) : "") + (opts.proactive && currentlyTogetherWithChar(charId)
         ? "\n【此刻你们在一起】这一次不是隔着手机发消息：你人就在" + uName + "身边，是你自己先开口跟她说话——话是当面说出口的，她是听见的。不说「发消息」「看到你消息」「打字」这类隔着手机的话。"
         : "") + (opts.proactive
         ? "\n【本次收件人】你正在给「" + uName + "」发私聊。关系网中的其他角色是独立的人；他们的身份、物品、经历和与你的共同生活，不属于收件人。提及第三人时保留其姓名或明确称谓；只有上下文明确属于收件人的事实才用‘你’指代。不了解收件人的近况就保持未知，不为主动开口补造共同经历。\n"
@@ -16625,6 +16631,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (window.GroupQuote && _quoteMarks.length) window.GroupQuote.place(_quoteMarks, words.map(w => typeof w === "string" && voiceSlotOf(w) == null && actSlotOf(w) == null && emoteSlotOf(w) == null ? w : "")).forEach(x => { const q = _quoteOne(x.quote); if (q) _quoteAt[x.i] = q; });
       if (!Object.keys(_quoteAt).length) _quoteList.forEach((q, k) => { if (q) _quoteAt[k] = q; });
       const turnId = "t_" + Date.now();
+      // 主动开口的那一轮记下来（她 2026-12-29「这是主动消息重 roll 的」）：重写它时照主动那条路重写，不当成「接着自己刚才的话往下说」
+      if (opts && opts.proactive) { try { const pt = loadJSON("x_proTurns", []) || []; saveJSON("x_proTurns", pt.concat([turnId]).slice(-60)); } catch (e) {} }
       if (Number(opts && opts.backdateTs) > 0 && Number(opts.backdateTs) < Date.now()) bdTurnsRef.current = Object.assign({}, bdTurnsRef.current, { [turnId]: { ts: Number(opts.backdateTs), at: Date.now() } });
       if (roomStudyOn && parsed.studyInvite && typeof parsed.studyInvite === "object") {
         const inv = parsed.studyInvite;
@@ -18047,6 +18055,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
       }
       const turnId = m.turnId;
+      // 重写的是他主动开口的那一轮：照主动那条路重写（主动那段提示词、隔久了开新话头），不然会被当成「接着自己刚才的话往下说」
+      const wasProactive = !!turnId && (loadJSON("x_proTurns", []) || []).indexOf(turnId) >= 0;
       // 长按重写勾了「留着照片、转账、礼物」：取一次就作废（engine 的 takeRerollKeep）
       const _keepThings = typeof takeRerollKeep === "function" ? takeRerollKeep() : false;
       let rerollKeep = "";
@@ -18124,7 +18134,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 拉黑期间的重 Roll 也得回到拉黑那条路（她 2026-10-03）：原来直接走普通回复，绕过了拉黑场景
         const bkNow = blocksRef.current[blockChatKey(activeChar.id)] || {};
         if (bkNow.iBlocked) blockedReaction(activeChar.id, blockChatKey(activeChar.id), rerollAvoid);
-        else replyNow(activeChar.id, null, null, { chatKey: threadKey, room: rerollRoom, rerollAvoid, ...(rerollKeep ? { rerollKeep } : {}) });
+        else replyNow(activeChar.id, null, null, { chatKey: threadKey, room: rerollRoom, rerollAvoid, ...(rerollKeep ? { rerollKeep } : {}), ...(wasProactive ? { proactive: true, _bg: true } : {}) });
       }, 200);
     }
   };
