@@ -12,3 +12,6 @@ test("声音那头：拿的是正在放的那一段，不另合成；停了、�
 test("指尖：两处念都报响度，念的时候先退回平时的脸、底下不冒那条，删一身把嘴那两张也带走", () => {
   assert.equal((src.match(/onLevel:lipUp/g) || []).length, 2); assert.match(src, /o\.mix\*\(1-lip\.q\)/); assert.match(src, /text:shown\.s,quiet:true,onLevel:lipUp/); assert.match(src, /l\.mouth\?\[l\.mouth\.a,l\.mouth\.b\]/); assert.ok(R("js/fingertip-app.js").includes("fitMouth"), "没重新打包");
 });
+test("贴的那块比嘴宽，嘴角也盖住；以前画好的自己重裁，不用再画", () => {
+  assert.match(src, /rx=clamp\(\(x1-x0\)\/2\*1\.8,fw\*\.35,fw\*\.42\)/); assert.match(src, /pow\(abs\(mv\.x\),3\.2\)/); assert.match(src, /if\(w&&w\.mouth\.v!==2\)await lipMend\(w\)/); assert.match(src, /Object\.assign\(\{\},l\.mouth,\{v:2\}\)/);
+});
