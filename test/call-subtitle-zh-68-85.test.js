@@ -65,7 +65,7 @@ test("中译跟原文同一个进度铺：不许一眼读完中文就不用听�
 });
 
 test("喂进来那一句得带上 zh，而且只有这一个口子", () => {
-  assert.match(app, /pushMsg\(\{ role: "char", senderId: char\.id, senderName: char\.name, content: ln\.speech, zh: ln\.zh \}\)/,
+  assert.match(app, /pushMsg\(\{ role: "char", senderId: char\.id, senderName: char\.name, content: ln\.speech, zh: ln\.zh(?:, \.\.\.[^\n]*)? \}\)/,
     "流式那条路落气泡时没带 zh");
   assert.match(comp, /setSubLine\(\{ text: m\.content, zh: m\.zh \|\| "",/);
   assert.equal((comp.match(/setSubLine\(\{ text:/g) || []).length, 1, "喂字幕只该有这一处");
@@ -95,7 +95,7 @@ test("名字只在群通话喂进去，而且不靠时序侥幸拿 isGroup", () 
 
 test("群通话那一路：中译和名字都拿得到（不然字幕上补了也是空的）", () => {
   // 群通话落气泡时带 zh 和 senderName
-  assert.match(app, /senderId: spk\.id, senderName: spk\.name, content: ln\.speech, zh: ln\.zh \}\)/);
+  assert.match(app, /senderId: spk\.id, senderName: spk\.name, content: ln\.speech, zh: ln\.zh(?:, \.\.\.[^\n]*)? \}\)/);
   // 双语规则也发给了群通话（callBilingualRule 收的是 people，复数）
   assert.match(app, /const callBiHint = callBilingualRule\(people, settingsFor\);/);
   // 群通话改走群自己选的线路 groupApiFor
