@@ -41,3 +41,8 @@ test("工程师之眼的那位不写心里；编辑页能改能删心里那句",
   assert.match(ui, /"data-wk": "memedmind"/);
   assert.match(ui, /else delete mm\[entry\.id\]; saveJSON\("x_memMind", mm\)/);
 });
+
+test("墙上点了哪个人，就能对谁「从最近的聊天抽一次」", () => {
+  assert.match(ui, /const pickChar = focusChar \|\| \(filter && filter !== "all"/);
+  assert.match(ui, /!inRoom && pickChar && \(onExtractFor \|\| pickImportable\)/);
+});

@@ -11291,6 +11291,9 @@ function MemoryLib({
     return { month: String(d.getMonth() + 1).padStart(2, "0"), day: String(d.getDate()).padStart(2, "0"), year: d.getFullYear() };
   };
   const importable = focusChar && oldMemories && (oldMemories[focusChar.id] || "").trim();
+  // 在墙上点了哪个人，「从最近的聊天抽一次」就给谁（她 2026-12-30 截图：从主屏进来、点了齐周也看不到这颗——原来只认从角色那边带进来的 focusChar）
+  const pickChar = focusChar || (filter && filter !== "all" ? (characters || []).find(c => c && c.id === filter) : null) || null;
+  const pickImportable = pickChar && oldMemories && (oldMemories[pickChar.id] || "").trim();
   const pickCorrectionRow = async e => {
     if (!correctionPicking) return false;
     if (!correctionPicking.oldId) { setCorrectionPicking({ oldId: e.id }); window.__toast && window.__toast("旧说法已选；现在点那条正确的新说法"); return true; }
@@ -11571,9 +11574,9 @@ function MemoryLib({
         "给这些约定挑个日子", h("span", { style: { display: "block", fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "到那天那个点，TA会自己来找你、打给你或视频")),
       h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, "我们说好的 ›")) : null,
     // 选了一个人：手动抽一次、把旧长期记忆拆进来（她 2026-11-14：原来这两颗在一张已经停用的整理单里，点不到）
-    !inRoom && focusChar && (onExtractFor || importable) ? h("div", { "data-wk": "memcharTools", className: "flex", style: { gap: 7, margin: "0 0 10px" } },
-      onExtractFor ? h("button", { "data-wk": "memextract", onClick: () => onExtractFor(focusChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, busy ? "抽取中…" : "从最近的聊天抽一次") : null,
-      importable && onImportOld ? h("button", { "data-wk": "memimportold", onClick: () => onImportOld(focusChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "导入旧长期记忆") : null) : null,
+    !inRoom && pickChar && (onExtractFor || pickImportable) ? h("div", { "data-wk": "memcharTools", className: "flex", style: { gap: 7, margin: "0 0 10px" } },
+      onExtractFor ? h("button", { "data-wk": "memextract", onClick: () => onExtractFor(pickChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, busy ? "抽取中…" : "从最近的聊天抽一次") : null,
+      pickImportable && onImportOld ? h("button", { "data-wk": "memimportold", onClick: () => onImportOld(pickChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "导入旧长期记忆") : null) : null,
     !inRoom ? h(MemWallTools, { t, entries, characters, charId: personKey || (focusChar && focusChar.id) || "", open: toolOpen, setOpen: setToolOpen, onUpdate, onSplitLong, onEdit: setEditing,
       onFindDuplicates: onScanDuplicates ? () => setDuplicatePreview(onScanDuplicates()) : null }) : null,
     !inRoom && list.length ? h("div", { "data-wk": "memwallby", className: "flex items-center", style: { gap: 6, margin: "2px 2px 6px" } },
