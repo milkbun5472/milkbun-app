@@ -6,7 +6,8 @@ const log = [];
 Object.defineProperty(globalThis, "navigator", { value: { audioSession: { type: "auto" } }, configurable: true, writable: true });
 class Media { constructor() { this.l = {}; } play() { log.push("play"); return Promise.resolve(); } addEventListener(k, f) { (this.l[k] = this.l[k] || []).push(f); } removeEventListener(k, f) { this.l[k] = (this.l[k] || []).filter(x => x !== f); } fire(k) { (this.l[k] || []).slice().forEach(f => f()); } }
 global.HTMLMediaElement = Media;
-new Function(src.slice(a, src.indexOf("\n}\n", a) + 3) + src.slice(b, e))();
+const u = src.indexOf("function callUnmute(");
+new Function(src.slice(u, src.indexOf("\n}\n", u) + 3) + src.slice(a, src.indexOf("\n}\n", a) + 3) + src.slice(b, e))();
 const m = new Media();
 m.play();
 assert.equal(navigator.audioSession.type, "playback", "plays through the media channel, not the ringer");
