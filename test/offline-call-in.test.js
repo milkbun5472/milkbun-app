@@ -16,3 +16,7 @@ test("界面：点名字那一排有叫人来，能选纯群聊或空间", () =>
   assert.match(cmp, /\[\["group", "纯群聊"/);
   assert.match(cmp, /callIn\.go\(callIds, callDest\)/);
 });
+
+test("被叫来的人自己开着的单人线下也一起带", () => {
+  assert.match(app, /另一边，" \+ mn \+ " 和 " \+ c\.name \+ " 那一场刚才是这样/);
+});

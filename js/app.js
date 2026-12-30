@@ -21515,7 +21515,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         setGroups(p => { const n = [...p, g]; saveJSON("x_groups", n); return n; });
       }
     }
-    const opening = beats ? "（接着刚才那一场：" + myName + " 和 " + me0.name + " 在一起，刚才是这样——\n" + beats + "\n这时候 " + want.map(nm).join("、") + " 也来了。）" : "（" + want.map(nm).join("、") + " 来了，跟 " + me0.name + " 和 " + myName + " 碰上。）";
+    // 被叫来的人自己也正跟她开着单人线下（她 2026-12-30「这几个人同时开着线下的时候创建群的话全部都带」）：各自那一场最近几拍也一起带过去
+    const theirs = want.map(id => {
+      const c = (characters || []).find(x => x && x.id === id); if (!c) return "";
+      const ss = offlinesRef.current[id] || loadJSON("x_offline:" + id, []); const live = (ss || []).find(x => x && !x.endTs); if (!live) return "";
+      const mn = (profileFor(id) || profile || {}).name || "我";
+      const b = (live.msgs || []).filter(m => m && m.content && !m.recalled && m.role !== "system").slice(-6).map(m => (m.role === "user" ? mn : m.role === "narration" ? "旁白" : c.name) + "：" + String(m.content).replace(/\s+/g, " ").slice(0, 160)).join("\n");
+      return b ? "\n\n另一边，" + mn + " 和 " + c.name + " 那一场刚才是这样——\n" + b : "";
+    }).join("");
+    const opening = (beats ? "（接着刚才那一场：" + myName + " 和 " + me0.name + " 在一起，刚才是这样——\n" + beats : "（" + myName + " 和 " + me0.name + " 在一起。") + theirs + "\n\n这时候 " + want.map(nm).join("、") + " 也来了，大家碰到了一起。）";
     setLastPlace(scopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main");
     openGroupOffline(g);
     await startGroupOffline(g.id, { opening, _host: g });
