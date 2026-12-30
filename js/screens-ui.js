@@ -8069,8 +8069,7 @@ function Config(props) {
       page === "bubble" && section(h(BubbleSkinConfig, { toast: props.toast })),
       page === "auto" && h(QuietHoursBox, { t: t, toast: props.toast }),
       // 编曲试听、试写一封年末的信两块测试撤了（她 2026-12-26「删掉那几个测试吧」）；唱过的歌留在一起听「TA 写的歌」
-      // 看新年动画：12-28 撤过，12-29 又开回来（她「入口给我开回来吧」）
-      page === "auto" && typeof YlDemoSetting === "function" ? h(YlDemoSetting) : null,
+      // 看新年动画那一块撤了（她 2026-12-28 撤过、12-29 开回来试回信、12-30「忘记撤掉了」）：组件还在 components.js，没挂
       // 年末的信（她 2026-12-24）：收不收、先拆一封看看
       page === "auto" && h(AutoRefreshConfig, { characters: props.autoCharacters || props.characters, policy: props.autoRefreshPolicy, onSetGlobal: props.onSetAutoRefreshGlobal, onSetRate: props.onSetAutoRefreshRate, onSetChar: props.onSetAutoRefreshChar, toast: props.toast }),
       page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, mediaBusy: props.mediaBusy, onExportMediaShare: props.onExportMediaShare, onMediaMode: props.onMediaMode, onMediaSize: props.onMediaSize, onExportMediaNext: props.onExportMediaNext, onExportMediaAll: props.onExportMediaAll, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
