@@ -218,9 +218,19 @@
     "  using (bucket_id = 'media' and (select auth.uid())::text = (storage.foldername(name))[1])",
     "  with check (bucket_id = 'media' and (select auth.uid())::text = (storage.foldername(name))[1]);"
   ].join("\n");
-  // 复制建表内容：剪贴板不让写（iOS 壳、没给权限）时退回一个能长按全选的框
-  window.copyCloudSetupSQL = async function () {
-    const sql = window.CLOUD_SETUP_SQL;
+  // 备份老报 statement timeout 时跑的那一句（她 2026-12-30，群友截图：
+  //   点「立即备份到云端」报 canceling statement due to statement timeout）。
+  //   Supabase 给登录用户那一档的 statement_timeout 默认只有 8 秒，存档攒大了整份写一次就超。
+  //   60 秒是 Supabase 接口那头的上限，填再大也没用，所以这里写死 60s 不给选。
+  window.CLOUD_TIMEOUT_SQL = [
+    "-- 备份报「canceling statement due to statement timeout」时跑这一句。",
+    "-- 把「一句话最多跑多久」从默认的 8 秒抬到 60 秒（60 秒是接口那头的上限，再大没用）。",
+    "-- 能重复跑，不会动到已经存在云上的东西。",
+    "alter role authenticated set statement_timeout = '60s';",
+    "notify pgrst, 'reload schema';"
+  ].join("\n");
+  // 复制一段 SQL：剪贴板不让写（iOS 壳、没给权限）时退回一个能长按全选的框
+  const copySQL = async function (sql) {
     try { await navigator.clipboard.writeText(sql); return true; }
     catch (e) {
       try {
@@ -230,6 +240,8 @@
       } catch (e2) { return false; }
     }
   };
+  window.copyCloudSetupSQL = () => copySQL(window.CLOUD_SETUP_SQL);
+  window.copyCloudTimeoutSQL = () => copySQL(window.CLOUD_TIMEOUT_SQL);
   window.Cloud = {
     ready: () => !!client,
 
