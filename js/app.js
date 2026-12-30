@@ -39089,7 +39089,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     try {
       const bundle = buildBundle(ctxFor(char));
       const system = bundle + "\n\n【任务】你刚刚收到了用户之前送你的一份礼物「" + itemName + "」（快递/礼物刚送到你手上）。完全代入「" + char.name + "」，用即时通讯口吻主动跟用户说你收到了、并自然回应，短句多气泡，依据人设与好感表达（惊喜/害羞/淡定/调侃都行），别旁白别括号动作。\n【输出】只输出 JSON：{\"word\":[\"气泡1\",\"气泡2\"],\"affinityDelta\":整数(-3到5)}";
-      const raw = await callAI(active, system, [{ role: "user", content: "[收到礼物：" + itemName + "]" }], { logFrom: "收到礼物" });
+      const raw = await callAI(apiFor(charId) || active, system, [{ role: "user", content: "[收到礼物：" + itemName + "]" }], { logFrom: "收到礼物" });   // 认他的专线（她 2026-12-30）
       const d = extractJSON(raw) || { word: ["收到你的礼物了，谢谢…"] };
       const words = Array.isArray(d.word) ? d.word.filter(Boolean) : [String(d.word)];
       const turnId = "t_" + Date.now();
@@ -40534,7 +40534,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 她自己添的那件带着来历（怎么送的、哪天送的）：写想法时照着那一回
       const _gNote = ((carryGiftsRef.current[charId] || []).find(g => g.id === giftId) || {}).note || "";
       const system = bundle + "\n\n【任务】用户之前送了你一份礼物「" + name + "」" + (_gNote ? "（" + _gNote + "）" : "") + "，你收下了、一直随身留着。完全代入「" + char.name + "」，写一段你对这份礼物的私人想法/批注：它对你意味着什么、你怎么看送礼的人、平时怎么对待它。1~3 句，真挚贴人设、贴这件东西本身（好感高的更珍视，好感淡的可以随意些），纯文本不要 JSON。" + (prevTh.length ? "\n【你对别的礼物写过】" + prevTh.join("；") + "——这件的想法必须是新的角度和写法，别和之前的句式、开头、梗重样。" : "");
-      const raw = await callAI(active, system, [{ role: "user", content: "[礼物：" + name + "]" }], { logFrom: "礼物心声" });
+      const raw = await callAI(apiFor(charId) || active, system, [{ role: "user", content: "[礼物：" + name + "]" }], { logFrom: "礼物心声" });   // 认他的专线（她 2026-12-30）
       const thought = String(raw || "").replace(/^["'\s]+|["'\s]+$/g, "");
       if (thought) setCarryGifts(prev => {
         const list = (prev[charId] || []).map(g => g.id === giftId ? { ...g, thought } : g);
