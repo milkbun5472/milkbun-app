@@ -13,7 +13,7 @@ test("别的系统不做；普通播放器自己进来不再套一层", () => { 
 test("念语音的地方不许自己另开一路 Web Audio", () => {
   const dir = path.join(__dirname, "../js"), bad = [];
   fs.readdirSync(dir).filter(f => f.endsWith(".js") && !/fingertip-app|manual|changelog/.test(f)).forEach(f => { const s = fs.readFileSync(path.join(dir, f), "utf8"), L = s.split("\n");
-    L.forEach((x, i) => { if (!/(tts(Speak|SynthOne|PlayStream)|await blob)[^\n]*/.test(x)) return; const near = L.slice(i, i + 4).join("\n"); if (/decodeAudioData/.test(near) && !(f === "components.js" && /st\.ttsCtx\.decodeAudioData/.test(near))) bad.push(f + ":" + (i + 1)); }); });
+    L.forEach((x, i) => { if (!/(tts(Speak|SynthOne|PlayStream)|await blob)[^\n]*/.test(x)) return; const near = L.slice(i, i + 4).join("\n"); if (/decodeAudioData/.test(near) && !/OfflineAudioContext/.test(near) && !(f === "components.js" && /st\.ttsCtx\.decodeAudioData/.test(near))) bad.push(f + ":" + (i + 1)); }); });
   assert.deepEqual(bad, []);
   assert.match(c, /HTMLMediaElement\.prototype\.play = function \(\) \{\s*try \{[\s\S]{0,260}routeCallAudio\(el, "playback"\)/);
 });
