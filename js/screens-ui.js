@@ -11090,6 +11090,10 @@ const MEM_DRUM_PAL = Object.freeze({
   warm: ["#33261a", "#e9cf9f", "焦糖"], soft: ["#2b211c", "#e3c79a", "深栗"], sore: ["#3a2420", "#e8b9a0", "酒红"],
   low: ["#1f2423", "#c9d2c0", "松烟"], calm: ["#2c2a1f", "#d9c58e", "旧铜"]
 });
+// 每一条自己的心情（她 2026-12-30「每一天里面都是一个颜色看不出情绪深浅」）：卡底照旧用这一天最重的那份；
+//   卡上的小圆点、点开以后每一条左边那道线，各用各的颜色，越浓越亮越粗
+const MEM_DRUM_ACC = Object.freeze({ warm: "#f0b866", soft: "#dcb88e", sore: "#ec8670", low: "#a3bdb8", calm: "#cdbd8c" });
+function memDrumInk(e) { const a = Math.max(0, Math.min(3, Number(e && e.a) || 0)); return { c: MEM_DRUM_ACC[memDrumTone([e || {}])], o: .35 + a * .22, w: 1 + a }; }
 function memDrumTone(items) {
   const top = items.slice().sort((x, y) => (Number(y.a) || 0) - (Number(x.a) || 0))[0] || {};
   const v = Number(top.v) || 0, a = Number(top.a) || 0;
@@ -11184,7 +11188,7 @@ function MemDrumSkin({ list, whoChips, whoOn, onWho, onEdit, onAdd, onBack, onWa
             h("div", { style: { position: "absolute", left: 20, right: 20, bottom: 40, fontFamily: "'Songti SC','Noto Serif CJK SC',serif", fontSize: fs(13.5), lineHeight: 1.6, opacity: .9, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, txt(x.items[0])),
             h("div", { className: "flex justify-between items-center", style: { position: "absolute", left: 20, right: 20, bottom: 16, fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".2em", opacity: .65 } },
               h("span", null, x.items.length + " 件事" + (x.items.some(e => e.open) ? " · 有未了" : "")),
-              h("span", { className: "flex", style: { gap: 4 } }, x.items.slice(0, 8).map((e, k) => h("i", { key: k, style: { width: 5, height: 5, borderRadius: 9, background: "currentColor", opacity: .8 } })))));
+              h("span", { className: "flex", style: { gap: 4 } }, x.items.slice(0, 8).map((e, k) => { const q = memDrumInk(e); return h("i", { key: k, "data-wk": "memdrumdot", style: { display: "inline-block", width: 4 + q.w, height: 4 + q.w, borderRadius: 9, background: q.c, opacity: q.o + .1, boxShadow: "0 0 " + (q.w * 3) + "px " + q.c } }); }))));
         }))),
     h("div", { style: { position: "absolute", left: 0, right: 0, bottom: "calc(var(--app-safe-bottom, 0px) + 26px)", textAlign: "center", fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".32em", opacity: .45, pointerEvents: "none" } }, "上下滑动换一天 · 轻点打开这一天"),
     od ? h("div", { "data-wk": "memdrumsheet", "data-on": shown ? "1" : "0", "data-tone": od.tone, onPointerDown: e => e.stopPropagation(),
@@ -11194,8 +11198,8 @@ function MemDrumSkin({ list, whoChips, whoOn, onWho, onEdit, onAdd, onBack, onWa
         h("div", { style: { fontFamily: "'Didot','Bodoni 72',serif", fontSize: 130, lineHeight: .8, letterSpacing: "-.05em", opacity: shown ? .95 : 0, transform: shown ? "none" : "translateY(20px)", transition: "all .8s cubic-bezier(.16,1,.3,1) .25s" } }, od.d.getDate()),
         h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".36em", opacity: shown ? .7 : 0, transition: "opacity .6s .35s" } }, MEM_DRUM_MO[od.d.getMonth()] + " · " + MEM_DRUM_WD[od.d.getDay()] + " · " + memDrumTerm(od.d) + " · " + od.items.length + " 件事"),
         od.items.map((e, k) => { const md = typeof memMindOf === "function" ? memMindOf(e.id) : null, ev = typeof memEventOf === "function" ? memEventOf(e.id) : null;
-          return h("button", { key: e.id || k, "data-wk": "memdrumitem", onClick: () => onEdit(e), className: "w-full text-left", style: { display: "block", width: "100%", textAlign: "left", background: "transparent", border: 0, padding: 0, marginTop: 30, paddingTop: 16, borderTop: "1px solid color-mix(in srgb, var(--ink) 22%, transparent)", color: "var(--ink)", transitionDelay: (.45 + k * .1) + "s" } },
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".3em", opacity: .6 } }, hm(e.ts) + (e.pinned ? " · 常驻" : "") + (e.open ? " · 未了" : "")),
+          return h("button", { key: e.id || k, "data-wk": "memdrumitem", onClick: () => onEdit(e), className: "w-full text-left", style: (q => ({ display: "block", width: "100%", textAlign: "left", background: "linear-gradient(90deg," + q.c + "1f, transparent 55%)", border: 0, borderLeft: q.w + "px solid " + q.c, borderRadius: 2, padding: "14px 0 14px 14px", marginTop: 22, color: "var(--ink)", opacity: undefined, boxShadow: "-6px 0 " + (q.w * 5) + "px -4px " + q.c, transitionDelay: (.45 + k * .1) + "s" }))(memDrumInk(e)) },
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".3em", opacity: .6 } }, hm(e.ts) + " · " + ["淡淡的", "有点", "很", "非常"][Math.max(0, Math.min(3, Number(e.a) || 0))] + ({ warm: "开心", soft: "温柔", sore: "难受", low: "低落", calm: "平静" })[memDrumTone([e])] + (e.pinned ? " · 常驻" : "") + (e.open ? " · 未了" : "")),
             h("div", { style: { marginTop: 8, fontFamily: "'Songti SC','Noto Serif CJK SC',serif", fontSize: fs(17), lineHeight: 1.75, whiteSpace: "pre-wrap" } }, txt(e)),
             md ? h("div", { "data-wk": "memdrummind", style: { marginTop: 10, fontFamily: "'Kaiti SC','STKaiti','KaiTi','Songti SC',serif", fontSize: fs(15), lineHeight: 1.7, opacity: .78, paddingLeft: 14, borderLeft: "1px solid currentColor" } }, "他心里　" + md.t) : null,
             ev ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".22em", opacity: .6 } }, ev.title + "这件事 · " + (ev.done ? "已了结" : "还在进行")) : null);

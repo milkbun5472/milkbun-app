@@ -19,3 +19,12 @@ test("开关：x_memSkin，便签墙原样留着，点一条进原来的编辑�
   assert.match(ui, /onEdit: e => setEditing\(e\)/);
   assert.match(ui, /"data-part": "skin", onClick: \(\) => setSkin\("drum"\)/);
 });
+
+test("一天里每一条各用各的心情色，越浓越亮越粗", () => {
+  const i = ui.indexOf("const MEM_DRUM_PAL"), j = ui.indexOf("let memDrumCssOnce");
+  const api = new Function(ui.slice(i, j) + "; return { memDrumInk };")();
+  const weak = api.memDrumInk({ v: -1, a: 0 }), strong = api.memDrumInk({ v: 1, a: 3 });
+  assert.notEqual(weak.c, strong.c);
+  assert.ok(strong.o > weak.o && strong.w > weak.w);
+  assert.match(ui, /"data-wk": "memdrumdot"/);
+});
