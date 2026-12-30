@@ -19,7 +19,7 @@ test("眨眼照真人的数来：一分钟十几次，一次 0.2 到 0.45 秒，
   assert.match(src, /faceSrc\(l,"闭眼"\)/); const lines = [src, R("造物集作品/连续心动.html"), R("js/fingertip.js")].map(t => /const (newWink=.*winkAt=.*);/.exec(t)[1]); assert.equal(new Set(lines).size, 1, "三处的眨法要一样");
   const { newWink, winkAt } = new Function("const " + lines[0] + ";return{newWink,winkAt}")(); let sum = 0, part = 0; const N = 4000;
   for (let i = 0; i < N; i++) { const w = newWink(); let up = 0, t = 0; w.t = 0; const pk = []; while (winkAt(w) >= 0) { pk.push(winkAt(w)); w.t += .005; } t = w.t; assert.ok(t > .2 && t < .45, "一次 " + t); up = pk.indexOf(Math.max(...pk)); assert.ok(up < pk.length - pk.lastIndexOf(Math.max(...pk)) + 2, "睁要比合慢"); if (Math.max(...pk) < .95) part++; sum += t + w.gap; }
-  const per = 60 / (sum / N); assert.ok(per > 12 && per < 20, "一分钟 " + per); assert.ok(part > N * .08 && part < N * .2);
+  const per = 60 / (sum / N); assert.ok(per > 12 && per < 20, "一分钟 " + per); assert.equal(part, 0, "次次合到底");
   const a = src.indexOf("function blkTick("), tick = new Function("GL", "lip", "blk", "look", "newWink", "winkAt", "P", "drowsy", src.slice(a, src.indexOf("\n", a)) + "; return blkTick;"), b = { ok: true, v: 0, t: -1, next: .05 }, GL = { face: "", mix: 0, m2: 0 }; let l = null; const T = tick(GL, { q: 0 }, b, () => l, () => Object.assign(newWink(), { top: 1, gap: 9 }), winkAt, null, () => false);
   let top = 0; for (let i = 0; i < 40; i++) { T(.016); top = Math.max(top, b.v); } assert.ok(top > .98); assert.equal(b.v, 0);
   Object.assign(GL, { face: "笑", mix: 1 }); b.next = 0; for (let i = 0; i < 20; i++) T(.016); assert.equal(b.v, 0);

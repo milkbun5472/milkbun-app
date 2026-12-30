@@ -74,8 +74,8 @@
     level() { if (!g.LookTalk.on()) return 0; return talkNow.env[Math.floor((talkNow.at() + .05) / .04)] || 0; } };
 
   if (typeof React === "undefined" || !React.useState) return;
-  // 一次眨眼（她 2026-12-30 给的数）：合 0.1 秒、停 0.05 秒、睁 0.15 秒，合得快睁得缓；每次快慢差一点，十次里有一两次不合到底。隔 2 到 5 秒多，一分钟十五六次，偶尔连着两下；slow＝犯困，慢一倍、停得久
-  const newWink=slow=>({t:0,k:(slow?1.900:1)*(.85+Math.random()*.35),h:slow?.14:.05,top:!slow&&Math.random()<.14?.7+Math.random()*.15:1,gap:Math.random()<.07?.12:(slow?3.200:2)+Math.pow(Math.random(),1.3)*3.400}),winkAt=w=>{const c=.1*w.k,h=w.h*w.k,o=.15*w.k,t=w.t;return t<c?w.top*(t/c)*(t/c)*(3-2*t/c):t<c+h?w.top:t<c+h+o?w.top*Math.pow(1-(t-c-h)/o,1.700):-1};
+  // 一次眨眼（她 2026-12-30 给的数）：合 0.1 秒、停 0.05 秒、睁 0.15 秒，合得快睁得缓；每次快慢差一点；次次合到底，停在半路是一截没睫毛的眼皮盖着眼珠，看着诡异。隔 2 到 5 秒多，一分钟十五六次，偶尔连着两下；slow＝犯困，慢一倍、停得久
+  const newWink=slow=>({t:0,k:(slow?1.900:1)*(.85+Math.random()*.35),h:slow?.14:.05,top:1,gap:Math.random()<.07?.12:(slow?3.200:2)+Math.pow(Math.random(),1.3)*3.400}),winkAt=w=>{const c=.1*w.k,h=w.h*w.k,o=.15*w.k,t=w.t;return t<c?w.top*(t/c)*(t/c)*(3-2*t/c):t<c+h?w.top:t<c+h+o?w.top*Math.pow(1-(t-c-h)/o,1.700):-1};
   // 呼吸：跟指尖同一个做法，图铺成网，只有下巴以下起伏，脸不拉。两层图：这会儿的表情、平时那张脸，念的时候化到平时那张
   const breathe = cv => { const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false }), NX = 20, NY = 34; if (!gl) return null;
     const VS = "attribute vec2 a;varying vec2 v;uniform vec4 uV;uniform vec3 uC;uniform float uB,uA,uZ;void main(){v=a;vec2 p=a;float e=smoothstep(0.,.07,a.x)*(1.-smoothstep(.93,1.,a.x))*(1.-smoothstep(.95,1.,a.y));vec2 b=(a-uC.xy)*vec2(uA,1.5);float w=exp(-dot(b,b)/.07)*smoothstep(uC.z+.012,uC.z+.15,a.y)*e;p.y-=uB*.0058*w;p.x+=(a.x-uC.x)*uB*.013*w;vec2 s=p*uV.xy+uV.zw;s=(s-vec2(.5,.26))*uZ+vec2(.5,.26);gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0.,1.);}", FS = "precision mediump float;varying vec2 v;uniform sampler2D t0,t1;uniform float uM;void main(){gl_FragColor=vec4(mix(texture2D(t0,v).rgb,texture2D(t1,v).rgb,uM),1.);}";
