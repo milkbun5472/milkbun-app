@@ -9446,6 +9446,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // —— 备忘录·到期提醒主动：今天到期(未完成)、且有可见角色在聊 → 其中一位主动提醒一次（每条每天一次）——
       try {
         const memo = loadJSON("x_memo", null);
+        // 顺手跟系统对一次账：重复提醒响过之后要排下一次，换设备/重装/刚授权通知也靠这一下补齐。
+        // 排不了的设备（网页、PWA）这一句什么都不做，见 memo.js 里 syncSchedules。
+        try { if (typeof window.memoSyncReminders === "function") window.memoSyncReminders(); } catch (e) {}
         if (memo && Array.isArray(memo.reminders) && typeof window.memoNextDays === "function") {
           const rlog = loadJSON("x_memoRemindLog", {});
           for (const r of memo.reminders) {

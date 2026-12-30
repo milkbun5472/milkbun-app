@@ -424,6 +424,47 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
       center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger)) { err in
         DispatchQueue.main.async { replyHandler(["ok": err == nil], nil) }
       }
+    // 到点才响的提醒(备忘录/日程),app 关着也会响——站内那条「开 app 才扫」做不到这个。
+    // 形状是【多退少补】:网页递来「该响的全部」,这儿跟系统对账,名单里没有的撤掉。
+    //   所以删提醒不留幽灵通知、改时间不会排两条,调用方不用自己记排过什么。
+    // ⚠️只认带 prefix 的那些,聊天气泡那条路(identifier=tag)一个都不碰。
+    // ⚠️用 UNCalendarNotificationTrigger 不用 TimeInterval:日历触发器认的是「几月几号几点」,
+    //   手机关机、重启、跨时区都还在;按秒数倒数的那种重启之后就没了。
+    case "schedule":
+      let prefix = (d["prefix"] as? String) ?? "sched:"
+      let items = (d["items"] as? [[String: Any]]) ?? []
+      center.getPendingNotificationRequests { pending in
+        let want = Set(items.compactMap { $0["id"] as? String })
+        let stale = pending.map { $0.identifier }
+          .filter { $0.hasPrefix(prefix) && !want.contains($0) }
+        if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
+        let keep = Set(pending.map { $0.identifier })
+        var added = 0
+        for it in items {
+          guard let id = it["id"] as? String, !keep.contains(id) else { continue }
+          guard let ms = it["at"] as? Double, ms > 0 else { continue }
+          let c = UNMutableNotificationContent()
+          c.title = (it["title"] as? String) ?? "\u{79cb}\u{79cb}\u{673a}"
+          c.body = (it["body"] as? String) ?? ""
+          c.sound = .default
+          c.userInfo = ["charId": (it["charId"] as? String) ?? "",
+                        "groupId": "",
+                        "screen": (it["screen"] as? String) ?? "",
+                        "roomId": (it["roomId"] as? String) ?? "main"]
+          let when = Date(timeIntervalSince1970: ms / 1000.0)
+          let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: when)
+          let trig = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+          center.add(UNNotificationRequest(identifier: id, content: c, trigger: trig), withCompletionHandler: nil)
+          added += 1
+        }
+        DispatchQueue.main.async { replyHandler(["ok": true, "added": added, "removed": stale.count], nil) }
+      }
+    case "scheduled":
+      let pfx = (d["prefix"] as? String) ?? "sched:"
+      center.getPendingNotificationRequests { pending in
+        let ids = pending.map { $0.identifier }.filter { $0.hasPrefix(pfx) }
+        DispatchQueue.main.async { replyHandler(["ids": ids], nil) }
+      }
     case "badge":
       // 桌面图标右上角那个数字（她 2026-10-19「app 外面也有红点」）：count=0 就是清掉。
       //   要先授权过通知（上面 permission 那一支本来就连 .badge 一起要了）。

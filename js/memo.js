@@ -25,7 +25,44 @@
     const d = loadJSON("x_memo", null) || {};
     return { notes: Array.isArray(d.notes) ? d.notes : [], reminders: Array.isArray(d.reminders) ? d.reminders : [] };
   }
-  function saveData(d) { saveJSON("x_memo", d); }
+  function saveData(d) { saveJSON("x_memo", d); syncSchedules(d); }
+
+  // —— 到点才响：把提醒的时间点交给系统去守，app 关着也会响 ——
+  // 原来只有 app.js 早晚安 tick 那一条路：它在【打开 app 的那一刻】才扫到期，
+  // 不开 app 就永远不响——那不是提醒，是「下次打开时告诉你已经过期了」。
+  // 这一层把时间点提前交给系统。两条路并存、各管各的：
+  //   系统通知 = 到点响一声；tick 那条 = 让可见角色在聊天里主动提起（要调模型）。
+  // ⚠️排程只有原生壳做得到（见 notify.js 里 scheduleMany 那段为什么）。
+  //   做不到的设备这儿直接不动，行为跟以前一模一样。
+  function remindFireTs(r) {
+    const nx = nextOccur(r, todayMid());
+    if (!nx || !nx.dt) return 0;
+    const hm = String(r.startTime || "").match(/^(\d{1,2}):(\d{2})$/);
+    const d = new Date(nx.dt.getTime());
+    // 没填时刻的按当天 9:00 响：0:00 会在半夜把人吵醒，9 点是「起来了、一天开始」那个位置。
+    d.setHours(hm ? Math.min(23, Number(hm[1])) : 9, hm ? Math.min(59, Number(hm[2])) : 0, 0, 0);
+    return d.getTime();
+  }
+  function syncSchedules(d) {
+    try {
+      const N = window.Notify;
+      if (!N || typeof N.scheduleMany !== "function") return;
+      if (typeof N.canSchedule === "function" && !N.canSchedule()) return;
+      const list = [];
+      (d && d.reminders || []).forEach(r => {
+        if (r.done) return;
+        const at = remindFireTs(r);
+        if (!at) return;
+        list.push({ id: r.id, at: at, screen: "memo",
+          title: String(r.title || "提醒").slice(0, 40),
+          body: String(r.note || "").trim().slice(0, 120) });
+      });
+      N.scheduleMany(list);
+    } catch (e) {}
+  }
+  // 给 app.js 的 tick 用：重复提醒响过一次之后，下一次得重新排；
+  // 还有换设备、重装、刚授权通知这几种情况，也靠这一下把名单补齐。
+  window.memoSyncReminders = function () { try { syncSchedules(loadData()); } catch (e) {} };
   function uid(p) { return (p || "m") + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
 
   // ---- 时间工具 ----
