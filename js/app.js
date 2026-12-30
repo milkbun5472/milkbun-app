@@ -12514,8 +12514,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   };
   // 角色卡一键导入（v48.30 搬家器）：建档 + 初始长期记忆 + 记忆库种子（绑定新角色、〔置顶〕生效）一步到位
   const [cardImportOpen, setCardImportOpen] = useState(false);
-  const importCharCard = parsed => {
-    const id = "char_" + Date.now();
+  // o（批量导入，她 2026-12-30「一键批量导入人设」）：idx 让同一毫秒建的几个人 id 不撞；loreSink 先攒着世界书最后一次存（loreRef 这一拍还没更新，逐个存会互相盖掉）；quiet 不关页、不一个个弹提示
+  const importCharCard = (parsed, o = {}) => {
+    const id = "char_" + Date.now() + (o.idx != null ? "_" + o.idx : "");
     pC(p => [...p, CharacterPronoun.newCharacter(Object.assign({ id, name: (parsed.name || "新角色").slice(0, 20), persona: parsed.persona || "", tagline: (parsed.tagline || "").slice(0, 40), color: "#5a6a7d" },
       parsed.avatarImage ? { avatarImage: parsed.avatarImage } : {}))]);
     if (parsed.longMem) setMemFor(id, parsed.longMem);
@@ -12523,12 +12524,20 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 卡里自带的世界书落成真正的世界书词条，只绑这个角色、只进聊天与线下（跟手建一条的默认去向一样）
     const _cardLore = (parsed.lore || []).map((e, i) => Object.assign({ id: "le_card_" + Date.now() + "_" + i, category: "世界观", regex: false, ensemble: false, ts: Date.now() + i,
       scope: { chat: true, subjects: false, lifestyle: false, diary: false, study: false, creative: false, social: false, debate: false } }, e, { charIds: [id] }));
-    if (_cardLore.length) saveLore(_cardLore.concat(loreRef.current || []));
+    if (_cardLore.length) { if (o.loreSink) o.loreSink.push(..._cardLore); else saveLore(_cardLore.concat(loreRef.current || [])); }
     // 卡里的开场白（first_mes）落成 TA 的第一句话——原来直接丢了
     // 一行一条（导入页那一格已经按句拆好、她也可能改过）
     if (parsed.greeting) { const now = Date.now(); pChat(id, () => String(parsed.greeting).split(/\n+/).map(x => x.trim()).filter(Boolean).map((x, i) => ({ role: "assistant", content: x, ts: now + i, read: false }))); }
+    if (o.quiet) return id;
     setCardImportOpen(false);
     toast("已导入「" + (parsed.name || "新角色") + "」：人设" + (parsed.longMem ? "＋长期记忆" : "") + ((parsed.seeds || []).length ? "＋" + parsed.seeds.length + " 条记忆种子" : "") + ((parsed.lore || []).length ? "＋" + parsed.lore.length + " 条世界书" : "") + (parsed.greeting ? "＋开场白" : "") + "，去人格档案馆点开补头像/线路吧");
+  };
+  const importCharCards = list => {
+    const sink = [], ok = (list || []).filter(x => x && String(x.persona || "").trim());
+    ok.forEach((x, i) => importCharCard(x, { idx: i, loreSink: sink, quiet: true }));
+    if (sink.length) saveLore(sink.concat(loreRef.current || []));
+    setCardImportOpen(false);
+    toast("一次建好 " + ok.length + " 个人" + (sink.length ? "，自带世界书 " + sink.length + " 条" : "") + "，在人格档案馆里", 6000);
   };
   // NPC：她填一句「要谁」，一次调用生成简介+双向关系，落成一个 npc:true 的角色。
   // 走后台线路（和记忆整理、翻译同一条），不占聊天线路。
@@ -45536,7 +45545,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return _card && call && !call.min ? h("div", { style: { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 85 } }, _card) : _card;
   })(), resetAsk ? h(ResetChooser, { character: (characters || []).find(x => x && x.id === resetAsk.id), preset: resetAsk.preset,
     onClose: () => setResetAsk(null), onRun: cats => { const id = resetAsk.id; setResetAsk(null); resetCharData(id, cats); } }) : null,
-  cardImportOpen ? h(CardImportSheet, { onImport: importCharCard, onClose: () => setCardImportOpen(false), userName: (profile && profile.name) || "你" }) : null, // ⚠️不能只认 activeChar：从人格档案馆点进来的那个人未必是当前正在聊的人。
+  cardImportOpen ? h(CardImportSheet, { onImport: importCharCard, onImportMany: importCharCards, existingNames: (characters || []).filter(c => c && !c.npc).map(c => c.name), onClose: () => setCardImportOpen(false), userName: (profile && profile.name) || "你" }) : null, // ⚠️不能只认 activeChar：从人格档案馆点进来的那个人未必是当前正在聊的人。
   //   heartChar 是档案馆那条路指定的；聊天资料卡那条路不指定，退回 activeChar。
   (() => { const hc = heartChar || activeChar; return desireBoxOpen && hc && window.HeartPage ? h(window.HeartPage, {
     char: hc,

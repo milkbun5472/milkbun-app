@@ -244,7 +244,26 @@ function parseCharCard(raw, userName, routes) {
 }
 // 整页，不是半窗（no-half-sheet.md）：这一页要装一大块粘贴框 + 解析预览 + 一串提醒，
 // 半窗先扣掉一半屏幕，预览会被挤到看不见。
-function CardImportSheet({ onImport, onClose, userName }) {
+// 批量导入（她 2026-12-30）：一份文件一个人；一份 json 里装着一组卡（数组、或 { characters: [...] }）的拆开各算一个
+async function cardBatchRead(files, userName) {
+  const out = [];
+  for (const file of files) {
+    const title = String(file.name || "").replace(/\.[a-z0-9]+$/i, "").slice(0, 40);
+    if (!/\.(docx|txt|md|markdown|json)$/i.test(file.name || "")) { out.push({ title, err: "只认 .docx / .txt / .md / .json" }); continue; }
+    let text = "";
+    try { text = String(await readOfflineStyleDocument(file) || "").trim(); } catch (e) { out.push({ title, err: "读不出来" }); continue; }
+    if (!text) { out.push({ title, err: "里面没有字" }); continue; }
+    let d = null; try { d = JSON.parse(text); } catch (_) {}
+    const group = Array.isArray(d) ? d : d && Array.isArray(d.characters) ? d.characters : null;
+    const parts = group && group.length > 1 && group.every(x => x && typeof x === "object") ? group.map(x => JSON.stringify(x)) : [text];
+    parts.forEach((tx, i) => {
+      const c = parseCharCard(tx, userName, {});
+      out.push({ title: title + (parts.length > 1 ? " · " + (i + 1) : ""), card: c, name: String((c && c.name) || "").trim(), skip: !(c && String(c.persona || "").trim()) });
+    });
+  }
+  return out;
+}
+function CardImportSheet({ onImport, onImportMany, existingNames, onClose, userName }) {
   const t = useTheme();
   const [txt, setTxt] = useState("");
   // 预览每一栏都能改（她 2026-10-05：「格式有时候是错的需要手动调整」）。
@@ -255,7 +274,14 @@ function CardImportSheet({ onImport, onClose, userName }) {
   const [extraLore, setExtraLore] = useState([]);   // 选中的文件里点成世界书的那几份
   const [picked, setPicked] = useState([]);        // 这次选的几份文件，各自是人设还是世界书
   const [routes, setRoutes] = useState({});        // 这一份卡里，每一节她点着要放哪儿
-  const fileRef = useRef(null);
+  const fileRef = useRef(null), batchRef = useRef(null);
+  const [batch, setBatch] = useState(null);   // 批量导入那张清单：[{ title, card, name, skip, err }]
+  const pickBatch = async e => {
+    const files = Array.from(e.target.files || []).slice(0, 60); e.target.value = "";
+    if (!files.length) return;
+    setFileBusy(true); setFileErr("");
+    try { setBatch(await cardBatchRead(files, userName)); } catch (err) { setFileErr("没读成：" + ((err && err.message) || "")); } finally { setFileBusy(false); }
+  };
   const p = txt.trim() ? parseCharCard(txt, userName, routes) : null;
   const seedsToText = arr => (arr || []).map(x => (x.pinned ? "〔置顶〕" : "") + x.text).join("\n");
   const textToSeeds = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean).map(x => {
@@ -315,6 +341,32 @@ function CardImportSheet({ onImport, onClose, userName }) {
     style: { width: "100%", background: t.bg, border: "1px solid " + t.line, borderRadius: 10, padding: "8px 10px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.ink, resize: "vertical", lineHeight: 1.6 }
   });
   const count = k => { const v = val(k).trim(); return v ? "（" + v.length + " 字）" : "（无）"; };
+  if (batch) {
+    const have = new Set((existingNames || []).map(x => String(x || "").trim()));
+    const live = batch.filter(x => x.card && !x.skip);
+    const nmCount = {}; live.forEach(x => { const k = x.name.trim(); nmCount[k] = (nmCount[k] || 0) + 1; });
+    const setRow = (i, patch) => setBatch(b => b.map((x, n) => n === i ? Object.assign({}, x, patch) : x));
+    return h("div", { "data-wk": "cardimportpage", "data-part": "cardbatch", className: "absolute inset-0 z-50 h-full flex flex-col", style: DESK(t.accent || t.tint) },
+      h(Head, { zh: "批量导入", bg: "transparent", onBack: () => setBatch(null) }),
+      h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-10" },
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, margin: "14px 0 10px", lineHeight: 1.65 } }, "一份文件一个人，照单个导入那套拆好了。名字能改；不想要的点「不要」。哪一节放人设还是世界书都按自动判的，谁不对，导进来再进他的档案改。"),
+        batch.map((x, i) => {
+          const c = x.card, nm = x.name.trim(), warn = x.err ? x.err : !c || !String(c.persona || "").trim() ? "没认出人设" : !nm ? "名字没认出来，写一个" : have.has(nm) ? "跟已有的角色重名" : nmCount[nm] > 1 ? "这一批里有重名的" : "";
+          return h("div", { key: i, "data-wk": "cardbatchrow", "data-skip": x.skip ? "1" : "0", style: { padding: "10px 12px", marginBottom: 8, borderRadius: 12, background: t.bg2, border: "1px solid " + t.line, opacity: x.skip ? 0.5 : 1 } },
+            h("div", { className: "flex items-center gap-2" },
+              h("input", { value: x.name, disabled: !c, onChange: e => setRow(i, { name: e.target.value.slice(0, 20) }), placeholder: "名字", className: "flex-1 min-w-0 bg-transparent outline-none",
+                style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, borderBottom: "1px solid " + t.line, padding: "2px 0" } }),
+              c && String(c.persona || "").trim() ? h("button", { onClick: () => setRow(i, { skip: !x.skip }), className: "active:opacity-70 shrink-0",
+                style: { padding: "3px 10px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", border: "1px solid " + t.line, color: t.ink } }, x.skip ? "要" : "不要") : null),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 5, lineHeight: 1.6 } },
+              x.title + (c ? " · 人设 " + String(c.persona || "").length + " 字" + ((c.lore || []).length && !c.allLore ? " · 世界书 " + c.lore.length + " 条" : "") + (c.greeting ? " · 有开场白" : "") + (c.tagline ? " · " + String(c.tagline).slice(0, 24) : "") : "")),
+            warn ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.accent || t.ink, marginTop: 3 } }, warn) : null);
+        }),
+        h("button", { "data-wk": "cardbatchgo", disabled: !live.length || live.some(x => !x.name.trim()),
+          onClick: () => onImportMany(live.map(x => Object.assign({}, x.card, { name: x.name.trim(), lore: x.card.allLore ? [] : (x.card.lore || []) }))),
+          className: "w-full mt-4 active:opacity-70 disabled:opacity-40", style: { background: t.ink, color: t.bg2, borderRadius: 14, padding: "13px 0", fontFamily: F_BODY, fontSize: "calc(15px * var(--app-fs, 1))" } },
+          live.some(x => !x.name.trim()) ? "还有人没名字" : "全部导入（" + live.length + " 个）")));
+  }
   return h("div", { "data-wk": "cardimportpage", "data-part": "cardimportsheet", className: "absolute inset-0 z-50 h-full flex flex-col", style: DESK(t.accent || t.tint) },
     h(Head, { zh: "导入角色卡", bg: "transparent", onBack: onClose }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-10" },
@@ -326,6 +378,9 @@ function CardImportSheet({ onImport, onClose, userName }) {
         style: { marginBottom: 10, background: "transparent", color: t.ink, border: "1px solid " + t.line, borderRadius: 12, padding: "10px 0", fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" }
       }, fileBusy ? "正在读文件…" : "从文件导入"),
       h("input", { ref: fileRef, type: "file", accept: ANY_FILE, multiple: true, style: { display: "none" }, onChange: importFile }),
+      onImportMany ? h("button", { "data-wk": "cardbatchpick", onClick: () => batchRef.current && batchRef.current.click(), disabled: fileBusy, className: "w-full active:opacity-70",
+        style: { marginBottom: 10, background: "transparent", color: t.ink, border: "1px dashed " + t.line, borderRadius: 12, padding: "10px 0", fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" } }, "批量导入：一份文件一个人") : null,
+      onImportMany ? h("input", { ref: batchRef, type: "file", accept: ANY_FILE, multiple: true, style: { display: "none" }, onChange: pickBatch }) : null,
       picked.length ? h("div", { "data-wk": "block", style: { marginBottom: 10, padding: "9px 11px", borderRadius: 12, background: t.bg2, border: "1px solid " + t.line } },
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 6 } }, "这几份各是什么？点一下能改" + (extraLore.length ? "；世界书导入时只绑给 TA" : "")),
         picked.map((f, i) => h("div", { key: i, className: "flex items-center gap-2", style: { marginBottom: 5 } },
