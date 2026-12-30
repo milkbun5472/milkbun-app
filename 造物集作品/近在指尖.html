@@ -220,6 +220,7 @@ textarea,input{font:inherit;font-size:16px;color:inherit;border:0;outline:none;w
 .lm{margin:0 0 10px;padding-left:11px;border-left:3px solid var(--rose);font:15.500px/1.6 var(--song)}.ls{margin:0 0 10px;padding:9px 12px;background:#f3e5de;font:15px/1.7 var(--song)}.ls small,.lt small{display:block;font:13px/1.5 var(--hei);color:var(--soft)}.lt{margin:0 0 12px}.lt p{margin:0 0 3px;font:15.500px/1.65 var(--song)}
 .tabs.four button{font-size:15px}
 .hrs{display:flex;align-items:center;gap:12px}.hrs select{flex:1;min-width:0;min-height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:16px/1 var(--hei)}.ocr{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}.ocr button{min-height:54px;padding:8px 0;border:0;background:none;color:var(--ink);font:16px/1.4 var(--hei);text-align:left}.ocr button:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.ocr small{display:block;font-size:13px;color:var(--soft)}.ocr button+button{flex:none;min-width:56px;color:var(--rose);text-align:right;font-size:14.5px}
+#hear.on{background:var(--rose)!important;color:#fff!important;animation:hr1 1.4s ease-in-out infinite}#hear.on svg{color:#fff;stroke:#fff}@keyframes hr1{50%{opacity:.72}}
 </style>
 </head>
 <body>
@@ -246,7 +247,7 @@ const svg=(s)=>{const d=document.createElement("div");d.innerHTML=s;return d.fir
 const ic=(d,s=24)=>svg(`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`);
 // 两个开关：TA说的话自动念；做成了什么让TA聊天时知道
 let set={voice:false,log:true,clean:false,daily:true,touch:true,roam:true,whole:true,lips:true,bg:"",vol:60};const note=t=>set.log?qiu.log(t):Promise.resolve(false);
-let vt=0,vn=0;function autoSay(t){clearTimeout(vt);if(!set.voice||!t||!P)return;const id=P.id,n=++vn;vt=setTimeout(()=>{duck(true);qiu.speak({who:id,text:t,quiet:true,onLevel:lipUp}).catch(e=>{if(n!==vn)return;set.voice=false;qiu.save("set",set);qiu.toast("念不出来，先关掉了："+cut(e&&e.message,60))}).then(()=>{if(n===vn)duck(false)})},350)}
+let vt=0,vn=0;function autoSay(t){clearTimeout(vt);if(!set.voice||!t||!P)return;const id=P.id,n=++vn;vt=setTimeout(()=>{duck(true);qiu.speak({who:id,text:t,quiet:true,onLevel:lipUp}).catch(e=>{if(n!==vn)return;set.voice=false;qiu.save("set",set);qiu.toast("念不出来，先关掉了："+cut(e&&e.message,60))}).then(()=>{if(n===vn){duck(false);lipEnd()}})},350)}
 const oops=e=>qiu.toast(cut(e&&e.message||"没成",90));
 
 // ───── 能碰的地方、怎么碰 ─────
@@ -394,18 +395,17 @@ const GL=(()=>{const cv=$("#gl"),g=cv.getContext("webgl",{preserveDrawingBuffer:
  o.toImg=(x,y)=>[(x-o.ox)/o.iw,(y-o.oy)/o.ih];o.toScr=(x,y)=>[o.ox+x*o.iw,o.oy+y*o.ih];
  o.draw=s=>{if(!g)return;g.viewport(0,0,cv.width,cv.height);{const n=parseInt((o.head||"#4a3a46").slice(1),16);g.clearColor((n>>16)/255*s.ti[0],(n>>8&255)/255*s.ti[1],(n&255)/255*s.ti[2],1);g.clear(g.COLOR_BUFFER_BIT)}const p=s.pts,q=k=>[p[k][0]/100,p[k][1]/100],a=q("cheek"),b=q("cheek2"),f=Math.hypot((a[0]-b[0])*o.ar,a[1]-b[1])||.08;
   g.uniform4fv(U.uT,s.T);g.uniform2fv(U.uP,s.P);g.uniform2fv(U.uHead,s.head);const ht=q("heart"),sd=q("shoulder");const ch=s.chin||Math.max(a[1],b[1])+f*.95;g.uniform2f(U.uBody,(ht[0]+a[0]+b[0])/3,Math.max(ch+.16,(ht[1]+sd[1])/2));
-  g.uniform1f(U.uBr,s.br);g.uniform1f(U.uChin,s.chin||Math.max(a[1],b[1])+f*.95);g.uniform1f(U.uAr,o.ar);g.uniform1f(U.uA,o.ar);g.uniform4f(U.uV,o.iw/o.W,o.ih/o.H,o.ox/o.W,o.oy/o.H);g.uniform1f(U.uMix,o.mix);{const m=s.mo||[0,0,.5,.3,.1,.1];g.uniform2f(U.uMo,m[0],m[1]);g.uniform4f(U.uMp,m[2],m[3],m[4],m[5])}g.uniform1f(U.uM2,o.m2);g.uniform1f(U.uBl,s.bl);g.uniform1f(U.uDim,s.dim);g.uniform1f(U.uGl,s.gl);g.uniform2fv(U.uK0,a);g.uniform2fv(U.uK1,b);g.uniform2fv(U.uF,s.f);g.uniform1f(U.uCr,f*.42);g.uniform3fv(U.uTi,s.ti);{const q=s.lit||[1,1,1,0,0,.1,.1,.5,0,0,0];g.uniform3f(U.uLc,q[0],q[1],q[2]);g.uniform1f(U.uLs,q[3]);g.uniform1f(U.uLg,q[4]);g.uniform2f(U.uLp,q[5],q[6]);g.uniform1f(U.uLr,q[7]);g.uniform3f(U.uL2,q[8],q[9],q[10]);g.uniform2f(U.uFc,(a[0]+b[0])/2,(a[1]+b[1])/2);g.uniform1f(U.uFw,f);g.uniform1f(U.uTm,s.tm||0)}
+  g.uniform1f(U.uBr,s.br);g.uniform1f(U.uChin,s.chin||Math.max(a[1],b[1])+f*.95);g.uniform1f(U.uAr,o.ar);g.uniform1f(U.uA,o.ar);g.uniform4f(U.uV,o.iw/o.W,o.ih/o.H,o.ox/o.W,o.oy/o.H);g.uniform1f(U.uMix,o.mix*(1-lip.q));{const m=s.mo||[0,0,.5,.3,.1,.1];g.uniform2f(U.uMo,m[0],m[1]);g.uniform4f(U.uMp,m[2],m[3],m[4],m[5])}g.uniform1f(U.uM2,o.m2*(1-lip.q));g.uniform1f(U.uBl,s.bl);g.uniform1f(U.uDim,s.dim);g.uniform1f(U.uGl,s.gl);g.uniform2fv(U.uK0,a);g.uniform2fv(U.uK1,b);g.uniform2fv(U.uF,s.f);g.uniform1f(U.uCr,f*.42);g.uniform3fv(U.uTi,s.ti);{const q=s.lit||[1,1,1,0,0,.1,.1,.5,0,0,0];g.uniform3f(U.uLc,q[0],q[1],q[2]);g.uniform1f(U.uLs,q[3]);g.uniform1f(U.uLg,q[4]);g.uniform2f(U.uLp,q[5],q[6]);g.uniform1f(U.uLr,q[7]);g.uniform3f(U.uL2,q[8],q[9],q[10]);g.uniform2f(U.uFc,(a[0]+b[0])/2,(a[1]+b[1])/2);g.uniform1f(U.uFw,f);g.uniform1f(U.uTm,s.tm||0)}
   g.drawElements(g.TRIANGLES,n,g.UNSIGNED_SHORT,0)};o.cv=cv;return o})();
 function setTop(){document.querySelector("meta[name=theme-color]").content=GL.head||"#4a3a46"}
 
 // ───── 说话时动嘴（她 2026-12-30「能不能实现立绘对口型之类的」）─────
 // l.mouth＝{a 嘴微张那张, b 张开那张, p:[嘴在哪儿 x,y, 半宽, 半高]}：两张都跟这身对齐过，只取嘴那一小圈。跟着声音大小在闭着、微张、张开之间换，停顿就闭上
-const lip={lv:0,x:0,y:0,st:0,held:0,id:"",ok:false,fake:0},mouthOf=l=>l&&(l.mouth&&l.mouth.a&&l.mouth.b?l:P.looks.find(x=>x!==l&&famOf(x)===famOf(l)&&x.mouth&&x.mouth.a&&x.mouth.b))||null,voK={};
+// lip.talk＝正在念：先退回平时那张脸再动嘴（她 2026-12-30「不然其他表情清不干净」），lip.q 是退回去多少；念完表情自己回来
+const lip={lv:0,q:0,talk:false,off:0,x:0,y:0,st:0,held:0,id:"",ok:false,fake:0},mouthOf=l=>l&&(l.mouth&&l.mouth.a&&l.mouth.b?l:P.looks.find(x=>x!==l&&famOf(x)===famOf(l)&&x.mouth&&x.mouth.a&&x.mouth.b))||null,voK={};
 async function lipLoad(l){const o=set.lips===false?null:mouthOf(l),id=o?l.id+o.mouth.a+o.mouth.b:"";lip.ok=false;lip.p=o&&o.mouth.p;if(!o)return;const [a,b]=[await getImg(o.mouth.a),await getImg(o.mouth.b)];if(!a||!b||look()!==l)return;await GL.load(3,a,l.props);await GL.load(4,b,l.props);if(look()===l){lip.id=id;lip.ok=true}}
-// 脸转开的那几张嘴的位置对不上，不动
-const lipFace=()=>!/看别处|闭眼/.test(GL.face||"");
-function lipTick(dt){if(lip.fake>0){lip.fake-=dt;const t=lip.fake;lip.lv=lip.fake<=0?0:Math.max(0,Math.sin(t*17)*.55+Math.sin(t*7.300+1)*.5)*(Math.sin(t*2.100)>-.75?1:0)}lip.held+=dt;const w=lip.lv<.14?0:lip.lv<.52?1:2;if(w!==lip.st&&lip.held>(w?.06:.09)){lip.st=w;lip.held=0}const e=Math.min(1,dt*26),on=lip.ok&&lip.st>0&&lipFace()?1:0;lip.x+=(on-lip.x)*e;if(on)lip.y+=((lip.st>1?1:0)-lip.y)*(lip.x<.1?1:e)}
-const lipMo=()=>lip.ok&&lip.x>.01&&lip.p?[lip.x,lip.y,...lip.p]:null,lipUp=v=>{lip.fake=0;lip.lv=+v||0};
+function lipTick(dt){if(lip.fake>0){lip.fake-=dt;const t=lip.fake;lip.lv=lip.fake<=0?0:Math.max(0,Math.sin(t*17)*.55+Math.sin(t*7.300+1)*.5)*(Math.sin(t*2.100)>-.75?1:0)}if(lip.off>0&&(lip.off-=dt)<=0)lip.talk=false;lip.q+=((lip.ok&&(lip.talk||lip.fake>0)?1:0)-lip.q)*Math.min(1,dt*(lip.talk||lip.fake>0?16:6));if(lip.q<.004)lip.q=0;lip.held+=dt;const w=lip.lv<.14?0:lip.lv<.52?1:2;if(w!==lip.st&&lip.held>(w?.06:.09)){lip.st=w;lip.held=0}const e=Math.min(1,dt*26),on=lip.ok&&lip.st>0&&(lip.q>.7||!GL.face)?1:0;lip.x+=(on-lip.x)*e;if(on)lip.y+=((lip.st>1?1:0)-lip.y)*(lip.x<.1?1:e)}
+const lipMo=()=>lip.ok&&lip.x>.01&&lip.p?[lip.x,lip.y,...lip.p]:null,lipUp=v=>{lip.fake=0;lip.lv=+v||0;if(lip.lv>0){lip.talk=true;lip.off=0}},lipEnd=()=>{lip.lv=0;if(lip.talk)lip.off=.3};
 // 新画的那张：先跟原图对齐，再看下半张脸里哪一块变了，那儿就是嘴；明暗差一点的往原图拉齐
 async function fitMouth(l,u,m){const F=faceB(l);if(!F)throw new Error("先认一下这身的位置，才知道嘴在哪儿");const A=await loadIm(await getImg(l.img)),B=await loadIm(u),q=align(A,B,F);if(!q||q.err>FIT)throw new Error("画出来的脸跟原来对不上，再画一次");const C=placed(A,B,q),W=220,H=Math.round(W*A.naturalHeight/A.naturalWidth),a=grayOf(A,W,H),b=grayOf(C,W,H),fw=F[2]-F[0],fh=F[3]-F[1],X0=Math.round((F[0]+fw*.2)*W),X1=Math.round((F[2]-fw*.2)*W),Y0=Math.round((F[1]+fh*.55)*H),Y1=Math.min(H-2,Math.round((F[3]+fh*.03)*H));
  // 整张亮了暗了不算变：先减掉这一片的中位差
@@ -673,7 +673,7 @@ const talkSheet=()=>[h("h2",null,"跟"+P.name+"说"),h("p.sub",null,"说一次�
 const oldQ=()=>[...new Set((P.talk||[]).map(t=>t.q).filter(q=>q&&!/^（/.test(q)))].slice(0,30);
 async function speakTo(t){t=cut(t,400);if(hearing)return;hearing=true;closeSheet();plate("……","");quiet=-999;
  try{const s=await qiu.say({who:P.id,ask:`你和${me.name}面对面，离得很近。`+(P.said&&P.said.length?`刚才${me.name}伸手碰了你：${P.said.join("；")}。`:`${me.name}刚到你面前。`)+(shown&&shown.s?`你刚说过：「${shown.s}」。`:"")+(t?`${me.name}现在对你说：「${t}」。当面回一两句。`:`${me.name}没说话，看着你。你开口说一两句。`)});words="";bpmTo+=4;blush+=.15;said(t,s);show({d:"",s:cut(s,600),f:"平",v:1});if(t)note(`面对面跟TA说了「${t.slice(0,18)}」`).catch(()=>{})}catch(e){oops(e);show(shown||{d:"（没听清）",s:"",f:""})}hearing=false;quiet=0}
-let reading=false;$("#hear").addEventListener("click",async()=>{if(reading){reading=false;return qiu.hush()}if(!shown||!shown.s)return;reading=true;try{await qiu.speak({who:P.id,text:shown.s,onLevel:lipUp})}catch(e){oops(e)}reading=false});
+let reading=false;$("#hear").addEventListener("click",async()=>{if(reading){reading=false;return qiu.hush()}if(!shown||!shown.s)return;reading=true;$("#hear").classList.add("on");try{await qiu.speak({who:P.id,text:shown.s,quiet:true,onLevel:lipUp})}catch(e){oops(e)}reading=false;lipEnd();$("#hear").classList.remove("on")});
 
 // 换一身
 const POSE={palm:["抬手给你","一只手抬到跟肩膀差不多高、在画面偏左，手心朝镜头伸过来，像要让人把手放上去，五根手指画清楚；另一只手自然垂着"],chin:["托着脸","一只手托着自己的下巴，手肘撑着桌面，手指画清楚，不挡住脸颊"],cross:["抱着手臂","两只手臂抱在胸前，露出一只手的手指"],pocket:["插着兜","两只手插在口袋里，肩膀放松"],hair:["撩头发","一只手抬起来拨自己的头发，手指画清楚，不挡住脸"],lean:["往前凑","身子往镜头这边倾，一只手撑在前面，像要凑近说话"],free:["TA自己摆","姿势照TA这个人平时的样子来，手露不露出来都行"]};

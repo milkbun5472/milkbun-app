@@ -9,6 +9,6 @@ test("声音那头：拿的是正在放的那一段，不另合成；停了、�
   assert.match(R("js/engine.js"), /if \(hooks\.onPiece\) try \{ hooks\.onPiece\(blob\); \}/); assert.match(hands, /const ok = v => \{ if \(lips\) lips\.end\(\); ok0\(v\); \}, no = e => \{ if \(lips\) lips\.end\(\); no0\(e\); \}/);
   assert.match(R("js/gen-frame.js"), /onLevel==='function'\?o\.onLevel:null;return call\('speak',\[Object\.assign\(\{\},o,\{lips:!!f\}\)\],f\)/); assert.match(R("js/maker.js"), /!!o\.quiet, o\.lips && part\)/);
 });
-test("指尖：两处念都报响度，脸转开的不动，删一身把嘴那两张也带走", () => {
-  assert.equal((src.match(/onLevel:lipUp/g) || []).length, 2); assert.match(src, /lipFace=\(\)=>!\/看别处\|闭眼\//); assert.match(src, /l\.mouth\?\[l\.mouth\.a,l\.mouth\.b\]/); assert.ok(R("js/fingertip-app.js").includes("fitMouth"), "没重新打包");
+test("指尖：两处念都报响度，念的时候先退回平时的脸、底下不冒那条，删一身把嘴那两张也带走", () => {
+  assert.equal((src.match(/onLevel:lipUp/g) || []).length, 2); assert.match(src, /o\.mix\*\(1-lip\.q\)/); assert.match(src, /text:shown\.s,quiet:true,onLevel:lipUp/); assert.match(src, /l\.mouth\?\[l\.mouth\.a,l\.mouth\.b\]/); assert.ok(R("js/fingertip-app.js").includes("fitMouth"), "没重新打包");
 });
