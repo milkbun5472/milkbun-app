@@ -11,7 +11,7 @@ const vm = require("node:vm");
 
 function boot(withBridge) {
   const calls = [], store = new Map();
-  const handler = { postMessage: async p => { calls.push(p); 
+  const handler = { postMessage: async p => { calls.push(p);
     if (p.action === "permission") return { permission: "granted" };
     if (p.action === "status") return { permission: "default" };   // 开机问的那一下:还没点过「开启通知」
     if (p.action === "scheduled") return { ids: ["sched:a", "sched:b"] };
