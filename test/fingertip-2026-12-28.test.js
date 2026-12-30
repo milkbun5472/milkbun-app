@@ -33,7 +33,7 @@ test("档案里看立绘：没画过给条去处，画过的一身一身带表�
 test("心情换表情：自己起名的先用，没画过找近的，再没有就平时那张；只有通话默认开", () => {
   const b = boot(), F = b.F; ["a", "b", "c", "d"].forEach(k => b.M.putData("ft", "img:" + k, "qiu-img:mk_img_" + k)); b.M.putData("ft", "p:1", { look: "L", looks: [{ id: "L", name: "平时", img: "a", faces: { "笑": "b", "不高兴": "c", "嘴硬": "d" } }] });
   const f = (w, c) => F.faceKey("1", w, c); assert.deepEqual([f(""), f("开心"), f("不太开心"), f("委屈"), f("有点嘴硬"), f("困倦"), f("得意"), f("开心", "惊讶")], ["a", "b", "c", "c", "d", "a", "b", "a"].map(x => "mk_img_" + x)); assert.equal(F.faceKey("没画过", "开心"), "");
-  assert.deepEqual([F.cueOf("哈哈你别闹"), F.cueOf("今天吃了面"), F.cueOf("什么？")], ["笑", "", "惊讶"]); assert.deepEqual(P(F.links("1")), { call: true, chat: false, meet: false, mind: false, room: false });
+  assert.deepEqual([F.cueOf("哈哈你别闹"), F.cueOf("今天吃了面"), F.cueOf("什么？")], ["笑", "", "惊讶"]); assert.deepEqual(P(F.links("1")), { call: true, chat: false, meet: false, mind: false, blink: true, lips: true, room: false });
   F.setLink("1", "mind", true); assert.deepEqual(P(b.M.appOf("ft").tell), ["1"]); F.setLink("1", "mind", false); assert.deepEqual(P(b.M.appOf("ft").tell), []); F.setLink("1", "chat", true); assert.equal(F.links("1").chat, true); assert.equal(F.links("2").chat, false);
 });
 test("四处都接上：单独设的通话背景优先；聊天、见面没开就照旧；别的 app 只拿得到选过的人的立绘", () => {

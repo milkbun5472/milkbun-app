@@ -10,7 +10,7 @@ test('通话声音走媒体通道，开麦兼容录音，释放按 context 所�
     createBuffer() { return {}; }
     createBufferSource() { return { connect() {}, start() {} }; }
   }
-  const make = navigator => new Function('navigator', 'window', extract('routeCallAudio') + extract('prepareCallAudio') + '; return {routeCallAudio, prepareCallAudio};')(navigator, { AudioContext: Context });
+  const make = navigator => new Function('navigator', 'window', extract('callUnmute') + extract('routeCallAudio') + extract('prepareCallAudio') + '; return {routeCallAudio, prepareCallAudio};')(navigator, { AudioContext: Context });
   const { routeCallAudio: route, prepareCallAudio: prepare } = make({ audioSession: session });
   const first = prepare(); assert.equal(await first.ready, '');
   assert.deepEqual(events, ['playback']); // 先选通道再解锁，而不是 running 就当作可听见。

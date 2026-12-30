@@ -14799,13 +14799,16 @@ function CallScreen({
           };
           tryAhead();
           if (!ahead && ttsReady()) poll = setInterval(tryAhead, 300);
+          // 立绘的嘴照这一句动：多响在开播前就算好，放着的时候不再去碰这段声音
+          let lipsPrep = null; try { lipsPrep = window.LookTalk ? window.LookTalk.buffer(abuf, st.ttsCtx) : null; } catch (e) {}
           await new Promise(res => {
             const srcN = st.ttsCtx.createBufferSource(); st.src = srcN;
             srcN.buffer = abuf; srcN.connect(st.ttsCtx.destination);
             const safety = setTimeout(res, abuf.duration * 1000 + 3000);
-            const hushLips = window.LookTalk ? window.LookTalk.buffer(abuf, st.ttsCtx) : () => {};   // 立绘的嘴照这一句动
-            srcN.onended = () => { clearTimeout(safety); hushLips(); res(); };
+            const lips = lipsPrep;
+            srcN.onended = () => { clearTimeout(safety); if (lips) lips.stop(); res(); };
             srcN.start(0);
+            if (lips) lips.go();
             // ⚠️字幕跟【这一句】走：念几秒字就铺几秒。换句就把上一句整个换掉。
             // ⚠️群通话的字幕得写上是谁在说（她 2026-09-16 问到群通话时发现的）：
             //   屏幕中间只有一句话，三个人轮流说，不写名字就分不清是谁。
@@ -15889,10 +15892,26 @@ function setCallStayAfterBye(value) {
 function useCallStayAfterBye() {
   return useOnlineDisplayPreference(callStayAfterBye, ["x_callStayAfterBye"], "archive-call-stay", setCallStayAfterBye);
 }
+// 侧边静音键开着的时候，苹果会把通话这一路（Web Audio）整个闷掉，状态还显示在放；普通 <audio> 却照响
+//   （她 2026-12-30「打电话语音开了自动播报也没有声音」）。上面那道切换不是每台都管用，所以通话期间再陪放一段听不见的 <audio>，
+//   系统就把整页当成在放媒体，通话那一路也跟着出声。只在 iOS 上做，挂了就停。
+function callUnmute(owner, on) {
+  try {
+    if (typeof HTMLMediaElement !== "undefined" && owner instanceof HTMLMediaElement) return;
+    if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1)) return;
+    const m = callUnmute.m || (callUnmute.m = new Map()), had = m.get(owner);
+    if (!on) { if (had) { had.pause(); had.removeAttribute("src"); m.delete(owner); } return; }
+    if (had) { if (had.paused) had.play().catch(() => {}); return; }
+    const n = 8000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
+    w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true); b.fill(128, 44);
+    const a = new Audio("data:audio/wav;base64," + btoa(String.fromCharCode(...b))); a.loop = true; a.setAttribute("playsinline", ""); m.set(owner, a); const p = a.play(); if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
 // iOS 的默认 ambient 会被静音键静音，即使 AudioContext 仍是 running。
 // 单/群语音与视频共用媒体路由；按 context 持有，旧通话卸载不能重置新通话。
 function routeCallAudio(owner, mode) {
   if (!owner) return;
+  callUnmute(owner, !!mode);
   try {
     const session = navigator.audioSession;
     if (!session) return; // 不支持 Audio Session API 的浏览器保留原有播放路径。

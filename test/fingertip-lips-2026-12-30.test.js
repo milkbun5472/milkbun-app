@@ -16,9 +16,10 @@ test("贴的那块比嘴宽，嘴角也盖住；以前画好的自己重裁，�
   assert.match(src, /rx=clamp\(\(x1-x0\)\/2\*1\.8,fw\*\.35,fw\*\.42\)/); assert.match(src, /pow\(abs\(mv\.x\),3\.2\)/); assert.match(src, /if\(w&&w\.mouth\.v!==2\)await lipMend\(w\)/); assert.match(src, /Object\.assign\(\{\},l\.mouth,\{v:2\}\)/);
 });
 test("眨眼：用画过的「闭眼」那张，不另花调用；挂着表情不眨（她 2026-12-30「能不能做到眨眼」）", () => {
-  assert.match(src, /faceSrc\(l,"闭眼"\)/); const a = src.indexOf("function blkTick("), tick = new Function("GL", "lip", "blk", "const Math=Object.create(globalThis.Math,{random:{value:()=>.5}});" + src.slice(a, src.indexOf("\n", a)) + "; return blkTick;"), b = { ok: true, v: 0, t: -1, next: .05 }, GL = { face: "", mix: 0, m2: 0 }, T = tick(GL, { q: 0 }, b);
+  assert.match(src, /faceSrc\(l,"闭眼"\)/); const a = src.indexOf("function blkTick("), tick = new Function("GL", "lip", "blk", "const look=()=>GL.l;const Math=Object.create(globalThis.Math,{random:{value:()=>.5}});" + src.slice(a, src.indexOf("\n", a)) + "; return blkTick;"), b = { ok: true, v: 0, t: -1, next: .05 }, GL = { face: "", mix: 0, m2: 0 }, T = tick(GL, { q: 0 }, b);
   let top = 0; for (let i = 0; i < 30; i++) { T(.016); top = Math.max(top, b.v); } assert.equal(top, 1); assert.equal(b.v, 0);
   Object.assign(GL, { face: "笑", mix: 1 }); b.next = 0; for (let i = 0; i < 20; i++) T(.016); assert.equal(b.v, 0);
+  GL.l = { live: { f: ["笑"] } }; b.t = -1; b.next = 0; let m = 0; for (let i = 0; i < 8; i++) { T(.016); m = Math.max(m, b.v); } assert.equal(m, 1, "头没歪的那几张表情也眨");
 });
 test("电话、聊天背景、见面：同一张立绘上贴嘴和眼皮；放的是哪段声音就照哪段动（她 2026-12-30「接上电话那些的」）", () => {
   const c = R("js/components.js"), ft = R("js/fingertip.js"); assert.match(c, /window\.LookTalk\.buffer\(abuf, st\.ttsCtx\)/); assert.match(c, /window\.LiveFace, \{ id: primary\.id, kind: "call", py: 14 \}/); assert.equal((c.match(/window\.LookBg, \{[^}]*kind:/g) || []).length, 2); assert.match(ft, /if \(!g\.LookTalk\.users\) return;/); assert.match(R("js/engine.js"), /window\.LookTalk\.element\(aud, blob\)/);
