@@ -22104,6 +22104,10 @@ function OfflineSessionReader({ session, sessions, t, profile, char, members, on
       book.on && !pick ? h(OfflineBookView, { pageKey: String((live && (live.id || live.startTs)) || ""), msgs, nameOf: bookName, cfg: book, setCfg: setBookCfg, title: (char && (char.remark || char.name)) || "线下", sub: fmtStamp(session.startTs, char ? char.id : undefined), foot: (() => { const d = new Date(); return (d.getMonth() + 1) + "月" + d.getDate() + "日"; })() }) :
       h("div", { ref: rScroll, className: "flex-1 overflow-y-auto px-5 py-5", onScroll: e => { const el = e.target; if (el.scrollTop < 320) rGrow(); if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) rDown(); } },
         h(ChatJumpArrows, { scroller: rScroll, t, onTop: () => rReveal(0), onBottom: rLatest }),
+        // 叫人来的那一场（她 2026-12-30「群往期回看里也看到单人那几拍」）：碰头之前各自那几场的原话，收着，点开看
+        live.callInPrelude ? h("details", { "data-wk": "offcallprelude", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub } },
+          h("summary", { style: { cursor: "pointer", color: t.ink } }, "碰头之前（各自那几场单人线下）"),
+          h("div", { style: { whiteSpace: "pre-wrap", marginTop: 6 } }, String(live.callInPrelude))) : null,
         session.summary && h("div", { "data-wk": "block", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.7, color: t.sub } }, "【当时总结】", (typeof transShow === "function" ? transShow(session.summary) : session.summary)),
         showNotes && (session.customNotes || []).length > 0 && h("div", { "data-wk": "block", className: "mb-4 p-3", style: { background: t.bg2, borderRadius: 10, border: "1px solid " + t.line } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: 1, color: t.fog, marginBottom: 6 } }, "当时的短期导演便签"),

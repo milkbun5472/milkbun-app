@@ -34,3 +34,7 @@ test("第二轮：那几拍只给他们看、被叫走的人落旁白、先进�
   assert.match(app, /callIn: offlineRoomId !== "main" \? null/);
   assert.match(app, /sort\(\(x, y\) => x\.t - y\.t \|\| x\.i - y\.i\)/);
 });
+
+test("群线下往期能看到碰头之前那几拍", () => {
+  assert.match(cmp, /"data-wk": "offcallprelude"/);
+});

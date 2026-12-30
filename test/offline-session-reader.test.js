@@ -28,7 +28,7 @@ function fixture(extra = {}) {
 test('单人群聊共享只读详情，身份和状态入口完整传递', () => {
   assert.equal((src.match(/h\(OfflineSessionReader, /g) || []).length, 2);
   for (const extra of [{ char: { id: 'c' } }, { members: [{ id: 'g' }], showNotes: true, onOpenState: () => {} }]) {
-    const f = fixture(extra), card = f.tree.children[1].children[4][0];   // [0] 是上下跳的箭头（2026-12-14），[3] 是「补拍」那一块（没开时 null）
+    const f = fixture(extra), card = f.tree.children[1].children[5][0];   // [0] 是上下跳的箭头（2026-12-14），[3] 是「补拍」那一块（没开时 null）
     assert.equal(card.props.m, f.props.session.msgs[0]);
     assert.equal(card.props.editable, false);
     assert.equal(card.props.char, extra.char);
@@ -46,8 +46,8 @@ test('返回只关闭当前详情，删除先关闭再传原 ID 与原列表索�
   assert.equal(fixture({ onDelSession: null }).tree.children[0].children[4], null);
 });
 test('便签仅显式启用时展示，正文层级与原滚动样式不变', () => {
-  assert.equal(fixture().tree.children[1].children[2], false);
-  const tree = fixture({ showNotes: true }).tree, notes = tree.children[1].children[2];   // [0] 箭头、[1] 总结
+  assert.equal(fixture().tree.children[1].children[3], false);   // 2026-12-30 [1] 多了「碰头之前」，往后挪一格
+  const tree = fixture({ showNotes: true }).tree, notes = tree.children[1].children[3];   // [0] 箭头、[1] 碰头之前、[2] 总结
   assert.equal(notes.children[1][0].children[0], '· 旧便签');
   assert.equal(notes.children[1][1].children[0], '· 新便签');
   assert.equal(tree.props.className, 'absolute inset-0 z-20 flex flex-col');
