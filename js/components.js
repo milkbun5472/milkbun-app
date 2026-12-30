@@ -13179,7 +13179,7 @@ function ChatThread({
     "data-room": room && !room.main ? "1" : "0",
     // 皮肤的全局聊天背景；单聊自己设过图的优先。调过面纱/虚化的话，图铺在 ChatBgLayer 那一层
     style: chatBgStyle(dsp.chatBg ? resolveImg(dsp.chatBg) : "", dsp.chatBgFx, BUBBLE_SKIN.chatBg || t.bg)
-  }, chatLook ? h(window.LookBg, { img: chatLook, id: character.id, veil: dsp.chatBgFx.veil }) : h(ChatBgLayer, { img: dsp.chatBg ? resolveImg(dsp.chatBg) : "", fx: dsp.chatBgFx }), !sceneMode && /*#__PURE__*/React.createElement("div", {
+  }, chatLook ? h(window.LookBg, { img: chatLook, id: character.id, veil: dsp.chatBgFx.veil, kind: room && !room.main ? "room" : "chat" }) : h(ChatBgLayer, { img: dsp.chatBg ? resolveImg(dsp.chatBg) : "", fx: dsp.chatBgFx }), !sceneMode && /*#__PURE__*/React.createElement("div", {
     className: "shrink-0 px-4 pb-3 flex items-center gap-3",
     "data-wk": "chathead",
     style: {
@@ -14803,7 +14803,8 @@ function CallScreen({
             const srcN = st.ttsCtx.createBufferSource(); st.src = srcN;
             srcN.buffer = abuf; srcN.connect(st.ttsCtx.destination);
             const safety = setTimeout(res, abuf.duration * 1000 + 3000);
-            srcN.onended = () => { clearTimeout(safety); res(); };
+            const hushLips = window.LookTalk ? window.LookTalk.buffer(abuf, st.ttsCtx) : () => {};   // 立绘的嘴照这一句动
+            srcN.onended = () => { clearTimeout(safety); hushLips(); res(); };
             srcN.start(0);
             // ⚠️字幕跟【这一句】走：念几秒字就铺几秒。换句就把上一句整个换掉。
             // ⚠️群通话的字幕得写上是谁在说（她 2026-09-16 问到群通话时发现的）：
@@ -14962,6 +14963,7 @@ function CallScreen({
     //   （外面那层有 z-[70] 和背景，是个层叠上下文，所以 -1 不会掉出这一屏。）
   }, (bgUrl || pip) ? h("div", { "data-wk": "callstage", style: { position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none", background: "#0d0f12" } },
       showMeBig ? callMeVideo(true) : bgUrl ? h("img", { src: bgUrl, alt: "", style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: shotUrl ? "center" : "50% 14%", display: "block" } }) : callHimFace(),
+      !showMeBig && !shotUrl && lookUrl && window.LiveFace ? h(window.LiveFace, { id: primary.id, kind: "call", py: 14 }) : null,
       h("div", { style: { position: "absolute", inset: 0, background: CALL_BG_SHADE } })) : null, onMinimize && h("button", {
     onClick: () => { cameraRef.current.close(); onMinimize(); },
     className: "absolute active:opacity-60 flex items-center justify-center",
@@ -22827,7 +22829,7 @@ function OfflineMode({
   // 线下设置那一页挂在 offline 这一层【外面】（同一个父层里的兄弟，z-30 盖在 z-20 上面）：
   //   「只给这个人的线下写 CSS」限在 [data-wk="offline"] 里面，设置页原来也长在里面，
   //   写的样式就把设置页自己一起刷了（群友 2026-11-29：「结果都在聊天设置这里渲染了」）。
-  return h(React.Fragment, null, h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: meetLook ? { isolation: "isolate", background: t.bg } : os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) }, meetLook ? h(window.LookBg, { img: meetLook, id: char.id, veil: 58 }) : null,
+  return h(React.Fragment, null, h("div", { "data-wk": "offline", className: "absolute inset-0 z-20 flex flex-col", style: meetLook ? { isolation: "isolate", background: t.bg } : os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) }, meetLook ? h(window.LookBg, { img: meetLook, id: char.id, veil: 58, kind: "meet" }) : null,
     h("div", { "data-wk": "chathead", className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { paddingTop: safeTop(12), position: "relative", zIndex: 3, borderBottom: `1px solid ${t.line}`, background: os.bg ? "rgba(255,255,255,0.5)" : "transparent", backdropFilter: os.bg ? "blur(8px)" : "none", WebkitBackdropFilter: os.bg ? "blur(8px)" : "none" } },
       h("button", { "data-wk": "chatback", onClick: exit, className: "active:opacity-50 flex items-center gap-1" }, h(IArrow, { size: 20, color: t.ink }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "离开")),
       h("button", { "data-wk": "headname", onClick: () => setModeOpen(true), className: "flex-1 text-center active:opacity-60", style: { minWidth: 0 } },

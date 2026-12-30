@@ -2,7 +2,7 @@
 const { test } = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path"), R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 const hands = R("js/maker-hands.js"), src = R("造物集作品/近在指尖.html");
 test("响度：响的地方高、停的地方是 0，整段没声就全是 0", () => {
-  const a = hands.indexOf("function envelope("), env = new Function(hands.slice(a, hands.indexOf("\n", a)) + "; return envelope;")(), r = 8000, d = new Float32Array(r);
+  const ft = R("js/fingertip.js"), a = ft.indexOf("const envelope ="), env = new Function(ft.slice(a, ft.indexOf("\n", a)) + "; return envelope;")(), r = 8000, d = new Float32Array(r);
   for (let i = 0; i < r / 2; i++) d[i] = Math.sin(i * .6) * .5; const e = env(d, r); assert.equal(e.length, 25); assert.ok(e[3] > .8 && e[3] <= 1); assert.equal(e[20], 0); assert.ok(env(new Float32Array(r), r).every(v => v === 0));
 });
 test("声音那头：拿的是正在放的那一段，不另合成；停了、出错都把嘴合上", () => {
@@ -19,4 +19,8 @@ test("眨眼：用画过的「闭眼」那张，不另花调用；挂着表情�
   assert.match(src, /faceSrc\(l,"闭眼"\)/); const a = src.indexOf("function blkTick("), tick = new Function("GL", "lip", "blk", "const Math=Object.create(globalThis.Math,{random:{value:()=>.5}});" + src.slice(a, src.indexOf("\n", a)) + "; return blkTick;"), b = { ok: true, v: 0, t: -1, next: .05 }, GL = { face: "", mix: 0, m2: 0 }, T = tick(GL, { q: 0 }, b);
   let top = 0; for (let i = 0; i < 30; i++) { T(.016); top = Math.max(top, b.v); } assert.equal(top, 1); assert.equal(b.v, 0);
   Object.assign(GL, { face: "笑", mix: 1 }); b.next = 0; for (let i = 0; i < 20; i++) T(.016); assert.equal(b.v, 0);
+});
+test("电话、聊天背景、见面：同一张立绘上贴嘴和眼皮；放的是哪段声音就照哪段动（她 2026-12-30「接上电话那些的」）", () => {
+  const c = R("js/components.js"), ft = R("js/fingertip.js"); assert.match(c, /window\.LookTalk\.buffer\(abuf, st\.ttsCtx\)/); assert.match(c, /window\.LiveFace, \{ id: primary\.id, kind: "call", py: 14 \}/); assert.equal((c.match(/window\.LookBg, \{[^}]*kind:/g) || []).length, 2); assert.match(ft, /if \(!g\.LookTalk\.users\) return;/); assert.match(R("js/engine.js"), /window\.LookTalk\.element\(aud, blob\)/);
+  assert.match(src, /async function liveAll\(\)/); assert.match(R("js/maker.js"), /Object\.values\(l\.live \|\| \{\}\)\.some\(x => x\.img === k\)/);
 });

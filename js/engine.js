@@ -11364,6 +11364,7 @@ async function ttsPlayStream(aud, text, voiceId, opts, hooks) {
     if (!live()) return;
     next = i + 1 < pieces.length ? ttsSpeak(pieces[i + 1], voiceId, opts) : null;
     if (next) next.catch(() => {});
+    try { if (typeof window !== "undefined" && window.LookTalk) window.LookTalk.element(aud, blob); } catch (e) {}   // 背后摆着立绘的，嘴照着动
     if (hooks.onPiece) try { hooks.onPiece(blob); } catch (e) {}   // 手里这段音频给要对口型的那边算多响，不另合成
     const url = URL.createObjectURL(blob);
     try {
