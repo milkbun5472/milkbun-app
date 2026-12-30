@@ -1231,6 +1231,7 @@
 
     // 留底那张：点开才去取（一次一张，不随名单一起发下来）；看完能单张删，也能一键全清
     const [shotOf, setShotOf] = useState(null);   // { id, src }
+    const [flagOf, setFlagOf] = useState(0);     // 哪一行的逐条判词摊开着
     const openShot = async id => {
       props.toast("在取……");
       try { const d = await api("/verify/shot?id=" + id); setShotOf({ id, src: "data:" + d.mime + ";base64," + d.data }); props.toast(""); }
@@ -1317,11 +1318,18 @@
                 "模型抄出来的：" + r.seen) : null,
               // 留底那张的原文件头扫出来的那一句（她 2026-12-28：「能不能做一个可以 detect 图痕迹的东西」）。
               //   页面压图时元数据就没了，所以门那边另外把原文件的头几 KB 带上来扫一遍、扫完就扔。
-              //   ⚠️单向判据：写着「改过」＝这张一定被那个修图软件存过，值得点开细看；
-              //     没写不代表没改（截图本来就没签名，微信转一手也会抹干净）。所以它不拦人，只标红。
-              r.flag ? h("div", { style: Object.assign({}, small, { whiteSpace: "normal", wordBreak: "break-all", marginTop: 2 },
-                  r.flag.indexOf("改过") >= 0 ? { color: "#c0392b", opacity: 1 } : null) },
-                "原图：" + r.flag) : null),
+              //   ⚠️单向判据：写着「改过」＝明写着修图软件的名字，值得点开细看；
+              //     「有可疑」＝只沾了点痕迹（XMP、Adobe 字样这类），随便一道转码都可能带，不算数；
+              //     「没痕迹」更不等于干净——大多数改图工具本来就什么都不写。所以它不拦人，只标色。
+              r.flag ? h("div", { "data-wk": "nestverifyflag", "data-on": r.flag.indexOf("改过") >= 0 ? "1" : "0",
+                  onClick: () => r.note && setFlagOf(flagOf === r.id ? 0 : r.id),
+                  style: Object.assign({}, small, { whiteSpace: "normal", wordBreak: "break-all", marginTop: 2 },
+                  r.flag.indexOf("改过") >= 0 ? { color: "#c0392b", opacity: 1 } : r.flag.indexOf("有可疑") >= 0 ? { color: "#b8860b", opacity: 1 } : null) },
+                "原图：" + r.flag + (r.note ? (flagOf === r.id ? "　收起" : "　逐条看") : "")) : null,
+              // 逐条判词（她 2026-12-30 把复验台那把深尺装到门上了）：默认折着，点那一行摊开
+              r.note && flagOf === r.id ? h("div", { "data-wk": "nestverifynote",
+                  style: Object.assign({}, small, { whiteSpace: "pre-wrap", lineHeight: 1.8, marginTop: 4, padding: "8px 10px", borderRadius: 8, background: t.bg2 }) },
+                r.note) : null),
             r.shot ? pill(false, "看留底", () => openShot(r.id), "nestverifyshot") : null)),
           d.rows.length < d.total ? h("div", { style: { textAlign: "center", marginTop: 12 } }, pill(false, "再往下看", () => load(true), "nestverifymore")) : null)));
   }
