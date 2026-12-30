@@ -13046,6 +13046,8 @@ async function generateOfflineGroup(p, ctx, session) {
     (loreSplit(ctx.worldbook).topic ? "\n\n【世界书 · 这一轮聊到的】\n" + loreSplit(ctx.worldbook).topic : "") +
     (ctx.extMem && String(ctx.extMem).trim() ? "\n\n【外置记忆库·这一轮搜到的（同一段人生，对不上时以发生过的为准）】\n" + String(ctx.extMem).trim() : "") +
     (memLibText && memLibText.trim() ? "\n\n【记忆库·相关条目（请自然记住并保持一致）】\n" + memLibText.trim() + "\n⚠️这些是【背景】、不是照演的剧本：记住只为连贯，别复刻里头的具体事——别每次都做同一道菜／说同一句招牌话／重复同一个动作。生活往前走，这一刻要有新的具体。" : "") +
+    // 单人线下叫人来（2026-12-30）：来之前各自那几场最近几拍，只给在场的人心里有数，不逐句复述
+    (session.callInPrelude ? "\n\n【大家碰头之前·各自那几场线下】\n" + String(session.callInPrelude).slice(0, 4000) + "\n上面真实发生过，各自在场的人记得自己那一场；从它自然接入现在大家在一起的场面，不要逐句复述。" : "") +
     (onlinePrelude ? "\n\n【刚刚在线上群聊的最后几句·入场衔接】\n" + onlinePrelude + "\n现在大家从线上转到线下面对面。上面的话真实发生过、所有在场成员都知道；从它自然接入当前场景，但不要逐句复述，也不要假装这些话刚在线下又说了一遍。" : "") +
     (session.priorSummary ? "\n\n【这场群线下的前情提要（早先发生的、已浓缩，接着往下演，别倒回去逐句重复复述）】\n" + session.priorSummary : "") +
     ((Array.isArray(ctx.memberRecent) && ctx.memberRecent.length)

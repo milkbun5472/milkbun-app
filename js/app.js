@@ -12054,7 +12054,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 刚建好的东道群还没进 groups 这一拍的闭包（空间见面），从 ref 或者调用方递来的那份里认
     const group = groups.find(g => g.id === groupId) || (groupsRef.current || []).find(g => g && g.id === groupId) || (opts && opts._host);
     if (!group) return;
-    const opening = (opts.opening || "").trim();
+    const _callIn = callInPendingRef.current[groupId]; if (_callIn) delete callInPendingRef.current[groupId];
+    const opening = ((opts.opening || "").trim() + (_callIn && _callIn.opening ? ((opts.opening || "").trim() ? "\n" : "") + _callIn.opening : "")).trim();
     // 群线下同一个规矩：上一场选过的文风／预设台，下一场先用它（自动开的那一场也是）
     const gKey = "g_" + groupId, gLast = (osFor(gKey) || {}).lastStyle || {};
     const picked = opts.styleKey != null
@@ -12072,6 +12073,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       taste: opts.taste || osTaste("g_" + groupId),
       customNotes: [],
       onlinePrelude: groupOnlinePrelude(groupId),
+      ...(_callIn && _callIn.prelude ? { callInPrelude: _callIn.prelude } : {}),
       // 邀约出发的那一场只有答应了的人在场（她 2026-10-02：「能确保没选的人不会出现吧」）
       ...(Array.isArray(opts.present) && opts.present.length ? { present: opts.present.slice() } : {}),
       ...(opts.datePlace ? { datePlace: opts.datePlace } : {}),
@@ -21492,6 +21494,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 单人线下「叫人来」（她 2026-12-30「单人线下变多人」「频道的群也能算，可以选加到纯群聊还是放到已有的频道里面」）：
   //   不另造一套多人线下，开（或接着用）一个群，走群线下原有那套；这一场最近几拍当开场带过去，原来那场单人线下留着不动
   //   dest："group" 纯群聊（同样这几个人的群有就接着用）｜空间 id：在那个空间里开一个频道
+  const callInPendingRef = useRef({});
   const callInOffline = async (charId, scopeKey, ids, dest) => {
     const me0 = (characters || []).find(c => c && c.id === charId); if (!me0) return;
     const want = [...new Set((ids || []).filter(id => id && id !== charId))]; if (!want.length) { toast("先勾要叫来的人"); return; }
@@ -21525,14 +21528,23 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }).filter(Boolean);
     const many = scenes.length > 1;
     const lines = [].concat(...scenes.map(sc => sc.ms.map(m => ({ ts: Number(m.ts) || 0, txt: "[" + hm(Number(m.ts) || Date.now()) + (many ? " · " + sc.mn + "和" + sc.c.name + "那边" : "") + "] " + (m.role === "user" ? sc.mn : m.role === "narration" ? "旁白" : sc.c.name) + "：" + String(m.content).replace(/\s+/g, " ").slice(0, 160) })))).sort((x, y) => x.ts - y.ts).map(x => x.txt).join("\n");
-    const opening = (lines ? "（接着刚才" + (many ? "那几场：" + scenes.map(sc => sc.mn + " 和 " + sc.c.name).join("、") + " 各在一处" : "那一场：" + myName + " 和 " + me0.name + " 在一起") + "，按时间先后是这样——\n" + lines : "（" + myName + " 和 " + me0.name + " 在一起。") + "\n\n这时候 " + want.map(nm).join("、") + " 也来了，大家碰到了一起。）";
+    // 那几拍只给他们看（她 2026-12-30「回看记录能看到单人记录」）：挂在这一场的入场衔接里，场景里只落一句谁来了
+    const prelude = lines ? (many ? scenes.map(sc => sc.mn + " 和 " + sc.c.name).join("、") + " 原本各在一处" : myName + " 和 " + me0.name + " 原本在一起") + "，按时间先后最近是这样——\n" + lines : "";
+    const opening = "（这时候 " + want.map(nm).join("、") + " 也来了，跟 " + me0.name + " 和 " + myName + " 碰到了一起。）";
+    // 被叫来的人那一场单人线下不结束（她：「可以叫走但是不用结束，万一后面还要回单人」），落一句旁白，回去时知道他走开过
+    want.forEach(id => { const live = (offlinesRef.current[id] || loadJSON("x_offline:" + id, []) || []).find(x => x && !x.endTs); if (live) pushOffMsg(id, { id: "n_call_" + Date.now() + id, role: "narration", kind: "narration", content: "（" + nm(id) + " 被叫走了，去跟 " + me0.name + " 他们碰头。）", ts: Date.now() }); });
     setLastPlace(scopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main");
-    openGroupOffline(g);
-    // 接着用的那个群要是正开着一场群线下：别另开（startGroupOffline 会把没结束的那场直接扔掉），把这段当旁白接进那一场
+    // 接着用的那个群要是正开着一场群线下：别另开（startGroupOffline 会把没结束的那场直接扔掉），接进那一场
     const liveG = (groupOfflinesRef.current[g.id] || loadJSON("x_goffline:" + g.id, []) || []).find(x => x && !x.endTs);
-    if (liveG) { pGOffline(g.id, list => list.map(x => x && x.id === liveG.id ? { ...x, msgs: [...(x.msgs || []), { id: "n_" + Date.now(), role: "narration", content: opening, ts: Date.now() }] } : x)); return; }
-    await startGroupOffline(g.id, { opening, _host: g });
+    if (liveG) {
+      pGOffline(g.id, list => list.map(x => x && x.id === liveG.id ? { ...x, callInPrelude: [x.callInPrelude, prelude].filter(Boolean).join("\n\n"), msgs: [...(x.msgs || []), { id: "n_" + Date.now(), role: "narration", content: opening, ts: Date.now() }] } : x));
+      openGroupOffline(g); return;
+    }
+    // 先进群线下的设置页（她：「3 可以设置一下」）：文风、口味挑好点「进入」才开，开的时候把上面两样带上
+    callInPendingRef.current[g.id] = { prelude, opening };
+    openGroupOffline(g);
   };
+
   const startSpaceMeet = async (sp, ids, note) => {
     const host = spaceMeetHost(sp, true);
     const want = (ids || []).filter(Boolean);
@@ -46098,7 +46110,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onDelMsg: (mid, idx) => offlineDelMsg(activeOfflineScopeKey, mid, idx),
     onDelSession: (sid, idx) => offlineDelSession(activeOfflineScopeKey, sid, idx),
     onEnd: () => endOffline(activeOfflineScopeKey),
-    callIn: { chars: (characters || []).filter(c => c && offlineChar && c.id !== offlineChar.id && !c.hidden), spaces: (spaces || []).filter(Boolean), go: (ids, dest) => callInOffline(offlineChar.id, activeOfflineScopeKey, ids, dest) },
+    // 小房间里不给（她：「小房间不给」）；跟他在关系网里连着的人排在前面
+    callIn: offlineRoomId !== "main" ? null : { chars: (() => { const rels = loadJSON("x_rels", {}) || {}, tied = c => !!(offlineChar && (rels[offlineChar.id + "->" + c.id] || rels[c.id + "->" + offlineChar.id]));
+      return (characters || []).filter(c => c && offlineChar && c.id !== offlineChar.id && !c.hidden).map((c, i) => ({ c, i, t: tied(c) ? 0 : 1 })).sort((x, y) => x.t - y.t || x.i - y.i).map(x => x.c); })(), spaces: (spaces || []).filter(Boolean), go: (ids, dest) => callInOffline(offlineChar.id, activeOfflineScopeKey, ids, dest) },
     // 「说话」切回线上＝下回从线上进；顶栏「离开」＝退到信息页，下回点进来还在线下（只记主线那一场）
     onClose: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "online"); setOfflineChar(null); setOfflineRoomId("main"); },
     onExit: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main"); setScreen("messages"); },
