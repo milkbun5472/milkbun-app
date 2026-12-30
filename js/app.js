@@ -39902,6 +39902,19 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     toast("加进来 " + add.length + " 版、" + n + " 个表情，原来的都还在", 6000);
     return true;
   };
+  // 小窝「文档」里别人传的表情包（她 2026-12-30「之前很多人传的 word 文档」「还要支持导出的 json」）：整份另开一版导进来
+  //   我们导出的那种 json 照「导入表情包文件」走；一行一个「关键词:链接」的照批量导入那套认
+  const importEmoteDoc = async (title, text) => {
+    try { const _p = JSON.parse(String(text || "").trim()); if (_p && _p.__archive && _p.kind === "emotes") return (await importEmotePackFile(_p)) ? 1 : 0; } catch (e) {}
+    let items = parseEmoteImport(text);
+    if (!items.length) { toast("这份里没认出「关键词 + 链接」"); return 0; }
+    if (items.some(x => /^data:image\//.test(x.url))) { toast("在存图…", 2500); items = await Promise.all(items.map(async x => /^data:image\//.test(x.url) ? { ...x, url: await imgToVault(x.url) } : x)); }
+    const pk = { id: "ep_imp_" + Date.now(), name: String(title || "小窝的表情").slice(0, 20), global: true, mine: true, charIds: [], emotes: items };
+    if (!commitEmotePacks([...(emotePacksRef.current || []), pk])) return 0;
+    toast("加进来一版「" + pk.name + "」，" + items.length + " 个表情，在 表情包 里", 5000);
+    return items.length;
+  };
+  useEffect(() => { window.__importEmoteDoc = importEmoteDoc; });
   const importEmotes = async (packId, text) => {
     // 我们自己「导出这一版」的那种文件被读进框里了：照「导入表情包文件」那条走（另加一版，图装回本机）
     try { const _p = JSON.parse(String(text || "").trim()); if (_p && _p.__archive && _p.kind === "emotes") return (await importEmotePackFile(_p)) ? 1 : 0; } catch (e) {}

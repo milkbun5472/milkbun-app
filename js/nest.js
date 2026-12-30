@@ -24,6 +24,9 @@
   const NEST = window.NestWatch.NEST;
 
   // 每一类一个色：列表里那枚小印章、详情顶上那条色带都用它（不靠颜色认类别，印章上还写着字）
+  // 这份文档是不是表情包（她 2026-12-30）：我们导出的表情 json，或者至少两行「关键词＋图片链接」
+  const looksEmoteDoc = txt => { const s0 = String(txt || "").trim(); if (/^\{/.test(s0) && /"kind"\s*:\s*"emotes"/.test(s0.slice(0, 400)) && /"__archive"/.test(s0.slice(0, 400))) return true;
+    return (s0.match(/^[^\n]{0,40}?(https?:\/\/\S+\.(?:gif|png|jpe?g|webp)\b|https?:\/\/\S*(?:img|image|pic|photo|sinaimg|imgur|catbox)\S*)/gim) || []).length >= 2; };
   const KINDS = [
     { key: "theme", zh: "主题", seal: "主", color: "#a8794a", hint: "整套主题包：配色、页面 CSS、字体、气泡" },
     { key: "look", zh: "聊天美化", seal: "美", color: "#c0717f", hint: "聊天设置里「整套美化」导出的那一套，或「聊天气泡」导出的气泡包" },
@@ -36,7 +39,7 @@
     { key: "persona", zh: "人设", seal: "人", color: "#4f8e88", hint: "一个角色的名字、一句话简介和人设正文" },
     // 文档（她 2026-10-19：「不能单独一个放各种文档可以下载复制的吗」——有人传的是一整份给角色的玩法提示词，
     //   哪一类都不是）：一段纯文字，不导进哪里，别人点进去整份看、复制、存成文件
-    { key: "doc", zh: "文档", seal: "档", color: "#5d7a8c", hint: "提示词、玩法开局、教程、说明……不导进哪里，别人点进去整份复制或者存成文件" },
+    { key: "doc", zh: "文档", seal: "档", color: "#5d7a8c", hint: "提示词、玩法开局、教程、说明……别人点进去整份复制或者存成文件；表情包导出的 json、一行一个「关键词:链接」的表情清单也放这儿，别人能直接导进表情包" },
     // 桌面组件（她 2026-12-15「桌面组件的html能不能也做个小窝分类」）：主屏「自己写」那件导出的 .html，
     //   连 {{图N}} 的图一起装在文件里；别人点「摆上桌面」就新摆一件，图回到「＋ 加一张图」那一排
     { key: "widget", zh: "桌面组件", seal: "件", color: "#9a6b8a", hint: "主屏「自己写」那件装饰导出的 .html：别人导进来直接摆上桌面" },
@@ -848,6 +851,7 @@
           // ⚠️这一排不要再往上面那行挤：导入那颗是整行最宽的，四件并排它就折成两行了（2026-11-29 试过）
           h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },
             isPost ? null : isDoc ? h(Btn, { t, onClick: doSave, wk: "nestdocsave" }, "存成文件") : h(Btn, { t, onClick: doCopy, wk: "nestcopy" }, "复制"),
+            isDoc && looksEmoteDoc(it.payload) && window.__importEmoteDoc ? h(Btn, { t, disabled: busy, onClick: async () => { setBusy(true); try { await window.__importEmoteDoc(it.title, it.payload); } finally { setBusy(false); } }, wk: "nestemoteimport" }, "当表情包导入") : null,
             (it.mine || admin) ? h(Btn, { t, disabled: busy, onClick: () => onEdit(it), wk: "nestedit" }, "编辑") : null,
             (it.mine || admin) ? h(Btn, { t, disabled: busy, onClick: doDelete, wk: "nestdelete" }, "删除") : null),
           admin && !it.returned ? (retOpen
