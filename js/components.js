@@ -6226,7 +6226,7 @@ function homeCodeImgData(ref) {
 // srcdoc + sandbox="allow-scripts"（不给 allow-same-origin），里面的脚本跑在一个空白的独立来源里，
 //   读不到这台 app 的 localStorage、IndexedDB、cookie，也碰不到外面这一页。
 //   ⚠️pointerEvents 关掉：iframe 会把触摸吞掉，长按拿起来拖、打开样式页就都失灵了——这一件只看不点。
-function HomeDecorCode({ code, refs, sub }) {
+function HomeDecorCode({ code, refs, sub, tap }) {
   var list = Array.isArray(refs) ? refs : [];
   var need = list.map(function (r, i) { return code.indexOf("{{图" + (i + 1) + "}}") >= 0 ? r : ""; });
   var [urls, setUrls] = useState(function () { return need.map(function (r) { return (r && _homeCodeImg.get(r)) || ""; }); });
@@ -6237,9 +6237,10 @@ function HomeDecorCode({ code, refs, sub }) {
   }, [need.join("|")]);
   if (!code.trim()) return h("div", { style: { width: "100%", height: "100%", minHeight: 54, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_BODY, fontSize: 11, color: sub } }, "还没写内容");
   var html = code.replace(/\{\{图(\d+)\}\}/g, function (m, n) { return urls[+n - 1] || ""; });
-  return h("iframe", { "data-wk": "decorcode", title: "自己写的小组件", sandbox: "allow-scripts", srcDoc: HOME_DECOR_CODE_DOC(html), tabIndex: -1, "aria-hidden": "true",
-    style: { width: "1px", minWidth: "100%", maxWidth: "100%", height: "100%", minHeight: 54, border: 0, display: "block", background: "transparent", pointerEvents: "none", colorScheme: "normal" } });
+  return h("iframe", { "data-wk": "decorcode", title: "自己写的小组件", sandbox: "allow-scripts", srcDoc: HOME_DECOR_CODE_DOC(html), tabIndex: tap ? 0 : -1, "aria-hidden": tap ? "false" : "true", "data-tap": tap ? "1" : "0",
+    style: { width: "1px", minWidth: "100%", maxWidth: "100%", height: "100%", minHeight: 54, border: 0, display: "block", background: "transparent", pointerEvents: tap ? "auto" : "none", colorScheme: "normal" } });
 }
+const HOME_DECOR_TAP_RE = /^\s*<!--tap-->/;
 function HOME_DECOR_CODE_DOC(code) {
   return "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
     + "<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent;}</style></head><body>" + code + "</body></html>";
@@ -7236,7 +7237,8 @@ function HomeDecorItem({ item, preset, now, editMode }) {
   // 自己写的那一件：srcdoc + sandbox="allow-scripts"（不给 allow-same-origin），里面的脚本跑在一个空白的独立来源里，
   //   读不到这台 app 的 localStorage、IndexedDB、cookie，也碰不到外面这一页。
   //   ⚠️pointerEvents 关掉：iframe 会把触摸吞掉，长按拿起来拖、打开样式页就都失灵了——这一件只看不点。
-  if (item.type === "code") return h(HomeDecorCode, { code: String(item.detail || ""), refs: item.imageRefs, sub: sub });
+  //   「让它能点」（她 2026-12-30 群友那件堆雪人）：代码最前面挂着 <!--tap--> 的那件，平时把触摸交给它；进了主屏编辑模式照旧关掉，好拖好改
+  if (item.type === "code") return h(HomeDecorCode, { code: String(item.detail || ""), refs: item.imageRefs, sub: sub, tap: HOME_DECOR_TAP_RE.test(String(item.detail || "")) && !editMode && item.id !== "__preview" });
   if (item.type === "mkapp") return h(HomeMakerWidget, { id: item.id === "__preview" ? item.mkOf : item.id, now: now, sub: sub, editMode: editMode || item.id === "__preview" });
   if (item.type === "spacer") return h("div", { "aria-label": "留白占位", style: { width: "100%", height: "100%", minHeight: 54, background: "transparent" } });
   if (item.type === "countdown" || item.type === "anniversary") {
@@ -9470,6 +9472,10 @@ function Home({
             : A.type === "code" ? h("div", { style: { marginTop: 6 } },
                 h("textarea", { "data-wk": "textarea", "data-part": "decorcode", value: A.detail, onChange: function (e) { A.setDetail(e.target.value); }, rows: 10, maxLength: HOME_DECOR_CODE_MAX, spellCheck: false, autoCapitalize: "off", autoCorrect: "off",
                   placeholder: "贴一段 HTML，可以带 <style> 和 <script>。\n比如：<div style=\"font-size:28px;text-align:center\">早安</div>", style: { width: "100%", resize: "vertical", outline: "none", borderRadius: 14, border: "1px solid " + t.line, background: t.bg2, color: t.ink, padding: "10px 12px", fontFamily: "ui-monospace,Menlo,monospace", fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.5 } }),
+                // 让它能点：勾了就在代码最前面挂一行 <!--tap-->（跟着这件一起存、一起导出，不另开存储）
+                h("label", { "data-wk": "decorcodetap", style: { display: "flex", alignItems: "flex-start", gap: 8, marginTop: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.5 } },
+                  h("input", { type: "checkbox", checked: HOME_DECOR_TAP_RE.test(String(A.detail || "")), onChange: function (e) { var d0 = String(A.detail || "").replace(/^\s*<!--tap-->\n?/, ""); A.setDetail(e.target.checked ? "<!--tap-->\n" + d0 : d0); }, style: { marginTop: 3 } }),
+                  h("span", null, "让它能点", h("span", { style: { display: "block", color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, "点击交给代码里的脚本。勾了以后长按这一件拿不起来，要挪它就长按桌面空白处进编辑模式再拖。"))),
                 h("div", { "data-wk": "decorcodeimgs", style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 9, alignItems: "center" } },
                   (Array.isArray(A.photos) ? A.photos : []).filter(Boolean).map(function (r, i) {
                     return h("div", { key: r + i, style: { position: "relative", width: 52, textAlign: "center" } },

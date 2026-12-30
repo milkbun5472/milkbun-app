@@ -12,7 +12,7 @@ test("画在 sandbox 只给 allow-scripts 的 iframe 里，不给同源、不吞
   const seg = comp.slice(i, comp.indexOf("\nfunction ", i + 10));
   assert.match(seg, /sandbox: "allow-scripts"/);
   assert.ok(!/allow-same-origin/.test(seg), "给了同源，脚本就读得到本机数据");
-  assert.match(seg, /pointerEvents: "none"/);
+  assert.match(seg, /pointerEvents: tap \? "auto" : "none"/);   // 2026-12-30 勾了「让它能点」的才接触摸，默认照旧不吞
 });
 
 test("秋秋的 widget 卡：new 新摆一件、d_ id 换代码，都走主屏那一处", () => {
