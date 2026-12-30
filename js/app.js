@@ -39862,12 +39862,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
     return out;
   };
-  // 只导出表情包（群友 2026-11-06「我只想导出我的表情包」）：图从图库里读出来装进文件，换台手机也带得走
-  const exportEmotePacks = async ids => {
+  // 把挑中的几版装成一份自带图的包：图从图库里读出来转成 data url 塞进去，换台手机、给别人都带得走。
+  //   导出成文件（下面的 exportEmotePacks）和传小窝（nest 那头的 packEmotes）走的是同一份，别各写各的。
+  const buildEmotePacksPayload = async ids => {
     const want = new Set(ids || []);
     const src = (emotePacksRef.current || []).filter(pk => pk && want.has(pk.id));
-    if (!src.length) return;
-    toast("正在打包表情…");
+    if (!src.length) return null;
     let miss = 0, n = 0;
     const packsOut = [];
     for (const pk of src) {
@@ -39884,9 +39884,17 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       }
       packsOut.push({ name: pk.name || "表情包", emotes });
     }
+    return { src, packsOut, n, miss, file: { __archive: 1, kind: "emotes", version: 1, exportedAt: Date.now(), packs: packsOut } };
+  };
+  // 只导出表情包（群友 2026-11-06「我只想导出我的表情包」）：图从图库里读出来装进文件，换台手机也带得走
+  const exportEmotePacks = async ids => {
+    toast("正在打包表情…");
+    const built = await buildEmotePacksPayload(ids);
+    if (!built) return;
+    const { src, n, miss } = built;
     const name = "emotes-" + (src.length === 1 ? String(src[0].name || "pack").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 20) : "all") + "-" + new Date().toISOString().slice(0, 10) + ".json";
     try {
-      const via = await saveTextFile(name, JSON.stringify({ __archive: 1, kind: "emotes", version: 1, exportedAt: Date.now(), packs: packsOut }), "application/json");
+      const via = await saveTextFile(name, JSON.stringify(built.file), "application/json");
       if (via === "cancel") { toast("取消了，什么都没存"); return; }
       toast("导出了 " + n + " 个表情" + (miss ? "（有 " + miss + " 张图本机找不到，没带上）" : "") + savedWhere(via), 6000);
     } catch (e) { toast("没导成：" + ((e && e.message) || e)); }
@@ -44506,6 +44514,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     loreEntries: loreEntries,
     onAddLore: list => saveLore((list || []).concat(loreRef.current || [])),
     onAddChar: o => { importCharCard(o); },   // 跟档案馆导入角色卡同一条：自带世界书绑这个人、开场白、记忆一起落
+    // 表情包那一格（她 2026-12-30）：传的是「导出这一版」那种自带图的 json，导进来另加一版，原来的一张不动
+    emotePacks: emotePacks,
+    packEmotes: async ids => { const b = await buildEmotePacksPayload(ids); if (!b) throw new Error("先挑一版表情包");
+      if (!b.n) throw new Error("这一版里的图本机一张都读不出来，传上去是空的");
+      if (b.miss) toast("有 " + b.miss + " 张图本机找不到，没带上", 6000);
+      return JSON.stringify(b.file); },
+    onAddEmotePacks: parsed => importEmotePackFile(parsed),
     // 从 app 里挑人设上传时的开场白：聊天最前面、她还没开口之前 TA 说的那几句（她 2026-12-19「导入人设的时候把开场白也导入进去」）
     greetingOf: id => { const out = []; for (const m of (chatsRef.current[id] || [])) { if (!m || m.role !== "assistant") break; if (typeof m.content === "string" && m.content.trim()) out.push(m.content.trim()); if (out.length >= 8) break; } return out.join("\n"); },
     onOpenThemeStudio: () => { setConfigPage("themeStudio"); setScreen("config"); },
