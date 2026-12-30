@@ -1,0 +1,14 @@
+// 念的时候嘴跟着声音动（她 2026-12-30「能不能实现立绘对口型之类的」→「先在指尖做一版试试」）
+const { test } = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path"), R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+const hands = R("js/maker-hands.js"), src = R("造物集作品/近在指尖.html");
+test("响度：响的地方高、停的地方是 0，整段没声就全是 0", () => {
+  const a = hands.indexOf("function envelope("), env = new Function(hands.slice(a, hands.indexOf("\n", a)) + "; return envelope;")(), r = 8000, d = new Float32Array(r);
+  for (let i = 0; i < r / 2; i++) d[i] = Math.sin(i * .6) * .5; const e = env(d, r); assert.equal(e.length, 25); assert.ok(e[3] > .8 && e[3] <= 1); assert.equal(e[20], 0); assert.ok(env(new Float32Array(r), r).every(v => v === 0));
+});
+test("声音那头：拿的是正在放的那一段，不另合成；停了、出错都把嘴合上", () => {
+  assert.match(R("js/engine.js"), /if \(hooks\.onPiece\) try \{ hooks\.onPiece\(blob\); \}/); assert.match(hands, /const ok = v => \{ if \(lips\) lips\.end\(\); ok0\(v\); \}, no = e => \{ if \(lips\) lips\.end\(\); no0\(e\); \}/);
+  assert.match(R("js/gen-frame.js"), /onLevel==='function'\?o\.onLevel:null;return call\('speak',\[Object\.assign\(\{\},o,\{lips:!!f\}\)\],f\)/); assert.match(R("js/maker.js"), /!!o\.quiet, o\.lips && part\)/);
+});
+test("指尖：两处念都报响度，脸转开的不动，删一身把嘴那两张也带走", () => {
+  assert.equal((src.match(/onLevel:lipUp/g) || []).length, 2); assert.match(src, /lipFace=\(\)=>!\/看别处\|闭眼\//); assert.match(src, /l\.mouth\?\[l\.mouth\.a,l\.mouth\.b\]/); assert.ok(R("js/fingertip-app.js").includes("fitMouth"), "没重新打包");
+});

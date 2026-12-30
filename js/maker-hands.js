@@ -154,19 +154,27 @@
   }
 
   // ───────── TA念出来：一次一段；iOS 不让自己响的时候，小条变成一颗「点这里听」 ─────────
+  // 每 40 毫秒一格的响度，照这一段自己最响的那些折成 0 到 1；底噪算 0
+  function envelope(d, rate) { const w = Math.max(1, Math.round(rate * .04)), e = []; for (let i = 0; i < d.length; i += w) { let q = 0, k = 0; for (let j = i; j < Math.min(d.length, i + w); j += 2) { q += d[j] * d[j]; k++; } e.push(Math.sqrt(q / Math.max(1, k))); } const top = e.slice().sort((a, b) => a - b)[Math.floor(e.length * .92)] || 0; return top < .002 ? e.map(() => 0) : e.map(v => { const r = Math.min(1, v / top); return r < .12 ? 0 : r; }); }
   function useVoice() {
     const [st, setSt] = useState(null), cur = useRef({ n: 0, aud: null, end: null });
     const stop = v => { const x = cur.current; x.n++; if (x.aud) try { x.aud.pause(); } catch (e) {} const end = x.end; x.aud = x.end = null; setSt(null); if (end) end(!!v); };
     useEffect(() => () => stop(false), []);
     // quiet＝app 里开着「自动念」：一句接一句地念，不把「在念」那条顶出来（每次都顶，小窗就一缩一缩的）；苹果要点一下才肯出声时照样摆出来，
     //   点过的那个播放器留着接着用，后面几句就不用再点
-    const speak = async (char, text, emo, gate, quiet) => {
+    // 对口型（她 2026-12-30「能不能实现立绘对口型之类的」）：整段音频先离线解出来，算好每 40 毫秒多响，放到哪儿就报到哪儿。只报 0 到 1 的一个数，不碰正在放的那只播放器
+    const lipsOf = (x, level) => { let env = null, tm = 0, was = -1, n = 0; const say = v => { v = Math.round(v * 20) / 20; if (v !== was) { was = v; try { level(v); } catch (e) {} } };
+      const load = async blob => { const me = ++n; env = null; try { const A = g.OfflineAudioContext || g.webkitOfflineAudioContext; if (!A) return; const c = new A(1, 1, 44100), buf = await blob.arrayBuffer(), ab = await new Promise((ok, no) => { const p = c.decodeAudioData(buf, ok, no); if (p && p.then) p.then(ok, no); }); if (me === n) env = envelope(ab.getChannelData(0), ab.sampleRate); } catch (e) {} };
+      tm = setInterval(() => { const a = x.aud; say(env && a && !a.paused && !a.ended ? env[Math.floor((a.currentTime + .05) / .04)] || 0 : 0); }, 45);
+      return { load, end: () => { clearInterval(tm); n++; say(0); } }; };
+    const speak = async (char, text, emo, gate, quiet, level) => {
       stop(false); const x = cur.current, me = x.n, live = () => cur.current.n === me, name = char.remark || char.name, vid = S(char.voiceId).trim(), opt = emo ? { emo } : {};
       const wake = () => { const a = new Audio(); a.play().catch(() => {}); x.aud = a; return a; }, bar = v => { if (!quiet) setSt(v); }; let aud = quiet && x.keep ? (x.aud = x.keep) : wake();
       if (!(await ttsCached(text, vid, opt))) await gate(); if (!live()) return false;
       bar({ name, s: "gen" });
-      return new Promise((ok, no) => { x.end = ok;
-        const run = () => ttsPlayStream(aud, text, vid, opt, { live, onStart: () => { if (live()) { if (quiet) setSt(null); else setSt({ name, s: "on" }); } } }).then(() => { if (live()) stop(true); }, e => { if (!live()) return;
+      const lips = typeof level === "function" ? lipsOf(x, level) : null;
+      return new Promise((ok0, no0) => { const ok = v => { if (lips) lips.end(); ok0(v); }, no = e => { if (lips) lips.end(); no0(e); }; x.end = ok;
+        const run = () => ttsPlayStream(aud, text, vid, opt, { live, onPiece: lips ? lips.load : null, onStart: () => { if (live()) { if (quiet) setSt(null); else setSt({ name, s: "on" }); } } }).then(() => { if (live()) stop(true); }, e => { if (!live()) return;
           if (e && e.name === "NotAllowedError") { setSt({ name, s: "tap", go: () => { aud = x.keep = wake(); setSt({ name, s: "gen" }); run(); } }); return; }
           x.end = null; stop(false); no(e); });
         run(); });
@@ -182,5 +190,5 @@
       h("button", { "data-wk": "makerbtn", "data-part": "voicestop", onClick: onStop, style: { minWidth: 52, minHeight: 44, border: "none", background: "transparent", color: c.sub, fontFamily: F_BODY, fontSize: fs(13.5) } }, tap ? "算了" : "停"));
   }
 
-  g.MakerHands = { Sheet, Small, pickNow, useEarly, pics, cleanPlan, cleanWidget, cleanPoke, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, useVoice, VoiceBar, SAY_MAX };
+  g.MakerHands = { envelope, Sheet, Small, pickNow, useEarly, pics, cleanPlan, cleanWidget, cleanPoke, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, useVoice, VoiceBar, SAY_MAX };
 })(window);
