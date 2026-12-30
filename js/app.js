@@ -21489,6 +21489,37 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     setGroups(p => { const n = p.map(x => x && x.id === g.id ? g2 : x); saveJSON("x_groups", n); return n; });
     return g2;
   };
+  // 单人线下「叫人来」（她 2026-12-30「单人线下变多人」「频道的群也能算，可以选加到纯群聊还是放到已有的频道里面」）：
+  //   不另造一套多人线下，开（或接着用）一个群，走群线下原有那套；这一场最近几拍当开场带过去，原来那场单人线下留着不动
+  //   dest："group" 纯群聊（同样这几个人的群有就接着用）｜空间 id：在那个空间里开一个频道
+  const callInOffline = async (charId, scopeKey, ids, dest) => {
+    const me0 = (characters || []).find(c => c && c.id === charId); if (!me0) return;
+    const want = [...new Set((ids || []).filter(id => id && id !== charId))]; if (!want.length) { toast("先勾要叫来的人"); return; }
+    const members = [charId, ...want];
+    const nm = id => { const c = (characters || []).find(x => x && x.id === id); return c ? (c.remark || c.name) : ""; };
+    const myName = (profileFor(charId) || profile || {}).name || "我";
+    const beats = offLiveMsgs(offlinesRef.current[scopeKey] || loadJSON("x_offline:" + scopeKey, [])).filter(m => m && m.content && !m.recalled && m.role !== "system").slice(-8)
+      .map(m => (m.role === "user" ? myName : m.role === "narration" ? "旁白" : me0.name) + "：" + String(m.content).replace(/\s+/g, " ").slice(0, 160)).join("\n");
+    const same = g => g && !g.roomOf && !g.chKind && (g.memberIds || []).length === members.length && members.every(id => (g.memberIds || []).includes(id));
+    let g = null;
+    if (dest && dest !== "group") {
+      const sp = (spacesRef.current || []).find(x => x && x.id === dest); if (!sp) { toast("那个空间找不到了"); return; }
+      const miss = members.filter(id => !(sp.memberIds || []).includes(id));
+      if (miss.length) saveSpaces(p => p.map(x => x && x.id === sp.id ? { ...x, memberIds: [...(x.memberIds || []), ...miss] } : x));
+      g = (groupsRef.current || []).find(x => same(x) && x.spaceId === sp.id && !x.chArchived) || createChannel({ ...sp, memberIds: [...(sp.memberIds || []), ...miss] }, members.map(nm).join("、").slice(0, 16), "从和" + me0.name + "的线下叫过来的", members);
+    } else {
+      g = (groupsRef.current || []).find(x => same(x) && !x.spaceId && x.roomKind !== "spectate");
+      if (!g) {
+        g = { id: "g_" + Date.now(), name: members.map(nm).join("、").slice(0, 30), memberIds: members, roomKind: "group", namedBy: "me", createdTs: Date.now() };
+        groupsRef.current = [...(groupsRef.current || []), g];
+        setGroups(p => { const n = [...p, g]; saveJSON("x_groups", n); return n; });
+      }
+    }
+    const opening = beats ? "（接着刚才那一场：" + myName + " 和 " + me0.name + " 在一起，刚才是这样——\n" + beats + "\n这时候 " + want.map(nm).join("、") + " 也来了。）" : "（" + want.map(nm).join("、") + " 来了，跟 " + me0.name + " 和 " + myName + " 碰上。）";
+    setLastPlace(scopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main");
+    openGroupOffline(g);
+    await startGroupOffline(g.id, { opening, _host: g });
+  };
   const startSpaceMeet = async (sp, ids, note) => {
     const host = spaceMeetHost(sp, true);
     const want = (ids || []).filter(Boolean);
@@ -46053,6 +46084,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onDelMsg: (mid, idx) => offlineDelMsg(activeOfflineScopeKey, mid, idx),
     onDelSession: (sid, idx) => offlineDelSession(activeOfflineScopeKey, sid, idx),
     onEnd: () => endOffline(activeOfflineScopeKey),
+    callIn: { chars: (characters || []).filter(c => c && offlineChar && c.id !== offlineChar.id && !c.hidden), spaces: (spaces || []).filter(Boolean), go: (ids, dest) => callInOffline(offlineChar.id, activeOfflineScopeKey, ids, dest) },
     // 「说话」切回线上＝下回从线上进；顶栏「离开」＝退到信息页，下回点进来还在线下（只记主线那一场）
     onClose: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "online"); setOfflineChar(null); setOfflineRoomId("main"); },
     onExit: () => { if (offlineChar) setLastPlace(activeOfflineScopeKey, "offline"); setOfflineChar(null); setOfflineRoomId("main"); setScreen("messages"); },

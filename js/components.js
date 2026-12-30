@@ -22427,6 +22427,7 @@ function offRoundTag(sess) {
   return n ? " · 第 " + n + " 轮" : "";
 }
 function OfflineMode({
+  callIn,   // 叫人来（2026-12-30）：{ chars, spaces, go(ids, dest) }
   stateInline,   // (turnId) → 这一拍那张心声卡（线下设置开了「每一拍附心声卡」才有）
   onStopGen, onForward, fwdChars, fwdGroups,
   char,
@@ -22494,6 +22495,7 @@ function OfflineMode({
   const [readView, setReadView] = useState(null); // 回看往期
   const [modeOpen, setModeOpen] = useState(false); // 顶栏下拉：切回线上/线下
   const [pastOpen, setPastOpen] = useState(false); // 往期场次选择
+  const [callOpen, setCallOpen] = useState(false), [callIds, setCallIds] = useState([]), [callDest, setCallDest] = useState("group");
   // 查手机的录像点到「线下往期」：进来就把往期那张单子摊开（app.js peekOpen 那头立的旗，用一次就放下）
   useEffect(() => { if (window.__peekOffPast) { window.__peekOffPast = false; setPastOpen(true); } }, []);
   const styleEditor = useOfflineCustomStyles(t, styleKey, setStyleKey);
@@ -22780,7 +22782,7 @@ function OfflineMode({
     setNoteOpen(false);
   };
 
-  const sheet = (title, children) => offSheet(t, title, () => { setPhotoOpen(false); setNoteOpen(false); setEndConfirm(false); setStyleSheet(false); setModeOpen(false); setPastOpen(false); }, children);
+  const sheet = (title, children) => offSheet(t, title, () => { setPhotoOpen(false); setNoteOpen(false); setEndConfirm(false); setStyleSheet(false); setModeOpen(false); setPastOpen(false); setCallOpen(false); }, children);
 
   // ---- 往期回看 ----
   // 线下也只画最近一截（她 2026-10-17：群友跟一个人聊得久，「几分钟了我还没进去他的线下」）：
@@ -22867,7 +22869,28 @@ function OfflineMode({
       h("div", { style: { width: 54, display: "flex", justifyContent: "center", opacity: 0.42 } }, h(IChevR, { size: 20, color: t.ink })),
       h("div", { className: "flex-1 min-w-0" },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16.5px * var(--app-fs, 1))", color: t.ink } }, "往期线下记录"),
-        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, "已经结束的那几场，随时回去重看"))))),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, "已经结束的那几场，随时回去重看"))),
+      callIn ? h("button", { "data-wk": "offcallin", onClick: () => { setModeOpen(false); setCallIds([]); setCallDest("group"); setCallOpen(true); },
+        className: "w-full flex items-center gap-2.5 active:opacity-60 text-left", style: { padding: "8px 10px 8px 7px" } },
+        h("div", { style: { width: 3, flexShrink: 0 } }),
+        h("div", { style: { width: 54, display: "flex", justifyContent: "center", opacity: 0.42 } }, h(IPlus, { size: 20, color: t.ink })),
+        h("div", { className: "flex-1 min-w-0" },
+          h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16.5px * var(--app-fs, 1))", color: t.ink } }, "叫人来"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.45 } }, "叫别的人过来，换成大家一起的线下；这一场留着"))) : null)),
+    callOpen && callIn && sheet("叫人来", h("div", { "data-wk": "offcallsheet", className: "px-5 pb-6" },
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginBottom: 10 } }, "勾要叫来的人。会开一场大家一起的线下，刚才这几拍带过去当开场；这一场单人线下留着，回来还能接着演。"),
+      h("div", { className: "flex flex-wrap", style: { gap: 8 } }, (callIn.chars || []).map(c => { const on = callIds.includes(c.id);
+        return h("button", { key: c.id, "data-wk": "offcallwho", "data-on": on ? "1" : "0", onClick: () => setCallIds(p => on ? p.filter(x => x !== c.id) : [...p, c.id]), className: "active:opacity-60",
+          style: { padding: "6px 12px", borderRadius: 999, border: "1px solid " + (on ? t.ink : t.line), background: on ? t.ink : "transparent", color: on ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, c.remark || c.name); })),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, margin: "18px 0 8px" } }, "放在哪"),
+      [["group", "纯群聊", "开一个群（同样这几个人的群已经有了就接着用）"]].concat((callIn.spaces || []).map(sp => [sp.id, "放进「" + (sp.name || "空间") + "」", "在这个空间里开一个频道（这几个人的频道已经有了就接着用）"])).map(([id, zh, sub]) => {
+        const on = callDest === id;
+        return h("button", { key: id, "data-wk": "offcalldest", "data-on": on ? "1" : "0", onClick: () => setCallDest(id), className: "w-full text-left active:opacity-60",
+          style: { display: "block", padding: "9px 12px", marginBottom: 6, borderRadius: 8, border: "1px solid " + (on ? t.ink : t.line) } },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.ink } }, zh),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, sub)); }),
+      h("button", { "data-wk": "offcallgo", disabled: !callIds.length, onClick: () => { setCallOpen(false); callIn.go(callIds, callDest); }, className: "w-full py-3 mt-3 disabled:opacity-40",
+        style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.ink, color: t.bg2, borderRadius: 8 } }, "叫过来"))),
     pastOpen && sheet("往期线下记录", h("div", null,
       h(OfflineSearch, { sessions, active: activeSession, t, fmtStamp, clockId: char && char.id,
         nameOf: m => m.role === "narration" ? "旁白" : m.role === "user" ? ((profile || {}).name || "我") : ((char && (char.remark || char.name)) || "TA"),
