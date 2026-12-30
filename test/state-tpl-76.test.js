@@ -199,5 +199,5 @@ test("心声卡点歌按歌名+歌手挑，不只取搜索第一条", () => {
 
 test("切歌查歌单不拿短标题去套「歌名 歌手」", () => {
   assert.doesNotMatch(app, /want\.includes\(s\.title\)\)\) \|\| null;/);
-  assert.match(app, /const _head = want\.split\(/);
+  assert.match(app, /const hit = SongPick\.own\(lib, want\);/);   // 2026-12-30 起跟邀请那张卡同一套挑法
 });

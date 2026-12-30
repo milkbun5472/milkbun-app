@@ -13711,8 +13711,8 @@ function ChatThread({
           h("span", { style: { fontSize: "calc(13px * var(--app-fs, 1))" } }, "🎧"),
           h("span", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: 1, color: "rgba(255,255,255,0.7)" } }, "一起听邀请")),
         m.say ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: "#fff", lineHeight: 1.5, marginBottom: m.song ? 4 : 8 } }, h(TransText, { text: m.say, zhReady: m.sayZh })) : null,
-        m.song ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: "#f0d9a8", marginBottom: 8 } }, "《" + m.song + "》") : null,
-        h("button", { "data-wk": "block", onClick: () => onAcceptListen && onAcceptListen(character.id, m.song || ""), className: "w-full active:opacity-80", style: { background: "#fff", color: "#17171b", fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", padding: "8px", borderRadius: 10 } }, "和 TA 一起听 →")));
+        m.song ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: "#f0d9a8", marginBottom: 8 } }, "《" + m.song + "》" + (m.artist ? " " + m.artist : "")) : null,
+        h("button", { "data-wk": "block", onClick: () => onAcceptListen && onAcceptListen(character.id, [m.song, m.artist].filter(Boolean).join(" "), m.say || ""), className: "w-full active:opacity-80", style: { background: "#fff", color: "#17171b", fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", padding: "8px", borderRadius: 10 } }, "和 TA 一起听 →")));
     // 一起学和小游戏是同一张卡（TA在房里开口约你，点了才真进那一屏）。
     // 小游戏当初没有卡，那个开关等于空的——补的时候不另画一张，就长在这一张上。
     // 一起写（她 2026-09-11）：TA开口说「这一章我来写」出一张卡，她点了TA才真动笔；

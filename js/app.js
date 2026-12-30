@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.041";
+const APP_VERSION = "v92.052";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -5613,6 +5613,24 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return t && t <= Date.now() ? t : 0;
   };
   const pastMemEntry = (e, when) => ({ ...e, tags: [...new Set([...(e.tags || []), "过去"])], past: true, when: String(when || "").trim().slice(0, 40), open: false });
+  // 新记忆旁边那两格落盘（她 2026-12-29）：他当时心里 → x_memMind；接着哪件事／新开一件 → x_memEvents
+  const memSideSave = (charId, entries, tmp, openEvents) => {
+    const mind = loadJSON("x_memMind", {}) || {}, box = loadJSON("x_memEvents", null) || {}, ev = Object.assign({}, box.ev || {}), of = Object.assign({}, box.of || {});
+    let mindDirty = false, evDirty = false;
+    entries.forEach(e => {
+      const x = tmp.get(e.id); if (!x) return;
+      if (x.mine) { mind[e.id] = { t: x.mine, by: "live", ts: Date.now() }; mindDirty = true; }
+      let k = null;
+      const n = Number(x.ev);
+      if (Number.isInteger(n) && n >= 1 && openEvents[n - 1]) k = openEvents[n - 1].id;
+      else if (x.ev && typeof x.ev === "object" && String(x.ev.new || "").trim()) { k = "ev_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); ev[k] = { title: String(x.ev.new).trim().slice(0, 20), charId, done: false, ts: e.ts || Date.now(), items: [] }; }
+      if (!k || !ev[k]) return;
+      ev[k] = Object.assign({}, ev[k], { ts: Math.max(Number(ev[k].ts) || 0, e.ts || Date.now()), items: (ev[k].items || []).concat([{ id: e.id, text: String(e.text).slice(0, 80), ts: e.ts || Date.now() }]).slice(-MEM_EV_ITEMS), ...(x.done ? { done: true } : {}) });
+      of[e.id] = k; evDirty = true;
+    });
+    if (mindDirty) saveJSON("x_memMind", mind);
+    if (evDirty) saveJSON("x_memEvents", { ev, of });
+  };
   const extractAndAddForChar = async (charId, msgs, exOpts = {}) => {
     const char = characters.find(c => c.id === charId);
     if (!char || !msgs || !msgs.length) return 0;
@@ -5624,7 +5642,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // openEntries 保序，编号即下标+1；喂给模型的是带编号的文本
       const openEntries = memLibRef.current.filter(e => e.open && e.text && memShareChar([charId], e.charIds)).slice(0, 30); // 编号必须与 RepairGate 的 openEntries 严格同序
       const openList = openEntries.map(e => e.text);
-      const rawItems = await extractMemories(bgActive, ctxFor(char), msgs, { existing: existing, openList: openList });
+      const openEvents = typeof memOpenEvents === "function" ? memOpenEvents(charId, 12) : [];
+      const rawItems = await extractMemories(bgActive, ctxFor(char), msgs, { existing: existing, openList: openList, events: openEvents });
       const items = (rawItems || []).map(it => window.MemoryExtractionGate && window.MemoryExtractionGate.normalizeEvidence ? window.MemoryExtractionGate.normalizeEvidence(it, msgs) : it);
       // v51.40 RepairGate live：模型只提候选；本机逐项核验“旧 open 编号 + 消息 ID + 逐字引文”。
       // 通过后只把旧行 open=false，正文与旧条原位留档；行级同步会把这一次软闭环送上权威表。
@@ -5643,6 +5662,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       } } catch (e) {}
       const now = Date.now();
       const batchSeen = [];
+      const memSideTmp = new Map();
       // 审查修：resolveOpen 用 == null 判（空串/0 也是 resolveOpen 元素），且必须真有 text——
       // 否则 {"resolveOpen":""} 会漏进来变成一条 text="undefined" 的垃圾记忆入库上云
       // 抽取期间若用户 reroll 掉旧分支，旧结果即使稍后返回也不得落库。
@@ -5660,6 +5680,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           evidenceMessageIds: Array.isArray(it.evidence_message_ids) ? it.evidence_message_ids.map(String) : [],
           ...memTtlPatch(it, now)
         };
+        // 他当时心里、属于哪件事：先挂在旁边，入库以后另存（memSideSave），记忆本身不带这两格
+        memSideTmp.set(entry.id, { mine: String(it.mine || "").trim().slice(0, 60), ev: it.ev, done: it.ev_done === true });
         const ent = window.OpenLoopGate ? window.OpenLoopGate.normalize(entry) : entry;
         // 演以前的事那间房（她 2026-10-11）：贴「过去」、记那间房填的时候；以前的事没有「还没了结」这一说
         return exOpts.past ? pastMemEntry(ent, exOpts.past.when) : ent;
@@ -5677,6 +5699,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       try { window.MemoryV2Shadow && window.MemoryV2Shadow.observeExtraction({ charId, candidates: items, acceptedTexts: entries.map(e => e.text), messages: msgs, liveMessages }); } catch (e) {}
       if (entries.length) {
         saveMemLib([...entries, ...pruneSubsumed(memLibRef.current, entries)]);
+        try { memSideSave(charId, entries, memSideTmp, openEvents); } catch (e) {}
         const assignments = window.RerollBranch ? window.RerollBranch.journalAssignments(entries, msgs) : {};
         if (Object.keys(assignments).length) {
           const journal = loadJSON("x_rerollMemoryJournal", {});
@@ -14380,7 +14403,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (_peekTurn) opts = { ...opts, proactive: false };
     // ⚠️这几条是【没跑】，不是「跑完了什么都没送到」——返回 null，外面那层才不会拿它去重来
     if (laneBusy("c:" + chatKey)) return null;
-    if (opts.proactive && !autoRefreshOn("proactive", charId)) return null;
+    if (opts.proactive && !opts.rerollAvoid && !autoRefreshOn("proactive", charId)) return null;   // 她手动重写主动那一轮不拦
     // 线下还开着、最后一拍在 6 小时内：天气卡、健康提醒都不发（她 2026-11-22「我在线下然后现实出门了他给我来了一句你就这样跑了」「或者设个隔6个小时后」）；
     //   挂着超过 6 小时没动，就当这场散了，照常来
     if (opts.proactive && (opts.wx || opts.health) && !opts.room && ((offlinesRef.current[charId] || loadJSON("x_offline:" + charId, [])) || []).some(s0 => s0 && !s0.endTs && (s0.msgs || []).length
@@ -14463,7 +14486,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   杀掉「连发两轮/你还在打字TA就冒泡」。豁免转账即时反应(tf，是对你动作的直接回应)。正经主动本就 45min+，闸不误伤。
     // ⚠️phoneAs 跟 promise 同理：它是对【她刚做过的一件事】的回应，不是随机冒泡。
     //   卡在这儿的话，她刚跟TA聊过天再去用TA手机，这一条就永远发不出来。
-    if (opts.proactive && !opts.promise && !opts.phoneAs && history.length) {
+    if (opts.proactive && !opts.rerollAvoid && !opts.promise && !opts.phoneAs && history.length) {
       const _lastTs = history[history.length - 1].ts || 0;
       if (Date.now() - _lastTs < 12 * 60000 && !callTalkable(charId, chatKey)) return null;   // 从电话里说的不算连发；没说成、改回发消息时底下再问一遍
     }
@@ -14686,6 +14709,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             + "说多少照你此刻想说多少、照你这个人平时发消息的习惯：有话就连着几条说完，真没什么就一两句。不要机械套用报备、关心、安排的固定流程。\n"
             // 她 2026-11-21：原句一刀切「情绪都该落下去」，没和好的事也被翻了篇；也不许点名哪种情绪（点了就是给方向）
             + "隔了这一阵，心情不一定就换了：上一轮的事放没放下、放下多少，照你这个人、照那件事在你心里有多大来。没过去的就还在，过去了的就让它过去。只是别一开口就翻旧账、质问 Ta；Ta 没回就是没回。\n"
+            // 她 2026-12-29：主动开口别提她多久没来找你（试过「隔久了直接开新话头」那几版，她说还是恢复原来的，只加这一句）
+            + "不提 Ta 多久没来找你、多久没说话。\n"
             + "**但你俩上次聊到哪儿、一起干了什么、有没有说了一半的事，你是记得的**——顺着它开口完全可以。\n"
             // 群里 2026-10-17：「他只会问她，不会分享」——原来那两句举例都是问句，落点全在她身上
             + "开口的落点也可以在你自己这边：你此刻手上在做的事、刚碰上的事、看到想到的东西。真人隔一阵主动来找人，常常是先说自己，不是先问对方；一开口全是在问她，就成了查岗。\n"
@@ -14701,7 +14726,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // ⚠️并进 proactiveHint 本身，不另起一个变量：多一个变量就多一处会忘记接上
       // 的地方（「一层写在两处，第二处没跟上」在这份文件里已经犯过太多次）。
       // 单聊主动的收件人固定是当前用户；群聊/线下保留各自场景，不在这里改路由。
-      const proactiveHintAll = proactiveHint + offTailHint + openerAvoid + (opts.proactive && !currentlyTogetherWithChar(charId) ? lastMeetFact(charId) : "") + (opts.proactive && currentlyTogetherWithChar(charId)
+      // 隔得久的主动开口：开新话头（她 2026-12-29「根本没开新话题」——隔了一天，还是接着昨天的话、还是在说她没影了）。
+      //   放在这一段最后，离输出最近：前面「上次聊到哪儿你记得、顺着开口也行」那句管隔得不久的
+      const _gapH = _lastAnyInteractionTs ? (Date.now() - _lastAnyInteractionTs) / 3600000 : 0;
+      // 她按「回复」让他先开口、隔了很久没新消息的那种（她同一天「过很久我按回复键让他先说话他也不会开新话题」）也一样
+      const longGapHint = (opts.proactive ? proactiveFreshStart : contMode && !firstWord) && _gapH >= 6 && !opts.promise && !opts.phoneAs
+        ? "\n\n【隔了约 " + Math.round(_gapH) + " 小时】上回聊的那件事已经过去了：这次开一个新的话头，说你此刻想说的事。不提 Ta 多久没来找你、多久没说话。" : "";
+      const proactiveHintAll = proactiveHint + offTailHint + openerAvoid + longGapHint + (opts.proactive && !currentlyTogetherWithChar(charId) ? lastMeetFact(charId) : "") + (opts.proactive && currentlyTogetherWithChar(charId)
         ? "\n【此刻你们在一起】这一次不是隔着手机发消息：你人就在" + uName + "身边，是你自己先开口跟她说话——话是当面说出口的，她是听见的。不说「发消息」「看到你消息」「打字」这类隔着手机的话。"
         : "") + (opts.proactive
         ? "\n【本次收件人】你正在给「" + uName + "」发私聊。关系网中的其他角色是独立的人；他们的身份、物品、经历和与你的共同生活，不属于收件人。提及第三人时保留其姓名或明确称谓；只有上下文明确属于收件人的事实才用‘你’指代。不了解收件人的近况就保持未知，不为主动开口补造共同经历。\n"
@@ -14853,7 +14884,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _seenSong = new Set();
       const libSongs = (listenData.songs || []).concat((listenData.playlists || []).reduce((a, pl) => a.concat(pl.songs || []), [])).filter(s => s && s.id && !_seenSong.has(s.id) && _seenSong.add(s.id));
       const listenHint = isListenPartner
-        ? "\n【一起听·切歌】你正和 " + uName + " 一起听歌。Ta 让你切歌/点歌、或你自己想放某首时，把 songSwitch 填成要放的那首歌名；想跳下一首填「下一首」、回上一首填「上一首」；不换歌就 null，偶尔才换。"
+        ? "\n【一起听·切歌】你正和 " + uName + " 一起听歌。Ta 让你切歌/点歌、或你自己想放某首时，把 songSwitch 填成要放的那首歌名，后面空一格写谁唱的（同名的歌很多）；想跳下一首填「下一首」、回上一首填「上一首」；不换歌就 null，偶尔才换。"
           // ⚠️「歌单里可放的歌：…」原来是这一条的全部，读起来就是【只能从这几首里挑】。
           //   可代码那头找不到会去搜来放（见 songSwitch 那一支）——能力一直都在，是这句话把TA框死的
           //   （她 2026-09-11：「TA也可以推荐新的不在歌单里的根据自己的品味」）。
@@ -14861,7 +14892,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           + "**不在歌单里的照样能放**：直接把歌名写进 songSwitch 就行，会去搜。这张单子只是参考——想放什么按你自己的品味来。"
         : "";
       // 一起听邀请：偶尔主动约对方一起听歌
-      const inviteHint = isListenPartner ? "" : "\n【邀你一起听歌】偶尔（想跟 " + uName + " 分享一首歌、此刻在听到好歌、或气氛正好时，很克制，绝大多数回合都 null），你可以主动邀请一起听歌：listenInvite 填 {\"song\":\"想一起听的歌名（可留空）\",\"say\":\"邀请的话，一句\"}；不邀请就 null。";
+      const inviteHint = isListenPartner ? "" : "\n【邀你一起听歌】偶尔（想跟 " + uName + " 分享一首歌、此刻在听到好歌、或气氛正好时，很克制，绝大多数回合都 null），你可以主动邀请一起听歌：listenInvite 填 {\"song\":\"想一起听的歌名（可留空）\",\"artist\":\"谁唱的，有 song 就要写，同名的歌很多\",\"say\":\"邀请的话，一句\"}；不邀请就 null。";
       // 发照片：仅当接了图像 API 且该角色填了外貌/参考照时才开放（省钱+保长相），否则不给这个字段以免白填
       const photoCooldown = photoCooldownState(history, null);
       // ⚠️「有脸可锁」是【拍人】的门槛，不是【拍照】的门槛（她 2026-09-09：
@@ -15623,7 +15654,7 @@ ${SCHED_LATER_SPEC}
 ${window.Gaze && !char.npc ? window.Gaze.spec("对方", charId, { tail: true }) : ""}
 【能力使用总则】这些功能都可以日常使用，gift、photo、call、voice、moment、recall 等按当前对话与你自己的真实意愿选择，不必等待特殊时刻。没有使用频率或轮数要求，不用为了证明记得能力而找机会触发。recall 可用于日常纠错或调整已发消息，不限于后悔、说漏嘴；需要补发时写入 word。能力字段是否使用不限制表达的热情、篇幅或性格。
 【能力字段字典】
-silent:true=明确不发消息；quote:"她那条的原话"=引用某条消息，挂在你第一句上；她连着发了好几条、你想一条条分开接，就把那几句直接在 word 里写成 {"text":"你的话","quote":"这句接的是她哪条，照抄原话"}，一轮可以引好几条，不用每句都引；${actDescFor(charId) && (settingsFor(charId) || {}).actMid !== false ? "动描开着时 word 里也可以写 {\"act\":…}（见「说着说着换了动作」）；" : ""}语音＝直接写进 word 数组里、你想让它出现的那个位置，那一项写成 {"voice":"内容","emo":"happy|sad|angry|fearful|disgusted|surprised|neutral"}（${VOICE_PAUSE_MARK}${voiceSoundHint()}）——先说一句、再发条语音、再补一句，就按这个顺序排在 word 里；transfer:{"amount":数字,"note":"附言"}=转账；redPacket:{"amount":数字,"note":"写在红包上的一句"}=发红包（她拆开前看不到多少）；location:{"name":"地点"}=位置；stick:{"quote":"她某句话里的原话，照抄几个字","emoji":"一个 emoji"}=往她那句话上贴一个表情（像 QQ 的贴表情，贴在她气泡角上，不是一句话）；想贴的是你自己的表情包，就把 emoji 换成 "emote":"表情包关键词"；pat:true=用微信「拍一拍」戳她一下（聊天里只出现一行灰字，不是一句话；想拍就拍，不用再在 word 里写「拍了拍你」）${char.myPatSig ? "，那一行显示「你拍了拍她 " + char.myPatSig + "」" : ""}；patSig:"新后缀"=把你自己的拍一拍后缀换掉（她拍你时显示「她拍了拍你 ＋这半句」${char.patSig ? "，现在是「" + char.patSig + "」" : "，现在没有"}；真想换才换）；gift:{"name":"物品","price":数字,"note":"寄语，一两句，不填就没有"}=寄一份会留下来的礼物；takeout:{"shop":"店名","items":["点的每一样"],"price":数字,"note":"写在单子上给对方的一句话，不填就没有","at":"想让它几点送到（HH:MM，你那边的钟点），不填就是尽快"}=给对方点外卖；kinshipcard:{"limit":数字,"note":"附言"}=亲属卡；askPhone:"开口那句话"=想看她的手机；pinPlace:{"name":"地名","note":"一句话"}=在你们的城市地图上钉一个想带她去的地方；dateReply:{"go":"yes"|"no","say":"写在回执上的一句"}=回她的约会邀请；loveLetter:"信的全文"=写给她的情侣申请信；block:true 与 blockreason:string=拉黑；recall:{"text":"要撤掉的那句原话","reason":"你为什么撤"}=撤回，想一次撤好几条就写成一组 [{…},{…}]（最多 5 条）。text 照原话抄：抄的是你前面几轮已经发出去的某一条（说错了、发错了、漏了不该露的字），就撤那一条；是这一轮新写的，会先正常显示一秒再变成「已撤回」；momentComment:string=评论最新朋友圈；toGroup:string=把这句公开发到共同群里（只写要发的话）；moment:string=发朋友圈；momentSong:string=想给这条朋友圈配一首歌就写「歌名 歌手」（要是真有的歌，搜到才挂上）；momentPlace:string=想给这条朋友圈带个定位就写那个地方（你此刻真在的地方）；momentImage:string=想给这条朋友圈配一张照片，就写这张照片拍的是什么（画面描述）；momentImageWho:"none"|"part"|"self"=照片里有没有你（none 没有人、part 只有手或背影这类局部、self 有你的脸）；momentChat:string[]=想给这条朋友圈配一张你俩聊天记录的截图，就把最近聊天里要截进去的那几句原话照抄进来（她说的、你说的都行，一字不改，两到十二句，截多截少照你想晒的那一段）；storyVote:string=投她限时动态上那个投票：写你选的那一项原文；storyRepost:string=把她最新那条限时动态转进你自己的动态，写你配的那句话；storyReact:{"emoji":"一个 emoji","say":"回在她动态底下的一句（可空）"}=在她最新那条限时动态上留个反应，她点开自己的动态就看得到；story:string=顺手发一条限时动态（挂 24 小时）：写你此刻想发的那一下是什么，一句话，App 另外把它排成一张竖版卡；whisper:string=情侣便签；carve:{"song":"歌名，可带歌手","note":"刻在B面的一句话"}=把一首歌刻进你俩的唱片（会进情侣空间，两个人都看得到）；keepMoment:{"title":"给这一刻起的名字","why":"你为什么想记住它，一两句"}=把刚才这一刻存进你们的相册「时刻」（她看得到；只在你真觉得这一刻值得记住时填，不是每轮都有）；emote:string=表情包关键词（想让表情夹在两句话中间，就别用这一栏，直接在 word 数组里那个位置写一项 {"emote":"关键词"}）；file:{"name":"文件名（带扩展名）","text":"文件里的全文"}=发给她一份文件（她让你改她发来的文件、或者你要交给她一整份东西时用：改好的整份写进 text，聊天里只说一两句；不是长消息的替代品）；文件要写几千字以上时不写 text，改交 file:{"name":"文件名","write":"这份要写什么、怎么写，说清楚","chars":字数}，全文由另一次专门的调用照着写好发给她（单次回复没有字数硬上限，别说做不到）。⚠️文件只有填了 file 这一栏才真的发出去：话里、动作里说「存好了」「拖进去了」「传过去了」，JSON 里没填，她那边什么都收不到——说发就一定要填，填了话里就别再演传文件的过程；call:"voice"|"video"=发起通话；songSwitch:string=切歌；listenInvite:{"song":"歌名","say":"邀请语"}=邀请一起听；photo:{"kind":"self|other|duo","scene":"画面"}=发照片；toy:{"pattern":"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge","intensity":1到20,"duration":1到90,"reason":"原因"}=配件。
+silent:true=明确不发消息；quote:"她那条的原话"=引用某条消息，挂在你第一句上；她连着发了好几条、你想一条条分开接，就把那几句直接在 word 里写成 {"text":"你的话","quote":"这句接的是她哪条，照抄原话"}，一轮可以引好几条，不用每句都引；${actDescFor(charId) && (settingsFor(charId) || {}).actMid !== false ? "动描开着时 word 里也可以写 {\"act\":…}（见「说着说着换了动作」）；" : ""}语音＝直接写进 word 数组里、你想让它出现的那个位置，那一项写成 {"voice":"内容","emo":"happy|sad|angry|fearful|disgusted|surprised|neutral"}（${VOICE_PAUSE_MARK}${voiceSoundHint()}）——先说一句、再发条语音、再补一句，就按这个顺序排在 word 里；transfer:{"amount":数字,"note":"附言"}=转账；redPacket:{"amount":数字,"note":"写在红包上的一句"}=发红包（她拆开前看不到多少）；location:{"name":"地点"}=位置；stick:{"quote":"她某句话里的原话，照抄几个字","emoji":"一个 emoji"}=往她那句话上贴一个表情（像 QQ 的贴表情，贴在她气泡角上，不是一句话）；想贴的是你自己的表情包，就把 emoji 换成 "emote":"表情包关键词"；pat:true=用微信「拍一拍」戳她一下（聊天里只出现一行灰字，不是一句话；想拍就拍，不用再在 word 里写「拍了拍你」）${char.myPatSig ? "，那一行显示「你拍了拍她 " + char.myPatSig + "」" : ""}；patSig:"新后缀"=把你自己的拍一拍后缀换掉（她拍你时显示「她拍了拍你 ＋这半句」${char.patSig ? "，现在是「" + char.patSig + "」" : "，现在没有"}；真想换才换）；gift:{"name":"物品","price":数字,"note":"寄语，一两句，不填就没有"}=寄一份会留下来的礼物；takeout:{"shop":"店名","items":["点的每一样"],"price":数字,"note":"写在单子上给对方的一句话，不填就没有","at":"想让它几点送到（HH:MM，你那边的钟点），不填就是尽快"}=给对方点外卖；kinshipcard:{"limit":数字,"note":"附言"}=亲属卡；askPhone:"开口那句话"=想看她的手机；pinPlace:{"name":"地名","note":"一句话"}=在你们的城市地图上钉一个想带她去的地方；dateReply:{"go":"yes"|"no","say":"写在回执上的一句"}=回她的约会邀请；loveLetter:"信的全文"=写给她的情侣申请信；block:true 与 blockreason:string=拉黑；recall:{"text":"要撤掉的那句原话","reason":"你为什么撤"}=撤回，想一次撤好几条就写成一组 [{…},{…}]（最多 5 条）。text 照原话抄：抄的是你前面几轮已经发出去的某一条（说错了、发错了、漏了不该露的字），就撤那一条；是这一轮新写的，会先正常显示一秒再变成「已撤回」；momentComment:string=评论最新朋友圈；toGroup:string=把这句公开发到共同群里（只写要发的话）；moment:string=发朋友圈；momentSong:string=想给这条朋友圈配一首歌就写「歌名 歌手」（要是真有的歌，搜到才挂上）；momentPlace:string=想给这条朋友圈带个定位就写那个地方（你此刻真在的地方）；momentImage:string=想给这条朋友圈配一张照片，就写这张照片拍的是什么（画面描述）；momentImageWho:"none"|"part"|"self"=照片里有没有你（none 没有人、part 只有手或背影这类局部、self 有你的脸）；momentChat:string[]=想给这条朋友圈配一张你俩聊天记录的截图，就把最近聊天里要截进去的那几句原话照抄进来（她说的、你说的都行，一字不改，两到十二句，截多截少照你想晒的那一段）；storyVote:string=投她限时动态上那个投票：写你选的那一项原文；storyRepost:string=把她最新那条限时动态转进你自己的动态，写你配的那句话；storyReact:{"emoji":"一个 emoji","say":"回在她动态底下的一句（可空）"}=在她最新那条限时动态上留个反应，她点开自己的动态就看得到；story:string=顺手发一条限时动态（挂 24 小时）：写你此刻想发的那一下是什么，一句话，App 另外把它排成一张竖版卡；whisper:string=情侣便签；carve:{"song":"歌名，可带歌手","note":"刻在B面的一句话"}=把一首歌刻进你俩的唱片（会进情侣空间，两个人都看得到）；keepMoment:{"title":"给这一刻起的名字","why":"你为什么想记住它，一两句"}=把刚才这一刻存进你们的相册「时刻」（她看得到；只在你真觉得这一刻值得记住时填，不是每轮都有）；emote:string=表情包关键词（想让表情夹在两句话中间，就别用这一栏，直接在 word 数组里那个位置写一项 {"emote":"关键词"}）；file:{"name":"文件名（带扩展名）","text":"文件里的全文"}=发给她一份文件（她让你改她发来的文件、或者你要交给她一整份东西时用：改好的整份写进 text，聊天里只说一两句；不是长消息的替代品）；文件要写几千字以上时不写 text，改交 file:{"name":"文件名","write":"这份要写什么、怎么写，说清楚","chars":字数}，全文由另一次专门的调用照着写好发给她（单次回复没有字数硬上限，别说做不到）。⚠️文件只有填了 file 这一栏才真的发出去：话里、动作里说「存好了」「拖进去了」「传过去了」，JSON 里没填，她那边什么都收不到——说发就一定要填，填了话里就别再演传文件的过程；call:"voice"|"video"=发起通话；songSwitch:string=切歌；listenInvite:{"song":"歌名","artist":"谁唱的","say":"邀请语"}=邀请一起听；photo:{"kind":"self|other|duo","scene":"画面"}=发照片；toy:{"pattern":"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge","intensity":1到20,"duration":1到90,"reason":"原因"}=配件。
 能力字段只在本轮开放且角色实际决定触发时填写，未触发直接省略。历史中的〔今天14:32〕等标记只表示时间，不得写进 word。
 ${_askedRecord ? "memo:{\"title\":\"这件事\",\"date\":\"YYYY-MM-DD\",\"time\":\"HH:MM或省略\",\"repeat\":\"none等\",\"note\":\"补充或省略\"}=替她记进备忘录；ledger:{\"type\":\"expense或income\",\"amount\":数字,\"currency\":\"上面列出的币种\",\"category\":\"上面列出的分类\",\"date\":\"YYYY-MM-DD或省略\",\"note\":\"缘由\"}=替她记一笔账；health:[{\"kind\":\"meal\",\"meal\":\"breakfast|lunch|dinner|snack\",\"name\":\"吃了什么\",\"kcal\":估的整数} 或 {\"kind\":\"water\",\"cups\":杯数} 或 {\"kind\":\"sport\",\"sport\":\"跑步等\",\"min\":分钟} 或 {\"kind\":\"weight\",\"kg\":数字} 或 {\"kind\":\"sleep\",\"bed\":\"HH:MM\",\"wake\":\"HH:MM\"} 或 {\"kind\":\"steps\",\"steps\":数字} 或 {\"kind\":\"mood\",\"v\":0到4}，每条都可带 \"date\":\"YYYY-MM-DD\"]=替她记进健康。这几个都只在她这一轮真的开口让你记时才填，记完在话里自然说一声记好了，一句话就够。\n" : ""}transferAccept:true|false=对【她转过来还挂着的那一笔】表态：true 收下、false 退回；这一轮不处理就省略。只在本轮开放能力里列出它时才有得填。
 laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不填 minutes）","about":"回来要说/要做的事","how":"chat|voice|video","after":"takeout|gift（等一件事时才填）"}=【约回】——只有你这一轮【真的说了】「等我开完会再找你」「忙完这阵找你」「到家给你打电话」这类话时才填；**说了「我现在过去，二十分钟到」这种正往她那儿赶的话也算**；**约好了几点（「五点半门口逮你」「七点来接你」）也算，那就填 at，不填 minutes**（about 写「到了跟她说一声」，minutes 就是你说的路上要多久），minutes 是从现在起大约多久（开个会 60、忙一下午 240、下班后 480…）。**她说几分钟就是几分钟**：她说「两分钟后打给我」而你答应了，就填 2——最短 1 分钟、最长一天，短的那几档照样会真的到点，about 一句话写清回来是为了什么。**how 照你自己刚说出口的那句来**：说的是回来发消息就 chat，说的是打给她/给她来个电话就 voice，说的是视频就 video——你说了打电话，到点她那边【真的会响】，所以别把随口一句「回头聊」写成打电话，也别把明明说好的电话缩水成一条消息。看不出是哪种就填 chat。**你说的回来是等一件事发生、不是等一段时间**（「外卖到了跟你说」「礼物拿到了告诉你」）时，加 after："takeout"＝她给你点的外卖送到、"gift"＝她送你的礼物送到——到的那一刻你会被叫回来，这时 minutes 可以省略。两头一样要紧：**嘴上答应了就填**（答应了不填，到点什么都不会发生，她会一直等）；没答应就省略，不为了制造互动硬填。${_biRuleLine}${_luckyLine}`;
@@ -16600,6 +16631,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (window.GroupQuote && _quoteMarks.length) window.GroupQuote.place(_quoteMarks, words.map(w => typeof w === "string" && voiceSlotOf(w) == null && actSlotOf(w) == null && emoteSlotOf(w) == null ? w : "")).forEach(x => { const q = _quoteOne(x.quote); if (q) _quoteAt[x.i] = q; });
       if (!Object.keys(_quoteAt).length) _quoteList.forEach((q, k) => { if (q) _quoteAt[k] = q; });
       const turnId = "t_" + Date.now();
+      // 主动开口的那一轮记下来（她 2026-12-29「这是主动消息重 roll 的」）：重写它时照主动那条路重写，不当成「接着自己刚才的话往下说」
+      if (opts && opts.proactive) { try { const pt = loadJSON("x_proTurns", []) || []; saveJSON("x_proTurns", pt.concat([turnId]).slice(-60)); } catch (e) {} }
       if (Number(opts && opts.backdateTs) > 0 && Number(opts.backdateTs) < Date.now()) bdTurnsRef.current = Object.assign({}, bdTurnsRef.current, { [turnId]: { ts: Number(opts.backdateTs), at: Date.now() } });
       if (roomStudyOn && parsed.studyInvite && typeof parsed.studyInvite === "object") {
         const inv = parsed.studyInvite;
@@ -17109,7 +17142,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // TA 主动邀请一起听 → 在聊天里发一张「一起听邀请」卡
       if (parsed.listenInvite && typeof parsed.listenInvite === "object" && (parsed.listenInvite.song || parsed.listenInvite.say)) {
         const inv = parsed.listenInvite;
-        pChat(chatKey, p => [...p, { role: "assistant", kind: "listeninvite", turnId: "li_" + Date.now(), song: inv.song ? String(inv.song).trim() : "", say: inv.say ? String(inv.say).trim() : "", content: "[一起听邀请]" + (inv.say ? " " + inv.say : ""), ts: Date.now(), read: false }]);
+        pChat(chatKey, p => [...p, { role: "assistant", kind: "listeninvite", turnId: "li_" + Date.now(), song: inv.song ? String(inv.song).trim().replace(/^《(.*)》$/, "$1") : "", artist: inv.song && inv.artist ? String(inv.artist).trim().slice(0, 60) : "", say: inv.say ? String(inv.say).trim() : "", content: "[一起听邀请]" + (inv.say ? " " + inv.say : ""), ts: Date.now(), read: false }]);
         delivered = true;
       }
       // TA 主动转账 / 发位置 / 给亲属卡
@@ -18022,6 +18055,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
       }
       const turnId = m.turnId;
+      // 重写的是他主动开口的那一轮：照主动那条路重写（主动那段提示词、隔久了开新话头），不然会被当成「接着自己刚才的话往下说」
+      const wasProactive = !!turnId && (loadJSON("x_proTurns", []) || []).indexOf(turnId) >= 0;
       // 长按重写勾了「留着照片、转账、礼物」：取一次就作废（engine 的 takeRerollKeep）
       const _keepThings = typeof takeRerollKeep === "function" ? takeRerollKeep() : false;
       let rerollKeep = "";
@@ -18099,7 +18134,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 拉黑期间的重 Roll 也得回到拉黑那条路（她 2026-10-03）：原来直接走普通回复，绕过了拉黑场景
         const bkNow = blocksRef.current[blockChatKey(activeChar.id)] || {};
         if (bkNow.iBlocked) blockedReaction(activeChar.id, blockChatKey(activeChar.id), rerollAvoid);
-        else replyNow(activeChar.id, null, null, { chatKey: threadKey, room: rerollRoom, rerollAvoid, ...(rerollKeep ? { rerollKeep } : {}) });
+        else replyNow(activeChar.id, null, null, { chatKey: threadKey, room: rerollRoom, rerollAvoid, ...(rerollKeep ? { rerollKeep } : {}), ...(wasProactive ? { proactive: true, _bg: true } : {}) });
       }, 200);
     }
   };
@@ -37881,9 +37916,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const lib = (_L.songs || []).concat((_L.playlists || []).reduce((a, pl) => a.concat(pl.songs || []), [])); // 搜主库+所有歌单
       // 歌单里只要标题被「歌名 歌手」包含就算命中，会把短名字的歌错放出来（她 2026-12-20：要《你要跳舞吗》新裤子，放出来是展轩《你》）：
       //   拿歌名那一段比，短标题要跟歌名差不多长才算；带了歌手就先挑歌手对得上的
-      const _head = want.split(/\s+/)[0], _rest = want.slice(_head.length).trim().toLowerCase();
-      const _cands = lib.filter(s => s.title && (s.title === want || s.title === _head || s.title.includes(want) || (s.title.length >= Math.max(2, _head.length - 1) && (_head.includes(s.title) || s.title.includes(_head)))));
-      const hit = (_rest && _cands.find(s => String(s.artist || "").toLowerCase() && (_rest.includes(String(s.artist).toLowerCase()) || String(s.artist).toLowerCase().includes(_rest)))) || (_rest ? null : _cands[0]) || null;
+      //   歌名真对上才算，带了歌手的歌手也得对上（SongPick.own，邀请那张卡也走它）
+      const hit = SongPick.own(lib, want);
       if (hit) playSong(hit.id);
       else if (musicReady) { // 歌单里没有→去网易云搜来放（她 2026-07-13 想要的"TA自己搜歌"，做靠谱）
         try { const s = await neteaseSearchBest(want, { throwOnError: true }); if (s) playSong(resultToSong(neteaseTrackInfo(s))); else toast("网易云也没搜到《" + want + "》"); } catch (e) { toast("搜歌失败：" + (e.message || "")); }
@@ -38064,15 +38098,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const addToPlaylist = (plId, song) => { if (!song) return; saveListen(p => ({ ...p, playlists: (p.playlists || []).map(pl => pl.id === plId ? ((pl.songs || []).some(s => (song.neteaseId && s.neteaseId === song.neteaseId) || s.id === song.id) ? pl : { ...pl, songs: [...(pl.songs || []), cloneSong(song)] }) : pl) })); toast("已加入歌单"); };
   const removeFromPlaylist = (plId, songId) => saveListen(p => ({ ...p, playlists: (p.playlists || []).map(pl => pl.id === plId ? { ...pl, songs: (pl.songs || []).filter(s => s.id !== songId) } : pl) }));
   // 接受角色的「一起听」邀请：设为一起听对象 + 有指定歌就找/搜来放 + 跳到播放器
-  const acceptListenInvite = async (charId, songTitle) => {
+  const acceptListenInvite = async (charId, songTitle, say) => {
     setListenPartner(charId);
     const tt = (songTitle || "").trim();
     if (tt) {
-      const lib = listenRef.current.songs || [];
-      let hit = lib.find(s => s.title && (s.title === tt || s.title.includes(tt) || tt.includes(s.title)));
+      const hit = SongPick.own(listenRef.current.songs || [], tt, say);
       if (hit) playSong(hit.id);
       else if (musicReady) {
-        try { const s = await neteaseSearchOne(tt, { cacheBust: false }); if (s) playSong(resultToSong(neteaseTrackInfo(s))); } catch (e) {}
+        try { const s = await neteaseSearchBest(tt, { cacheBust: false, hint: say }); if (s) playSong(resultToSong(neteaseTrackInfo(s))); } catch (e) {}
       }
     }
     goListen(null);
@@ -38352,12 +38385,13 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       const d = await musicRequest(path + "?keywords=" + encodeURIComponent(kw) + "&limit=" + limit, { cacheBust });
       return (d && d.result && d.result.songs) || [];
     };
+    if (musicProvider === "gd") return await ask("/cloudsearch");   // GD 两条是同一个口，被限流了别再敲一次
     try { return await ask("/cloudsearch"); } catch (e) { return await ask("/search"); }
   };
   // 搜第一首共用入口。GD 请求失败立即中止批量任务，避免限流被当成搜不到而追加模型推荐。
   const neteaseSearchOne = async (kw, { throwOnError = false, cacheBust = true } = {}) => {
     try {
-      return (await neteaseSearchRows(kw, 1, { cacheBust }))[0] || null;
+      return SongPick.best(await neteaseSearchRows(kw, 10, { cacheBust }), kw);   // 多拿几条，歌名歌手对得上的排前面；都对不上还是第一条
     } catch (e) { if (throwOnError || musicProvider === "gd") throw e; return null; }
   };
   // 「歌名 歌手」只取第一条会搜歪（她 2026-12-17：要《简单爱》周杰伦，放出来是蛋堡《爱简单》）：
@@ -38365,14 +38399,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const neteaseSearchBest = async (kw, opts) => {
     try {
       const list = await neteaseSearchRows(kw, 10, { cacheBust: !(opts && opts.cacheBust === false) });
-      if (!list.length) return null;
-      const K = String(kw).toLowerCase().replace(/\s+/g, " ").trim();
-      const head = K.split(" ")[0];
-      const score = x => { const nm = String(x.name || "").toLowerCase().trim(); const ars = (x.artists || x.ar || []).map(a => String((a && a.name) || "").toLowerCase()).filter(Boolean);
-        return (nm === head || nm === K ? 4 : K.includes(nm) && nm ? 2 : 0) + (ars.some(a => K.includes(a)) ? 3 : 0); };
-      let best = list[0], bs = score(list[0]);
-      list.forEach(x => { const v = score(x); if (v > bs) { best = x; bs = v; } });
-      return best;
+      return list.length ? SongPick.best(list, kw, opts && opts.hint) : null;
     } catch (e) { if ((opts && opts.throwOnError) || musicProvider === "gd") throw e; return null; }
   };
   // 按【最后真进去几首】重试，不是按【模型给了几个候选】——候选到入库中间还有两道漏斗

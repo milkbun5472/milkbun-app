@@ -6317,6 +6317,16 @@ function splitGroupMemories(lib, memberIds, queryText, opts = {}) {
   }
   return { shared, perChar };
 }
+// ── 记忆旁边的两格（她 2026-12-29「先做新记忆那一半」）──────────────────────────
+//   他当时心里（x_memMind）：{ 记忆 id: { t 一句第一人称, by "live" 聊完提取时写的 | "fill" 事后补的 } }
+//   事（x_memEvents）：{ ev: { 事 id: { title, charId, done, ts, items:[{ id, text, ts }] 最近几条 } }, of: { 记忆 id: 事 id } }
+//   都另存一份、不改记忆本身：记忆行要上云对账，多出来的字段会被那边丢掉；以前的记忆什么都不缺，照旧能用
+const MEM_EV_ITEMS = 6;
+function memMindOf(id) { try { const m = (loadJSON("x_memMind", {}) || {})[String(id)]; return m && m.t ? m : null; } catch (e) { return null; } }
+function memEventsLoad() { const v = loadJSON("x_memEvents", null); return v && typeof v === "object" ? { ev: v.ev || {}, of: v.of || {} } : { ev: {}, of: {} }; }
+function memEventOf(id, box) { const b = box || memEventsLoad(), k = b.of[String(id)]; return k && b.ev[k] ? Object.assign({ id: k }, b.ev[k]) : null; }
+// 这个人还没了结的那几件事（最近动过的在前），给提取那一枪看
+function memOpenEvents(charId, n) { const b = memEventsLoad(); return Object.keys(b.ev).map(k => Object.assign({ id: k }, b.ev[k])).filter(e => e && !e.done && String(e.charId) === String(charId)).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, n || 12); }
 function formatMemLib(entries) {
   const isPastMem = e => !!(e && (e.past || (Array.isArray(e.tags) && e.tags.indexOf("过去") >= 0)));
   const arr = entries || [];
@@ -6324,8 +6334,20 @@ function formatMemLib(entries) {
   if (!arr.length && recallMeta && recallMeta.source === "chat" && recallMeta.noHit) {
     return "【本轮记忆检索状态】没有相关长期记忆入选。这只表示自动召回未命中，不代表事情没有发生；不要编造过去，也不要主动向对方报告检索过程。若对方明确要求回忆而你确实不确定，可以自然承认一时想不准或向对方确认。";
   }
+  const _evBox = typeof memEventsLoad === "function" ? memEventsLoad() : { ev: {}, of: {} }, _evShown = new Set();
+  // 他当时心里那句、这条属于哪件事：有心里那句就不再带括号里的标签（省一点上下文）；同一件事的经过只带一次、最多再带两条
+  const extraOf = e => {
+    let out = "";
+    const md = typeof memMindOf === "function" ? memMindOf(e.id) : null; if (md) out += "；你当时心里：" + String(md.t).slice(0, 40) + (md.by === "fill" ? "（事后回想的）" : "");
+    const ev = typeof memEventOf === "function" ? memEventOf(e.id, _evBox) : null;
+    if (ev && !_evShown.has(ev.id)) { _evShown.add(ev.id);
+      const others = (ev.items || []).filter(x => x && String(x.id) !== String(e.id) && !arr.some(r => r && String(r.id) === String(x.id))).slice(-2).map(x => String(x.text || "").replace(/\s+/g, " ").slice(0, 40)).filter(Boolean);
+      out += "\n  〔这是「" + String(ev.title || "").slice(0, 20) + "」这件事里的一段（" + (ev.done ? "已经了结" : "还在进行") + "）" + (others.length ? "，前后还有：" + others.join("；") : "") + "〕"; }
+    return { out, mind: !!md };
+  };
   const body = arr.map(e => {
-    const tags = (e.tags && e.tags.length) ? "（" + e.tags.join("、") + "）" : "";
+    const _x = extraOf(e);
+    const tags = _x.mind ? "" : (e.tags && e.tags.length) ? "（" + e.tags.join("、") + "）" : "";
     const openMark = e.open ? "〔还没了结·你心里还惦记着〕" : "";
     // 两个戳各管一件事：anchor 只有这条里出现「今天/昨天」这种相对词时才出手（把它钉成绝对日期）；
     // stamp 是每条都要的——没有它，模型手上一点时间信息都没有，前几天的事就会被说成今天的。
@@ -6333,7 +6355,7 @@ function formatMemLib(entries) {
     //   给它挂「几天前」，TA就会当成最近的事（她 2026-10-11：「那里的记忆不能带时间戳了」）。换成那间房填的时候，没填就只说是以前。
     if (isPastMem(e)) {
       const lane0 = recallMeta && recallMeta.kindById && recallMeta.kindById[String(e.id)] === "association" ? "〔顺带联想到〕" : "";
-      return "· " + lane0 + e.text + tags + " 〔以前的事" + (e.when ? "·" + e.when : "") + "〕";
+      return "· " + lane0 + e.text + tags + " 〔以前的事" + (e.when ? "·" + e.when : "") + "〕" + _x.out;
     }
     // 虚拟时间开着时，「记于哪天、几天前」也按这只钟算（她 2026-10-11：「记忆库也要改」）
     const _vm = typeof vclockMap === "function" ? vclockMap : (x => x);
@@ -6341,7 +6363,7 @@ function formatMemLib(entries) {
     const dateStamp = window.TemporalAnchor && window.TemporalAnchor.stamp ? window.TemporalAnchor.stamp(_vm(e.ts), _vm(Date.now())) : "";
     const lane = recallMeta && recallMeta.kindById && recallMeta.kindById[String(e.id)] === "association" ? "〔顺带联想到〕" : "";
     const goneMark = memExpired(e) ? "〔那时候的状况·多半已经过去了〕" : "";
-    return "· " + lane + e.text + openMark + goneMark + tags + (dateStamp ? " " + dateStamp : "") + (dateAnchor ? " " + dateAnchor : "");
+    return "· " + lane + e.text + openMark + goneMark + tags + (dateStamp ? " " + dateStamp : "") + (dateAnchor ? " " + dateAnchor : "") + _x.out;
   }).join("\n");
   // ⭐开环别误读成爽约（她 2026-07-18 报的老 bug）：标〔还没了结〕的事，角色老自己脑补成"她说要来却放我鸽子"、几小时后主动消息+心声冲她生气。
   //   真相=她没"不来"、只是【还没来】，"今天"还没过完、软性的"我来找你"更不是签字的约会。给一句读法指引，四条注入路(主聊/线下/群/通话)全覆盖。
@@ -6439,8 +6461,20 @@ async function extractMemories(p, ctx, msgs, opts = {}) {
     (Array.isArray(opts.openList) && opts.openList.length
       ? "\n\n【当前还没了结的约定/心事（下面每条前有编号）】若下面对话显示某条确实【已经兑现/完成、问题得到实质解决、或双方明确决定不再继续】，就在输出数组里加一个 RepairGate 候选：{\"resolveOpen\":编号,\"repair_kind\":\"fulfilled|resolved|abandoned\",\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"]}。只道歉、暂时安静、时间过去、情绪缓和都不算修复；证据 ID/原话规则与上面相同。候选还会由本机逐字核验，通过后才软关闭旧条；正文和审计记录永远保留。能确定哪几条就各加一个，没完成的别加：\n" + opts.openList.slice(0, 30).map((s, i) => (i + 1) + ". " + s).join("\n")
       : "") +
-    "【输出】只输出合法 JSON 数组，无 markdown：\n[{\"text\":\"一句话事实（开头带主语真名）\",\"tags\":[\"标签1\"],\"v\":0,\"a\":1,\"open\":false,\"ttl_days\":null,\"kind\":\"fact\",\"confidence\":0.9,\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"],\"proposed_action\":\"accept\"}]\n没有值得记的、或全都已记过，就输出 []。";
-  const raw = await callAI(p, system + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·提取" });
+    // 他当时心里、这条属于哪件事（她 2026-12-29「先做新记忆那一半」）：跟这一枪一起写，不多花调用
+    // 第二版（她 2026-12-29「你觉得怎么样」→「试试」「全部人设都给吧」）：第一版写出来像替他写的旁白（「是我唯一能感觉到和她相连的方式」），
+    //   人人一个腔调。改成他心里闪过的那一下，照他的人设和他在上面对话里说话的样子写；概括出来的习惯不写
+    "· **mine**：这件事发生那一刻，「" + charName + "」心里闪过的那一下，第一人称一句（四十字以内）。照他的人设（下面【" + charName + " 的人设】）和他在上面对话里说话的样子写：他平时什么用词、句子多长、会不会嘴硬、会不会没说完，心里就是那样；"
+      + "写的是那一刻具体冒出来的念头，不总结这件事对他意味着什么，不解释自己为什么这么做，不往深情上拔。只写对话里他的话和反应看得出来的；看不出来，或者这条记的是「习惯」「经常」这种概括出来的事实、不是具体某一次，就填空字符串。\n" +
+    "· **ev**：这条是不是一件要过好几天、还会接着发展的事里的一段（吵架和好、准备一件事、一个在推进的计划……）。" +
+    (Array.isArray(opts.events) && opts.events.length
+      ? "下面是他们之间还没了结的几件事（每件前有编号），这条接着哪件就填那个编号：\n" + opts.events.map((e, i) => (i + 1) + ". 「" + String(e.title || "").slice(0, 20) + "」最近：" + String(((e.items || []).slice(-1)[0] || {}).text || "").replace(/\s+/g, " ").slice(0, 50)).join("\n") + "\n"
+      : "") +
+    "接着上面哪件就填编号；是一件新开头、往后还会有下文的事，就填 {\"new\":\"给这件事起个短名字（十个字以内）\"}；只是一件当下就完了的事，填 null。这条要是让那件事有了结果、到此为止了，再加 ev_done:true。\n" +
+    "【输出】只输出合法 JSON 数组，无 markdown：\n[{\"text\":\"一句话事实（开头带主语真名）\",\"tags\":[\"标签1\"],\"v\":0,\"a\":1,\"open\":false,\"ttl_days\":null,\"mine\":\"\",\"ev\":null,\"kind\":\"fact\",\"confidence\":0.9,\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"],\"proposed_action\":\"accept\"}]\n没有值得记的、或全都已记过，就输出 []。";
+  const _c = ctx.char || {}, _seen = new Set(), _sheet = [_c.persona, _c.personality, _c.tagline, _c.background].map(x => String(x || "").trim()).filter(v => v && !_seen.has(v) && _seen.add(v)).join("\n");
+  const personaBlock = _sheet ? "\n\n【" + charName + " 的人设】（只用来写 mine 那一句像他；别的格照旧只照对话）\n" + _sheet : "";
+  const raw = await callAI(p, system + personaBlock + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·提取" });
   const parsed = extractJSON(raw);
   // resolveOpen 没有 text；必须保留给 RepairGate 做逐字证据核验与软闭环。
   return Array.isArray(parsed) ? parsed.filter(x => x && (x.text || x.resolveOpen != null)).map(x => x.text ? Object.assign({}, x, { text: memStripAboutLead(x.text) }) : x) : [];
@@ -12167,7 +12201,7 @@ async function generateOffline(p, ctx, session) {
     ? "\n【输出接口】只输出最小 JSON：{\"thought\":\"此刻没说出口的真实心声\",\"scene\":\"你此刻想对 " + userName + " 说的正文\",\"mood\":{\"label\":\"此刻中文心情词\"}" + (session.toyOn ? ",\"toy\":null或{\"pattern\":\"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge\",\"intensity\":1到20,\"duration\":1到90,\"reason\":\"原因\"}" : "") + "}。thought 和 mood 是你在 App 中持续成长的实时状态，请如实填写；除这些字段和你主动调用的能力外，不加状态作业。"
     : "\n\n" + OFFLINE_PROTOCOL_V2
       + ((!isDigital && session.photoOn) ? "\n【photo 格式】这一拍真拍了才填 {\"kind\":\"self｜other" + (session.photoDuo ? "｜duo" : "") + (session.photoMe ? "｜me" : "") + "｜art\",\"scene\":\"这一格拍到了什么\"}，没拍就 photo:null。art＝你亲手画的一张画（不是照片）：scene 开头写画法（简笔画、素描、水彩、油画、蜡笔、板绘……）再写画了什么，画得好不好照你自己会不会画。scene 写在哪、在做什么、什么神情，镜头角度不用写（她点名要的除外）。other 是别人拿着手机拍你：scene 里分开写清你自己此刻的样子、和拍的人从哪儿拍（比如她在马背上往下拍你牵着缰绳走）。duo 合照：scene 里写清你俩谁在前谁在后、谁举的手机。它是上面输出形状的追加项。" : "")
-      + ((!isDigital && session.listenOn) ? "\n【songSwitch 格式】你正和 " + userName + " 一起听歌（放着的是哪首见【此刻正放着的歌】）。Ta 让你切歌、点歌，或者你自己此刻想放某首时，songSwitch 填那首歌名；想跳下一首填「下一首」、回上一首填「上一首」；不换就 songSwitch:null，别频繁乱切。"
+      + ((!isDigital && session.listenOn) ? "\n【songSwitch 格式】你正和 " + userName + " 一起听歌（放着的是哪首见【此刻正放着的歌】）。Ta 让你切歌、点歌，或者你自己此刻想放某首时，songSwitch 填那首歌名，后面空一格写谁唱的（同名的歌很多）；想跳下一首填「下一首」、回上一首填「上一首」；不换就 songSwitch:null，别频繁乱切。"
         + ((session.listenSongs || []).length ? "歌单里现成的有：" + session.listenSongs.join(" / ") + "。" : "") + "不在歌单里的照样能放，写歌名就会去搜；按你自己的品味来。" : "")
       + ((!isDigital && ctx.photoSeenSpec) ? "\n\n" + ctx.photoSeenSpec.trim() : "")
       // 画过立绘的人：顺手从画好的表情里挑一个（js/fingertip.js 的 faceSpec），见面那页的立绘照它换
