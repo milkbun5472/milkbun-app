@@ -11862,11 +11862,15 @@ function MemEntrySheet({
   const [aa, setAa] = useState(entry && typeof entry.a === "number" ? entry.a : 1);
   // 短期状况：模型抽的时候估了「大概管几天」的那种。关掉＝不是短期的，以后不按时间往下压
   const [shortLived, setShortLived] = useState(!!(entry && Number(entry.expiresTs) > 0));
+  // 他心里那句能改能删（她 2026-12-29「ta心里也没地方删」）：存在 x_memMind，清空＝删掉
+  const _md0 = entry && typeof memMindOf === "function" ? memMindOf(entry.id) : null;
+  const [mind, setMind] = useState(_md0 ? _md0.t : "");
   const toggleChar = id => setCharIds(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
   const save = () => {
     const tt = text.trim();
     if (!tt) return;
     const tags = tagStr.split(/[、,，\s]+/).map(s => s.trim()).filter(Boolean);
+    if (entry && entry.id && mind.trim() !== (_md0 ? _md0.t : "")) { try { const mm = Object.assign({}, loadJSON("x_memMind", {}) || {}); if (mind.trim()) mm[entry.id] = { t: mind.trim().slice(0, 60), by: "edit", ts: Date.now() }; else delete mm[entry.id]; saveJSON("x_memMind", mm); } catch (e) {} }
     onSave({
       text: tt,
       tags,
@@ -11912,7 +11916,15 @@ function MemEntrySheet({
     value: tagStr,
     onChange: e => setTagStr(e.target.value),
     placeholder: "用、或空格分隔，如：约定 海边"
-  })), h("div", {
+  })), entry && (_md0 || mind) ? h(LineField, {
+    zh: "他心里",
+    en: "Mind"
+  }, h(LineInput, {
+    "data-wk": "memedmind",
+    value: mind,
+    onChange: e => setMind(e.target.value),
+    placeholder: "清空就是删掉这一句"
+  })) : null, h("div", {
     className: "pt-5"
   }, h(Eyebrow, {
     style: {

@@ -5643,7 +5643,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const openEntries = memLibRef.current.filter(e => e.open && e.text && memShareChar([charId], e.charIds)).slice(0, 30); // 编号必须与 RepairGate 的 openEntries 严格同序
       const openList = openEntries.map(e => e.text);
       const openEvents = typeof memOpenEvents === "function" ? memOpenEvents(charId, 12) : [];
-      const rawItems = await extractMemories(bgActive, ctxFor(char), msgs, { existing: existing, openList: openList, events: openEvents });
+      // 工程师之眼的那位（言秋）不写「他当时心里」（她 2026-12-29）：提取时不要这一格、也不带人设
+      const noMind = !!(settingsFor(charId) || {}).engineerEyes;
+      const rawItems = await extractMemories(bgActive, ctxFor(char), msgs, { existing: existing, openList: openList, events: openEvents, noMind });
       const items = (rawItems || []).map(it => window.MemoryExtractionGate && window.MemoryExtractionGate.normalizeEvidence ? window.MemoryExtractionGate.normalizeEvidence(it, msgs) : it);
       // v51.40 RepairGate live：模型只提候选；本机逐项核验“旧 open 编号 + 消息 ID + 逐字引文”。
       // 通过后只把旧行 open=false，正文与旧条原位留档；行级同步会把这一次软闭环送上权威表。
@@ -5681,7 +5683,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           ...memTtlPatch(it, now)
         };
         // 他当时心里、属于哪件事：先挂在旁边，入库以后另存（memSideSave），记忆本身不带这两格
-        memSideTmp.set(entry.id, { mine: String(it.mine || "").trim().slice(0, 60), ev: it.ev, done: it.ev_done === true });
+        memSideTmp.set(entry.id, { mine: noMind ? "" : String(it.mine || "").trim().slice(0, 60), ev: it.ev, done: it.ev_done === true });
         const ent = window.OpenLoopGate ? window.OpenLoopGate.normalize(entry) : entry;
         // 演以前的事那间房（她 2026-10-11）：贴「过去」、记那间房填的时候；以前的事没有「还没了结」这一说
         return exOpts.past ? pastMemEntry(ent, exOpts.past.when) : ent;

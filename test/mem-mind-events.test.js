@@ -6,9 +6,9 @@ const path = require("node:path");
 const R = f => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
 const eng = R("js/engine.js"), app = R("js/app.js"), ui = R("js/screens-ui.js");
 test("提取那一枪顺带要 mine 和 ev，不另调用", () => {
-  assert.match(eng, /"· \*\*mine\*\*：这件事发生那一刻，「"/);
+  assert.match(eng, /· \*\*mine\*\*：这件事发生那一刻，「/);
   assert.match(eng, /"· \*\*ev\*\*：这条是不是一件要过好几天/);
-  assert.match(app, /extractMemories\(bgActive, ctxFor\(char\), msgs, \{ existing: existing, openList: openList, events: openEvents \}\)/);
+  assert.match(app, /extractMemories\(bgActive, ctxFor\(char\), msgs, \{ existing: existing, openList: openList, events: openEvents, noMind \}\)/);
 });
 test("另存在 x_memMind / x_memEvents，记忆行不带这两格", () => {
   assert.match(app, /saveJSON\("x_memMind", mind\)/);
@@ -33,4 +33,11 @@ test("心里那句第二版：照整张人设和他说话的样子，不总结�
   assert.match(eng, /「习惯」「经常」这种概括出来的事实/);
   assert.match(eng, /\[_c\.persona, _c\.personality, _c\.tagline, _c\.background\]/);
   assert.match(eng, /system \+ personaBlock \+ gameChatSummaryContext\(msgs\)/);
+});
+
+test("工程师之眼的那位不写心里；编辑页能改能删心里那句", () => {
+  assert.match(app, /const noMind = !!\(settingsFor\(charId\) \|\| \{\}\)\.engineerEyes;/);
+  assert.match(eng, /\(opts\.noMind \? "" : "· \*\*mine\*\*/);
+  assert.match(ui, /"data-wk": "memedmind"/);
+  assert.match(ui, /else delete mm\[entry\.id\]; saveJSON\("x_memMind", mm\)/);
 });
