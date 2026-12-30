@@ -1201,8 +1201,37 @@
       try { await api("/verify/conf", { method: "POST", body: { answer: String(v || "").trim() } }); props.toast("存好了"); load(); } catch (e) { props.toast(e.message); } });
     const setOn = async on => {
       try { await api("/verify/conf", { method: "POST", body: { on } }); props.toast(on ? "开了：验证页能用了" : "关了：验证页会说「去群里找群主」"); load(); } catch (e) { props.toast(e.message); } };
+    // ── 复验台（她 2026-12-30）─────────────────────────────────
+    //   门禁那页为了省流量先把图压进 canvas，元数据当场就没了，事后没法再扫。
+    //   复验是另一条路：她单独发链接、开一夜，对方传【原图】，这边扫得深一点，
+    //   原图留 7 天给她自己看——机器判得再严也不如一双眼睛。
+    //   ⚠️判词只在这儿显示，那一页只回「收到了」：告诉上传的人结果，他就能改到过为止。
+    const [rc, setRc] = useState(null), [rcPic, setRcPic] = useState(null);
+    const rcLoad = () => api("/verify/recheck/log").then(setRc).catch(e => props.toast(e.message));
+    const rcOpen = async hours => {
+      try { await api("/verify/recheck/" + (hours ? "open" : "close"), { method: "POST", body: hours ? { hours } : {} });
+        props.toast(hours ? "开了 " + hours + " 小时，把链接发给她" : "关了"); rcLoad(); } catch (e) { props.toast(e.message); }
+    };
+    const rcShow = async row => {
+      props.toast("在取原图……");
+      try {
+        const headers = { "x-qq-device": typeof qqDeviceId === "function" ? qqDeviceId() : "" };
+        const adm = adminToken(); if (adm) headers["x-qq-admin"] = adm;
+        const r = await fetch(NEST + "/verify/recheck/file?id=" + row.id, { headers });
+        if (!r.ok) throw new Error("取不到（" + r.status + "）");
+        const b = await r.blob();
+        setRcPic({ id: row.id, url: URL.createObjectURL(b), name: row.name || "original", blob: b });
+        props.toast("");
+      } catch (e) { props.toast(e.message); }
+    };
+    const rcDrop = row => requestAppConfirm("删掉这一条", "原图和判词一起删，找不回来。",
+      async () => { try { await api("/verify/recheck/del", { method: "POST", body: { id: row.id } }); setRcPic(null); rcLoad(); props.toast("删了"); } catch (e) { props.toast(e.message); } });
+    useEffect(() => { rcLoad(); }, []);
+    const VERDICT = { hit: ["🔴 明写着修图软件", "#c0392b"], soft: ["🟡 有可疑的地方", "#b8860b"], clean: ["🟢 没找到痕迹", "#3f6b4a"] };
+
     // 留底那张：点开才去取（一次一张，不随名单一起发下来）；看完能单张删，也能一键全清
     const [shotOf, setShotOf] = useState(null);   // { id, src }
+    const [flagOf, setFlagOf] = useState(0);     // 哪一行的逐条判词摊开着
     const openShot = async id => {
       props.toast("在取……");
       try { const d = await api("/verify/shot?id=" + id); setShotOf({ id, src: "data:" + d.mime + ";base64," + d.data }); props.toast(""); }
@@ -1222,6 +1251,12 @@
           right: pill(false, "删掉这张", () => dropShot(shotOf.id), "nestverifydropone") }),
         h("div", { className: "flex-1 min-h-0 overflow-auto px-4 pb-8" },
           h("img", { src: shotOf.src, alt: "留底截图", style: { width: "100%", borderRadius: 12, border: "1px solid " + t.line } }))) : null,
+      // 复验的原图：铺满这一页，一个像素没动过的那一份
+      rcPic ? h("div", { "data-wk": "nestrecheckview", className: "absolute inset-0 flex flex-col", style: { zIndex: 41, background: t.bg } },
+        h(Head, { zh: "原图", sub: rcPic.name, onBack: () => { try { URL.revokeObjectURL(rcPic.url); } catch (e) {} setRcPic(null); }, bg: "transparent" }),
+        h("div", { className: "flex-1 min-h-0 overflow-auto px-4 pb-8" },
+          h("img", { src: rcPic.url, alt: "复验原图", style: { width: "100%", borderRadius: 12, border: "1px solid " + t.line } }),
+          h("div", { style: Object.assign({}, small, { marginTop: 10 }) }, "这就是她手机上那一份，没压过没转过。想存下来：长按这张图。"))) : null,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-8" },
         err ? h("div", { style: Object.assign({}, small, { padding: "24px 4px", fontSize: "calc(13px * var(--app-fs, 1))" }) }, err) :
         !d ? h("div", { style: Object.assign({}, small, { padding: "24px 4px", fontSize: "calc(13px * var(--app-fs, 1))" }) }, "在拿……") :
@@ -1244,6 +1279,29 @@
             d.shots ? h("div", { className: "flex items-center justify-between", style: { gap: 8, marginTop: 10 } },
               h("div", { style: small }, "现在留着 " + d.shots + " 张截图"),
               pill(false, "清空留底", () => dropShot(0, true), "nestverifydropall")) : null),
+          // ── 复验台：单独发链接、开一夜、看原图 ──
+          h("div", { "data-wk": "nestrecheck", style: Object.assign({ marginTop: 14, padding: 14 }, card(t)) },
+            h("div", { className: "flex items-center justify-between", style: { gap: 8 } },
+              h("div", { style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink } }, "复验台"),
+              rc && rc.until > Date.now()
+                ? pill(true, "关掉", () => rcOpen(0), "nestrecheckon")
+                : pill(false, "开一夜", () => rcOpen(12), "nestrecheckon")),
+            h("div", { style: Object.assign({}, small, { marginTop: 8 }) },
+              rc && rc.until > Date.now()
+                ? "开着，到 " + when(rc.until) + "。把下面这条发给要复验的那个人："
+                : "关着。点「开一夜」再发链接，过了点自己关，链接被转出去也没用。"),
+            h("div", { "data-wk": "nestrecheckurl", style: Object.assign({}, small, { marginTop: 6, padding: "8px 10px", borderRadius: 8, background: t.bg2, color: t.sub, userSelect: "text", WebkitUserSelect: "text", wordBreak: "break-all" }) }, "qiuqiu-door.pages.dev/recheck"),
+            h("div", { style: Object.assign({}, small, { marginTop: 8, lineHeight: 1.8 }) },
+              "她在那页填 QQ 号、从相册选原图，原样传上来——不压不转，元数据全在。那一页只回「收到了」，判词一个字都不给她看，不然她能照着改到过为止。原图留 " + ((rc && rc.days) || 7) + " 天，之后自动删。"),
+            !(rc && rc.rows && rc.rows.length) ? h("div", { style: Object.assign({}, small, { padding: "18px 4px", textAlign: "center" }) }, "还没人交过") :
+            rc.rows.map(r => h("div", { key: r.id, "data-wk": "nestrecheckrow", style: { padding: "10px 0", borderTop: "1px solid " + t.line } },
+              h("div", { className: "flex items-center", style: { gap: 8 } },
+                h("div", { className: "flex-1 min-w-0" },
+                  h("div", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: (VERDICT[r.verdict] || VERDICT.clean)[1] } }, (VERDICT[r.verdict] || VERDICT.clean)[0]),
+                  h("div", { className: "truncate", style: small }, "QQ " + (r.qq || "？") + "　" + when(r.at) + "　" + (r.name || "") + "　" + Math.round((r.size || 0) / 1024) + " KB")),
+                pill(false, "看原图", () => rcShow(r), "nestrecheckopen"),
+                pill(false, "删", () => rcDrop(r), "nestrecheckdel")),
+              h("div", { style: Object.assign({}, small, { marginTop: 6, whiteSpace: "pre-wrap", lineHeight: 1.8 }) }, r.note || "")))),
           !d.rows.length ? h("div", { style: Object.assign({}, small, { padding: "28px 4px", textAlign: "center" }) }, "还没有人来验过") :
           d.rows.map(r => h("div", { key: r.id, "data-wk": "nestverifyrow", "data-on": r.pass ? "1" : "0", className: "flex items-center",
               style: { gap: 8, padding: "9px 2px", borderBottom: "1px solid " + t.line } },
@@ -1260,11 +1318,18 @@
                 "模型抄出来的：" + r.seen) : null,
               // 留底那张的原文件头扫出来的那一句（她 2026-12-28：「能不能做一个可以 detect 图痕迹的东西」）。
               //   页面压图时元数据就没了，所以门那边另外把原文件的头几 KB 带上来扫一遍、扫完就扔。
-              //   ⚠️单向判据：写着「改过」＝这张一定被那个修图软件存过，值得点开细看；
-              //     没写不代表没改（截图本来就没签名，微信转一手也会抹干净）。所以它不拦人，只标红。
-              r.flag ? h("div", { style: Object.assign({}, small, { whiteSpace: "normal", wordBreak: "break-all", marginTop: 2 },
-                  r.flag.indexOf("改过") >= 0 ? { color: "#c0392b", opacity: 1 } : null) },
-                "原图：" + r.flag) : null),
+              //   ⚠️单向判据：写着「改过」＝明写着修图软件的名字，值得点开细看；
+              //     「有可疑」＝只沾了点痕迹（XMP、Adobe 字样这类），随便一道转码都可能带，不算数；
+              //     「没痕迹」更不等于干净——大多数改图工具本来就什么都不写。所以它不拦人，只标色。
+              r.flag ? h("div", { "data-wk": "nestverifyflag", "data-on": r.flag.indexOf("改过") >= 0 ? "1" : "0",
+                  onClick: () => r.note && setFlagOf(flagOf === r.id ? 0 : r.id),
+                  style: Object.assign({}, small, { whiteSpace: "normal", wordBreak: "break-all", marginTop: 2 },
+                  r.flag.indexOf("改过") >= 0 ? { color: "#c0392b", opacity: 1 } : r.flag.indexOf("有可疑") >= 0 ? { color: "#b8860b", opacity: 1 } : null) },
+                "原图：" + r.flag + (r.note ? (flagOf === r.id ? "　收起" : "　逐条看") : "")) : null,
+              // 逐条判词（她 2026-12-30 把复验台那把深尺装到门上了）：默认折着，点那一行摊开
+              r.note && flagOf === r.id ? h("div", { "data-wk": "nestverifynote",
+                  style: Object.assign({}, small, { whiteSpace: "pre-wrap", lineHeight: 1.8, marginTop: 4, padding: "8px 10px", borderRadius: 8, background: t.bg2 }) },
+                r.note) : null),
             r.shot ? pill(false, "看留底", () => openShot(r.id), "nestverifyshot") : null)),
           d.rows.length < d.total ? h("div", { style: { textAlign: "center", marginTop: 12 } }, pill(false, "再往下看", () => load(true), "nestverifymore")) : null)));
   }
