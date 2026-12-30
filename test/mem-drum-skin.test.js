@@ -1,0 +1,21 @@
+// 她 2026-12-30：记忆库第二套皮肤「深秋夜」，开关切换，不替换原来的便签墙
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const ui = fs.readFileSync(path.resolve(__dirname, "..", "js/screens-ui.js"), "utf8");
+test("按天分组、每天按心情挑色、节气", () => {
+  const i = ui.indexOf("const MEM_DRUM_PAL"), j = ui.indexOf("let memDrumCssOnce");
+  const api = new Function(ui.slice(i, j) + "; return { memDrumTone, memDrumTerm };")();
+  assert.equal(api.memDrumTone([{ v: 1, a: 3 }, { v: -1, a: 0 }]), "warm");
+  assert.equal(api.memDrumTone([{ v: -1, a: 3 }]), "sore");
+  assert.equal(api.memDrumTone([{}]), "calm");
+  assert.equal(api.memDrumTerm(new Date(2026, 11, 24)), "冬至后");
+  assert.equal(api.memDrumTerm(new Date(2026, 11, 22)), "冬至");
+});
+test("开关：x_memSkin，便签墙原样留着，点一条进原来的编辑页", () => {
+  assert.match(ui, /loadJSON\("x_memSkin", "wall"\) === "drum"/);
+  assert.match(ui, /skin === "drum" \? h\(MemDrumSkin, \{ list,/);
+  assert.match(ui, /onEdit: e => setEditing\(e\)/);
+  assert.match(ui, /"data-part": "skin", onClick: \(\) => setSkin\("drum"\)/);
+});

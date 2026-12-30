@@ -13,7 +13,7 @@ const MEM = src.slice(src.indexOf("function MemoryLib({"), src.indexOf("function
 const CODE = MEM.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
 
 test("外壳是一只卡片盒，铺在最外层、顶栏透上来", () => {
-  assert.match(CODE, /className: "h-full flex flex-col", style: boxSkin/, "底纹没铺在最外那层外壳上");
+  assert.match(CODE, /className: "h-full flex flex-col", style: Object.assign\(\{ position: "relative" \}, boxSkin\)/, "底纹没铺在最外那层外壳上");   // 2026-12-30 外壳加了 position:relative，给深秋夜那一层垫底
   assert.match(CODE, /zh: "记忆库", bg: "transparent", onBack: onBack/, "顶栏没让底透上来");
   assert.match(CODE, /className: "flex-1 min-h-0 overflow-y-auto px-5 pb-10"/);
   // 盒壁：左右两侧压深，页面才不是一张平纸，是往里看的一只盒子
