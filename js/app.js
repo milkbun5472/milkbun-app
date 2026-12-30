@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.043";
+const APP_VERSION = "v92.051";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -5613,6 +5613,24 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return t && t <= Date.now() ? t : 0;
   };
   const pastMemEntry = (e, when) => ({ ...e, tags: [...new Set([...(e.tags || []), "过去"])], past: true, when: String(when || "").trim().slice(0, 40), open: false });
+  // 新记忆旁边那两格落盘（她 2026-12-29）：他当时心里 → x_memMind；接着哪件事／新开一件 → x_memEvents
+  const memSideSave = (charId, entries, tmp, openEvents) => {
+    const mind = loadJSON("x_memMind", {}) || {}, box = loadJSON("x_memEvents", null) || {}, ev = Object.assign({}, box.ev || {}), of = Object.assign({}, box.of || {});
+    let mindDirty = false, evDirty = false;
+    entries.forEach(e => {
+      const x = tmp.get(e.id); if (!x) return;
+      if (x.mine) { mind[e.id] = { t: x.mine, by: "live", ts: Date.now() }; mindDirty = true; }
+      let k = null;
+      const n = Number(x.ev);
+      if (Number.isInteger(n) && n >= 1 && openEvents[n - 1]) k = openEvents[n - 1].id;
+      else if (x.ev && typeof x.ev === "object" && String(x.ev.new || "").trim()) { k = "ev_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); ev[k] = { title: String(x.ev.new).trim().slice(0, 20), charId, done: false, ts: e.ts || Date.now(), items: [] }; }
+      if (!k || !ev[k]) return;
+      ev[k] = Object.assign({}, ev[k], { ts: Math.max(Number(ev[k].ts) || 0, e.ts || Date.now()), items: (ev[k].items || []).concat([{ id: e.id, text: String(e.text).slice(0, 80), ts: e.ts || Date.now() }]).slice(-MEM_EV_ITEMS), ...(x.done ? { done: true } : {}) });
+      of[e.id] = k; evDirty = true;
+    });
+    if (mindDirty) saveJSON("x_memMind", mind);
+    if (evDirty) saveJSON("x_memEvents", { ev, of });
+  };
   const extractAndAddForChar = async (charId, msgs, exOpts = {}) => {
     const char = characters.find(c => c.id === charId);
     if (!char || !msgs || !msgs.length) return 0;
@@ -5624,7 +5642,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // openEntries 保序，编号即下标+1；喂给模型的是带编号的文本
       const openEntries = memLibRef.current.filter(e => e.open && e.text && memShareChar([charId], e.charIds)).slice(0, 30); // 编号必须与 RepairGate 的 openEntries 严格同序
       const openList = openEntries.map(e => e.text);
-      const rawItems = await extractMemories(bgActive, ctxFor(char), msgs, { existing: existing, openList: openList });
+      const openEvents = typeof memOpenEvents === "function" ? memOpenEvents(charId, 12) : [];
+      const rawItems = await extractMemories(bgActive, ctxFor(char), msgs, { existing: existing, openList: openList, events: openEvents });
       const items = (rawItems || []).map(it => window.MemoryExtractionGate && window.MemoryExtractionGate.normalizeEvidence ? window.MemoryExtractionGate.normalizeEvidence(it, msgs) : it);
       // v51.40 RepairGate live：模型只提候选；本机逐项核验“旧 open 编号 + 消息 ID + 逐字引文”。
       // 通过后只把旧行 open=false，正文与旧条原位留档；行级同步会把这一次软闭环送上权威表。
@@ -5643,6 +5662,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       } } catch (e) {}
       const now = Date.now();
       const batchSeen = [];
+      const memSideTmp = new Map();
       // 审查修：resolveOpen 用 == null 判（空串/0 也是 resolveOpen 元素），且必须真有 text——
       // 否则 {"resolveOpen":""} 会漏进来变成一条 text="undefined" 的垃圾记忆入库上云
       // 抽取期间若用户 reroll 掉旧分支，旧结果即使稍后返回也不得落库。
@@ -5660,6 +5680,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           evidenceMessageIds: Array.isArray(it.evidence_message_ids) ? it.evidence_message_ids.map(String) : [],
           ...memTtlPatch(it, now)
         };
+        // 他当时心里、属于哪件事：先挂在旁边，入库以后另存（memSideSave），记忆本身不带这两格
+        memSideTmp.set(entry.id, { mine: String(it.mine || "").trim().slice(0, 60), ev: it.ev, done: it.ev_done === true });
         const ent = window.OpenLoopGate ? window.OpenLoopGate.normalize(entry) : entry;
         // 演以前的事那间房（她 2026-10-11）：贴「过去」、记那间房填的时候；以前的事没有「还没了结」这一说
         return exOpts.past ? pastMemEntry(ent, exOpts.past.when) : ent;
@@ -5677,6 +5699,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       try { window.MemoryV2Shadow && window.MemoryV2Shadow.observeExtraction({ charId, candidates: items, acceptedTexts: entries.map(e => e.text), messages: msgs, liveMessages }); } catch (e) {}
       if (entries.length) {
         saveMemLib([...entries, ...pruneSubsumed(memLibRef.current, entries)]);
+        try { memSideSave(charId, entries, memSideTmp, openEvents); } catch (e) {}
         const assignments = window.RerollBranch ? window.RerollBranch.journalAssignments(entries, msgs) : {};
         if (Object.keys(assignments).length) {
           const journal = loadJSON("x_rerollMemoryJournal", {});
@@ -14380,7 +14403,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (_peekTurn) opts = { ...opts, proactive: false };
     // ⚠️这几条是【没跑】，不是「跑完了什么都没送到」——返回 null，外面那层才不会拿它去重来
     if (laneBusy("c:" + chatKey)) return null;
-    if (opts.proactive && !autoRefreshOn("proactive", charId)) return null;
+    if (opts.proactive && !opts.rerollAvoid && !autoRefreshOn("proactive", charId)) return null;   // 她手动重写主动那一轮不拦
     // 线下还开着、最后一拍在 6 小时内：天气卡、健康提醒都不发（她 2026-11-22「我在线下然后现实出门了他给我来了一句你就这样跑了」「或者设个隔6个小时后」）；
     //   挂着超过 6 小时没动，就当这场散了，照常来
     if (opts.proactive && (opts.wx || opts.health) && !opts.room && ((offlinesRef.current[charId] || loadJSON("x_offline:" + charId, [])) || []).some(s0 => s0 && !s0.endTs && (s0.msgs || []).length
@@ -14463,7 +14486,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   杀掉「连发两轮/你还在打字TA就冒泡」。豁免转账即时反应(tf，是对你动作的直接回应)。正经主动本就 45min+，闸不误伤。
     // ⚠️phoneAs 跟 promise 同理：它是对【她刚做过的一件事】的回应，不是随机冒泡。
     //   卡在这儿的话，她刚跟TA聊过天再去用TA手机，这一条就永远发不出来。
-    if (opts.proactive && !opts.promise && !opts.phoneAs && history.length) {
+    if (opts.proactive && !opts.rerollAvoid && !opts.promise && !opts.phoneAs && history.length) {
       const _lastTs = history[history.length - 1].ts || 0;
       if (Date.now() - _lastTs < 12 * 60000 && !callTalkable(charId, chatKey)) return null;   // 从电话里说的不算连发；没说成、改回发消息时底下再问一遍
     }
@@ -14686,6 +14709,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             + "说多少照你此刻想说多少、照你这个人平时发消息的习惯：有话就连着几条说完，真没什么就一两句。不要机械套用报备、关心、安排的固定流程。\n"
             // 她 2026-11-21：原句一刀切「情绪都该落下去」，没和好的事也被翻了篇；也不许点名哪种情绪（点了就是给方向）
             + "隔了这一阵，心情不一定就换了：上一轮的事放没放下、放下多少，照你这个人、照那件事在你心里有多大来。没过去的就还在，过去了的就让它过去。只是别一开口就翻旧账、质问 Ta；Ta 没回就是没回。\n"
+            // 她 2026-12-29：主动开口别提她多久没来找你（试过「隔久了直接开新话头」那几版，她说还是恢复原来的，只加这一句）
+            + "不提 Ta 多久没来找你、多久没说话。\n"
             + "**但你俩上次聊到哪儿、一起干了什么、有没有说了一半的事，你是记得的**——顺着它开口完全可以。\n"
             // 群里 2026-10-17：「他只会问她，不会分享」——原来那两句举例都是问句，落点全在她身上
             + "开口的落点也可以在你自己这边：你此刻手上在做的事、刚碰上的事、看到想到的东西。真人隔一阵主动来找人，常常是先说自己，不是先问对方；一开口全是在问她，就成了查岗。\n"
@@ -14701,7 +14726,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // ⚠️并进 proactiveHint 本身，不另起一个变量：多一个变量就多一处会忘记接上
       // 的地方（「一层写在两处，第二处没跟上」在这份文件里已经犯过太多次）。
       // 单聊主动的收件人固定是当前用户；群聊/线下保留各自场景，不在这里改路由。
-      const proactiveHintAll = proactiveHint + offTailHint + openerAvoid + (opts.proactive && !currentlyTogetherWithChar(charId) ? lastMeetFact(charId) : "") + (opts.proactive && currentlyTogetherWithChar(charId)
+      // 隔得久的主动开口：开新话头（她 2026-12-29「根本没开新话题」——隔了一天，还是接着昨天的话、还是在说她没影了）。
+      //   放在这一段最后，离输出最近：前面「上次聊到哪儿你记得、顺着开口也行」那句管隔得不久的
+      const _gapH = _lastAnyInteractionTs ? (Date.now() - _lastAnyInteractionTs) / 3600000 : 0;
+      // 她按「回复」让他先开口、隔了很久没新消息的那种（她同一天「过很久我按回复键让他先说话他也不会开新话题」）也一样
+      const longGapHint = (opts.proactive ? proactiveFreshStart : contMode && !firstWord) && _gapH >= 6 && !opts.promise && !opts.phoneAs
+        ? "\n\n【隔了约 " + Math.round(_gapH) + " 小时】上回聊的那件事已经过去了：这次开一个新的话头，说你此刻想说的事。不提 Ta 多久没来找你、多久没说话。" : "";
+      const proactiveHintAll = proactiveHint + offTailHint + openerAvoid + longGapHint + (opts.proactive && !currentlyTogetherWithChar(charId) ? lastMeetFact(charId) : "") + (opts.proactive && currentlyTogetherWithChar(charId)
         ? "\n【此刻你们在一起】这一次不是隔着手机发消息：你人就在" + uName + "身边，是你自己先开口跟她说话——话是当面说出口的，她是听见的。不说「发消息」「看到你消息」「打字」这类隔着手机的话。"
         : "") + (opts.proactive
         ? "\n【本次收件人】你正在给「" + uName + "」发私聊。关系网中的其他角色是独立的人；他们的身份、物品、经历和与你的共同生活，不属于收件人。提及第三人时保留其姓名或明确称谓；只有上下文明确属于收件人的事实才用‘你’指代。不了解收件人的近况就保持未知，不为主动开口补造共同经历。\n"
@@ -16600,6 +16631,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       if (window.GroupQuote && _quoteMarks.length) window.GroupQuote.place(_quoteMarks, words.map(w => typeof w === "string" && voiceSlotOf(w) == null && actSlotOf(w) == null && emoteSlotOf(w) == null ? w : "")).forEach(x => { const q = _quoteOne(x.quote); if (q) _quoteAt[x.i] = q; });
       if (!Object.keys(_quoteAt).length) _quoteList.forEach((q, k) => { if (q) _quoteAt[k] = q; });
       const turnId = "t_" + Date.now();
+      // 主动开口的那一轮记下来（她 2026-12-29「这是主动消息重 roll 的」）：重写它时照主动那条路重写，不当成「接着自己刚才的话往下说」
+      if (opts && opts.proactive) { try { const pt = loadJSON("x_proTurns", []) || []; saveJSON("x_proTurns", pt.concat([turnId]).slice(-60)); } catch (e) {} }
       if (Number(opts && opts.backdateTs) > 0 && Number(opts.backdateTs) < Date.now()) bdTurnsRef.current = Object.assign({}, bdTurnsRef.current, { [turnId]: { ts: Number(opts.backdateTs), at: Date.now() } });
       if (roomStudyOn && parsed.studyInvite && typeof parsed.studyInvite === "object") {
         const inv = parsed.studyInvite;
@@ -18022,6 +18055,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         }
       }
       const turnId = m.turnId;
+      // 重写的是他主动开口的那一轮：照主动那条路重写（主动那段提示词、隔久了开新话头），不然会被当成「接着自己刚才的话往下说」
+      const wasProactive = !!turnId && (loadJSON("x_proTurns", []) || []).indexOf(turnId) >= 0;
       // 长按重写勾了「留着照片、转账、礼物」：取一次就作废（engine 的 takeRerollKeep）
       const _keepThings = typeof takeRerollKeep === "function" ? takeRerollKeep() : false;
       let rerollKeep = "";
@@ -18099,7 +18134,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         // 拉黑期间的重 Roll 也得回到拉黑那条路（她 2026-10-03）：原来直接走普通回复，绕过了拉黑场景
         const bkNow = blocksRef.current[blockChatKey(activeChar.id)] || {};
         if (bkNow.iBlocked) blockedReaction(activeChar.id, blockChatKey(activeChar.id), rerollAvoid);
-        else replyNow(activeChar.id, null, null, { chatKey: threadKey, room: rerollRoom, rerollAvoid, ...(rerollKeep ? { rerollKeep } : {}) });
+        else replyNow(activeChar.id, null, null, { chatKey: threadKey, room: rerollRoom, rerollAvoid, ...(rerollKeep ? { rerollKeep } : {}), ...(wasProactive ? { proactive: true, _bg: true } : {}) });
       }, 200);
     }
   };
