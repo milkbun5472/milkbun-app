@@ -80,10 +80,10 @@ test('写入方保留 GD 元数据，收藏/歌单/唱片不会丢；旧网易�
 });
 
 test('批量搜歌遇到 GD 限流立即向调用方报错，不把失败变成下一轮模型候选', async () => {
-  const app = read('app.js'), start = app.indexOf('  const neteaseSearchOne =');
-  const fn = app.slice(start, app.indexOf('\n  };', start) + 5);
+  const app = read('app.js'), start = app.indexOf('  const neteaseSearchRows =');
+  const fn = app.slice(start, app.indexOf('\n  };', app.indexOf('  const neteaseSearchOne =')) + 5);
   const error = new Error('GD 限流'); let calls = 0;
-  const ctx = { musicProvider: 'gd', encodeURIComponent, musicRequest: async () => { calls++; throw error; } };
+  const ctx = { musicProvider: 'gd', SongPick: { best: l => l[0] || null }, encodeURIComponent, musicRequest: async () => { calls++; throw error; } };
   vm.createContext(ctx); vm.runInContext(fn + '\nthis.search = neteaseSearchOne;', ctx);
   await assert.rejects(ctx.search('测试'), e => e === error);
   assert.equal(calls, 1);

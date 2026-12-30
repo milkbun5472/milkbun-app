@@ -8069,8 +8069,7 @@ function Config(props) {
       page === "bubble" && section(h(BubbleSkinConfig, { toast: props.toast })),
       page === "auto" && h(QuietHoursBox, { t: t, toast: props.toast }),
       // 编曲试听、试写一封年末的信两块测试撤了（她 2026-12-26「删掉那几个测试吧」）；唱过的歌留在一起听「TA 写的歌」
-      // 看新年动画：12-28 撤过，12-29 又开回来（她「入口给我开回来吧」）
-      page === "auto" && typeof YlDemoSetting === "function" ? h(YlDemoSetting) : null,
+      // 看新年动画那一块撤了（她 2026-12-28 撤过、12-29 开回来试回信、12-30「忘记撤掉了」）：组件还在 components.js，没挂
       // 年末的信（她 2026-12-24）：收不收、先拆一封看看
       page === "auto" && h(AutoRefreshConfig, { characters: props.autoCharacters || props.characters, policy: props.autoRefreshPolicy, onSetGlobal: props.onSetAutoRefreshGlobal, onSetRate: props.onSetAutoRefreshRate, onSetChar: props.onSetAutoRefreshChar, toast: props.toast }),
       page === "data" && section(h(DataConfig, { characters: props.characters, onExport: props.onExport, onExportChars: props.onExportChars, mediaParts: props.mediaParts, mediaBusy: props.mediaBusy, onExportMediaShare: props.onExportMediaShare, onMediaMode: props.onMediaMode, onMediaSize: props.onMediaSize, onExportMediaNext: props.onExportMediaNext, onExportMediaAll: props.onExportMediaAll, onExportMedia: props.onExportMedia, onCopyExport: props.onCopyExport, copyParts: props.copyParts, onImportText: props.onImportText, inAppBrowser: props.inAppBrowser, onImport: props.onImport, onOffloadChats: props.onOffloadChats, onPruneOld: props.onPruneOld, onClearAll: props.onClearAll, onRescueChar: props.onRescueChar, toast: props.toast })),
@@ -11292,6 +11291,9 @@ function MemoryLib({
     return { month: String(d.getMonth() + 1).padStart(2, "0"), day: String(d.getDate()).padStart(2, "0"), year: d.getFullYear() };
   };
   const importable = focusChar && oldMemories && (oldMemories[focusChar.id] || "").trim();
+  // 在墙上点了哪个人，「从最近的聊天抽一次」就给谁（她 2026-12-30 截图：从主屏进来、点了齐周也看不到这颗——原来只认从角色那边带进来的 focusChar）
+  const pickChar = focusChar || (filter && filter !== "all" ? (characters || []).find(c => c && c.id === filter) : null) || null;
+  const pickImportable = pickChar && oldMemories && (oldMemories[pickChar.id] || "").trim();
   const pickCorrectionRow = async e => {
     if (!correctionPicking) return false;
     if (!correctionPicking.oldId) { setCorrectionPicking({ oldId: e.id }); window.__toast && window.__toast("旧说法已选；现在点那条正确的新说法"); return true; }
@@ -11572,9 +11574,9 @@ function MemoryLib({
         "给这些约定挑个日子", h("span", { style: { display: "block", fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog } }, "到那天那个点，TA会自己来找你、打给你或视频")),
       h("span", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.accent, flexShrink: 0 } }, "我们说好的 ›")) : null,
     // 选了一个人：手动抽一次、把旧长期记忆拆进来（她 2026-11-14：原来这两颗在一张已经停用的整理单里，点不到）
-    !inRoom && focusChar && (onExtractFor || importable) ? h("div", { "data-wk": "memcharTools", className: "flex", style: { gap: 7, margin: "0 0 10px" } },
-      onExtractFor ? h("button", { "data-wk": "memextract", onClick: () => onExtractFor(focusChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, busy ? "抽取中…" : "从最近的聊天抽一次") : null,
-      importable && onImportOld ? h("button", { "data-wk": "memimportold", onClick: () => onImportOld(focusChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "导入旧长期记忆") : null) : null,
+    !inRoom && pickChar && (onExtractFor || pickImportable) ? h("div", { "data-wk": "memcharTools", className: "flex", style: { gap: 7, margin: "0 0 10px" } },
+      onExtractFor ? h("button", { "data-wk": "memextract", onClick: () => onExtractFor(pickChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, busy ? "抽取中…" : "从最近的聊天抽一次") : null,
+      pickImportable && onImportOld ? h("button", { "data-wk": "memimportold", onClick: () => onImportOld(pickChar.id), disabled: busy, className: "flex-1 active:opacity-60 disabled:opacity-40", style: { minHeight: 40, borderRadius: 10, border: "1px solid " + t.line, color: t.ink, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "导入旧长期记忆") : null) : null,
     !inRoom ? h(MemWallTools, { t, entries, characters, charId: personKey || (focusChar && focusChar.id) || "", open: toolOpen, setOpen: setToolOpen, onUpdate, onSplitLong, onEdit: setEditing,
       onFindDuplicates: onScanDuplicates ? () => setDuplicatePreview(onScanDuplicates()) : null }) : null,
     !inRoom && list.length ? h("div", { "data-wk": "memwallby", className: "flex items-center", style: { gap: 6, margin: "2px 2px 6px" } },
@@ -11863,11 +11865,15 @@ function MemEntrySheet({
   const [aa, setAa] = useState(entry && typeof entry.a === "number" ? entry.a : 1);
   // 短期状况：模型抽的时候估了「大概管几天」的那种。关掉＝不是短期的，以后不按时间往下压
   const [shortLived, setShortLived] = useState(!!(entry && Number(entry.expiresTs) > 0));
+  // 他心里那句能改能删（她 2026-12-29「ta心里也没地方删」）：存在 x_memMind，清空＝删掉
+  const _md0 = entry && typeof memMindOf === "function" ? memMindOf(entry.id) : null;
+  const [mind, setMind] = useState(_md0 ? _md0.t : "");
   const toggleChar = id => setCharIds(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
   const save = () => {
     const tt = text.trim();
     if (!tt) return;
     const tags = tagStr.split(/[、,，\s]+/).map(s => s.trim()).filter(Boolean);
+    if (entry && entry.id && mind.trim() !== (_md0 ? _md0.t : "")) { try { const mm = Object.assign({}, loadJSON("x_memMind", {}) || {}); if (mind.trim()) mm[entry.id] = { t: mind.trim().slice(0, 60), by: "edit", ts: Date.now() }; else delete mm[entry.id]; saveJSON("x_memMind", mm); } catch (e) {} }
     onSave({
       text: tt,
       tags,
@@ -11913,7 +11919,15 @@ function MemEntrySheet({
     value: tagStr,
     onChange: e => setTagStr(e.target.value),
     placeholder: "用、或空格分隔，如：约定 海边"
-  })), h("div", {
+  })), entry && (_md0 || mind) ? h(LineField, {
+    zh: "他心里",
+    en: "Mind"
+  }, h(LineInput, {
+    "data-wk": "memedmind",
+    value: mind,
+    onChange: e => setMind(e.target.value),
+    placeholder: "清空就是删掉这一句"
+  })) : null, h("div", {
     className: "pt-5"
   }, h(Eyebrow, {
     style: {

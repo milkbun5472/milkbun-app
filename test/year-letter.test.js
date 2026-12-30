@@ -410,7 +410,7 @@ test("新年动画：没拆封时信纸整张藏在信封里；零点火星落�
 
 test("设置·动：编曲试听、试写一封撤了；看新年动画接回来", () => {
   const ui = fs.readFileSync(path.join(__dirname, "..", "js", "screens-ui.js"), "utf8");
-  assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && ui.includes("h(YlDemoSetting)"));   // 2026-12-29 看新年动画开回来
+  assert.ok(!ui.includes("h(ComposeTrySetting)") && !ui.includes("h(YearLetterTrySetting)") && !ui.includes("h(YlDemoSetting)"));   // 2026-12-30 看新年动画又撤了
 });
 
 test("信封换成雪夜深蓝：图都在 assets/yearletter，信封和拆信那只都用", () => {

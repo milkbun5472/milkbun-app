@@ -6464,8 +6464,8 @@ async function extractMemories(p, ctx, msgs, opts = {}) {
     // 他当时心里、这条属于哪件事（她 2026-12-29「先做新记忆那一半」）：跟这一枪一起写，不多花调用
     // 第二版（她 2026-12-29「你觉得怎么样」→「试试」「全部人设都给吧」）：第一版写出来像替他写的旁白（「是我唯一能感觉到和她相连的方式」），
     //   人人一个腔调。改成他心里闪过的那一下，照他的人设和他在上面对话里说话的样子写；概括出来的习惯不写
-    "· **mine**：这件事发生那一刻，「" + charName + "」心里闪过的那一下，第一人称一句（四十字以内）。照他的人设（下面【" + charName + " 的人设】）和他在上面对话里说话的样子写：他平时什么用词、句子多长、会不会嘴硬、会不会没说完，心里就是那样；"
-      + "写的是那一刻具体冒出来的念头，不总结这件事对他意味着什么，不解释自己为什么这么做，不往深情上拔。只写对话里他的话和反应看得出来的；看不出来，或者这条记的是「习惯」「经常」这种概括出来的事实、不是具体某一次，就填空字符串。\n" +
+    (opts.noMind ? "" : "· **mine**：这件事发生那一刻，「" + charName + "」心里闪过的那一下，第一人称一句（四十字以内）。照他的人设（下面【" + charName + " 的人设】）和他在上面对话里说话的样子写：他平时什么用词、句子多长、会不会嘴硬、会不会没说完，心里就是那样；"
+      + "写的是那一刻具体冒出来的念头，不总结这件事对他意味着什么，不解释自己为什么这么做，不往深情上拔。只写对话里他的话和反应看得出来的；看不出来，或者这条记的是「习惯」「经常」这种概括出来的事实、不是具体某一次，就填空字符串。\n") +
     "· **ev**：这条是不是一件要过好几天、还会接着发展的事里的一段（吵架和好、准备一件事、一个在推进的计划……）。" +
     (Array.isArray(opts.events) && opts.events.length
       ? "下面是他们之间还没了结的几件事（每件前有编号），这条接着哪件就填那个编号：\n" + opts.events.map((e, i) => (i + 1) + ". 「" + String(e.title || "").slice(0, 20) + "」最近：" + String(((e.items || []).slice(-1)[0] || {}).text || "").replace(/\s+/g, " ").slice(0, 50)).join("\n") + "\n"
@@ -6473,7 +6473,7 @@ async function extractMemories(p, ctx, msgs, opts = {}) {
     "接着上面哪件就填编号；是一件新开头、往后还会有下文的事，就填 {\"new\":\"给这件事起个短名字（十个字以内）\"}；只是一件当下就完了的事，填 null。这条要是让那件事有了结果、到此为止了，再加 ev_done:true。\n" +
     "【输出】只输出合法 JSON 数组，无 markdown：\n[{\"text\":\"一句话事实（开头带主语真名）\",\"tags\":[\"标签1\"],\"v\":0,\"a\":1,\"open\":false,\"ttl_days\":null,\"mine\":\"\",\"ev\":null,\"kind\":\"fact\",\"confidence\":0.9,\"evidence_message_ids\":[\"消息ID\"],\"evidence_quotes\":[\"逐字短引文\"],\"proposed_action\":\"accept\"}]\n没有值得记的、或全都已记过，就输出 []。";
   const _c = ctx.char || {}, _seen = new Set(), _sheet = [_c.persona, _c.personality, _c.tagline, _c.background].map(x => String(x || "").trim()).filter(v => v && !_seen.has(v) && _seen.add(v)).join("\n");
-  const personaBlock = _sheet ? "\n\n【" + charName + " 的人设】（只用来写 mine 那一句像他；别的格照旧只照对话）\n" + _sheet : "";
+  const personaBlock = _sheet && !opts.noMind ? "\n\n【" + charName + " 的人设】（只用来写 mine 那一句像他；别的格照旧只照对话）\n" + _sheet : "";
   const raw = await callAI(p, system + personaBlock + gameChatSummaryContext(msgs) + "\n\n【对话】\n" + text, [{ role: "user", content: "整理这段记录。" }], { logFrom: "记忆·提取" });
   const parsed = extractJSON(raw);
   // resolveOpen 没有 text；必须保留给 RepairGate 做逐字证据核验与软闭环。
@@ -12201,7 +12201,7 @@ async function generateOffline(p, ctx, session) {
     ? "\n【输出接口】只输出最小 JSON：{\"thought\":\"此刻没说出口的真实心声\",\"scene\":\"你此刻想对 " + userName + " 说的正文\",\"mood\":{\"label\":\"此刻中文心情词\"}" + (session.toyOn ? ",\"toy\":null或{\"pattern\":\"teasing|steady|wave|pulse|edge|ramp|hold|throb|flutter|tide|knock|surge\",\"intensity\":1到20,\"duration\":1到90,\"reason\":\"原因\"}" : "") + "}。thought 和 mood 是你在 App 中持续成长的实时状态，请如实填写；除这些字段和你主动调用的能力外，不加状态作业。"
     : "\n\n" + OFFLINE_PROTOCOL_V2
       + ((!isDigital && session.photoOn) ? "\n【photo 格式】这一拍真拍了才填 {\"kind\":\"self｜other" + (session.photoDuo ? "｜duo" : "") + (session.photoMe ? "｜me" : "") + "｜art\",\"scene\":\"这一格拍到了什么\"}，没拍就 photo:null。art＝你亲手画的一张画（不是照片）：scene 开头写画法（简笔画、素描、水彩、油画、蜡笔、板绘……）再写画了什么，画得好不好照你自己会不会画。scene 写在哪、在做什么、什么神情，镜头角度不用写（她点名要的除外）。other 是别人拿着手机拍你：scene 里分开写清你自己此刻的样子、和拍的人从哪儿拍（比如她在马背上往下拍你牵着缰绳走）。duo 合照：scene 里写清你俩谁在前谁在后、谁举的手机。它是上面输出形状的追加项。" : "")
-      + ((!isDigital && session.listenOn) ? "\n【songSwitch 格式】你正和 " + userName + " 一起听歌（放着的是哪首见【此刻正放着的歌】）。Ta 让你切歌、点歌，或者你自己此刻想放某首时，songSwitch 填那首歌名；想跳下一首填「下一首」、回上一首填「上一首」；不换就 songSwitch:null，别频繁乱切。"
+      + ((!isDigital && session.listenOn) ? "\n【songSwitch 格式】你正和 " + userName + " 一起听歌（放着的是哪首见【此刻正放着的歌】）。Ta 让你切歌、点歌，或者你自己此刻想放某首时，songSwitch 填那首歌名，后面空一格写谁唱的（同名的歌很多）；想跳下一首填「下一首」、回上一首填「上一首」；不换就 songSwitch:null，别频繁乱切。"
         + ((session.listenSongs || []).length ? "歌单里现成的有：" + session.listenSongs.join(" / ") + "。" : "") + "不在歌单里的照样能放，写歌名就会去搜；按你自己的品味来。" : "")
       + ((!isDigital && ctx.photoSeenSpec) ? "\n\n" + ctx.photoSeenSpec.trim() : "")
       // 画过立绘的人：顺手从画好的表情里挑一个（js/fingertip.js 的 faceSpec），见面那页的立绘照它换
