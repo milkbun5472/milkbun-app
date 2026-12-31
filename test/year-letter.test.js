@@ -557,3 +557,9 @@ test("双语的明年想做的事、小东西、签、标题不再被截掉中�
   const seg = app.slice(app.indexOf("const ylWrite = async"), app.indexOf("try { window.__yearLetter = {"));
   assert.ok(!/map\(x => String\(x \|\| ""\)\.trim\(\)\.slice\(0, 60\)/.test(seg) && !seg.includes(".trim().slice(0, 30)") && !seg.includes(".trim().slice(0, 12)"));
 });
+
+test("写到一半 App 被划掉：重开把「正在落笔」放回封着，点一下重新写", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('const ylSess = useRef(') && app.includes('items[k].status === "writing") { items[k] = { ...items[k], status: "sealed" }'));
+  assert.ok(app.includes('(it.status === "writing" && it.wSess === ylSess.current)) return it;'));
+});

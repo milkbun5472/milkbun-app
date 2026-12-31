@@ -7650,11 +7650,24 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       keepsake: kp && kp.name ? kp : null, plans: (Array.isArray(d && d.plans) ? d.plans : []).map(x => String(x || "").trim().slice(0, 240)).filter(Boolean).slice(0, 5),
       word: String((d && d.word) || "").trim().slice(0, 2), fortune: fo && fo.poem ? fo : null };
   };
+  // 写到一半 App 被划掉（她 2026-12-31 群友「后台划掉了，然后他现在一直在说正在生成中」）：那一次调用跟着 App 没了，
+  //   「正在落笔」却存在信上，重开以后永远卡着。每次打开 App 换一个记号，不是这一次打开时开始写的「正在落笔」一律放回封着，点一下重新写
+  const ylSess = useRef(Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  useEffect(() => {
+    const all = ylLoad(); let ch = false; const n = {};
+    Object.keys(all).forEach(y => { const v = all[y], items = { ...((v && v.items) || {}) };
+      Object.keys(items).forEach(k => { if (items[k] && items[k].status === "writing") { items[k] = { ...items[k], status: "sealed" }; ch = true; } });
+      n[y] = { ...v, items }; });
+    if (ch) ylSave(n);
+    const t = ylTryLoad(); let tc = false; const ti = { ...t.items };
+    Object.keys(ti).forEach(k => { if (ti[k] && ti[k].status === "writing") { ti[k] = { ...ti[k], status: ti[k].body ? "done" : "sealed" }; tc = true; } });
+    if (tc) saveJSON("x_yearLetterTry", { items: ti });
+  }, []);
   const ylOpen = async (cid, year) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
     const it = ylItem(year, cid);
-    if (it.status === "done" || it.status === "writing") return it;
-    ylPut(year, cid, { status: "writing" });
+    if (it.status === "done" || (it.status === "writing" && it.wSess === ylSess.current)) return it;
+    ylPut(year, cid, { status: "writing", wSess: ylSess.current });
     try {
       const r = await ylWrite(c, year);
       ylPut(year, cid, { status: "done", title: r.title, body: r.body, font: r.font, paper: r.paper, sheet: r.sheet, keepsake: r.keepsake, plans: r.plans, word: r.word, fortune: r.fortune, ts: Date.now() });
