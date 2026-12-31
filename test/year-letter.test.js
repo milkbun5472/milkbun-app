@@ -486,7 +486,7 @@ test("回信：她挑信纸写一封（寄出不改、一封一次），点了�
   const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
   assert.ok(ex.includes("h(YlFoldedReply,") && ex.includes("h(YlReplyView, { mine: true") && ex.includes("h(YlReplyComposer,") && ex.includes("YL.hisReply(yid.year, yid.cid)"));
   const rl = cp.slice(cp.indexOf("function YlReplyLetter("), cp.indexOf("function YlReplyComposer("));
-  assert.ok(rl.includes("transShow(v)"));
+  assert.ok(rl.includes("transShow("));
 });
 
 test("聊天上下文里年末的信带上夹着的和后来做的：小东西、字、明年的事、签、合照、歌、小报、app", () => {
@@ -568,4 +568,11 @@ test("信只翻了前几段：不交残缺的译文，整封交给翻译键", ()
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   const i = cp.indexOf("const biSplit = x => {"), seg = cp.slice(i, i + 700);
   assert.ok(seg.includes("miss = true") && seg.includes("hit && !miss ?"));
+});
+
+test("他的回信也走年末信那套「原文 | 中文」拆法", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("const ylBiSplit = (() => {") && cp.includes("const biSplit = ylBiSplit;"));
+  const rl = cp.slice(cp.indexOf("function YlReplyLetter("), cp.indexOf("function YlReplyView("));
+  assert.ok(rl.includes("ylBiSplit(v)"));
 });

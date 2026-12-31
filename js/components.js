@@ -18478,6 +18478,44 @@ function useYearLetters() {
 // 一张信纸（她 2026-12-25「ui 能不能弄好看点」）：纸色和字体跟情侣空间写信同一套（letterPaper / letterFontCss，选中才拉完整字体，
 //   不再用那支只拉了几个字的手写体——一句里一半手写一半宋体）；横格只铺正文、跟行高对齐；顶上一枚印着 TA 的封蜡；
 //   信里自己落了款就不再补一行
+// 年末的信「原文 | 中文」拆开（信、回信共用一份，她 2026-12-31「看看还有别的什么问题一起修了」：他的回信原来整段塞给 transShow，没走这套）
+const ylBiSplit = (() => {
+  const biPair = (l, r) => { const L = String(l), R = String(r);
+    const fo = (L.match(/[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff]/g) || []).length; if (!fo) return false;
+    // 左边大半是汉字、又没有假名（中文句子里夹了个外文词）＝不是一句外文原文
+    const han = (L.match(/[\u4e00-\u9fff]/g) || []).length, kana = /[\u3040-\u30ff]/.test(L), lat = (L.match(/[A-Za-z\u0400-\u04ff\uac00-\ud7af]/g) || []).length;
+    if (!kana && han > lat / 4) return false;
+    const lu = (L.match(/[\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff]/g) || []).length + (L.match(/[A-Za-z\u0400-\u04ff]/g) || []).length / 4;
+    const ru = (R.match(/[\u4e00-\u9fff]/g) || []).length;
+    return !(ru > 12 && ru > lu * 4); };
+  // 一段里好几句各带一根竖线（她 2026-12-25 截图：「原文一。 | 中文一。原文二…… | 中文二。原文三…… | 中文三」）：
+  //   中间那几截是「上一句的中文 + 下一句的原文」，从中文句号后面紧跟外文字母的地方切开，一截一截配回去
+  const FO_START = /[。！？…][”」』）)]*\s*(?=[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff])/;
+  const biLine = l => {
+    const ps = l.split(/\s*[|｜]\s*/);
+    if (ps.length < 2 || !ps[0].trim()) return null;
+    if (ps.length === 2) { if (ps[0].trim() === ps[1].trim()) return { o: ps[0], z: ps[0], same: true }; return biPair(ps[0], ps[1]) ? { o: ps[0], z: ps[1] } : null; }
+    const o = [ps[0]], z = [];
+    for (let i = 1; i < ps.length - 1; i++) { const m = ps[i].match(FO_START); if (!m) return null; const cut = m.index + m[0].length; z.push(ps[i].slice(0, cut).trim()); o.push(ps[i].slice(cut)); }
+    z.push(ps[ps.length - 1]);
+    if (!o.every((x, k) => biPair(x, z[k]))) return null;
+    const sep = /[A-Za-z]/.test(o.join("")) ? " " : "";
+    return { o: o.map(x => x.trim()).join(sep), z: z.join("") };
+  };
+  // 中文信里夹一两个外文口头禅、模型照双语格式给它挂了竖线（她 2026-12-25 截图「Methinks | 我琢磨着，时间过得……」「Nay | 不然，……」）：
+  //   竖线右边就是这句的中文，接着往下写的正文也在右边——口头禅那一两个词让给右边，句子完整
+  const loneWord = l => l.replace(/(^|[，,。！？\s])([A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)\s*[|｜]\s*(?=[\u4e00-\u9fff])/g, "$1");
+  // 只翻了前几段（群友 2026-12-31「信只翻译了第一段」「重新翻译按不了」）：模型后面几段只写了原文，原来照样拼成一份「译文」，
+  //   没翻的那几段在译文里还是外文，而且有了译文就不能再点翻译。现在有外文段落没配上中文，就不交这份残缺的译文，
+  //   整封交给翻译键去翻（跟别处没带译文的外文一样，点一下就翻）
+  const biFx = /[A-Za-z\u00c0-\u024f\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]{2,}/;
+  const biSplit = x => { const o = [], z = []; let hit = false, miss = false;
+    String(x || "").split("\n").map(l => (biLine(l) ? l : loneWord(l))).forEach(l => { const r = biLine(l);
+      if (!r) { o.push(l); z.push(l); if (biFx.test(l) && (l.match(/[\u4e00-\u9fff]/g) || []).length < 4) miss = true; return; }
+      if (!r.same) hit = true; o.push(r.o); z.push(r.z); });
+    return hit && !miss ? { o: o.join("\n"), z: z.join("\n") } : { o: o.join("\n"), z: "" }; };
+  return biSplit;
+})();
 function YearLetterSheet({ title, body, who, year, onClose, font, paper, sheet, character, postYear, yid }) {
   useEffect(() => { ylFestiveCss(); }, []);
   // 收起：信纸先折回去再关（她 2026-12-26 新年动画）
@@ -18533,40 +18571,7 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, sheet, 
   //   拆成原文一份、中文一份，交给 transShow 带上翻译键；两边一样的（落款「木津灯 | 木津灯」）只留一份
   // 竖线算不算「原文 | 译文」：左边得真是外文（有字母、假名、谚文、西里尔），右边的长度也得跟左边对得上；
   //   左边是中文、或者左边一个词右边一大段中文（「Mary | 哎呀这个月真的是……」）就是正文里本来的竖线，原样留着
-  const biPair = (l, r) => { const L = String(l), R = String(r);
-    const fo = (L.match(/[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff]/g) || []).length; if (!fo) return false;
-    // 左边大半是汉字、又没有假名（中文句子里夹了个外文词）＝不是一句外文原文
-    const han = (L.match(/[\u4e00-\u9fff]/g) || []).length, kana = /[\u3040-\u30ff]/.test(L), lat = (L.match(/[A-Za-z\u0400-\u04ff\uac00-\ud7af]/g) || []).length;
-    if (!kana && han > lat / 4) return false;
-    const lu = (L.match(/[\u3040-\u30ff\uac00-\ud7af\u4e00-\u9fff]/g) || []).length + (L.match(/[A-Za-z\u0400-\u04ff]/g) || []).length / 4;
-    const ru = (R.match(/[\u4e00-\u9fff]/g) || []).length;
-    return !(ru > 12 && ru > lu * 4); };
-  // 一段里好几句各带一根竖线（她 2026-12-25 截图：「原文一。 | 中文一。原文二…… | 中文二。原文三…… | 中文三」）：
-  //   中间那几截是「上一句的中文 + 下一句的原文」，从中文句号后面紧跟外文字母的地方切开，一截一截配回去
-  const FO_START = /[。！？…][”」』）)]*\s*(?=[A-Za-z\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff])/;
-  const biLine = l => {
-    const ps = l.split(/\s*[|｜]\s*/);
-    if (ps.length < 2 || !ps[0].trim()) return null;
-    if (ps.length === 2) { if (ps[0].trim() === ps[1].trim()) return { o: ps[0], z: ps[0], same: true }; return biPair(ps[0], ps[1]) ? { o: ps[0], z: ps[1] } : null; }
-    const o = [ps[0]], z = [];
-    for (let i = 1; i < ps.length - 1; i++) { const m = ps[i].match(FO_START); if (!m) return null; const cut = m.index + m[0].length; z.push(ps[i].slice(0, cut).trim()); o.push(ps[i].slice(cut)); }
-    z.push(ps[ps.length - 1]);
-    if (!o.every((x, k) => biPair(x, z[k]))) return null;
-    const sep = /[A-Za-z]/.test(o.join("")) ? " " : "";
-    return { o: o.map(x => x.trim()).join(sep), z: z.join("") };
-  };
-  // 中文信里夹一两个外文口头禅、模型照双语格式给它挂了竖线（她 2026-12-25 截图「Methinks | 我琢磨着，时间过得……」「Nay | 不然，……」）：
-  //   竖线右边就是这句的中文，接着往下写的正文也在右边——口头禅那一两个词让给右边，句子完整
-  const loneWord = l => l.replace(/(^|[，,。！？\s])([A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)\s*[|｜]\s*(?=[\u4e00-\u9fff])/g, "$1");
-  // 只翻了前几段（群友 2026-12-31「信只翻译了第一段」「重新翻译按不了」）：模型后面几段只写了原文，原来照样拼成一份「译文」，
-  //   没翻的那几段在译文里还是外文，而且有了译文就不能再点翻译。现在有外文段落没配上中文，就不交这份残缺的译文，
-  //   整封交给翻译键去翻（跟别处没带译文的外文一样，点一下就翻）
-  const biFx = /[A-Za-z\u00c0-\u024f\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]{2,}/;
-  const biSplit = x => { const o = [], z = []; let hit = false, miss = false;
-    String(x || "").split("\n").map(l => (biLine(l) ? l : loneWord(l))).forEach(l => { const r = biLine(l);
-      if (!r) { o.push(l); z.push(l); if (biFx.test(l) && (l.match(/[\u4e00-\u9fff]/g) || []).length < 4) miss = true; return; }
-      if (!r.same) hit = true; o.push(r.o); z.push(r.z); });
-    return hit && !miss ? { o: o.join("\n"), z: z.join("\n") } : { o: o.join("\n"), z: "" }; };
+  const biSplit = ylBiSplit;
   const _bb = biSplit(body), _tt = biSplit(title);
   const txt = glue(_bb.o), txtZh = _bb.z ? glue(_bb.z) : "";
   const ttl = _tt.o.trim(), ttlZh = _tt.z.trim();
@@ -18656,7 +18661,7 @@ function YearLetterEnvelope({ c, it, year, onRead, small, openWith }) {
 // 回信（她 2026-12-29）：她回的、他再回的，都画成一张小信纸接在原信后面；信纸照各自挑的那张
 function YlReplyLetter({ sheetId, label, title, body, sign, fc, mine, full }) {
   const sh = ylSheet(sheetId) || YL_SHEETS[0], LH = 30, fz = n => "calc(" + n + "px * var(--app-fs, 1))";
-  const T = v => (mine || typeof transShow !== "function" ? v : transShow(v));
+  const T = v => { if (mine || typeof transShow !== "function") return v; const bb = ylBiSplit(v); return transShow(bb.o.trim(), bb.z.trim() || undefined); };
   const rule = sh.rule === "dots" ? "radial-gradient(circle at 3px " + (LH - 1) + "px, " + sh.line + " 1px, transparent 1.4px)"
     : sh.rule === "none" ? "none" : "repeating-linear-gradient(to bottom, transparent 0, transparent " + (LH - 1) + "px, " + sh.line + " " + (LH - 1) + "px, " + sh.line + " " + LH + "px)";
   return h("div", { "data-wk": mine ? "yearletterherreply" : "yearletterhisreply", style: { position: "relative", margin: full ? 0 : "26px 18px 0", padding: full ? "34px 26px 40px" : "18px 18px 22px", borderRadius: 4, background: sh.bg, color: sh.ink,
