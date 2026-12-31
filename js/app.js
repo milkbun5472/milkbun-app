@@ -7611,7 +7611,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (n.getMonth() !== 11 || n.getDate() !== 31 || left > 90000 || left < 2400 || ylMidT.current) return;
     ylMidT.current = setTimeout(() => { ylMidT.current = 0; ylDeliver(mid); }, left - 2400);
   };
-  useEffect(() => { const t0 = setTimeout(ylDeliver, 4000); const iv = setInterval(() => { ylDeliver(); ylArmMidnight(); }, 60000); const iv2 = setInterval(ylArmMidnight, 20000);
+  useEffect(() => { const t0 = setTimeout(ylDeliver, 4000); const iv = setInterval(() => { ylDeliver(); ylArmMidnight(); }, 60000); const iv2 = setInterval(ylArmMidnight, 2000); ylArmMidnight();   // 最后一分半里才打开也接得上（她 2026-12-31「要是前一分半之后才开呢」）：一打开就看一眼，之后两秒看一回
     return () => { clearTimeout(t0); clearInterval(iv); clearInterval(iv2); clearTimeout(ylMidT.current); }; }, []);
   // 写那一封：这一年的素材给全，口吻、长短、写什么都是他自己的
   const ylWrite = async (c, year) => {
