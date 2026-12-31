@@ -17,6 +17,8 @@
 
   // ───────── 存取 ─────────
   // 自带的近在指尖（js/fingertip.js）：名片总在清单里，代码跟着发版走，存的东西一格一格拆开放
+  // 页面开着没刷新、造物集却是新下来的时候，指尖那份还是旧的，没有小人这一项：当没有，别让立绘也跟着拿不到（她 2026-12-31 截图）
+  const figsIn = id => FT && FT.figsOf ? FT.figsOf(id) : [];
   const FT = g.Fingertip, isFt = id => !!FT && id === FT.ID;
   const listAll = () => { const v = loadJSON(LIST, []), l = (Array.isArray(v) ? v : []).filter(x => x && x.id); return FT ? FT.withCard(l) : l; };
   const putCard = a => saveList(listAll().map(x => x.id === a.id ? a : x));
@@ -575,8 +577,8 @@
         if ((appOf(app.id) || {}).daily) { put(); return true; }
         return new Promise(ok => requestAppConfirm("每天给你备一份？", "「" + app.name + "」想从明天起，每天第一次打开秋秋机的时候在后台写好" + d.title + "，一天花一次调用。三天没打开它就自己停，再打开又接着备。随时在「改一改」里关。", () => { try { put(); } catch (e) { say(S(e.message)); ok(false); return; } patchApp(app.id, { daily: 1, opened: Date.now() }); if (g.AutoGate) g.AutoGate.claim("maker|" + app.id, schedDayKey(new Date())); ok(true); }, "开", () => ok(false), { danger: false })); },
       // 近在指尖里画好的立绘（她 2026-12-28）：先给名单，图一张一张拿；拿走的跟指尖用同一张，不存第二份
-      looks: async ([w]) => allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me").map(id => ({ id, figs: FT ? FT.figsOf(id).map(f => ({ key: f.img, name: f.name })) : [], looks: FT ? FT.looksOf(id).map(l => ({ name: l.name, now: l.now, key: l.img, at: l.at, live: l.live ? Object.fromEntries(Object.keys(l.live).map(k => [k, k === "f" ? l.live.f : { key: l.live[k].img, r: l.live[k].r }])) : null, faces: l.faces.map(f => ({ name: f.name, key: f.img })) })) : [] })),
-      look: async ([k]) => { k = S(k); if (!FT || !grants().some(id => FT.figsOf(id).some(f => f.img === k) || FT.looksOf(id).some(l => l.img === k || l.faces.some(f => f.img === k) || Object.values(l.live || {}).some(x => x.img === k)))) throw new Error("没有这张立绘"); const u = S(await imageRefToDataUrl(k)); if (!u) throw new Error("这张图没取到"); known.current.set(u, k); return u; },
+      looks: async ([w]) => allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me").map(id => ({ id, figs: figsIn(id).map(f => ({ key: f.img, name: f.name })), looks: FT ? FT.looksOf(id).map(l => ({ name: l.name, now: l.now, key: l.img, at: l.at, live: l.live ? Object.fromEntries(Object.keys(l.live).map(k => [k, k === "f" ? l.live.f : { key: l.live[k].img, r: l.live[k].r }])) : null, faces: l.faces.map(f => ({ name: f.name, key: f.img })) })) : [] })),
+      look: async ([k]) => { k = S(k); if (!FT || !grants().some(id => figsIn(id).some(f => f.img === k) || FT.looksOf(id).some(l => l.img === k || l.faces.some(f => f.img === k) || Object.values(l.live || {}).some(x => x.img === k)))) throw new Error("没有这张立绘"); const u = S(await imageRefToDataUrl(k)); if (!u) throw new Error("这张图没取到"); known.current.set(u, k); return u; },
       closet: async ([w]) => { const l = Array.isArray(w) ? w.map(S) : w ? [S(w)] : ["me"]; allow(l.filter(x => x !== "me")); const mine = l.indexOf("me") >= 0 && (await seeOk(["closet"])).indexOf("closet") >= 0; return pr.current.onCloset(l.filter(x => x !== "me" || mine)); },
       schedule: async ([w]) => pr.current.onSchedule(allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me")),
       emotes: async ([o]) => pr.current.onEmotes(allow(o && o.who).filter(x => x !== "me"), Math.max(1, Math.min(40, Number(o && o.max) || 24))),
