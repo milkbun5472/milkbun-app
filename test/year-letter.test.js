@@ -537,3 +537,11 @@ test("年末信合照底下能「存这张」，走 saveImgOriginal 存原图", 
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   const i = cp.indexOf('"yearletterphotosave"'); assert.ok(i > 0 && cp.slice(i, i + 500).includes("saveImgOriginal(ref"));
 });
+
+test("年末的信里「他是怎么想这张的」这类按钮字跟着性别走", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
+  assert.ok(ex.includes("characterText(character, t)"));
+  for (const t of ["他是怎么想这张的", "让他编个曲", "让他唱出来", "他唱给你听"]) assert.ok(ex.includes('P("' + t + '")'), t);
+  assert.ok(cp.includes('h(YearLetterExtras, { yid, pp, fc, who: who || "TA", character })'));
+});

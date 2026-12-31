@@ -18595,7 +18595,7 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, sheet, 
     h("div", { style: { position: "relative", margin: "0 26px", fontFamily: fc, fontSize: fz(15.5), lineHeight: LH + "px", whiteSpace: "pre-wrap", wordBreak: "break-word",
         backgroundImage: ruleImg, backgroundSize: sh && sh.rule === "dots" ? "7px " + LH + "px" : "auto", backgroundAttachment: "local" } }, transShow(txt, txtZh || undefined)),
     signed ? null : h("div", { style: { position: "relative", margin: "10px 26px 0", fontFamily: fc, fontSize: fz(15.5), textAlign: "right" } }, (who || "TA")),
-    yid ? h(YearLetterExtras, { yid, pp, fc, who: who || "TA" }) : null,
+    yid ? h(YearLetterExtras, { yid, pp, fc, who: who || "TA", character }) : null,
     onClose ? h("div", { "data-yl-noshot": "1", style: { position: "relative", textAlign: "center", marginTop: 20 } }, h("button", { type: "button", "data-wk": "yearletterclose", onClick: fold, className: "active:opacity-70",
       style: { padding: "8px 26px", borderRadius: 999, border: "1px solid " + pp.line, background: "rgba(255,255,255,.35)", color: pp.ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".2em" } }, "收好")) : null));
 }
@@ -18770,7 +18770,9 @@ function YlReplyComposer({ who, fc, onSend, onClose }) {
 // 信封里夹着的那几样 ＋ 拆开以后另外再要的三样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：
 //   一个字（印章）、夹进去的小东西（点一下翻到背面）、明年想一起做的事（点「好呀」存成约定）、新年签；
 //   底下三颗：拍一张新年合照、给我做个小东西、写一首歌，各花一次调用，做好了存在这封信上
-function YearLetterExtras({ yid, pp, fc, who }) {
+function YearLetterExtras({ yid, pp, fc, who, character }) {
+  // 他／她／TA 跟着这个人的性别（她 2026-12-31「这个他没有跟着性别显示吗」）
+  const P = t => (typeof characterText === "function" ? characterText(character, t) : t);
   const YL = useYearLetters();
   const [writing, setWriting] = useState(false), [plane, setPlane] = useState(false), [view, setView] = useState("");
   const [flip, setFlip] = useState(false), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [planOpen, setPlanOpen] = useState(false), [repErr, setRepErr] = useState("");
@@ -18855,7 +18857,7 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       // 他是怎么想这张的（她 2026-12-26「合照也很敷衍」→ 照片底下能看到他的想法，能换个想法重拍）
       // 默认收着（她 2026-12-26「相片这些字能不能可以收起来」），点一下才展开
       it.photoPlan && it.photoPlan.scene ? h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterphotoplantoggle", onClick: () => setPlanOpen(v => !v), className: "active:opacity-60",
-        style: { display: "block", marginTop: 10, padding: 0, border: "none", background: "none", color: ink, opacity: .55, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, planOpen ? "收起" : "他是怎么想这张的") : null,
+        style: { display: "block", marginTop: 10, padding: 0, border: "none", background: "none", color: ink, opacity: .55, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, planOpen ? "收起" : P("他是怎么想这张的")) : null,
       it.photoPlan && it.photoPlan.scene && planOpen ? h("div", { "data-wk": "yearletterphotoplan", style: { fontFamily: fc, fontSize: fz(12.5), lineHeight: 1.7, opacity: .75, marginTop: 6 } },
         T(it.photoPlan.scene), it.photoPlan.his ? h("div", null, who + "：", T(it.photoPlan.his)) : null, it.photoPlan.mine ? h("div", null, "你：", T(it.photoPlan.mine)) : null) : null,
       h("div", { "data-yl-noshot": "1", className: "flex flex-wrap", style: { gap: 8, marginTop: 8 } },
@@ -18874,7 +18876,7 @@ function YearLetterExtras({ yid, pp, fc, who }) {
         repErr ? h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), color: "#a4442e", flex: "1 1 100%", wordBreak: "break-all" } }, "这页有地方坏了：" + repErr) : null,
         yid.cid === "__yldemo" ? null : h("button", { type: "button", "data-wk": "yearletterreportfix", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
           onClick: async () => { if (busy) return; setBusy("fix"); setErr(""); try { await YL.extra(yid.year, yid.cid, "reportFix", repErr); setRepErr(""); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } },
-          style: { padding: 0, border: "none", background: "none", color: ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, busy === "fix" ? "在修…" : repErr ? "让他修一下" : "有地方点不动？让他修一下"),
+          style: { padding: 0, border: "none", background: "none", color: ink, opacity: .6, fontFamily: F_BODY, fontSize: fz(11.5), textDecoration: "underline" } }, busy === "fix" ? "在修…" : repErr ? P("让他修一下") : P("有地方点不动？让他修一下")),
         // 重做一张（她 2026-12-26「能不能搞个重写小报，不想每次都要多一次调用写信」）：只重做小报，信和别的都不动
         // 只在试写里有（她 2026-12-26「年末的信就不用了」）
         yid.year !== "try" || yid.cid === "__yldemo" ? null : h("button", { type: "button", "data-wk": "yearletterreportredo", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
@@ -18902,12 +18904,12 @@ function YearLetterExtras({ yid, pp, fc, who }) {
       h("div", { style: { fontFamily: fc, fontSize: fz(18), marginTop: 6 } }, "《", T(it.song.title || "无题"), "》"),
       it.song.style ? h("div", { style: { fontFamily: F_BODY, fontSize: fz(11), opacity: .55, margin: "2px 0 10px" } }, T(it.song.style)) : null,
       h("div", { style: { fontFamily: fc, fontSize: fz(14.5), lineHeight: 2, whiteSpace: "pre-line", paddingLeft: 12, borderLeft: "2px solid " + line } }, T(String(it.song.lyrics || "").replace(/\\n/g, "\n"))),
-      it.score ? h("div", { "data-wk": "yearletterscore", style: { marginTop: 14, color: ink } }, h(MusicScorePlayer, { score: it.score, title: "他编的曲", compact: true }))
+      it.score ? h("div", { "data-wk": "yearletterscore", style: { marginTop: 14, color: ink } }, h(MusicScorePlayer, { score: it.score, title: P("他编的曲"), compact: true }))
         : h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "score", disabled: !!busy, onClick: () => go("score"), className: "active:opacity-60 disabled:opacity-40",
-          style: { marginTop: 12, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "score" ? "在写谱…" : "让他编个曲"),
-      it.sung ? h("div", { "data-wk": "yearlettersung", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + line, color: ink } }, lab("他唱给你听"), h(SungAudio, { k: it.sung, title: it.song.title }))
+          style: { marginTop: 12, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "score" ? "在写谱…" : P("让他编个曲")),
+      it.sung ? h("div", { "data-wk": "yearlettersung", style: { marginTop: 12, paddingTop: 10, borderTop: "1px dashed " + line, color: ink } }, lab(P("他唱给你听")), h(SungAudio, { k: it.sung, title: it.song.title }))
         : (typeof window.__singReady === "function" && window.__singReady() ? h("button", { type: "button", "data-yl-noshot": "1", "data-wk": "yearletterextra", "data-part": "sing", disabled: !!busy, onClick: () => go("sing"), className: "active:opacity-60 disabled:opacity-40",
-          style: { marginTop: 10, marginLeft: 8, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "sing" ? "在唱，要等一两分钟…" : "让他唱出来") : null)) : null,
+          style: { marginTop: 10, marginLeft: 8, minHeight: 34, padding: "0 14px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "sing" ? "在唱，要等一两分钟…" : P("让他唱出来")) : null)) : null,
     yid.cid !== "__yldemo" && typeof YL.missing === "function" && YL.missing(it).length ? h("div", { "data-yl-noshot": "1", style: { textAlign: "center", margin: "14px 22px 0" } },
       h("button", { type: "button", "data-wk": "yearletterfill", disabled: !!busy, onClick: async () => { if (busy) return; setBusy("fill"); setErr(""); try { await YL.fill(yid.year, yid.cid); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } }, className: "active:opacity-60 disabled:opacity-40",
         style: { minHeight: 36, padding: "0 16px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12) } }, busy === "fill" ? "在补…" : "信封里好像还漏了几样，补上")) : null,

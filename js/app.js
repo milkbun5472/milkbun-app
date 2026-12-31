@@ -7915,7 +7915,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         instruction: gist + "\n\n你要亲手给 " + uN0 + " 造一个只给 Ta 的手机小 app，放进 Ta 的造物集里，以后 Ta 能一直打开来用。照你们这一年、你对 Ta 的了解和你自己的样子，想一个 Ta 真会想打开、点了会有新东西的点子：Ta 打开以后能做什么，每一步会发生什么，哪里会让你在里面亲口说话或写东西。不是第二封信，也不是这一年的汇总。"
           + "用你自己的口气，把这个点子写成交给造 app 的人的一段要求：说清楚它是什么、怎么用、有哪几页、你在里面会怎么出现；里面用到的你们的事是真发生过的，不编。",
         schemaHint: "{\"name\":\"app 的名字，八个字以内\",\"want\":\"交给造 app 的人的要求，一段话，六百字以内\"}" });
-      const want = String((d && d.want) || "").trim().slice(0, 1200); if (!want) throw new Error("他没想好造什么，再点一次");
+      const want = String((d && d.want) || "").trim().slice(0, 1200); if (!want) throw new Error(typeof characterText === "function" ? characterText(c, "他没想好造什么，再点一次") : "他没想好造什么，再点一次");
       const ins = M.buildInstruction("这是" + (c.remark || c.name) + "亲手送给" + uN0 + "的新年礼物。" + want, "", 0);
       const { text } = await MB.writeAll((i, sofar, onText) => callAI(p, i, sofar ? [{ role: "user", content: "交出这一份。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。" }],
         { ...LONG_WRITE, onDelta: (x, full) => onText(full), noBi: true, tag: "maker", logLabel: "年末的信·造 app" }), ins, MB.doneHtml, () => {}, "", null);
@@ -7925,12 +7925,12 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       ylPut(year, cid, { gift: { appId: app.id, name: app.name, desc: app.desc || "", ts: Date.now() } }); return true;
     }
     if (kind === "score") {
-      if (!it.song) throw new Error("先让他写一首歌");
+      if (!it.song) throw new Error(typeof characterText === "function" ? characterText(c, "先让他写一首歌") : "先让他写一首歌");
       const sc = await composeScore(cid, { title: it.song.title, style: it.song.style, lyrics: it.song.lyrics });
       ylPut(year, cid, { score: sc }); return true;
     }
     if (kind === "sing") {
-      if (!it.song) throw new Error("先让他写一首歌");
+      if (!it.song) throw new Error(typeof characterText === "function" ? characterText(c, "先让他写一首歌") : "先让他写一首歌");
       ylPut(year, cid, { sung: await singSong(Object.assign({}, it.song, { gender: c.gender, who: c.remark || c.name })) }); return true;
     }
     if (kind === "song") {
