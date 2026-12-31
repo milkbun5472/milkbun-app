@@ -1,6 +1,6 @@
 // 造物集音游（她 2026-12-31「我们造物集能不能做音游啊」「可以在后面看也可以q版小人加油之类的」）
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
-const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), src = R("造物集作品/漏拍.html"), js = [...src.matchAll(/<script>\n([\s\S]*?)<\/script>/g)].pop()[1];
+const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), src = R("造物集作品/合拍.html"), js = [...src.matchAll(/<script>\n([\s\S]*?)<\/script>/g)].pop()[1];
 const a = js.indexOf("const FFT="), b = js.indexOf("const DEMO="), M = new Function("wait", "clamp", js.slice(a, b) + ";return{analyse,chart,tune}")(() => Promise.resolve(), (v, x, y) => Math.max(x, Math.min(y, v)));
 test("自己听歌出谱：拍速认得准，音踩在拍子上，同一道不叠，越难越密", async () => {
   const t = M.tune(), z = await M.analyse(t.x, t.sr); assert.ok(Math.abs(z.bpm - 104) < .5, "认成 " + z.bpm); let last = 0;
@@ -9,4 +9,11 @@ test("自己听歌出谱：拍速认得准，音踩在拍子上，同一道不�
 test("打的时候浮球让开，退出一定放回来；小人能借给别的 app", () => {
   const mk = R("js/maker.js"); assert.match(R("js/gen-frame.js"), /quiet:function\(on\)/); assert.match(mk, /if \(!props\.__bg\) quietAll\(false\)/); assert.match(mk, /figs: FT \? FT\.figsOf\(id\)/);
   const i = mk.indexOf("function quietAll"), doc = { m: {}, getElementById: k => doc.m[k] || null, createElement: () => ({ remove() { delete doc.m[this.id]; } }), head: { appendChild: e => { doc.m[e.id] = e; } } }, q = new Function("g", mk.slice(i, mk.indexOf("d.head.appendChild(s); }", i) + 24) + ";return quietAll")({ document: doc }); q(true); q(true); assert.match(doc.m["maker-quiet"].textContent, /data-assistant-dock/); q(false); assert.equal(Object.keys(doc.m).length, 0); q(false);
+});
+test("TA写的歌：写歪的也读得进来，弹出来不破，谱踩在拍子上（她 2026-12-31「搞那个让他写一首歌」）", async () => {
+  const A = v => Array.isArray(v) ? v : [], S = (v, n) => String(v == null ? "" : v).trim().slice(0, n || 400), cl = (v, x, y) => Math.max(x, Math.min(y, v));
+  const W = new Function("wait", "clamp", "A", "S", "qiu", js.slice(a, js.indexOf("async function askSong")) + ";return{analyse,chart,readSong,render,known,barNotes}")(() => Promise.resolve(), cl, A, S, {});
+  assert.deepEqual(W.barNotes("5/1 0/1 1+/9 3/1", 4).map(n => [n.at, n.d, n.o]), [[0, 1, 0], [2, 2, 1]], "超出一小节的裁掉"); assert.throws(() => W.readSong({}), /没写完整/);
+  const bar = (c, m) => ({ c, m, w: "一句" }), c = W.readSong({ bpm: "90", key: "eb", mode: "小调", parts: [{ id: "a", power: 1, bars: [bar("1", "5/1 3/.5 4/.5 5/2"), bar("6", "1/2 6-/2")] }, { id: "b", power: 3, bars: [bar("Ⅳ", "1+/1 7/1 5/2"), bar("5", "")] }], order: ["a", "b", "没有的", "a", "b", "b", "a", "b"] });
+  assert.equal(c.key, "Eb"); assert.equal(c.order.length, 7); const t = await W.render(c); assert.ok(t.x.every(v => Math.abs(v) <= 1)); const z = W.known(await W.analyse(t.x, t.sr), t), g = t.q / 4, off = W.chart(z, "m", "x").map(v => { const u = v[0] / 1000 - t.lead; return Math.abs(u - Math.round(u / g) * g); }).sort((p, q) => p - q); assert.ok(off.length > 30 && off[off.length >> 1] < .01);
 });
