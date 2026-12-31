@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.120";
+const APP_VERSION = "v92.121";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -16886,6 +16886,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   不止粤语（她 2026-10-12：「俄语为啥自动翻译没用上」）：开着双语时，漏了中译的那几泡一样补；
       //   ⚠️只认双语开关（她 2026-10-12：「不开翻译就是不想要这个功能」）——没开就一泡都不补、不合。
       //   粤语这类认字靠 hanLineLang，别的语言照「译」那颗按钮同一个判据（translatableLang）。
+      // 动作占位被前面哪一道粘进了正文（她 2026-12-31 截图：气泡里露出「算了，actslot0」）：发之前拆回来，占位单独一项、话归话
+      words = words.reduce((acc, w) => {
+        if (typeof w !== "string" || actSlotOf(w) != null || !/actslot\d+/.test(w)) return acc.concat([w]);
+        return acc.concat(w.split(/(actslot\d+)/).map(x => x.trim()).filter(x => x && !/^[\s\p{P}]+$/u.test(x)));
+      }, []);
       const _yueFill = _bilingualOn && typeof translateToZh === "function"
         ? words.map(w => { const lg = !_biZh.get(bilingualKey(w)) && !_biCovered.has(bilingualKey(w)) && typeof w === "string" && emoteSlotOf(w) == null && voiceSlotOf(w) == null && actSlotOf(w) == null ? (hanLangOf(char) ? hanLineLang(w) : translatableLang(w)) : "";
             return lg ? translateToZh(w, lg, { noModel: true }).then(r => (r && r.zh) || "").catch(() => "") : null; })
