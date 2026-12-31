@@ -12538,18 +12538,27 @@ function GameChatSource({ m }) {
 // 从聊天外面带一个时刻进来定位（我的钱包每一笔「看来源」用；她 2026-10-09：每笔都能追溯到来源）。
 //   按时刻找：那一刻之后的第一条（转账卡、红包、礼物都是记账那一下落进聊天的），找不到就停在最后。
 //   定位本身走查找记录那一套（locateMsgIn），不另写一份。
+// 从别处带着时刻跳进来（消息列表搜索、钱包「去聊天里看」……）：找【时间最接近】的那一条，不是「第一条不早于它的」
+//   她 2026-12-31「搜索这里还是不行」：①刚点开时聊天记录可能还没读进来，原来那一拍就落到了最后一条；现在等记录读进来、
+//   对得上那一刻了再跳（最多等两秒半）；②同一轮几条挨得很近，原来往前多算三秒，常跳到那一轮的第一条
 function useLocateAt(locateAt, onLocated, messages, revealMsg, ref, archCount, winStartRef, single) {
+  const doneRef = useRef(null), t0Ref = useRef(0), [tick, setTick] = useState(0);
   useEffect(() => {
-    if (!locateAt || !locateAt.ts) return;
-    const list = messages || [];
-    let i = list.findIndex(m => m && (m.ts || 0) >= locateAt.ts - 3000);
+    if (!locateAt || !locateAt.ts || doneRef.current === locateAt.key) return;
+    if (!t0Ref.current || t0Ref.current.key !== locateAt.key) t0Ref.current = { key: locateAt.key, at: Date.now() };
+    const list = messages || [], ts = Number(locateAt.ts);
+    let i = -1, best = Infinity;
+    list.forEach((m, k) => { const d = Math.abs((Number(m && m.ts) || 0) - ts); if (d < best) { best = d; i = k; } });
+    const waited = Date.now() - t0Ref.current.at;
+    if ((i < 0 || best > 5 * 60000) && waited < 2500) { const tm = setTimeout(() => setTick(x => x + 1), 300); return () => clearTimeout(tm); }
+    doneRef.current = locateAt.key;
     if (i < 0) i = list.length - 1;
     if (i >= 0) {
       revealMsg(i);
       setTimeout(() => locateMsgIn(ref.current, i, list, archCount > 0, { start: winStartRef.current, single: single }), 260);
     }
     onLocated && onLocated();
-  }, [locateAt && locateAt.key]);
+  }, [locateAt && locateAt.key, (messages || []).length, tick]);
 }
 // 重 Roll 留下的几版（她 2026-10-10）：贴着最后那条回复底下左右翻。单聊、群聊、线下共用这一颗
 function RerollNav({ nav, onFlip, pad }) {

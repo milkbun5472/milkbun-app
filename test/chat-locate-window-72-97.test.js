@@ -71,3 +71,8 @@ test("单聊：气泡挂着 data-i 就直接找那一条", () => {
   locateMsgIn(c, 5, msgs, true, { start: 2, single: true });
   assert.equal(c.nodes.find(n => n.hit).k, 5);
 });
+
+test("从别处带着时刻跳进来：找最接近的那条、记录没读进来先等", () => {
+  assert.match(src, /if \(d < best\) \{ best = d; i = k; \}/);
+  assert.match(src, /best > 5 \* 60000\) && waited < 2500/);
+});
