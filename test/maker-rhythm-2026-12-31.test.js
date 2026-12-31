@@ -20,7 +20,9 @@ test("TA写的歌：写歪的也读得进来，弹出来不破，谱踩在拍子
 test("判定放宽：早晚差两成多秒还算，压在两道中间也认，宽严能调（她 2026-12-31「判定范围太小了」）", () => {
   const i = js.indexOf("JD=[["), k = js.indexOf("function give("), D = { off: 0, win: "n" }, mk = notes => ({ T: 10, i0: 0, er: [], lane: [0, 0, 0, 0], notes }), run = (G, x) => { const got = []; new Function("D", "G", "clamp", "give", "x", "const " + js.slice(i, js.indexOf(";", js.indexOf("MISS=", i)) + 1) + js.slice(js.indexOf("function near("), k) + ";hit(x,0)")(D, G, (v, a, b) => Math.max(a, Math.min(b, v)), (j, l) => got.push([j, l]), x); return got; }, n = (t, l) => ({ t, l, len: 0, st: 0 });
   assert.deepEqual(run(mk([n(10.08, 1)]), 1.5), [[0, 1]]); assert.deepEqual(run(mk([n(9.78, 1)]), 1.5), [[2, 1]]); assert.deepEqual(run(mk([n(10.3, 1)]), 1.5), []);
-  assert.deepEqual(run(mk([n(10, 1)]), 2.2), [[0, 1]]); assert.deepEqual(run(mk([n(10, 1)]), 2.5), []); assert.deepEqual(run(mk([n(10, 1), n(10.1, 2)]), 2.2), [[1, 2]].map(() => [1, 2]));
+  assert.deepEqual(run(mk([n(10, 1)]), 2.2), [[0, 1]]); assert.deepEqual(run(mk([n(10, 1)]), 2.5), []); assert.deepEqual(run(mk([n(10, 1), n(10.1, 2)]), 2.2), [[0, 1]]);
+  // 明明按了却判漏（她 2026-12-31）：同一道挨着的两个，按晚了一起算；压着边的时候，不让隔壁还没到的抢走
+  { const g = mk([n(9.85, 1), n(10.02, 1)]); assert.deepEqual(run(g, 1.5), [[2, 1], [0, 1]]); assert.ok(g.notes.every(x => x.st === 1)); } { const g = mk([n(10, 2), n(10.2, 1)]); assert.deepEqual(run(g, 1.9), [[0, 2]]); assert.equal(g.notes[1].st, 0); }
   D.win = "s"; assert.deepEqual(run(mk([n(9.78, 1)]), 1.5), []); D.win = "w"; assert.deepEqual(run(mk([n(10.3, 1)]), 1.5), [[2, 1]]);
 });
 test("合奏：TA分走几句、偶尔手滑，前四小节是你的，同一道不撞；没叫人就全是你的（她 2026-12-31「太basic了」）", () => {
