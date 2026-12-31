@@ -40,3 +40,6 @@ test("电话里TA自己挑脸：写在 say 前面，头一句就带着；通话�
   const i = app.indexOf("const faceIn = t =>"), line = app.slice(i, app.indexOf("\n", i)), run = t => new Function("callFace", "t", 'let roundFace = "";' + line + "faceIn(t); return roundFace;")("x", t); assert.equal(run('{"face": "坏笑","'), "坏笑"); assert.equal(run('{"'), "");
   assert.match(c, /msgs\[i\]\.role !== "user" && msgs\[i\]\.content\) return msgs\[i\]/); assert.match(c, /lastMsg\.face \? "=" \+ lastMsg\.face/); assert.match(ft, /S\(cue\)\[0\] === "="/);
 });
+test("一句一句说的时候不来回换脸，连眨最多两下（她 2026-12-31「说话会连续眨好多下眼睛」）", () => {
+  const ft = R("js/fingertip.js"); assert.match(ft, /talk = on \? 1\.8 :/); const { newWink } = new Function("const " + /const (newWink=.*winkAt=.*);/.exec(ft)[1] + ";return{newWink}")(); let run = 0, top = 0, two = 0; for (let i = 0; i < 20000; i++) { if (newWink().gap < .5) { run++; two++; } else run = 0; top = Math.max(top, run); } assert.equal(top, 1); assert.ok(two > 500 && two < 1500);
+});
