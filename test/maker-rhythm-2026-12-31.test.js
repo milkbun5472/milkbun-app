@@ -38,3 +38,9 @@ test("排行榜：TA的分照手艺来、一天天只涨不掉、每次打开一
   assert.ok(avg(9, "m", 0) > avg(5, "m", 0) * 1.3); assert.ok(avg(5, "m", 0) > avg(1, "m", 0)); assert.ok(avg(6, "e", 5) > avg(6, "h", 5)); assert.ok(avg(6, "m", 40) > avg(6, "m", 0) * 1.05); assert.ok(avg(10, "m", 100) < 1.5e6, "打得过");
   for (let i = 0; i < 20; i++) { let p = 0; for (let n = 0; n < 40; n++) { const v = best({ id: "q" + i, sk: 6, kn: 6, on: 0 }, { id: "demo" }, "m", n).s; assert.ok(v >= p); p = v; } }
 });
+test("好友的歌对得上：歌手歌名谁先谁后、带括号、差几秒都算；同歌手的另一首不算；认过的算（她 2026-12-31「很难凑齐一样的长度吧」）", () => {
+  const D = { lk: { "track 03|300": "晴天|269" } }, S = (v, n) => String(v == null ? "" : v).trim().slice(0, n || 400), W = new Function("D", "S", "A", js.slice(js.indexOf("const bits="), js.indexOf("function crewBest(")) + ";return{sameSong,frBest}")(D, S, v => Array.isArray(v) ? v : []), y = W.sameSong;
+  assert.ok(y("周杰伦 - 晴天|269", "晴天 - 周杰伦|271")); assert.ok(y("晴天|269", "01. 晴天 (Live) - 周杰伦|250")); assert.ok(y("Die Young - Kesha|211", "kesha_die young [Official Video]|215")); assert.ok(y("晴天|269", "Track 03|300".toLowerCase()));
+  assert.ok(!y("周杰伦 - 晴天|269", "周杰伦 - 稻香|270")); assert.ok(!y("晴天|269", "晴天|140")); assert.ok(!y("demo", "晴天|67")); assert.ok(!y("晴天|200", "雨天|200"));
+  assert.deepEqual(W.frBest({ b: { "晴天|270|m": [5, 1, 0], "周杰伦 - 晴天|268|m": [9, 2, 0], "晴天|270|h": [99, 1, 0] } }, "晴天|269", "m"), [9, 2, 0]); assert.equal(W.frBest(null, "晴天|269", "m"), null);
+});
