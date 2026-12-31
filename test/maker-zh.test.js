@@ -48,7 +48,7 @@ test("别人做的 app 点过一次可以就记着；从小窝换了新代码才
   const m = R("js/maker.js");
   assert.match(m, /granted = useRef\(app\.src === "mine" \|\| !!\(appOf\(app\.id\) \|\| app\)\.callOk\)/);
   assert.match(m, /patchApp\(app\.id, \{ callOk: 1 \}\); \} ok\(\)|patchApp\(app\.id, \{ callOk: 1 \}\); ok\(\)/);
-  assert.match(m, /if \(htmlOf\(had\.id\) !== r\.html\) patchApp\(had\.id, \{ callOk: 0 \}\)/);
+  assert.match(m, /if \(htmlOf\(had\.id\) !== r\.html\) patchApp\(had\.id, \{ callOk: 0, payOk: "" \}\)/);
 });
 test("让谁知道：去掉的人以前记的也收掉，留下的不动；全去掉就整份收", () => {
   const mem = {}, w = { console, React: { createElement() {} }, loadJSON: (k, d) => k in mem ? JSON.parse(mem[k]) : d, saveJSON: (k, v) => { mem[k] = JSON.stringify(v); } }; w.window = w; vm.createContext(w); vm.runInContext(R("js/maker-more.js"), w);
