@@ -62,7 +62,7 @@ test("年末的信：左边一个词、右边一大段中文的竖线不当译�
 
 test("年末的信：一段里好几句各带竖线，一截一截配回去", () => {
   const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("const _bb", i));
+  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("  return biSplit;\n})();", i));
   const biSplit = new Function(src + "; return biSplit;")();
   const r = biSplit("hey lisa, | 嗨 Lisa，\n\nbiscuit is snoring on my foot, so i'm writing this. | Biscuit正趴在脚背上打呼，干脆给你写封信。weird to think it's over already. | 想想挺神奇的，这就过去了。\n\nRiley | Riley");
   assert.equal(r.o, "hey lisa,\n\nbiscuit is snoring on my foot, so i'm writing this. weird to think it's over already.\n\nRiley");
@@ -85,7 +85,7 @@ test("年末的信：主屏小信封能 ❌ 掉，这一年不再挂", () => {
 
 test("年末的信：中文信里外文口头禅挂的竖线让给右边的中文", () => {
   const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("const _bb", i));
+  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("  return biSplit;\n})();", i));
   const biSplit = new Function(src + "; return biSplit;")();
   const r = biSplit("Methinks | 我琢磨着，时间过得还真快。十二月初你来找我算第一卦。\n\n小满老说我像在搞赛博迷信，Nay | 不然，我只是习惯了等你的消息。");
   assert.equal(r.o, "我琢磨着，时间过得还真快。十二月初你来找我算第一卦。\n\n小满老说我像在搞赛博迷信，不然，我只是习惯了等你的消息。");
