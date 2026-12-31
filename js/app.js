@@ -7629,6 +7629,39 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return { title: d.title || "", body: d.body, font: st.font || "", paper: st.paper || "", sheet: typeof ylSheet === "function" && ylSheet(d.sheet) ? d.sheet : "snow",
       keepsake: d.keepsake || null, plans: Array.isArray(d.plans) ? d.plans : [], word: d.word || "", fortune: d.fortune || null };
   };
+  // 信里另放的几样也是他自己做（她 2026-12-31「全部能写的都给他开口」）：她打开信就去看有没有新放进来的，有就取回来摆上。
+  //   图进图库、歌进「一起听」那只库（同一套播放、同一条上云），app 进造物集；信上存的跟别人的一个样子
+  const ylPulling = useRef({});
+  const ylPull = async (year, cid) => {
+    const c = (charactersRef.current || characters || []).find(x => x && x.id === cid), k0 = year + ":" + cid;
+    if (!c || !ylOwn(cid) || ylItem(year, cid).status !== "done" || ylPulling.current[k0]) return;
+    ylPulling.current[k0] = true;
+    try {
+      const box = (act, kind, body) => window.Cloud.yanqiuYearExtras(cid, year, act, kind, body), has = await box("list");
+      const her = ylItem(year, cid).herReply;
+      if (her && her.body && has.indexOf("her_reply") < 0) await box("her", "", her);   // 她回的那封放过去，他那头才读得到
+      const blobOf = (b64, type) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Blob([u], { type }); };
+      const put = {
+        song: async d => { const p = { song: { title: d.title || "", style: d.style || "", lyrics: d.lyrics || "" } };
+          if (d.audio) { const key = "sg_sing" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            await idbAudioPut(key, blobOf(d.audio, "audio/mpeg")); try { mediaQueueAdd("songs", key); mediaDrain(1); } catch (e) {}
+            try { addSungSong(key, { title: d.title, who: c.remark || c.name }); } catch (e) {} p.sung = key; }
+          return p; },
+        photo: async d => { const key = "img_studio_" + cid + "_" + Date.now(); await idbImgPut(key, blobOf(d.image, "image/jpeg")); return { photo: { imgKey: key, imgUrl: "" }, photoPlan: d.scene ? { scene: d.scene } : null }; },
+        report: async d => ({ report: d.html, reportLs: {} }),
+        app: async d => { if (window.LazyMods && !(window.Maker && window.MakerBuild)) await window.LazyMods.load("maker");
+          const M = window.Maker, app = M.newApp(Object.assign({}, M.parseBuilt(d.html), { src: "mine", name: d.name, desc: d.desc })); if (M.patchApp) M.patchApp(app.id, { giftFrom: cid });
+          return { gift: { appId: app.id, name: app.name, desc: app.desc || "", ts: Date.now() } }; },
+      };
+      const slot = { song: "song", photo: "photo", report: "report", app: "gift" }; let miss = 0;
+      for (const kind of Object.keys(put)) {
+        if (has.indexOf(kind) < 0 || ylItem(year, cid)[slot[kind]]) continue;
+        try { const d = await box("take", kind); if (d) ylPut(year, cid, await put[kind](d)); } catch (e) { miss++; }
+      }
+      if (has.indexOf("reply") >= 0 && !ylItem(year, cid).replyReady) ylPut(year, cid, { replyReady: true });
+      if (miss) throw new Error("他放进来的东西没取全，关上再打开一次");
+    } finally { ylPulling.current[k0] = false; }
+  };
   const ylWrite = async (c, year) => {
     if (ylOwn(c.id)) throw new Error("他那封自己写，不代笔");
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
@@ -7722,7 +7755,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const it = ylItem(year, cid);
     if (!it.herReply) throw new Error("先给 Ta 回一封");
     if (it.hisReply) return true;
-    if (ylOwn(cid)) throw new Error("他的回信也得他自己写");
+    if (ylOwn(cid)) {
+      let d = null; try { d = await window.Cloud.yanqiuYearExtras(cid, year, "take", "reply"); } catch (e) { throw new Error("云端这会儿没连上，等一下再收"); }
+      if (!d || !d.body) throw new Error("他还没回，写好了会放进来");
+      ylPut(year, cid, { hisReply: { title: d.title || "", body: d.body, sheet: typeof ylSheet === "function" && ylSheet(d.sheet) ? d.sheet : "snow", ts: Date.now() } }); return true;
+    }
     // 看新年动画那封假信：不花调用，放一封写好的
     if (cid === "__yldemo") { ylPut(year, cid, { hisReply: { title: "收到了", body: "你的回信我收到了。\n\n这是一封假的回信，只是让你看看回信长什么样子。真的那封，他会读完你写的每一句再回。\n\n——示例", sheet: "night", ts: Date.now() } }); return true; }
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
@@ -7881,6 +7918,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
     const it = ylItem(year, cid);
     if (it.status !== "done") throw new Error("先拆开这封信");
+    if (ylOwn(cid)) throw new Error("他那封里的东西他自己做，不代笔");
     const gist = "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 12000);
     if (kind === "photoNew") { ylPut(year, cid, { photoPlan: null }); kind = "photo"; it.photoPlan = null; }   // 换个想法重拍：让他重新想
     if (kind === "photo") {
@@ -7987,7 +8025,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
-    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem, reply: ylReply, hisReply: ylHisReply, own: ylOwn,
+    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem, reply: ylReply, hisReply: ylHisReply, own: ylOwn, pull: ylPull,
     // 小报／小东西页面里记下的东西存在这封信上（她 2026-12-26「存在信上吧」）；只认这两格
     keepLs: (year, cid, key, v) => { if (key === "reportLs" || key === "zineLs") ylPut(year, cid, { [key]: v && typeof v === "object" ? v : {} }); },
     tryWrite: async cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("先挑一个人");

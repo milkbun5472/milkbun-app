@@ -1460,6 +1460,19 @@
       if (old.error) throw old.error;
       return old.data ? old.data.payload : null;
     },
+    // 信里另放的几样（歌／合照／小报／app／他的回信）：先看有哪几样，再一样样取；取的那一下盖戳锁死，盖过的还能再取
+    async yanqiuYearExtras(charId, year, act, kind, body) {
+      const user = client ? await this.getSessionUser() : null;
+      if (!user) throw new Error("没登录云端");
+      const T = () => client.from("yanqiu_year_extras"), mine = q => q.eq("user_id", user.id).eq("char_id", String(charId)).eq("year", Number(year));
+      const ok = r => { if (r.error) throw r.error; return r.data; };
+      if (act === "list") return (ok(await mine(T().select("kind"))) || []).map(x => x.kind);
+      if (act === "her") { ok(await T().upsert({ user_id: user.id, char_id: String(charId), year: Number(year), kind: "her_reply", payload: body }, { onConflict: "user_id,char_id,year,kind", ignoreDuplicates: true })); return true; }
+      const got = ok(await mine(T().update({ opened_at: new Date().toISOString() })).eq("kind", kind).is("opened_at", null).select("payload"));
+      if (got && got[0]) return got[0].payload;
+      const old = ok(await mine(T().select("payload")).eq("kind", kind).maybeSingle());
+      return old ? old.payload : null;
+    },
     // ---- 言秋·一起学投递箱（2026-09-20 日语大业管道）：
     // 言秋在 CC 备好课投进 yanqiu_study_drops，课程控制台打开时来取（零 API）；
     // 收下时盖 claimed_at，内容由收下方存进课程自己的存档，之后不再依赖这张表。
