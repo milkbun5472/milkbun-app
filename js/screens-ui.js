@@ -13679,6 +13679,8 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
   // 不用 FileReader.readAsText：它只按 UTF-8 解，GBK 存的表情包清单会整份变成方块
   // （跟一起读、线下文风是同一处病，编码都交给 core.js 的 readTextFileSmart）
   const readFile = async e => {
+    // 选的是图（一包解压出来的 jpg/png，或者直接挑了几张图，她 2026-12-31 群友「自己整理的压缩包，解压后就是 jpg」）：照「从相册选图」那条走
+    if (Array.from(e.target.files || []).some(x => /^image\//.test(x.type || "") || /\.(jpe?g|png|gif|webp|heic|heif|bmp|avif)$/i.test(x.name || ""))) return pickImages(e);
     const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
     let text = "";
     try { text = String(await readTextFileSmart(f) || ""); } catch (err) { if (window.__toast) window.__toast("这个文件读不出字：" + ((err && err.message) || err), 4000); return; }
@@ -13889,11 +13891,11 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
           note("往这版上贴新的"),
           h("div", { "data-wk": "emohelp", style: { border: "1px dashed " + t.line, borderRadius: 12, padding: "14px 16px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.9, marginBottom: 14, whiteSpace: "pre-wrap" } }, "格式：每个表情「关键词 + 链接」，同行用冒号/空格分隔，或关键词一行、链接下一行。关键词写「什么时候用」最好。\n\n喜欢喜欢: https://i.postimg.cc/xxx/IMG.jpg\n为什么?: https://i.postimg.cc/yyy/IMG.jpg"),
           h("div", { className: "flex items-center gap-3", style: { marginBottom: 12 } },
-            h(FilePick, { accept: ANY_FILE, onChange: readFile, label: "从文件里读表情包清单" },
+            h(FilePick, { accept: ANY_FILE, multiple: true, onChange: readFile, label: "从文件里读表情包清单" },
               h("span", { "data-wk": "emofilebtn", "data-part": "list", className: "flex items-center gap-2 active:opacity-60", style: { display: "inline-flex", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.line, borderRadius: 10, padding: "9px 14px" } }, "从文件里读")),
             h("span", { "data-wk": "emofilehint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "支持 .txt、.json、.docx、.pdf；打不开就把清单直接贴在下面那个框里")),
           h("div", { className: "flex items-center gap-3", style: { marginBottom: 12 } },
-            h(FilePick, { accept: "image/*", multiple: true, onChange: pickImages, disabled: picking, label: "从相册选表情" },
+            h(FilePick, { accept: "image/*,.zip,application/zip", multiple: true, onChange: pickImages, disabled: picking, label: "从相册选表情" },
               h("span", { "data-wk": "emofilebtn", "data-part": "images", className: "flex items-center gap-2 active:opacity-60", style: { display: "inline-flex", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.line, borderRadius: 10, padding: "9px 14px" } }, picking ? "存着呢…" : "从相册选图")),
             h("span", { "data-wk": "emofilehint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "自己画的直接选，可多选；选完给每张写个关键词，存在这台手机上")),
           staged.length > 0 && h("div", { "data-wk": "emostaged", style: { border: "1px dashed " + t.line, borderRadius: 12, padding: 12, marginBottom: 14 } },
