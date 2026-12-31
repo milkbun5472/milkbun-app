@@ -12538,18 +12538,27 @@ function GameChatSource({ m }) {
 // 从聊天外面带一个时刻进来定位（我的钱包每一笔「看来源」用；她 2026-10-09：每笔都能追溯到来源）。
 //   按时刻找：那一刻之后的第一条（转账卡、红包、礼物都是记账那一下落进聊天的），找不到就停在最后。
 //   定位本身走查找记录那一套（locateMsgIn），不另写一份。
+// 从别处带着时刻跳进来（消息列表搜索、钱包「去聊天里看」……）：找【时间最接近】的那一条，不是「第一条不早于它的」
+//   她 2026-12-31「搜索这里还是不行」：①刚点开时聊天记录可能还没读进来，原来那一拍就落到了最后一条；现在等记录读进来、
+//   对得上那一刻了再跳（最多等两秒半）；②同一轮几条挨得很近，原来往前多算三秒，常跳到那一轮的第一条
 function useLocateAt(locateAt, onLocated, messages, revealMsg, ref, archCount, winStartRef, single) {
+  const doneRef = useRef(null), t0Ref = useRef(0), [tick, setTick] = useState(0);
   useEffect(() => {
-    if (!locateAt || !locateAt.ts) return;
-    const list = messages || [];
-    let i = list.findIndex(m => m && (m.ts || 0) >= locateAt.ts - 3000);
+    if (!locateAt || !locateAt.ts || doneRef.current === locateAt.key) return;
+    if (!t0Ref.current || t0Ref.current.key !== locateAt.key) t0Ref.current = { key: locateAt.key, at: Date.now() };
+    const list = messages || [], ts = Number(locateAt.ts);
+    let i = -1, best = Infinity;
+    list.forEach((m, k) => { const d = Math.abs((Number(m && m.ts) || 0) - ts); if (d < best) { best = d; i = k; } });
+    const waited = Date.now() - t0Ref.current.at;
+    if ((i < 0 || best > 5 * 60000) && waited < 2500) { const tm = setTimeout(() => setTick(x => x + 1), 300); return () => clearTimeout(tm); }
+    doneRef.current = locateAt.key;
     if (i < 0) i = list.length - 1;
     if (i >= 0) {
       revealMsg(i);
       setTimeout(() => locateMsgIn(ref.current, i, list, archCount > 0, { start: winStartRef.current, single: single }), 260);
     }
     onLocated && onLocated();
-  }, [locateAt && locateAt.key]);
+  }, [locateAt && locateAt.key, (messages || []).length, tick]);
 }
 // 重 Roll 留下的几版（她 2026-10-10）：贴着最后那条回复底下左右翻。单聊、群聊、线下共用这一颗
 function RerollNav({ nav, onFlip, pad }) {
@@ -17007,7 +17016,11 @@ function locateMsgIn(container, i, messages, hasArchiveLead, opts) {
     const start = Math.max(0, Number(o.start) || 0);
     // ⚠️群聊不靠 start：它按气泡自己的 data-i 找，下面那段不数格子；而且窗口刚往上撑开时 start 可能还是旧的，
     //   一比就当「不在窗口里」放弃了（她 2026-11-02：「点那个新消息也跳转不上去」）
-    if (o.single && i < start) return;
+    // 单聊也按气泡自己的 data-i 找（她 2026-12-31「搜索聊天然后定位不准确」）：数格子那套一遇到时间条、撤回提示、拆段就数歪；
+    //   单聊的气泡早就挂着跟消息下标一样的 data-i，跟群聊走同一条路，找不到才退回数格子
+    const flash = node => { const oldT = node.style.transition, oldR = node.style.borderRadius;
+      node.style.transition = "background .3s"; node.style.borderRadius = "12px"; node.style.background = "rgba(184,145,80,0.28)";
+      setTimeout(() => { node.style.background = "transparent"; setTimeout(() => { node.style.transition = oldT; node.style.borderRadius = oldR; }, 400); }, 1600); };
     const list = messages || [];
     const reasonRow = m => o.single && hasReasonRow(m) ? 1 : 0;
     const rowsOf = m => {
@@ -17020,7 +17033,7 @@ function locateMsgIn(container, i, messages, hasArchiveLead, opts) {
     // 群聊不数格子（她 2026-10-28：「↑ N 条新消息」点了划不上去）：群的列表里还夹着跳转箭头、
     //   新消息药丸、加载按钮、思考链、日期条、重 Roll 那一排，按「第几个孩子」数一定数歪。
     //   直接找气泡自己挂的 data-i；这一条是旁白／卡片（没挂 data-i）就落到它后面最近的那条气泡。
-    if (!o.single) {
+    {
       // 那一条可能还没画出来（窗口正往上撑）：找不到就过一会儿再找，最多等 1.5 秒
       //   先只认那一条本身；等到最后一次还没有（它是旁白／卡片，没挂 data-i），才落到它后面最近的那条气泡
       const tryFind = left => {
@@ -17029,12 +17042,14 @@ function locateMsgIn(container, i, messages, hasArchiveLead, opts) {
         // 它前面已经画出了气泡＝它就在窗口里、只是没挂 data-i（旁白／卡片），不用等，当场往后找
         let inWin = false; if (!node) for (let j = i - 1; j >= 0 && !inWin; j--) inWin = !!q(j);
         if (!node && (inWin || left <= 0)) for (let j = i + 1; j < list.length && !node; j++) node = q(j);
-        if (node && node.scrollIntoView) { if (typeof stopPin === "function") stopPin(container); node.scrollIntoView({ block: "center" }); return; }
+        if (node && node.scrollIntoView) { if (typeof stopPin === "function") stopPin(container); node.scrollIntoView({ block: "center" }); if (o.single) flash(node); return; }
         if (left > 0) setTimeout(() => tryFind(left - 1), 150);
+        else if (o.single) countRows();
       };
-      tryFind(10);
-      return;
+      if (!o.single || (container && typeof container.querySelector === "function" && container.querySelector('[data-wk="msg"][data-i]'))) { tryFind(10); return; }
     }
+    countRows();
+    function countRows() {
     let domIndex = (start > 0 ? 1 : 0) + (hasArchiveLead ? 1 : 0);
     for (let j = start; j < i; j++) domIndex += rowsOf(list[j]);
     domIndex += reasonRow(list[i]); // 落在气泡上，不落在它头顶那格思考上
@@ -17044,6 +17059,7 @@ function locateMsgIn(container, i, messages, hasArchiveLead, opts) {
     const oldT = node.style.transition, oldR = node.style.borderRadius;
     node.style.transition = "background .3s"; node.style.borderRadius = "12px"; node.style.background = "rgba(184,145,80,0.28)";
     setTimeout(() => { node.style.background = "transparent"; setTimeout(() => { node.style.transition = oldT; node.style.borderRadius = oldR; }, 400); }, 1600);
+    }
   } catch (e) {}
 }
 function ChatSearchSheet({ messages, chars, meName, onClose, onLocate, archCount, loadArch }) {

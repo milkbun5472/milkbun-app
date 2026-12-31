@@ -62,3 +62,17 @@ test("跳到某一条之前先叫停钉底", () => {
   assert.match(src, /stopPin\(ref\.current\);\n\s*revealMsg\(idx\);/);
   assert.match(src, /function locateMsgIn\([^)]*\) \{\n  try \{\n    if \(typeof stopPin === "function"\) stopPin\(container\);/);
 });
+
+// 她 2026-12-31「搜索聊天然后定位不准确」：单聊也先按气泡的 data-i 找（数格子遇到时间条、撤回提示就数歪）
+test("单聊：气泡挂着 data-i 就直接找那一条", () => {
+  const msgs = Array.from({ length: 10 }, () => ({ role: "assistant", content: "x" }));
+  const c = fakeGroup([2, 3, 4, 5, 6]);
+  c.querySelector = (sel => { const base = c.querySelector; return s0 => /data-i="/.test(s0) ? base(s0) : (c.nodes[0] || null); })(c.querySelector);
+  locateMsgIn(c, 5, msgs, true, { start: 2, single: true });
+  assert.equal(c.nodes.find(n => n.hit).k, 5);
+});
+
+test("从别处带着时刻跳进来：找最接近的那条、记录没读进来先等", () => {
+  assert.match(src, /if \(d < best\) \{ best = d; i = k; \}/);
+  assert.match(src, /best > 5 \* 60000\) && waited < 2500/);
+});

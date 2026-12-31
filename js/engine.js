@@ -4115,6 +4115,9 @@ const BUBBLE_CONJ = /^(还是|但是|可是|不过|所以|然后|而且|或者|�
 const BUBBLE_CALL = /^[走来看听去等停睡说]$/;
 const BUBBLE_WANT_VERB = /(?:[往向朝][\u4e00-\u9fff]{1,3}|一起|[着快慢先想要能会不别没得该敢肯来去你我他她它们家人一])$/;
 const bubbleCalls = (w, prev) => BUBBLE_CALL.test(w) && !BUBBLE_WANT_VERB.test(prev);
+// 停在「至于账单」「说到这个」这种起了话头的地方（她 2026-12-31 群友截图：「不用替我操心 至于账单」后面那句跑到下一泡）：
+//   话头后面一定还有话，粘到下一泡前头；这人用空格断句就用空格接，用逗号就用逗号接
+const BUBBLE_TOPIC = /(?:^|[\s，,。！？!?])(?:至于|关于|说到|对于|提到|至于说)[\u4e00-\u9fffA-Za-z0-9]{1,6}$/;
 function bubbleGlueBrokenLines(list) {
   const isStr = x => typeof x === "string";
   const out = [];
@@ -4130,6 +4133,7 @@ function bubbleGlueBrokenLines(list) {
     { const m = /^([\u4e00-\u9fff]{1,2})[，,]/.exec(cur);
       // 「有啊，我十三岁……」（她 2026-12-25 截图：粘成了「多待一阵有啊」）：两个字、以语气词收尾，或者自己能单发的，是这一句自己起的头，不粘——跟上面①同一套认法
       if (m && !BUBBLE_INTERJ.test(m[1]) && !BUBBLE_ALONE.test(m[1]) && !(m[1].length === 2 && BUBBLE_TAIL_PARTICLE.test(m[1])) && isStr(prev) && !bubbleCalls(m[1], prev.trim()) && prev.trim().length >= 10 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; } }
+    if (isStr(prev) && /^[\u4e00-\u9fffA-Za-z]/.test(cur) && BUBBLE_TOPIC.test(prev.trim())) { const pv = prev.trim(); out[out.length - 1] = pv + (/[，,]/.test(pv) ? "，" : " ") + cur; continue; }
     if (BUBBLE_CONJ.test(cur) && isStr(list[i + 1]) && /^[\u4e00-\u9fff]/.test(list[i + 1].trim())) { list = list.slice(); list[i + 1] = cur + list[i + 1].trim(); continue; }
     out.push(x);
   }
@@ -6893,6 +6897,8 @@ function buildCharArtPrompt(char, scene, cast) {
     + "画法也要像那种画法：简笔画就是几根线和简单形状，铅笔素描有排线和擦痕，水彩有晕染和水渍，油画有笔触和厚涂，蜡笔有颗粒感，板绘就是电子画的样子。"
     + "画里有人（画了他自己、画了对方）的话，按这个画法和画功去画，不追求像真人" + (cast && cast.length ? "" : "，也不用照参考照") + "。画上不写字，除非上面写了要写什么。"
     + (cast && cast.length ? "\n【画里是这" + cast.length + "个人】只画人：画面的主角就是下面这" + cast.length + "个人，一个不少、一个不多，每个人都看得见；背景有也只是陪衬。\n"
+      // 她 2026-12-31「头发眼睛颜色画不对」：画得再随手，颜色和最认得出的几样也得对——画功管线条和比例，不管颜色
+      + "画功只管线条、比例、上色的手法；每个人的发色、瞳色、肤色，和发型、眼镜、痣这种一眼认得出的东西，照参考图和外貌画对，简笔画用对的颜色笔，素描也看得出深浅。\n"
       + cast.map(x => "- 「" + x.name + "」" + (x.self ? "（就是画画的人自己）" : "") + (x.appearance ? "：" + String(x.appearance).trim().slice(0, 300) : "") + (x.ref ? "。第" + x.ref + "张参考图是TA的样子" : "")).join("\n")
       + (cast.some(x => x.ref) ? "\n参考图只用来看这几个人的发型、发色、五官特点和打扮，把这些特点用上面那种画法、照上面的画功画出来，让人认得出是谁；不要把参考图的照片质感和画风搬过来。" : "\n照外貌抓住最好认的几样特点，让人认得出是谁。") : "")
     + "\n【画画的这个人】" + persona + (ap ? "\n外貌（只在他画自己时作参考，照画功走样也没关系）：" + ap : "");

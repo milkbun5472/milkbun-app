@@ -13699,14 +13699,23 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
     setPicking(true);
     try {
       const items = [];
+      // jpg 选不进来（她 2026-12-31「表情包不支持 jpg 吗」）：有的手机给 jpg、heic 不填 type，原来一律跳过；压缩那步出错也会把整批吞掉。
+      //   现在按扩展名也认，一张压不了就原样存，一张坏了只跳过那一张，最后说一声几张没进来
+      let bad = 0;
       for (const f of files) {
-        if (!/^image\//.test(f.type || "")) continue;
-        const raw = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
-        const dataUrl = /gif/i.test(f.type) || typeof resizeImageFile !== "function" ? await raw() : await resizeImageFile(f, 512, 0.9);
-        const ref = typeof imgToVault === "function" ? await imgToVault(dataUrl) : dataUrl;
-        items.push({ keyword: "", url: ref });
+        const isImg = /^image\//.test(f.type || "") || /\.(jpe?g|png|gif|webp|heic|heif|bmp|avif)$/i.test(f.name || "");
+        if (!isImg) { bad++; continue; }
+        try {
+          const raw = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+          let dataUrl = null;
+          if (!/gif/i.test(f.type || f.name || "") && typeof resizeImageFile === "function") { try { dataUrl = await resizeImageFile(f, 512, 0.9); } catch (e1) { dataUrl = null; } }
+          if (!dataUrl) dataUrl = await raw();
+          const ref = typeof imgToVault === "function" ? await imgToVault(dataUrl) : dataUrl;
+          items.push({ keyword: "", url: ref });
+        } catch (e2) { bad++; }
       }
       if (items.length) setStaged(s => [...s, ...items]);
+      if (bad && window.__toast) window.__toast(bad + " 张没认出来，没加进来" + (items.length ? "，其余 " + items.length + " 张加好了" : ""), 4000);
     } finally { setPicking(false); }
   };
   // 印在离型纸上的那行说明：一句中文 + 一道横线拉到头，右边挂这一栏自己的操作
