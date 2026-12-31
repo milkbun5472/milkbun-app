@@ -18558,11 +18558,15 @@ function YearLetterSheet({ title, body, who, year, onClose, font, paper, sheet, 
   // 中文信里夹一两个外文口头禅、模型照双语格式给它挂了竖线（她 2026-12-25 截图「Methinks | 我琢磨着，时间过得……」「Nay | 不然，……」）：
   //   竖线右边就是这句的中文，接着往下写的正文也在右边——口头禅那一两个词让给右边，句子完整
   const loneWord = l => l.replace(/(^|[，,。！？\s])([A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)\s*[|｜]\s*(?=[\u4e00-\u9fff])/g, "$1");
-  const biSplit = x => { const o = [], z = []; let hit = false;
+  // 只翻了前几段（群友 2026-12-31「信只翻译了第一段」「重新翻译按不了」）：模型后面几段只写了原文，原来照样拼成一份「译文」，
+  //   没翻的那几段在译文里还是外文，而且有了译文就不能再点翻译。现在有外文段落没配上中文，就不交这份残缺的译文，
+  //   整封交给翻译键去翻（跟别处没带译文的外文一样，点一下就翻）
+  const biFx = /[A-Za-z\u00c0-\u024f\u0400-\u04ff\u3040-\u30ff\uac00-\ud7af]{2,}/;
+  const biSplit = x => { const o = [], z = []; let hit = false, miss = false;
     String(x || "").split("\n").map(l => (biLine(l) ? l : loneWord(l))).forEach(l => { const r = biLine(l);
-      if (!r) { o.push(l); z.push(l); return; }
+      if (!r) { o.push(l); z.push(l); if (biFx.test(l) && (l.match(/[\u4e00-\u9fff]/g) || []).length < 4) miss = true; return; }
       if (!r.same) hit = true; o.push(r.o); z.push(r.z); });
-    return hit ? { o: o.join("\n"), z: z.join("\n") } : { o: o.join("\n"), z: "" }; };
+    return hit && !miss ? { o: o.join("\n"), z: z.join("\n") } : { o: o.join("\n"), z: "" }; };
   const _bb = biSplit(body), _tt = biSplit(title);
   const txt = glue(_bb.o), txtZh = _bb.z ? glue(_bb.z) : "";
   const ttl = _tt.o.trim(), ttlZh = _tt.z.trim();

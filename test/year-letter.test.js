@@ -563,3 +563,9 @@ test("写到一半 App 被划掉：重开把「正在落笔」放回封着，点
   assert.ok(app.includes('const ylSess = useRef(') && app.includes('items[k].status === "writing") { items[k] = { ...items[k], status: "sealed" }'));
   assert.ok(app.includes('(it.status === "writing" && it.wSess === ylSess.current)) return it;'));
 });
+
+test("信只翻了前几段：不交残缺的译文，整封交给翻译键", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = cp.indexOf("const biSplit = x => {"), seg = cp.slice(i, i + 700);
+  assert.ok(seg.includes("miss = true") && seg.includes("hit && !miss ?"));
+});
