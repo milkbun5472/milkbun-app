@@ -33,3 +33,8 @@ test("连续心动：同一句话旁白和台词写重了只留台词；戏里�
   assert.deepEqual(once("「わかった、明日見るわ。」", "わかった、明日見るわ。"), ["", "わかった、明日見るわ。"]); assert.deepEqual(once("TA回头，「走吧」", "走吧。"), ["TA回头", "走吧。"]); assert.deepEqual(once("「等等」TA回头", "你先走"), ["「等等」TA回头", "你先走"]); assert.deepEqual(once("「好」", ""), ["", "好"]); assert.deepEqual(once("雨停了", ""), ["雨停了", ""]);
   assert.ok(!/removeAttribute\("data-no-zh"\);const pk/.test(h));
 });
+test("排行榜：TA的分照手艺来、一天天只涨不掉、每次打开一样，不花调用（她 2026-12-31「弄个排行榜」）", () => {
+  const g = (x, y) => js.slice(js.indexOf(x), js.indexOf(y)), best = new Function("clamp", "keyOf", "songOn", g("const rng=", "// 一份分析") + g("function crewBest", "let room=null") + ";return crewBest")((v, x, y) => Math.max(x, Math.min(y, v)), s => s.id, () => 0), avg = (sk, d, n) => { let t = 0; for (let i = 0; i < 40; i++) t += best({ id: "p" + i, sk, kn: 5, on: 0 }, { id: "demo" }, d, n).s; return t / 40; };
+  assert.ok(avg(9, "m", 0) > avg(5, "m", 0) * 1.3); assert.ok(avg(5, "m", 0) > avg(1, "m", 0)); assert.ok(avg(6, "e", 5) > avg(6, "h", 5)); assert.ok(avg(6, "m", 40) > avg(6, "m", 0) * 1.05); assert.ok(avg(10, "m", 100) < 1.5e6, "打得过");
+  for (let i = 0; i < 20; i++) { let p = 0; for (let n = 0; n < 40; n++) { const v = best({ id: "q" + i, sk: 6, kn: 6, on: 0 }, { id: "demo" }, "m", n).s; assert.ok(v >= p); p = v; } }
+});
