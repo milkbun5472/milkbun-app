@@ -13658,6 +13658,7 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
   const [sugOn, setSugOn] = useState(() => !loadJSON("x_emoteSuggestOff", false));
   // TA 看图还是看字（她 2026-12-09）：聊天、群聊、朋友圈里她发的表情包，开了就把图送给 TA 看；默认只给「[表情] 关键词」
   const [seeImg, setSeeImg] = useState(() => !!loadJSON("x_emoteSeeImg", false));
+  const [shufOn, setShufOn] = useState(() => !loadJSON("x_emoteShuffleOff", false));   // 每轮打乱给 TA 看的顺序（2026-12-31）
   const t = useTheme();
   const list = packs || [];
   const [moveCopy, setMoveCopy] = useState(false);
@@ -13748,6 +13749,11 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "让 TA 看见表情包的图"),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, seeImg ? "聊天、群聊、朋友圈里你发的表情包，TA 看得到那张图" : "关着时 TA 只看到表情包的名字，不看图，也省一点读图的用量")),
         h(Toggle, { on: seeImg, wk: "emoseeimgtoggle", onChange: v => { const on = typeof v === "boolean" ? v : !seeImg; setSeeImg(on); saveJSON("x_emoteSeeImg", on); } })),
+      h("div", { "data-wk": "emoshufrow", className: "flex items-center justify-between", style: { marginTop: 14, gap: 12 } },
+        h("div", { className: "min-w-0" },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "每轮打乱给 TA 看的顺序"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, shufOn ? "靠后的那几版也常被挑到；某个人想固定几版在前，去 TA 的聊天设置「表情包排列」" : "关着时照表情库的顺序给 TA 看，TA 更爱挑靠前的那几版")),
+        h(Toggle, { on: shufOn, wk: "emoshuftoggle", onChange: v => { const on = typeof v === "boolean" ? v : !shufOn; setShufOn(on); saveJSON("x_emoteShuffleOff", !on); } })),
       // 让 TA 出一套自己的表情包（她 2026-10-13）：挑人 → 一次生图九张，存进「TA 的表情」那一组
       onMakeSet ? h("div", { "data-wk": "emomakeset", style: { marginTop: 14 } },
         h("button", { onClick: () => setSetPick(v => !v), disabled: !!setBusy, className: "w-full active:opacity-70 disabled:opacity-50",

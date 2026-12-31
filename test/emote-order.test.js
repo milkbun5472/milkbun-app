@@ -18,3 +18,8 @@ test("单聊、群聊都按给模型看的顺序列；设置里有排列页", ()
   assert.match(app, /const _pPacks = emotePacksForPrompt\(charId/);
   assert.match(cmp, /h\(EmoteOrderPicker, \{ charId: character\.id \}\)/);
 });
+
+test("打乱有开关：关着照表情库顺序", () => {
+  assert.match(app, /const emoteShuffle = a => \{ if \(loadJSON\("x_emoteShuffleOff", false\)\) return a\.slice\(\);/);
+  assert.match(R("js/screens-ui.js"), /"data-wk": "emoshufrow"/);
+});

@@ -40491,7 +40491,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // 给模型看的那一串（她 2026-12-31 群友许愿「AI 老挑表情库靠前那几版」→「都做」）：
 //   ① 这个角色在聊天设置「表情包排列」里排过的，按他自己的先后列（排前的更常被挑到）；没排过的那几版每轮随机打乱跟在后面
 //   ② 每一版里头的关键词每轮也打乱，谁都有机会排到前面。只管给模型看的顺序，表情库的顺序和谁能用哪些一概不动
-  const emoteShuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+  const emoteShuffle = a => { if (loadJSON("x_emoteShuffleOff", false)) return a.slice(); const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
   const emotePacksForPrompt = (charId, packs) => {
     const pref = ((loadJSON("x_emoteOrder", {}) || {})[charId] || []).map(String);
     const ranked = pref.map(id => packs.find(pk => String(pk.id) === id)).filter(Boolean);
