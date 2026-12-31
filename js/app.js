@@ -25874,6 +25874,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // ⚠️2026-10-19 她：「我还是收不到小窝提醒」。第一版的十分钟那一拍写成了【在前台才查】——
   //   可系统通知只在后台才发，于是人一走开它就不查了，等于永远轮不到通知那一支。现在后台也查
   //  （只拉列表最新那一页，很轻）；iOS 把 app 整个冻住时 JS 不跑，那就等她回来那一下再报。
+  // 进山的红点：到家没拆的包 + 没读的信（js/cloud.js 的 outingNews）。开机、切回来、每 5 分钟、从屋里出来各看一次。
+  const outingWatchAt = useRef(0);
+  const outingWatchRun = async force => {
+    if (!window.MountainApp || !(window.Cloud && window.Cloud.outingNews) || (!force && Date.now() - outingWatchAt.current < 60000)) return;
+    outingWatchAt.current = Date.now();
+    let k; try { k = await window.Cloud.outingNews(); } catch (e) { return; }   // 没登录、断网：保持原样，不把红点抹掉
+    setAppNotif(p => { if ((p.mountain || 0) === k) return p; const n = { ...p, mountain: k }; appNotifRef.current = n; saveJSON("x_appNotif", n); return n; });
+  };
+  useEffect(() => {
+    if (!loaded) return;
+    const t0 = setTimeout(() => outingWatchRun(true), 6000), iv = setInterval(() => outingWatchRun(true), 5 * 60000);
+    const kick = () => { if (document.visibilityState !== "hidden") outingWatchRun(false); };
+    document.addEventListener("visibilitychange", kick); window.addEventListener("focus", kick);
+    return () => { clearTimeout(t0); clearInterval(iv); document.removeEventListener("visibilitychange", kick); window.removeEventListener("focus", kick); };
+  }, [loaded]);
   const nestWatchAt = useRef(0);
   const nestWatchRun = async force => {
     if (!window.NestWatch || !window.NestWatch.adminToken()) return;
@@ -44291,7 +44306,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onBack: () => setScreen("home")
   });else if (screen === "mountain") body = h(window.MountainApp, {
     toast: toast,
-    onBack: () => setScreen("home")
+    onBack: () => { setScreen("home"); outingWatchRun(true); }
   });else if (screen === "yanqiu") body = h(window.YanqiuMomentsApp, {
     toast: toast,
     onBack: () => setScreen("home")

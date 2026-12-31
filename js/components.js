@@ -8253,10 +8253,12 @@ function Home({
   // 各画一份的话，预览里好看的和落到桌面上的迟早对不上，而且不会有任何报错
   // （装饰那一侧早就是这个写法：decorItemOf 一份对象，预览和落档共用）。
   // 主屏图标右上角那颗数字：哪个 App 挂几，只问这一处（主屏、文件夹盖子、文件夹展开里都用它）
-  //   备忘录＝今天到期的条数；秋秋小窝＝管理员没看过的新发条数（js/nest-watch.js，只有记着管理口令的手机才有）
+  //   备忘录＝今天到期的条数；秋秋小窝＝管理员没看过的新发条数（js/nest-watch.js，只有记着管理口令的手机才有）；
+  //   进山＝到家没拆的包＋没读的信
   function appBadgeOf(key) {
     if (key === "memo") return memoDue || 0;
     if (key === "nest") return (notif && notif.nest) || 0;
+    if (key === "mountain") return (notif && notif.mountain) || 0;
     return 0;
   }
   function homeInnerOf(it, key, homeSize, fixedH, span) {
