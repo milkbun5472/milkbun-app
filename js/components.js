@@ -18853,7 +18853,12 @@ function YearLetterExtras({ yid, pp, fc, who }) {
         T(it.photoPlan.scene), it.photoPlan.his ? h("div", null, who + "：", T(it.photoPlan.his)) : null, it.photoPlan.mine ? h("div", null, "你：", T(it.photoPlan.mine)) : null) : null,
       h("div", { "data-yl-noshot": "1", className: "flex flex-wrap", style: { gap: 8, marginTop: 8 } },
         [["photo", "重拍"], ["photoNew", "换个想法重拍"]].map(([k, zh]) => h("button", { key: k, type: "button", "data-wk": "yearletterextra", "data-part": k, disabled: !!busy, onClick: () => go(k), className: "active:opacity-60 disabled:opacity-40",
-          style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(11.5) } }, busy === k ? "在拍…" : zh)))) : null,
+          style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(11.5) } }, busy === k ? "在拍…" : zh)),
+        // 存这张合照（她 2026-12-31「年末信合照咋保存啊」）：跟聊天里存图同一条路，存原图
+        h("button", { type: "button", "data-wk": "yearletterphotosave", className: "active:opacity-60",
+          onClick: async () => { const ref = it.photo.imgKey || it.photo.imgUrl; let ok = false; try { ok = typeof window.saveImgOriginal === "function" && await window.saveImgOriginal(ref, "新年合照-" + Date.now()); } catch (e) {}
+            if (typeof window.__toast === "function") window.__toast(ok ? "存好了" : "没存下来，再点一次"); },
+          style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(11.5) } }, "存这张"))) : null,
     it.zine ? frame("yearletterzine", "给你做的小东西", h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "zineLs", v) }), { "data-yl-noshot": "1" }) : null,
     // 小报和小东西在小窗里跑，存图时画不出来（她 2026-12-26 存出来是一大片白）：存图跳过这两块
     it.report ? frame("yearletterreport", "年度小报", h(React.Fragment, null,

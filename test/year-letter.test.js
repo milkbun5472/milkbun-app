@@ -532,3 +532,8 @@ test("最后一分半里才打开也能卡准：一打开就看，之后两秒�
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("const iv2 = setInterval(ylArmMidnight, 2000); ylArmMidnight();"));
 });
+
+test("年末信合照底下能「存这张」，走 saveImgOriginal 存原图", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = cp.indexOf('"yearletterphotosave"'); assert.ok(i > 0 && cp.slice(i, i + 500).includes("saveImgOriginal(ref"));
+});
