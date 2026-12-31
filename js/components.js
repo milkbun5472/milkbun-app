@@ -18478,6 +18478,16 @@ function useYearLetters() {
 // 一张信纸（她 2026-12-25「ui 能不能弄好看点」）：纸色和字体跟情侣空间写信同一套（letterPaper / letterFontCss，选中才拉完整字体，
 //   不再用那支只拉了几个字的手写体——一句里一半手写一半宋体）；横格只铺正文、跟行高对齐；顶上一枚印着 TA 的封蜡；
 //   信里自己落了款就不再补一行
+// 样式表漏了 <style> 外壳（她 2026-12-31 群友截图：年度小报打开整页都是 .sheet-title { … } 这种字）：
+//   模型交的页面开头一大段 CSS 没包进 <style>，浏览器当成正文摆出来。第一个正文元素前面那段要是像 CSS，就包回 <style>
+function ylCssWrap(html) {
+  const s = String(html || ""); if (/<style[\s>]/i.test(s)) return s;
+  const m = s.match(/^([\s\S]*?)(<(?:div|section|main|body|header|article|p|h[1-6]|table|svg|button|span|ul|ol|figure|nav|footer)\b)/i); if (!m) return s;
+  const pre = m[1], css = pre.replace(/<[^>]*>/g, "");
+  if (!/[^{}]+\{[^{}]*:[^{}]*\}/.test(css)) return s;
+  return (pre.match(/<[^>]*>/g) || []).join("") + "<style>" + css + "</style>" + s.slice(pre.length);
+}
+if (typeof window !== "undefined") window.ylCssWrap = ylCssWrap;
 // 年末的信「原文 | 中文」拆开（信、回信共用一份，她 2026-12-31「看看还有别的什么问题一起修了」：他的回信原来整段塞给 transShow，没走这套）
 const ylBiSplit = (() => {
   const biPair = (l, r) => { const L = String(l), R = String(r);
@@ -18881,10 +18891,10 @@ function YearLetterExtras({ yid, pp, fc, who, character }) {
           onClick: async () => { const ref = it.photo.imgKey || it.photo.imgUrl; let ok = false; try { ok = typeof window.saveImgOriginal === "function" && await window.saveImgOriginal(ref, "新年合照-" + Date.now()); } catch (e) {}
             if (typeof window.__toast === "function") window.__toast(ok ? "存好了" : "没存下来，再点一次"); },
           style: { minHeight: 30, padding: "0 12px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(11.5) } }, "存这张"))) : null,
-    it.zine ? frame("yearletterzine", "给你做的小东西", h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "zineLs", v) }), { "data-yl-noshot": "1" }) : null,
+    it.zine ? frame("yearletterzine", "给你做的小东西", h(HtmlCardBox, { html: ylCssWrap(it.zine), bare: true, ls: it.zineLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "zineLs", v) }), { "data-yl-noshot": "1" }) : null,
     // 小报和小东西在小窗里跑，存图时画不出来（她 2026-12-26 存出来是一大片白）：存图跳过这两块
     it.report ? frame("yearletterreport", "年度小报", h(React.Fragment, null,
-      h(HtmlCardBox, { html: it.report, bare: true, onError: setRepErr, fileName: "年度小报", ls: it.reportLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "reportLs", v) }),
+      h(HtmlCardBox, { html: ylCssWrap(it.report), bare: true, onError: setRepErr, fileName: "年度小报", ls: it.reportLs, onLs: v => YL.keepLs && YL.keepLs(yid.year, yid.cid, "reportLs", v) }),
       h("div", { "data-yl-noshot": "1", style: { display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" } },
         repErr ? h("span", { style: { fontFamily: F_BODY, fontSize: fz(11), color: "#a4442e", flex: "1 1 100%", wordBreak: "break-all" } }, "这页有地方坏了：" + repErr) : null,
         yid.cid === "__yldemo" ? null : h("button", { type: "button", "data-wk": "yearletterreportfix", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",

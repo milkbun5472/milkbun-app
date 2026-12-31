@@ -7576,7 +7576,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const ylItem = (year, cid) => year === "try" ? (ylTryLoad().items[cid] || {}) : (((ylLoad()[year] || {}).items || {})[cid] || {});
   const ylPut = (year, cid, patch) => { if (year === "try") { const v = ylTryLoad(); saveJSON("x_yearLetterTry", { items: { ...v.items, [cid]: { ...(v.items[cid] || {}), ...patch } } }); setYlTick(x => x + 1); try { window.dispatchEvent(new CustomEvent("yearletter-changed")); } catch (e) {} return; }
     const all = ylLoad(), y = all[year]; if (!y) return; ylSave({ ...all, [year]: { ...y, items: { ...y.items, [cid]: { ...(y.items[cid] || {}), ...patch } } } }); };
-  const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === "user"));
+  // 群里聊过也算（她 2026-12-31「群聊加吧」）：只在群里跟 Ta 说过话、私聊一句没有的，也寄
+  const ylGroupsOf = cid => (groupsRef.current || []).filter(g => g && (g.memberIds || []).includes(cid));
+  const ylChatted = c => !!(c && !c.npc && ((chatsRef.current[c.id] || []).some(m => m && m.role === "user") || ylGroupsOf(c.id).some(g => ((groupChatsRef.current || {})[g.id] || []).some(m => m && m.role === "user"))));
   // 跟着各人的钟走（她 2026-12-24「虚拟时间的咋算」→「跟着各人的钟走」）：TA 认的那张面具开了虚拟钟就看那只钟，没开就是现实
   const ylDate = (ts, cid) => new Date(typeof vclockMap === "function" ? vclockMap(ts, cid) : ts);
   const ylLabel = (y, cid) => { try { const c = typeof vclockCfg === "function" ? vclockCfg(cid) : null; return typeof vclockYear === "function" ? vclockYear(y, c) : y + "年"; } catch (e) { return y + "年"; } };
@@ -7590,7 +7592,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       if (y.items[c.id]) return;
       // 这一年里真聊过才寄（她 2026-12-27「27 年才弄的不会跳出来吧」）：原来只看「聊过没有」，一月里新建、才聊了几句的人
       //   也会收到一封「去年」的信——那一年你们根本还不认识。第一句话得落在那一年里（照 TA 的钟）
-      const firstUser = (chatsRef.current[c.id] || []).reduce((x, m) => m && m.role === "user" && Number(m.ts) ? Math.min(x, Number(m.ts)) : x, Infinity);
+      const firstUser = [chatsRef.current[c.id] || []].concat(ylGroupsOf(c.id).map(g => (groupChatsRef.current || {})[g.id] || [])).reduce((x, list) => list.reduce((y, m) => m && m.role === "user" && Number(m.ts) ? Math.min(y, Number(m.ts)) : y, x), Infinity);
       //   ⚠️更早的聊天归档到云上了的（本机最早那句不是真的第一句）：那就是早就认识，照寄
       const archived = (loadJSON("x_chatArch", {}) || {})[c.id] > 0;
       if (!archived && (!isFinite(firstUser) || ylDate(firstUser, c.id).getFullYear() > year)) return;
@@ -7626,12 +7628,20 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const firstTs = (chatsRef.current[c.id] || []).reduce((x, m) => Math.min(x, Number(m && m.ts) || Infinity), Infinity);
     const knownFrom = sD ? sD.getTime() : isFinite(firstTs) ? ylDate(firstTs, c.id).getTime() : 0;
     const minLen = knownFrom && ylDate(Date.now(), c.id).getTime() - knownFrom < 30 * 86400000 ? "四百" : "八百";
+    // 群里那一年你们说过的话（她 2026-12-31「群聊加吧」）：私聊上下文只带私聊，群里的另给一段，最多八十句
+    const yS = new Date(year, 0, 1).getTime(), yE = new Date(year + 1, 0, 1).getTime();
+    const gLines = [];
+    ylGroupsOf(c.id).forEach(g => ((groupChatsRef.current || {})[g.id] || []).forEach(m => {
+      if (!m || !m.content || typeof m.content !== "string" || (m.role !== "user" && m.senderId !== c.id)) return;
+      const t = Number(m.ts) ? ylDate(Number(m.ts), c.id).getTime() : 0; if (t && (t < yS || t >= yE)) return;
+      gLines.push({ ts: Number(m.ts) || 0, line: "（群「" + (g.name || "群聊") + "」）" + (m.role === "user" ? uN : "你") + "：" + m.content.replace(/\s+/g, " ").slice(0, 140) }); }));
+    const gBlock = gLines.length ? "\n\n【这一年你们在群里说过的话（节选）】\n" + gLines.sort((a, b) => a.ts - b.ts).slice(-80).map(x => x.line).join("\n") : "";
     const d = await runProbe(p, ctxFor(c), { voice: true,
       // 第六版（她 2026-12-26「还是说我们的 prompt fundamentally 是错的」）：题目是「回顾这一年」、又另附一年的统计和事件清单，
       //   模型就自动套年终总结的路数（感慨→一件件回忆→当然也有不顺→我明白了→展望），措辞怎么改骨架都一样；
       //   清单还跟他平时就带着的记忆重复了一遍，等于点名「这些是你要交代的」。现在只说新年开头给 Ta 写信，
       //   往事想起什么写什么（记忆和最近聊天本来就在 bundle 里）；只留她设过的在一起那天。给下限不给上限（她：应该给下限）
-      instruction: "去年刚过去，" + nL + "刚开头，你给 " + uN + " 写一封信。\n"
+      instruction: "去年刚过去，" + nL + "刚开头，你给 " + uN + " 写一封信。\n" + (gBlock ? gBlock.trim() + "\n" : "")
         + "这是写给 Ta 的信，是在跟 Ta 说话。照你这个人写：你平时怎么说话，这封信就怎么写，从哪儿开头、怎么收尾、写成什么样子、想起哪些往事，都是你自己的性子决定的。"
         + "称呼和落款也是你自己的，落款写在信的最后一段。从你们真的发生过的事、你对 Ta 真的看法里写，没有的事不编。至少写" + minLen + "字。"
         // 信封里还夹着几样（她 2026-12-26「年末的信除了信还能干啥」→ 都要）：跟信同一次写，都照你们这一年、照你这个人来
@@ -7894,7 +7904,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         instruction: "【你做的那页年度小报】\n" + it.report + "\n\n它在 Ta 手机上" + (note ? "报错了：" + note : "有地方点了没反应") + "。把坏的地方修好，内容和样子都不改；点击用 addEventListener 绑好，脚本在页面画完以后再跑，不用 alert、confirm、prompt。交回修好的完整一份 HTML。",
         schemaHint: "{\"html\":\"修好的完整一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("没修出来，再点一次");
-      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000), reportLs: kind === "reportFix" ? it.reportLs : {} }); return true;
+      ylPut(year, cid, { report: (typeof ylCssWrap === "function" ? ylCssWrap : x => x)(typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000), reportLs: kind === "reportFix" ? it.reportLs : {} }); return true;
     }
     if (kind === "report") {
       // 试写的那封年份记的是 "try"：数的时候换回它写的那一年（她 2026-12-26 截图全是 0）
@@ -7917,7 +7927,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
           + "做成能翻着看的：一块一页，左右划或者点着翻页，翻的时候有翻页的动作，看得出翻到第几页；页里再放些点了会有反应的地方，让 Ta 翻一翻、点一点会发现东西。可以写自己的脚本和样式，不用外部资源（图片、字体、库都不引外链），在手机上竖着看，交出完整的一份 HTML。" + paperLine + "配色、字体和整页的质感照你自己的审美和你们这一年的气氛来挑，让人一看就知道是你做的。" + design,
         schemaHint: "{\"html\":\"完整的一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("这张小报没做出来，再点一次");
-      ylPut(year, cid, { report: (typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000), reportLs: kind === "reportFix" ? it.reportLs : {} }); return true;
+      ylPut(year, cid, { report: (typeof ylCssWrap === "function" ? ylCssWrap : x => x)(typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000), reportLs: kind === "reportFix" ? it.reportLs : {} }); return true;
     }
     // 给你造一个 app（她 2026-12-26「还是很无聊」→ 放进造物集）：先由他想好造什么，再走造物集同一条写法写出来，
     //   挂进造物集（主屏最后一页也有图标），能存东西、能在里面让他开口；信上只留一张卡片指过去

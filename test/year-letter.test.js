@@ -576,3 +576,19 @@ test("他的回信也走年末信那套「原文 | 中文」拆法", () => {
   const rl = cp.slice(cp.indexOf("function YlReplyLetter("), cp.indexOf("function YlReplyView("));
   assert.ok(rl.includes("ylBiSplit(v)"));
 });
+
+test("群里聊过也寄，写信时带上群里那一年的话", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("const ylGroupsOf = cid =>") && app.includes("ylGroupsOf(c.id).some(g =>"));
+  const w = app.slice(app.indexOf("const ylWrite = async"), app.indexOf("const ylOpen = async"));
+  assert.ok(w.includes("【这一年你们在群里说过的话（节选）】") && w.includes("(gBlock ? gBlock.trim()"));
+});
+
+test("小报的样式漏了 <style> 外壳时包回去", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = cp.indexOf("function ylCssWrap"), src = cp.slice(i, cp.indexOf("if (typeof window", i));
+  const f = new Function(src + "; return ylCssWrap;")();
+  assert.ok(f("<html><head>.a { color: red; }</head><body><div>x</div></body></html>").includes("<style>.a { color: red; }</style>"));
+  assert.equal(f("<style>a{}</style><div>x</div>"), "<style>a{}</style><div>x</div>");
+  assert.ok(cp.includes("html: ylCssWrap(it.report)"));
+});
