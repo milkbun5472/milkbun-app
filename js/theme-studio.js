@@ -502,7 +502,7 @@
         ["bdaypin", "生日当天顶在最上面那条「信封可以拆了」"],
         ["row", "一整行消息（含头像）"], ["avatar", "头像"],
         ["bubble", "气泡本体（data-me=\"1\" 是她的；data-kind＝text/voice/photo…；长按菜单里那一颗带 data-preview=\"1\"）"],["typingdots", "「正在输入」那一排三个点（整排）"],["typingdot", "三个点里的每一颗；data-i=0/1/2 是第几颗"],
-        ["msg", "一条消息：data-me；data-first/data-last＝连发那一串的头/尾（\"1\"是）；data-kind；data-recent=\"1\" 刚进来（做入场动画）"],
+        ["msg", "一条消息：data-me；data-first/data-last＝连发那一串的头/尾（\"1\"是）；data-kind；data-recent=\"1\" 刚进来（做入场动画）；多选时 data-sel=\"1\"，被勾中的那条 data-picked=\"1\""],
         ["listenstay", "一起听选人底下「说的话只留在一起听里」那一格"], ["listenshare", "一起听「转给谁」整页外层"], ["listensharepage", "一起听「转给谁」选人页本体"], ["listensharelist", "一起听转发：选人列表"], ["listensharechar", "一起听转发：一个角色"], ["listensharerow", "一起听转发：选主聊天还是哪间房"],
         ["listenlog", "一起听播放页底下「刚才说的」"],
         ["shuacmtsheet", "刷刷竖着刷里从底下升起来的评论层"],
@@ -1263,7 +1263,7 @@
   //   挂点表是从 WK_COMMON/WK_SCOPED 现拼的，代码里新挂的 data-wk 没进名单，测试 ai-brief-hooks 会红；
   //   可规矩、尺寸、现成写法是手写的——所以跟攻略一样立个戳：v 必须等于 APP_VERSION，
   //   这一版改了哪条写进 changed；这一版的改动碰不到样式，就在 none 写一句为什么。
-                                                                                                                                                                                                                                                                    const BRIEF_STAMP = {v: "v92.127",changed: "",none: "这一版没动美化挂点。"};
+                                                                                                                                                                                                                                                                    const BRIEF_STAMP = {v: "v92.129",changed: "",none: "这一版没动美化挂点。"};
   function aiBrief(page, css) {
     const grp = WK_SCOPED.filter(function (x) { return (x.pages || []).indexOf(page) >= 0; })[0];
     const line = function (r) { return '[data-wk="' + r[0] + '"]  ' + r[1]; };
