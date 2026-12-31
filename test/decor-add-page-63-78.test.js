@@ -58,7 +58,7 @@ test("顶上钉一张实时预览，画的就是等会儿真放上去的那一�
   // 预览要连壳带材质一起画，不然看到的和桌面上的还是两回事
   assert.match(PAGE, /homeWidgetPresetStyle\(A\.preset, t, A\.type\)/);
   assert.match(PAGE, /homeDecorMaterialStyle\(PV, t, A\.preset\)/);
-  assert.match(PAGE, /h\(HomeDecorItem, \{ item: PV, preset: A\.preset, now: now \}\)/);
+  assert.match(PAGE, /h\(HomeDecorItem, \{ item: PV, preset: A\.preset, now: now, editMode: true \}\)/);   // 2026-12-30 预览当编辑态画，能点的那件在预览里不吞点击
   // 竖着的那几款按竖的比例摆，别塞进一个横台子里
   assert.match(PAGE, /width: tallOne \? 96 : 208/);
 });

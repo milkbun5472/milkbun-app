@@ -13,7 +13,7 @@ const MEM = src.slice(src.indexOf("function MemoryLib({"), src.indexOf("function
 const CODE = MEM.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
 
 test("外壳是一只卡片盒，铺在最外层、顶栏透上来", () => {
-  assert.match(CODE, /className: "h-full flex flex-col", style: boxSkin/, "底纹没铺在最外那层外壳上");
+  assert.match(CODE, /className: "h-full flex flex-col", style: Object.assign\(\{ position: "relative" \}, boxSkin\)/, "底纹没铺在最外那层外壳上");   // 2026-12-30 外壳加了 position:relative，给深秋夜那一层垫底
   assert.match(CODE, /zh: "记忆库", bg: "transparent", onBack: onBack/, "顶栏没让底透上来");
   assert.match(CODE, /className: "flex-1 min-h-0 overflow-y-auto px-5 pb-10"/);
   // 盒壁：左右两侧压深，页面才不是一张平纸，是往里看的一只盒子
@@ -30,9 +30,9 @@ test("每一条是墙上的一张便签（2026-12-25 便签墙）：样子对着
   assert.match(CODE, /"data-wk": "memwall"/, "便签墙没了");
   // 褪色＝保持率，跟召回打分是同一个 memRetentionOf
   assert.match(CODE, /memRetentionOf\(e, now\)\.retention/, "褪色不是按召回那套算的");
-  // 常驻贴胶带、未了钉图钉；tab 上那三张的横线没被动
-  assert.match(CODE, /e\.pinned \? h\("span", \{ "aria-hidden": "true", style: \{ position: "absolute", left: "50%", top: -7/);
-  assert.match(CODE, /e\.open \? h\("span", \{ "aria-hidden": "true", style: \{ position: "absolute", left: "50%", top: -5/);
+  // 2026-12-30 换成和纸：常驻是一张深色纸、未了写赭红小字（不再贴胶带、钉图钉）；tab 上那三张的横线没被动
+  assert.match(CODE, /const paper = e\.pinned \? "#3a332a"/);
+  assert.match(CODE, /color: e\.open \? "#9a5a3a" : sub/);
   assert.match(CODE, /bottom: 7, height: 1, background: t\.line/, "tab 上那三张的横线被动了");
 });
 

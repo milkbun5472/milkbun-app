@@ -9,13 +9,32 @@ import UIKit
 import WebKit
 import AVFoundation
 import UserNotifications
+import BackgroundTasks
 import Photos
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
+  static let bgTaskId = "com.lisa.xiaoshouji.tick"
   var window: UIWindow?
+
+  // 每次退到后台都重排一次:BGAppRefreshTask 是一次性的,跑完不会自己续
+  func applicationDidEnterBackground(_ application: UIApplication) {
+    let req = BGAppRefreshTaskRequest(identifier: Self.bgTaskId)
+    req.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+    try? BGTaskScheduler.shared.submit(req)
+  }
   func application(_ application: UIApplication,
                    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    // 后台也让「他攒够思念了」那一轮跑起来（她 2026-12-30：「就开着后台该来就来呗」）。
+    // 站内那套判断每 45 秒跑一次,但原来【只在 app 打开时】——关掉就彻底不动,
+    // 角色主动找你这件事等于只在你盯着屏幕时才成立。这儿给它一个后台窗口。
+    // ⚠️苹果不保证节奏:系统自己挑时候,可能几小时才给一次,每次约 30 秒;
+    //   用户上划杀掉 app 之后直到下次手动打开都不再调度。这是系统的规矩,改不了,
+    //   所以设置里那句小字必须说实话,不许承诺「随时会收到」。
+    BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.bgTaskId, using: nil) { task in
+      ShellViewController.current?.runBackgroundTick(task as! BGAppRefreshTask)
+        ?? task.setTaskCompleted(success: false)
+    }
     let w = UIWindow(frame: UIScreen.main.bounds)
     w.rootViewController = ShellViewController()
     w.makeKeyAndVisible()
@@ -25,6 +44,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
+  // AppDelegate 在后台窗口里要找得到这一个:壳只有一个页面,不做多实例
+  static weak var current: ShellViewController?
   var webView: WKWebView!
   var themeObs: NSKeyValueObservation?
   let home = URL(string: "https://milkbun5472.github.io/milkbun-app/index.html")!
@@ -46,6 +67,7 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
 
   override func viewDidLoad() {
     super.viewDidLoad()
+    Self.current = self
     // 静音保活的资格证:playback 类别 + mixWithOthers,不抢别的 app 的声音
     // 真声通话(2026-08-25)要录音:.playback 只出不进,换 .playAndRecord;
     // defaultToSpeaker=通话外放不憋听筒,mixWithOthers 保住静音保活不抢别家声音
@@ -424,6 +446,47 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
       center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger)) { err in
         DispatchQueue.main.async { replyHandler(["ok": err == nil], nil) }
       }
+    // 到点才响的提醒(备忘录/日程),app 关着也会响——站内那条「开 app 才扫」做不到这个。
+    // 形状是【多退少补】:网页递来「该响的全部」,这儿跟系统对账,名单里没有的撤掉。
+    //   所以删提醒不留幽灵通知、改时间不会排两条,调用方不用自己记排过什么。
+    // ⚠️只认带 prefix 的那些,聊天气泡那条路(identifier=tag)一个都不碰。
+    // ⚠️用 UNCalendarNotificationTrigger 不用 TimeInterval:日历触发器认的是「几月几号几点」,
+    //   手机关机、重启、跨时区都还在;按秒数倒数的那种重启之后就没了。
+    case "schedule":
+      let prefix = (d["prefix"] as? String) ?? "sched:"
+      let items = (d["items"] as? [[String: Any]]) ?? []
+      center.getPendingNotificationRequests { pending in
+        let want = Set(items.compactMap { $0["id"] as? String })
+        let stale = pending.map { $0.identifier }
+          .filter { $0.hasPrefix(prefix) && !want.contains($0) }
+        if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
+        let keep = Set(pending.map { $0.identifier })
+        var added = 0
+        for it in items {
+          guard let id = it["id"] as? String, !keep.contains(id) else { continue }
+          guard let ms = it["at"] as? Double, ms > 0 else { continue }
+          let c = UNMutableNotificationContent()
+          c.title = (it["title"] as? String) ?? "\u{79cb}\u{79cb}\u{673a}"
+          c.body = (it["body"] as? String) ?? ""
+          c.sound = .default
+          c.userInfo = ["charId": (it["charId"] as? String) ?? "",
+                        "groupId": "",
+                        "screen": (it["screen"] as? String) ?? "",
+                        "roomId": (it["roomId"] as? String) ?? "main"]
+          let when = Date(timeIntervalSince1970: ms / 1000.0)
+          let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: when)
+          let trig = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+          center.add(UNNotificationRequest(identifier: id, content: c, trigger: trig), withCompletionHandler: nil)
+          added += 1
+        }
+        DispatchQueue.main.async { replyHandler(["ok": true, "added": added, "removed": stale.count], nil) }
+      }
+    case "scheduled":
+      let pfx = (d["prefix"] as? String) ?? "sched:"
+      center.getPendingNotificationRequests { pending in
+        let ids = pending.map { $0.identifier }.filter { $0.hasPrefix(pfx) }
+        DispatchQueue.main.async { replyHandler(["ids": ids], nil) }
+      }
     case "badge":
       // 桌面图标右上角那个数字（她 2026-10-19「app 外面也有红点」）：count=0 就是清掉。
       //   要先授权过通知（上面 permission 那一支本来就连 .badge 一起要了）。
@@ -435,6 +498,34 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
       }
     default:
       replyHandler(["ok": false], nil)
+    }
+  }
+
+  // 系统给的那 30 秒:叫一下网页里那套「谁攒够思念了」的判断,发出来的那条
+  // 因为页面此刻是隐藏的,会走 notify.js 弹成系统通知。
+  // ⚠️这儿不自己判断谁想说话、也不自己调模型——那套判断只许有一份,在 js/app.js 里。
+  //   壳只负责「把它叫醒」,所以站内怎么改都不用动壳。
+  func runBackgroundTick(_ task: BGAppRefreshTask) {
+    // 跑完先把下一次排上,不然这一次就是最后一次
+    let next = BGAppRefreshTaskRequest(identifier: AppDelegate.bgTaskId)
+    next.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+    try? BGTaskScheduler.shared.submit(next)
+
+    var done = false
+    let finish: (Bool) -> Void = { ok in
+      guard !done else { return }
+      done = true
+      task.setTaskCompleted(success: ok)
+    }
+    task.expirationHandler = { finish(false) }
+
+    guard let web = webView else { finish(false); return }
+    web.evaluateJavaScript("(window.__bgTick && window.__bgTick()) ? 1 : 0") { r, _ in
+      // 叫不动(网页没装好/被回收了)就直接收工,别空等 25 秒
+      guard (r as? NSNumber)?.intValue == 1 else { finish(false); return }
+      // tick 自己是立刻返回的,真正的活在它里面异步跑。给它一段时间把模型那一枪打完、
+      // 把通知发出去,再交还控制权。苹果给的窗口本来就 30 秒上下,这儿留点余量。
+      DispatchQueue.main.asyncAfter(deadline: .now() + 22) { finish(true) }
     }
   }
 

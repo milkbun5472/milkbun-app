@@ -11082,6 +11082,148 @@ function VecHealth({ entries }) {
         + (st.stale ? "，" + st.stale + " 条过期（改过文本或换过模型）" : "")
         + " · 去 设置 · 向量记忆 API 按「建向量索引」补上");
 }
+// ── 记忆库第二套皮肤「深秋夜」（她 2026-12-30：「做一套新皮肤，不用完全替换，可以选择开关」→ 挑了按天翻的滚筒 + 深秋夜配色）──
+//   一天一张深色卡，竖着排在一只滚筒上：上下滑换一天，点开铺满整屏，当天的每一条连「他心里」「属于哪件事」一起浮上来。
+//   只换摆法：拿的是记忆库那一页已经筛好的那一摞（全部／未了／常驻、按人、搜索都照旧），点一条进原来那张编辑页。
+//   每天一种颜色：这一天心情最重的那条（a 最大）往哪边偏（v）决定。
+const MEM_DRUM_PAL = Object.freeze({
+  warm: ["#33261a", "#e9cf9f", "焦糖"], soft: ["#2b211c", "#e3c79a", "深栗"], sore: ["#3a2420", "#e8b9a0", "酒红"],
+  low: ["#1f2423", "#c9d2c0", "松烟"], calm: ["#2c2a1f", "#d9c58e", "旧铜"]
+});
+// 每一条自己的心情（她 2026-12-30「每一天里面都是一个颜色看不出情绪深浅」）：卡底照旧用这一天最重的那份；
+//   卡上的小圆点、点开以后每一条左边那道线，各用各的颜色，越浓越亮越粗
+const MEM_DRUM_ACC = Object.freeze({ warm: "#f0b866", soft: "#dcb88e", sore: "#ec8670", low: "#a3bdb8", calm: "#cdbd8c" });
+function memDrumInk(e) { const a = Math.max(0, Math.min(3, Number(e && e.a) || 0)); return { c: MEM_DRUM_ACC[memDrumTone([e || {}])], o: .35 + a * .22, w: 1 + a }; }
+function memDrumTone(items) {
+  const top = items.slice().sort((x, y) => (Number(y.a) || 0) - (Number(x.a) || 0))[0] || {};
+  const v = Number(top.v) || 0, a = Number(top.a) || 0;
+  return v > 0 && a >= 2 ? "warm" : v > 0 ? "soft" : v < 0 && a >= 2 ? "sore" : v < 0 ? "low" : "calm";
+}
+// 节气：按公历的大致日子（差一两天不要紧，只是给这一天一个季节感）
+const MEM_DRUM_TERMS = [[1,6,"小寒"],[1,20,"大寒"],[2,4,"立春"],[2,19,"雨水"],[3,6,"惊蛰"],[3,21,"春分"],[4,5,"清明"],[4,20,"谷雨"],[5,6,"立夏"],[5,21,"小满"],[6,6,"芒种"],[6,21,"夏至"],[7,7,"小暑"],[7,23,"大暑"],[8,8,"立秋"],[8,23,"处暑"],[9,8,"白露"],[9,23,"秋分"],[10,8,"寒露"],[10,23,"霜降"],[11,7,"立冬"],[11,22,"小雪"],[12,7,"大雪"],[12,22,"冬至"]];
+function memDrumTerm(d) {
+  const md = (d.getMonth() + 1) * 100 + d.getDate();
+  let best = null;
+  MEM_DRUM_TERMS.forEach(([m, dd, n]) => { const k = m * 100 + dd; const diff = Math.abs(md - k); if (!best || diff < best.diff) best = { n, diff, after: md >= k }; });
+  return !best ? "" : best.diff === 0 ? best.n : best.n + (best.after ? "后" : "前");
+}
+const MEM_DRUM_WD = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+const MEM_DRUM_MO = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+let memDrumCssOnce = false;
+function memDrumCss() {
+  if (memDrumCssOnce || typeof document === "undefined") return; memDrumCssOnce = true;
+  try { const lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&display=swap"; document.head.appendChild(lk); } catch (e) {}
+  const st = document.createElement("style"); st.id = "memdrum-css";
+  // 片尾字幕（她 2026-12-30 在画布上挑了 A）：上下两道黑边，一天是一个巨大的细体数字，事一条条像片尾字幕浮上来
+  st.textContent = ':where([data-wk="memdrum"]){position:absolute;inset:0;z-index:30;overflow:hidden;background:#110e0c;color:#e3c79a;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Songti SC","Noto Serif CJK SC","Noto Serif SC",serif;font-variant-numeric:lining-nums}'
+    + ':where([data-wk="memdrumbar"]){position:absolute;left:0;right:0;background:#000;pointer-events:none;z-index:4}'
+    + ':where([data-wk="memdrumday"]){position:absolute;left:0;right:0;top:50%;display:flex;flex-direction:column;align-items:center;text-align:center;will-change:transform,opacity,filter}'
+    + ':where([data-wk="memdrumsheet"]){position:absolute;inset:0;z-index:40;background:#110e0c;color:#e3c79a;font-variant-numeric:lining-nums;transition:opacity .6s ease}'
+    + '@keyframes memdrumcredit{from{transform:translateY(30px);opacity:0}}'
+    + ':where([data-wk="memdrumsheet"][data-on="1"]) :where([data-wk="memdrumitem"]){animation:memdrumcredit 1s cubic-bezier(.16,1,.3,1) both}'
+    + '@media (prefers-reduced-motion:reduce){:where([data-wk="memdrumsheet"]),:where([data-wk="memdrumitem"]){transition:none!important;animation:none!important}}';
+  document.head.appendChild(st);
+}
+const MEM_DRUM_NUM = "'Cormorant Garamond','Didot','Bodoni 72',serif";
+const MEM_DRUM_CN_MO = ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"];
+const MEM_DRUM_FEEL = { warm: "开心", soft: "温柔", sore: "难受", low: "低落", calm: "平静" };
+const memDrumFeel = e => ["淡淡的", "有点", "很", "非常"][Math.max(0, Math.min(3, Number(e && e.a) || 0))] + MEM_DRUM_FEEL[memDrumTone([e || {}])];
+function MemDrumSkin({ list, whoChips, whoOn, onWho, onEdit, onAdd, onBack, onWall, title }) {
+  memDrumCss();
+  const days = React.useMemo(() => {
+    const m = new Map();
+    (list || []).forEach(e => { if (!e || !e.text) return; const d = new Date(Number(e.ts) || Date.now()); const k = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+      if (!m.has(k)) m.set(k, { k, d, items: [] }); m.get(k).items.push(e); });
+    return [...m.values()].sort((x, y) => y.d - x.d).map(x => ({ ...x, items: x.items.sort((p, q) => (q.ts || 0) - (p.ts || 0)) }));
+  }, [list]);
+  const [cur, setCur] = React.useState(0), [open, setOpen] = React.useState(-1), [shown, setShown] = React.useState(false);
+  const st = React.useRef({ pos: -1.6, target: 0, y0: null, p0: 0, t0: 0, mv: 0 }), daysRef = React.useRef([]), detRef = React.useRef([]);
+  React.useEffect(() => { st.current.target = Math.min(st.current.target, Math.max(0, days.length - 1)); }, [days.length]);
+  React.useEffect(() => {
+    let raf = 0, last = -1;
+    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tick = () => {
+      const s = st.current; s.pos += (s.target - s.pos) * (reduce ? 1 : .1);
+      const c = Math.max(0, Math.min(days.length - 1, Math.round(s.pos)));
+      daysRef.current.forEach((el, i) => { if (!el) return; const d = i - s.pos, ab = Math.abs(d);
+        const sc = Math.max(.42, 1 - ab * .58), y = d * 250 - (ab < 1 ? 0 : Math.sign(d) * (ab - 1) * 90);
+        el.style.transform = "translateY(calc(-50% + " + y + "px)) scale(" + sc + ")";
+        el.style.opacity = String(Math.max(0, ab < 1 ? 1 - ab * .62 : .38 - (ab - 1) * .3)); el.style.filter = ab < .05 ? "none" : "blur(" + Math.min(4, ab * 1.6) + "px)";
+        el.style.visibility = ab > 2.6 ? "hidden" : "visible";
+        const dt = detRef.current[i]; if (dt) dt.style.opacity = String(Math.max(0, 1 - ab * 2.2)); });
+      if (c !== last) { last = c; setCur(c); }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [days.length]);
+  React.useEffect(() => { if (open < 0) { setShown(false); return; } const r = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(r); }, [open]);
+  const clamp = v => Math.max(0, Math.min(days.length - 1, v));
+  const down = e => { if (open >= 0) return; const s = st.current; s.y0 = e.clientY; s.p0 = s.target; s.t0 = performance.now(); s.mv = 0; };
+  const move = e => { const s = st.current; if (s.y0 == null) return; const dy = e.clientY - s.y0; s.mv = Math.max(s.mv, Math.abs(dy)); s.target = Math.max(-.4, Math.min(days.length - .6, s.p0 - dy / 140)); };
+  const up = e => { const s = st.current; if (s.y0 == null) return; const dy = e.clientY - s.y0, dt = Math.max(1, performance.now() - s.t0);
+    if (s.mv < 6) { if (days.length) setOpen(clamp(Math.round(s.pos))); } else s.target = clamp(Math.round(s.target - dy / dt * 2.4)); s.y0 = null; };
+  const wheel = e => { if (open < 0) st.current.target = clamp(Math.round(st.current.target + Math.sign(e.deltaY))); };
+  const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const hm = ts => { const d = new Date(Number(ts) || 0); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  const txt = e => typeof memStripAboutLead === "function" ? memStripAboutLead(e.text) : e.text;
+  const dim = "#8d7a5e", hi = "#f0dcb3";
+  const btn = { fontFamily: "inherit", fontSize: fs(11), letterSpacing: ".4em", color: dim, minHeight: 44, padding: "0 6px", background: "transparent", border: 0 };
+  const od = open >= 0 ? days[open] : null;
+  // 每件事一根细线：长短是心情多浓，颜色是哪种心情
+  const lines = items => items.slice(0, 8).map((e, k) => { const q = memDrumInk(e); return h("span", { key: k, "data-wk": "memdrumdot", style: { display: "inline-block", width: 4 + q.w * 6, height: 1, background: q.c, opacity: q.o + .2 } }); });
+  return h("div", { "data-wk": "memdrum", onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: () => { st.current.y0 = null; }, onWheel: wheel },
+    h("div", { "data-wk": "memdrumbar", style: { top: 0, height: "calc(var(--app-safe-top, 0px) + 118px)" } }),
+    h("div", { "data-wk": "memdrumbar", style: { bottom: 0, height: "calc(var(--app-safe-bottom, 0px) + 96px)" } }),
+    h("div", { "data-wk": "memdrumhead", style: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 5, paddingTop: "calc(var(--app-safe-top, 0px) + 6px)", paddingLeft: 12, paddingRight: 12 } },
+      h("div", { style: { display: "flex", alignItems: "center", gap: 4 } },
+        h("button", { onClick: onBack, onPointerDown: e => e.stopPropagation(), "aria-label": "返回", style: btn }, "‹ 返回"),
+        h("div", { style: { flex: 1 } }),
+        onAdd ? h("button", { "data-wk": "memdrumadd", onClick: onAdd, onPointerDown: e => e.stopPropagation(), style: btn }, "＋ 记一条") : null,
+        h("button", { "data-wk": "memdrumwall", onClick: onWall, onPointerDown: e => e.stopPropagation(), style: btn }, "便签墙")),
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "2px 12px 0", fontFamily: MEM_DRUM_NUM, fontSize: fs(13), letterSpacing: ".32em", color: dim } },
+        h("span", null, "REEL · " + (title || "记忆")), h("span", null, days.length ? String(cur + 1).padStart(2, "0") + " / " + String(days.length).padStart(2, "0") : "")),
+      (whoChips || []).length > 1 ? h("div", { "data-wk": "memdrumwho", onPointerDown: e => e.stopPropagation(), style: { display: "flex", overflowX: "auto", gap: 16, padding: "6px 12px 0", scrollbarWidth: "none" } },
+        whoChips.map(w => h("button", { key: w.id, onClick: () => { onWho(w.id); st.current.target = 0; }, "data-on": whoOn === w.id ? "1" : "0",
+          style: { flexShrink: 0, background: "transparent", border: 0, borderRadius: 0, padding: "4px 0", fontFamily: "inherit", fontSize: fs(12), letterSpacing: ".2em", color: whoOn === w.id ? hi : "#5f5140", borderBottom: "1px solid " + (whoOn === w.id ? hi : "transparent") } }, w.name))) : null),
+    !days.length ? h("div", { style: { position: "absolute", left: 0, right: 0, top: "48%", textAlign: "center", fontSize: fs(12), letterSpacing: ".4em", color: dim } }, "这 一 卷 还 空 着") : null,
+    days.map((x, i) => h("div", { key: x.k, ref: el => { daysRef.current[i] = el; }, "data-wk": "memdrumday" },
+      h("div", { style: { fontSize: fs(11), letterSpacing: ".6em", color: dim } }, memDrumTerm(x.d)),
+      h("div", { style: { fontFamily: MEM_DRUM_NUM, fontWeight: 300, fontSize: 132, lineHeight: .9, marginTop: 8, color: hi } }, x.d.getDate()),
+      h("div", { style: { fontSize: fs(13), letterSpacing: ".5em", marginTop: 2 } }, MEM_DRUM_CN_MO[x.d.getMonth()] + " · " + MEM_DRUM_WD[x.d.getDay()]),
+      h("div", { ref: el => { detRef.current[i] = el; }, style: { display: "flex", flexDirection: "column", alignItems: "center" } },
+        h("div", { style: { width: 1, height: 28, background: "#5c4a34", margin: "18px 0" } }),
+        h("div", { style: { fontSize: fs(15), lineHeight: 2, letterSpacing: ".08em", maxWidth: 280, fontWeight: 300, textWrap: "pretty", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, txt(x.items[0])),
+        h("div", { style: { display: "flex", gap: 10, marginTop: 16, alignItems: "center" } }, lines(x.items),
+          h("span", { style: { fontFamily: MEM_DRUM_NUM, fontStyle: "italic", fontSize: fs(13), color: dim, marginLeft: 4 } }, x.items.length + " 件事" + (x.items.some(e => e.open) ? " · 有未了" : "")))))),
+    h("div", { style: { position: "absolute", left: 0, right: 0, bottom: "calc(var(--app-safe-bottom, 0px) + 40px)", zIndex: 5, textAlign: "center", fontSize: fs(10), letterSpacing: ".5em", color: "#6f5f49", pointerEvents: "none" } }, "上 下 滑 动 · 轻 点 开 场"),
+    od ? h("div", { "data-wk": "memdrumsheet", "data-on": shown ? "1" : "0", onPointerDown: e => e.stopPropagation(), style: { opacity: shown ? 1 : 0 } },
+      h("div", { "data-wk": "memdrumbar", style: { top: 0, height: "calc(var(--app-safe-top, 0px) + 64px)" } }),
+      h("div", { "data-wk": "memdrumbar", style: { bottom: 0, height: "calc(var(--app-safe-bottom, 0px) + 56px)" } }),
+      // 退出来（她 2026-12-30「点进去天数后退不出来了」）：「收起」压在黑边上面、点的范围放大；点顶上那块大日期、往下拉也收起
+      h("button", { "data-wk": "memdrumclose", onClick: e => { e.stopPropagation(); setOpen(-1); }, onPointerUp: e => { e.stopPropagation(); setOpen(-1); }, "aria-label": "收起这一天", style: Object.assign({}, btn, { position: "absolute", right: 0, top: 0, zIndex: 8, minWidth: 96, height: "calc(var(--app-safe-top, 0px) + 64px)", paddingTop: "var(--app-safe-top, 0px)", color: "#c9b48e" }) }, "‹ 收 起"),
+      h("div", { style: { position: "absolute", left: 0, right: 0, top: "calc(var(--app-safe-top, 0px) + 64px)", bottom: "calc(var(--app-safe-bottom, 0px) + 56px)", overflowY: "auto", padding: "28px 36px 40px" },
+          onTouchStart: e => { const el = e.currentTarget; st.current.sy = el.scrollTop <= 0 ? e.touches[0].clientY : null; },
+          onTouchEnd: e => { const y0 = st.current.sy; st.current.sy = null; if (y0 != null && e.changedTouches[0].clientY - y0 > 90) setOpen(-1); } },
+        h("div", { onClick: () => setOpen(-1), style: { display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", cursor: "pointer" } },
+          h("div", { style: { fontFamily: MEM_DRUM_NUM, fontWeight: 300, fontSize: 96, lineHeight: .9, color: hi } }, od.d.getDate()),
+          h("div", { style: { fontSize: fs(11), letterSpacing: ".5em", marginTop: 6, color: dim } }, MEM_DRUM_CN_MO[od.d.getMonth()] + " · " + MEM_DRUM_WD[od.d.getDay()] + " · " + memDrumTerm(od.d))),
+        h("div", { style: { display: "flex", flexDirection: "column", gap: 40, marginTop: 44 } },
+          od.items.map((e, k) => { const q = memDrumInk(e), md = typeof memMindOf === "function" ? memMindOf(e.id) : null, ev = typeof memEventOf === "function" ? memEventOf(e.id) : null;
+            const lvl = Math.max(0, Math.min(3, Number(e.a) || 0));
+            return h("button", { key: e.id || k, "data-wk": "memdrumitem", onClick: () => onEdit(e), style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 8, width: "100%", textAlign: "center", background: "transparent", border: 0, padding: 0, color: "inherit", opacity: .6 + lvl * .14, animationDelay: (.2 + k * .25) + "s" } },
+              h("div", { style: { fontFamily: MEM_DRUM_NUM, fontSize: fs(12), letterSpacing: ".4em", color: q.c } }, hm(e.ts) + " · " + memDrumFeel(e) + (e.pinned ? " · 常驻" : "") + (e.open ? " · 未了" : "")),
+              h("div", { style: { fontSize: fs(14 + lvl), lineHeight: 1.9, fontWeight: 300, color: lvl >= 2 ? hi : "#e3c79a", whiteSpace: "pre-wrap", textWrap: "pretty" } }, txt(e)),
+              md ? h("div", { "data-wk": "memdrummind", style: { fontFamily: MEM_DRUM_NUM + ",'Kaiti SC','STKaiti',serif", fontStyle: "italic", fontSize: fs(15), color: "#bfa57d" } }, "“" + md.t + "”") : null,
+              ev ? h("div", { style: { fontFamily: MEM_DRUM_NUM, fontStyle: "italic", fontSize: fs(12), letterSpacing: ".2em", color: "#6f5f49" } }, "— " + ev.title + "这件事 · " + (ev.done ? "已了结" : "未完待续") + " —") : null);
+          })))) : null);
+}
+// 和纸便签上的日子写成「十二月廿九」（2026-12-30）
+const MEM_CN_NUM = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+function memCnDate(m, d) { m = Number(m) || 0; d = Number(d) || 0;
+  const mo = m <= 10 ? MEM_CN_NUM[m] : "十" + MEM_CN_NUM[m - 10];
+  const dy = d <= 10 ? "初" + MEM_CN_NUM[d] : d < 20 ? "十" + MEM_CN_NUM[d - 10] : d === 20 ? "二十" : d < 30 ? "廿" + MEM_CN_NUM[d - 20] : d === 30 ? "三十" : "三十一";
+  return mo + "月" + dy; }
 function MemoryLib({
   pactsOf,
   onClosePact,
@@ -11193,6 +11335,8 @@ function MemoryLib({
   })();
   const [filter, setFilter] = useState(focusChar ? focusChar.id : "all");
   const [editing, setEditing] = useState(null); // "new" | entry
+  const [skin, setSkinS] = useState(() => loadJSON("x_memSkin", "wall") === "drum" ? "drum" : "wall");   // 第二套皮肤（2026-12-30）
+  const setSkin = v => { setSkinS(v); saveJSON("x_memSkin", v); };
   const [cfgOpen, setCfgOpen] = useState(false); // 召回设置弹层
   const [q, setQ] = useState(""); // 搜索
   // 这个人名下：主线 / 各间房自己的记忆（她 2026-09-29）。换人就回到主线。
@@ -11341,7 +11485,7 @@ function MemoryLib({
     onClose: onClosePact, onSetDue: (mid, about, ts, via) => onSetPactDue(mid, pactChar.id, about, ts, via),
     onAdd: (txt, ts) => onAddPact(pactChar.id, txt, ts), onBack: () => setPactsFor(null) });
   return h("div", {
-    "data-wk": "mempage", className: "h-full flex flex-col", style: boxSkin
+    "data-wk": "mempage", "data-skin": skin, className: "h-full flex flex-col", style: Object.assign({ position: "relative" }, boxSkin)
   // 顶栏改用公共 Head（施工规则/mobile-ui-layout.md §1「别再自己写一条」），
   // 并传 bg:"transparent" 让盒底透上来——原来这一条自己刷 t.bg，顶上横着一道没盖住的带子。
   // ⚠️「MEMORY INDEX」那行英文眉标一并撤掉（no-english-titles）：换的时候没有硬翻，
@@ -11353,6 +11497,7 @@ function MemoryLib({
       h("button", { "data-wk": "memtool", "data-part": "cfg", onClick: () => setCfgOpen(true), "aria-label": "召回与上下文设置", className: "active:opacity-50 flex items-center justify-center", style: { width: 36, height: 40, position: "relative" } },
         h(GConfig, { size: 18, color: t.sub }),
         corrections.length ? h("span", { style: { position: "absolute", top: 6, right: 5, width: 6, height: 6, borderRadius: 999, background: t.accent, boxShadow: "0 0 0 2px " + t.bg } }) : null),
+      h("button", { "data-wk": "memtool", "data-part": "skin", onClick: () => setSkin("drum"), "aria-label": "换成深秋夜皮肤", className: "active:opacity-50", style: { height: 36, padding: "0 6px", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", letterSpacing: ".1em", color: t.sub } }, "深秋夜"),
       h("button", { "data-wk": "memtool", "data-part": "add", onClick: () => setEditing("new"), "aria-label": "新增记忆", className: "active:opacity-50 flex items-center justify-center", style: { width: 36, height: 40 } }, h(IPlus, { size: 20, color: t.ink })))
   })
   , importOpen && onBulkImport ? h(MemImportSheet, { characters: characters, defaultCharId: focusChar ? focusChar.id : (filter !== "all" ? filter : null), onImport: onBulkImport, onClose: () => setImportOpen(false) }) : null,
@@ -11617,8 +11762,11 @@ function MemoryLib({
         const ret = typeof memRetentionOf === "function" ? memRetentionOf(e, now).retention : 1;
         const rated = typeof e.a === "number", a = rated ? Math.max(0, Math.min(5, e.a)) : 1, v = e.v || 0;
         const big = a >= 4;
-        const paper = v >= 2 ? "#fbf0d9" : v <= -2 ? "#e6edf3" : "#f6f3ec";
-        const tilt = ((String(e.id).split("").reduce((x, c) => x + c.charCodeAt(0), 0) % 5) - 2) * 0.6;
+        // 和纸（她 2026-12-30 在画布上挑了 E「和纸喜欢」）：半透明的薄纸，一张张错开压着；常驻的是一张深色纸，没了结的写赭红小字。
+        //   不再贴胶带、钉图钉；纸色只淡淡带一点心情（暖、冷），字轻、用宋体
+        const paper = e.pinned ? "#3a332a" : v >= 2 ? "rgba(252,246,234,.78)" : v <= -2 ? "rgba(240,243,244,.74)" : "rgba(250,247,240,.72)";
+        const ink = e.pinned ? "#efe7d8" : "#2e2a24", sub = e.pinned ? "#c2b597" : "#7a7163";
+        const tilt = 0, shift = ((String(e.id).split("").reduce((x, c) => x + c.charCodeAt(0), 0) % 3) - 1) * 6;
         const _exp = Number(e.expiresTs) > 0 && !e.pinned && !e.open ? new Date(Number(e.expiresTs)) : null;
         const ttlState = _exp ? (now > _exp.getTime() ? "多半已过去" : "短期·到" + (_exp.getMonth() + 1) + "/" + _exp.getDate()) : "";
         const faded = isFading(e);
@@ -11626,29 +11774,26 @@ function MemoryLib({
         const trace = refineSrcCount(e);
         return h("button", { key: e.id, "data-wk": "memcard", "data-open": e.open ? "1" : "0", "data-pinned": e.pinned ? "1" : "0", "data-fade": !e.pinned && !e.open && ret < 0.5 ? "1" : "0",
           onClick: () => { if (!correctionPicking) setEditing(e); else pickCorrectionRow(e); }, "aria-label": "编辑记忆", className: "text-left active:opacity-75",
-          style: { gridColumn: big ? "1 / -1" : "auto", position: "relative", display: "block", width: "100%", padding: "16px 12px 10px", background: paper, color: "#3f3a33",
-            border: "1px solid rgba(0,0,0,.06)", borderRadius: 2, boxShadow: "0 " + (2 + a) + "px " + (6 + a * 2) + "px rgba(60,45,25," + (0.08 + a * 0.02) + ")",
-            transform: "rotate(" + tilt + "deg)", opacity: e.pinned || e.open ? 1 : 0.42 + 0.58 * Math.min(1, (ret - 0.25) / 0.75), filter: !e.pinned && !e.open && ret < 0.5 ? "saturate(.5)" : "none" } },
-          // 常驻：顶上一条半透明胶带
-          e.pinned ? h("span", { "aria-hidden": "true", style: { position: "absolute", left: "50%", top: -7, width: 54, height: 16, marginLeft: -27, background: "rgba(220,205,160,.7)", transform: "rotate(-3deg)", boxShadow: "0 1px 2px rgba(0,0,0,.08)" } }) : null,
-          // 未了：一枚红图钉
-          e.open ? h("span", { "aria-hidden": "true", style: { position: "absolute", left: "50%", top: -5, width: 12, height: 12, marginLeft: -6, borderRadius: 999, background: "radial-gradient(circle at 35% 30%, #e07a6a, #b0453a)", boxShadow: "0 2px 3px rgba(0,0,0,.25)" } }) : null,
+          // 一条一行（她 2026-12-30「一条一行」）：照画布那张和纸，一张张左右错开、往上压一点；情绪重的那张宽一点
+          style: { position: "relative", display: "block", width: big ? "92%" : "84%", marginLeft: big ? "4%" : index % 2 ? "16%" : 0, marginTop: index ? -10 : 0, zIndex: index % 2 ? 2 : 1, padding: "22px 20px 18px", background: paper, color: ink,
+            border: 0, borderRadius: 0, boxShadow: "0 10px 24px -16px rgba(50,40,25," + (0.45 + a * 0.04) + ")", backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)",
+            fontFamily: "'Songti SC','Noto Serif CJK SC','Noto Serif SC',serif", transform: "translateX(" + shift + "px)", opacity: e.pinned || e.open ? 1 : 0.42 + 0.58 * Math.min(1, (ret - 0.25) / 0.75), filter: !e.pinned && !e.open && ret < 0.5 ? "saturate(.5)" : "none" } },
           h("div", { className: "flex items-center justify-between", style: { gap: 8, marginBottom: 6 } },
-            h("span", { className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "rgba(63,58,51,.55)" } }, d.month + "/" + d.day + " · " + audienceOf(e) + " · " + sourceLabelOf(e)),
-            states.length ? h("span", { className: "shrink-0", style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: e.open ? "#a64a3c" : "rgba(63,58,51,.6)" } }, states.join(" · ")) : null),
-          h("div", { "data-wk": "memtext", style: { fontFamily: F_BODY, fontSize: "calc(" + (big ? 14.5 : 13.5) + "px * var(--app-fs, 1))", lineHeight: 1.62, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+            h("span", { className: "truncate", style: { fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".22em", color: e.open ? "#9a5a3a" : sub } }, memCnDate(d.month, d.day) + " · " + audienceOf(e) + " · " + sourceLabelOf(e)),
+            states.length ? h("span", { className: "shrink-0", style: { fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".12em", color: e.open ? "#9a5a3a" : sub } }, states.join(" · ")) : null),
+          h("div", { "data-wk": "memtext", style: { fontWeight: 300, fontSize: "calc(" + (big ? 15.5 : 14.5) + "px * var(--app-fs, 1))", lineHeight: 1.85, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
             display: "-webkit-box", WebkitLineClamp: big ? 8 : 6, WebkitBoxOrient: "vertical", overflow: "hidden" } }, (() => { const tx = typeof memStripAboutLead === "function" ? memStripAboutLead(e.text) : e.text; return typeof transShow === "function" ? transShow(tx) : tx; })()),
           // 他当时心里那句、属于哪件事（2026-12-29）：记忆本身不改，另存在旁边，这儿顺手摆出来
-          (() => { const md = typeof memMindOf === "function" ? memMindOf(e.id) : null; return md ? h("div", { "data-wk": "memmind", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.55, marginTop: 6, color: "rgba(63,58,51,.72)", fontStyle: "italic" } }, "他心里：" + md.t + (md.by === "fill" ? "（事后回想）" : "")) : null; })(),
-          (() => { const ev = typeof memEventOf === "function" ? memEventOf(e.id) : null; return ev ? h("div", { "data-wk": "memevent", "data-done": ev.done ? "1" : "0", style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", marginTop: 5, color: "rgba(63,58,51,.55)" } }, "属于「" + ev.title + "」" + (ev.done ? " · 已了结" : " · 还在进行")) : null; })(),
+          (() => { const md = typeof memMindOf === "function" ? memMindOf(e.id) : null; return md ? h("div", { "data-wk": "memmind", style: { fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.8, marginTop: 8, color: e.pinned ? "#d8cbb0" : "#6f6455" } }, md.t + (md.by === "fill" ? "（事后回想）" : "")) : null; })(),
+          (() => { const ev = typeof memEventOf === "function" ? memEventOf(e.id) : null; return ev ? h("div", { "data-wk": "memevent", "data-done": ev.done ? "1" : "0", style: { fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".15em", marginTop: 6, color: sub } }, "属于「" + ev.title + "」" + (ev.done ? " · 已了结" : " · 还在进行")) : null; })(),
           (tags.length || trace) ? h("div", { className: "flex flex-wrap items-center", style: { gap: "2px 7px", marginTop: 7 } },
-            tags.map((tag, i) => h("span", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(63,58,51,.6)" } }, "#" + tag)),
+            tags.map((tag, i) => h("span", { key: i, style: { fontSize: "calc(9.5px * var(--app-fs, 1))", letterSpacing: ".1em", color: sub } }, "#" + tag)),
             trace ? h("span", { style: { fontFamily: F_BODY, fontSize: "calc(9.5px * var(--app-fs, 1))", color: "rgba(63,58,51,.45)" } }, "由 " + trace + " 条旧忆收拢") : null) : null);
       };
       // 按情绪浓度（她 2026-12-26）：情绪最重的在上，一样重的新的在前，没评过的放最后
       const byEmo = arr => arr.slice().sort((x, y) => { const ax = typeof x.a === "number" ? x.a : -1, ay = typeof y.a === "number" ? y.a : -1; return ay - ax || (y.ts || 0) - (x.ts || 0); });
       const shown = wallBy === "emo" ? byEmo(list).slice(0, memShown) : (wallBy === "tag" && tagPick ? list.filter(e => (e.tags || []).indexOf(tagPick) >= 0 || (tagPick === "没贴标签" && !(e.tags || []).length)) : list).slice(0, memShown);
-      const grid = items => h("div", { "data-wk": "memwall", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gridAutoFlow: "row dense", alignItems: "start", gap: "16px 12px", padding: "8px 2px 4px" } }, items.map(noteOf));
+      const grid = items => h("div", { "data-wk": "memwall", style: { display: "flex", flexDirection: "column", padding: "22px 14px 30px", margin: "0 -6px", background: "#d9d2c5" } }, items.map(noteOf));
       if (wallBy !== "tag") return grid(shown);
       const groups = [];
       shown.forEach(e => { const k = tagPick || (e.tags || [])[0] || "没贴标签"; let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, items: [] }); g.items.push(e); });
@@ -11682,7 +11827,9 @@ function MemoryLib({
     openTotal: openTotal,
     onFindDuplicates: onScanDuplicates ? () => setDuplicatePreview(onScanDuplicates()) : null,
     cfg: cfg || {}, onSave: onSaveCfg, onClose: () => setCfgOpen(false)
-  }), editing && h(MemEntrySheet, {
+  }), skin === "drum" ? h(MemDrumSkin, { list, title: filter === "all" ? "所有人" : nameOf(filter), whoOn: filter, onWho: setFilter,
+    whoChips: [{ id: "all", name: "所有人" }].concat((characters || []).filter(c => c && (entries || []).some(e => (e.charIds || []).indexOf(c.id) >= 0)).map(c => ({ id: c.id, name: c.remark || c.name }))),
+    onEdit: e => setEditing(e), onAdd: () => setEditing("new"), onBack: onBack, onWall: () => setSkin("wall") }) : null, editing && h(MemEntrySheet, {
     entry: editing === "new" ? null : editing,
     characters: characters,
     focusChar: focusChar,

@@ -180,5 +180,54 @@
     } catch (e) {}
     return false;
   }
-  window.Notify = { supported, whyUnsupported, permission, isOn, enable, disable, push, warmIcons, iconDataUrl, chatBubble, groupBubble, test, badge };
+
+  // ============================================================
+  // 到点才响的提醒：排给系统自己数，app 关着也会响。
+  //
+  // ⚠️这件事【只有原生壳做得到】。网页和主屏 PWA 那条路做不到：Web Notification
+  //   必须有一个活着的页面才弹得出来，而「三天后提醒我」那一刻页面早就没了
+  //   （Safari 没有 Notification Triggers）。所以那边安静跳过、返回 false，
+  //   不假装成功——调用方拿到 false 就知道这台设备上只能靠开 app 时扫。
+  //
+  // 对外只有一个形状：**多退少补**。调用方不管增删改，只管声明「我这边该响的
+  // 全部是这些」，剩下的交给这一层跟系统对账：名单里有、系统没有 → 排上；
+  // 系统有、名单里没有 → 撤掉。删了提醒不会留幽灵通知，改了时间不会排两条。
+  //   list: [{ id, at, title, body, charId, screen, roomId }]  at = 毫秒时间戳
+  //
+  // ⚠️iOS 一个 app 最多只排得下 64 条待发通知，超了【静默丢弃最后几条】。
+  //   所以这里按时间排序、只交最近的 SCHED_MAX 条，剩下的留给下次对账时再补
+  //   （那时近的已经响过、腾出位置了）。留的余量是给聊天气泡那条路用的。
+  const SCHED_MAX = 48;
+  const SCHED_PREFIX = "sched:";
+  async function scheduleMany(list) {
+    if (!bridge()) return false;              // 网页那条路排不了,如实说
+    if (_nativePerm !== "granted") return false;
+    const now = Date.now();
+    const items = (Array.isArray(list) ? list : [])
+      .map(x => ({
+        id: SCHED_PREFIX + String((x && x.id) || ""),
+        at: Number(x && x.at) || 0,
+        title: String((x && x.title) || "").slice(0, 60),
+        body: String((x && x.body) || "").slice(0, 160),
+        charId: String((x && x.charId) || ""),
+        screen: String((x && x.screen) || ""),
+        roomId: String((x && x.roomId) || "main")
+      }))
+      .filter(x => x.id !== SCHED_PREFIX && x.at > now)   // 过去的不排
+      .sort((a, b) => a.at - b.at)
+      .slice(0, SCHED_MAX);
+    const r = await ask({ action: "schedule", prefix: SCHED_PREFIX, items: items });
+    return !!(r && r.ok);
+  }
+  // 系统手上现在还排着哪些（去掉前缀后的 id）。排不了的那条路返回空数组。
+  async function scheduled() {
+    if (!bridge()) return [];
+    const r = await ask({ action: "scheduled", prefix: SCHED_PREFIX });
+    const ids = (r && Array.isArray(r.ids)) ? r.ids : [];
+    return ids.map(x => String(x).slice(SCHED_PREFIX.length));
+  }
+  // 这台设备排不排得了（给界面上那句小字用：排不了就别承诺「关着也会响」）
+  function canSchedule() { return !!bridge(); }
+
+  window.Notify = { supported, whyUnsupported, permission, isOn, enable, disable, push, warmIcons, iconDataUrl, chatBubble, groupBubble, test, badge, scheduleMany, scheduled, canSchedule };
 })();

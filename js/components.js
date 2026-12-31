@@ -7896,6 +7896,7 @@ function Home({
   const dropRef = useRef(null);
   const ghostRef = useRef(null); // 跟手浮影（直接改 DOM 位置，不走 setState 防卡）
   const lpRef = useRef(null);       // 长按计时器
+  const tapRef = useRef(null);      // 编辑模式里轻点组件／装饰＝打开它的样式页（她 2026-12-30「能点的雪人进了编辑还是打不开」）
   const dragKeyRef = useRef(null);  // 当前拖起的 key（事件闭包里读，避免过期）
   dragKeyRef.current = dragKey;
   useEffect(function () {
@@ -8282,7 +8283,7 @@ function Home({
       else if (it.kind === "decor") inner = it.which === "shortcut"
         ? h("button", { onClick: function () { if (!editMode) { var tk = shortcutTarget(it.decor.detail); if (tk) onOpenApp(tk); } }, style: { width: "100%", height: "100%", textAlign: "inherit" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now }))
         : it.which === "mkapp" ? h("button", { "aria-label": "打开" + ((REG["mk_" + key.slice(6)] || {}).zh || "这个 app"), onClick: function () { var k = "mk_" + key.slice(6); if (!editMode) { if (makerApps.some(function (a) { return "mk_" + a.id === k; })) onOpenApp(k); else if (typeof toast === "function") toast("这个 app 已经删掉了，长按把这块也拿掉吧"); } }, style: { width: "100%", height: "100%", borderRadius: 17, overflow: "hidden" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "bare", now: now, editMode: editMode }))
-        : h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now });
+        : h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now, editMode: editMode });   // 编辑模式要递进去：「让它能点」的那件进了编辑就不接点击（她 2026-12-30「点不了这个雪人」）
     return it.kind === "widget" ? h(ThemeContext.Provider, { value: homeWidgetGroundTheme(t, lookOf(key).ground) }, inner) : inner;
   }
   function lookOf(key) { var v = widgetLooks[key]; return v && typeof v === "object" ? v : {}; }
@@ -8951,7 +8952,8 @@ function Home({
       };
       // 整理模式里摸到不再立刻拿起（群里 2026-10-29：「滑动屏幕那些 APP 老是被碰到移动」）：按住一小下才拿起，
       //   这期间手指一滑就当翻页（下面 onTM 移动超过 8px 会 clearLP）
-      if (editMode) lpRef.current = setTimeout(function () { lpRef.current = null; pickUp(); }, 140);
+      if (editMode) { tapRef.current = (kindOf(key) === "widget" || kindOf(key) === "decor") ? { key: key, x: tch.clientX, y: tch.clientY, t: Date.now() } : null;
+        lpRef.current = setTimeout(function () { lpRef.current = null; pickUp(); }, 140); }
       else lpRef.current = setTimeout(function () {
         lpRef.current = null;
         // 普通 app / 文件夹沿用 iOS 式长按整理；组件和装饰先开共用换皮面板，面板里仍可进入整理。
@@ -8965,6 +8967,7 @@ function Home({
   };
   const onTM = e => {
     const tch = e.touches[0];
+    if (tapRef.current && Math.hypot(tch.clientX - tapRef.current.x, tch.clientY - tapRef.current.y) > 8) tapRef.current = null;
     // 正在拖：浮影跟手；边缘翻页（东西还拿在手里，落点在松手时才定）；
     // app 中心悬停≥600ms 合并成文件夹；其余情况只标记落点（空格/交换对象），松手才生效
     if (dragKeyRef.current) {
@@ -9004,6 +9007,12 @@ function Home({
     clearLP();
     clearHover();
     stopEdge();
+    // 编辑模式里点一下（没挪动、很快松手）组件或装饰：放下它、打开样式页——拿起来又原地放下等于没动
+    const tp = tapRef.current; tapRef.current = null;
+    if (tp && Date.now() - tp.t < 450 && (!dragKeyRef.current || !dropRef.current || dropRef.current === tp.key)) {
+      if (dragKeyRef.current) { dropRef.current = null; setDropKey(null); setDragKey(null); dragKeyRef.current = null; setDrag(0); }
+      dragRef.current = null; openStylePanel(tp.key); return;
+    }
     if (dragKeyRef.current) {
       // 放下：有落点就落到那里（空格=挪过去原位留洞；别的项=互换位置）
       const dragged = dragKeyRef.current, dst = dropRef.current;
@@ -9431,7 +9440,7 @@ function Home({
               // 组件画的是【真组件】，走渲染桌面那一格的同一个 homeInnerOf——
               // 另画一份假预览的话，这儿好看的和桌面上那一格迟早对不上。
               A.isWidget ? homeInnerOf(REG[A.key], A.key, homeSizeOf(A.key, widgetSizes), null, spanFor(A.key, REG[A.key]))
-                : h(HomeDecorItem, { item: PV, preset: A.preset, now: now }),
+                : h(HomeDecorItem, { item: PV, preset: A.preset, now: now, editMode: true }),
               h(HomeStickerLayer, { list: A.stickers, t: t })))));
       })(),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "0 16px 18px" } },
@@ -9475,7 +9484,7 @@ function Home({
                 // 让它能点：勾了就在代码最前面挂一行 <!--tap-->（跟着这件一起存、一起导出，不另开存储）
                 h("label", { "data-wk": "decorcodetap", style: { display: "flex", alignItems: "flex-start", gap: 8, marginTop: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.5 } },
                   h("input", { type: "checkbox", checked: HOME_DECOR_TAP_RE.test(String(A.detail || "")), onChange: function (e) { var d0 = String(A.detail || "").replace(/^\s*<!--tap-->\n?/, ""); A.setDetail(e.target.checked ? "<!--tap-->\n" + d0 : d0); }, style: { marginTop: 3 } }),
-                  h("span", null, "让它能点", h("span", { style: { display: "block", color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, "点击交给代码里的脚本。勾了以后长按这一件拿不起来，要挪它就长按桌面空白处进编辑模式再拖。"))),
+                  h("span", null, "让它能点", h("span", { style: { display: "block", color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, "点击交给代码里的脚本。勾了以后长按这一件拿不起来；要挪它、改它，长按桌面上别的任意一个图标或组件进编辑模式，再轻点它就打开这一页，按住能拖。"))),
                 h("div", { "data-wk": "decorcodeimgs", style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 9, alignItems: "center" } },
                   (Array.isArray(A.photos) ? A.photos : []).filter(Boolean).map(function (r, i) {
                     return h("div", { key: r + i, style: { position: "relative", width: 52, textAlign: "center" } },

@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.092";
+const APP_VERSION = "v92.107";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -9446,6 +9446,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // —— 备忘录·到期提醒主动：今天到期(未完成)、且有可见角色在聊 → 其中一位主动提醒一次（每条每天一次）——
       try {
         const memo = loadJSON("x_memo", null);
+        // 顺手跟系统对一次账：重复提醒响过之后要排下一次，换设备/重装/刚授权通知也靠这一下补齐。
+        // 排不了的设备（网页、PWA）这一句什么都不做，见 memo.js 里 syncSchedules。
+        try { if (typeof window.memoSyncReminders === "function") window.memoSyncReminders(); } catch (e) {}
         if (memo && Array.isArray(memo.reminders) && typeof window.memoNextDays === "function") {
           const rlog = loadJSON("x_memoRemindLog", {});
           for (const r of memo.reminders) {
@@ -9929,10 +9932,16 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 打卡式问候本来就压着上面那套动念：到点必发、跟心情无关，久了就成了背景噪音。
       // 现在角色主动开口只剩两个理由：真攒够思念（动念，就在上面）、以及你生日。
     };
+    // 后台也叫得动这一轮（原生壳专用）：壳在 iOS 的后台刷新窗口 / 安卓的定期任务里
+    // 叫一下 window.__bgTick()，这套「谁攒够思念了」的判断照原样跑一遍——
+    // 不另写一份后台版引擎，省得两处各改各的（one-public-mechanism）。
+    // 发出来的那条走 notify.js，页面此刻是隐藏的，所以会弹成系统通知。
+    // ⚠️网页和主屏 PWA 没有这个窗口，壳不在就没人叫它，行为跟以前一模一样。
+    window.__bgTick = () => { try { tick(); return true; } catch (e) { return false; } };
     // 等动念 8 秒首算和群聊 11 秒认领机会走完，再决定是否落到单聊；否则单聊会永远抢先吃掉 contact。
     const kick = setTimeout(tick, 14000);
     const timer = setInterval(tick, 45000);
-    return () => { clearTimeout(kick); clearInterval(timer); };
+    return () => { clearTimeout(kick); clearInterval(timer); try { delete window.__bgTick; } catch (e) {} };
   }, [characters, active]);
   // ── 动念·活人感引擎（dongnian，v48.47 阶段一：引擎+接线）──
   // 五轴连续状态随时间漂移（思念/傲娇/愉悦/唤醒/沉浸），到阈值产生「想联系」的触发。
