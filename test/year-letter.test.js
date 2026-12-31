@@ -12,7 +12,7 @@ test("投递：只在一月、一年一次、只投聊过天的正式角色；�
   assert.ok(app.includes("const ylDate = (ts, cid) => new Date(typeof vclockMap === \"function\" ? vclockMap(ts, cid) : ts);"));
   assert.ok(!/runProbe|callAI/.test(seg), "投的时候不许花钱");
   assert.ok(seg.includes('kind: "yearletter", year, content: "[年末的信] 还封着", contextExcluded: true'));
-  assert.ok(app.includes("const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === \"user\"));"));
+  assert.ok(app.includes("const ylChatted = c => !!(c && !c.npc && ((chatsRef.current[c.id] || []).some(m => m && m.role === \"user\") || ylGroupsOf(c.id).some("));   // 2026-12-31 群里聊过也算
 });
 test("拆开：写好的落回私聊那张、进上下文；聊天历史认得这一封", () => {
   assert.ok(app.includes('pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, sheet: r.sheet, opened: true, contextExcluded: false } : m));'));
