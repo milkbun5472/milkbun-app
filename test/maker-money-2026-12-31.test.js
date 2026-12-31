@@ -7,8 +7,8 @@ test("付多少不设上限，外币折好；退最多退付过的那么多，�
   assert.throws(() => M.cleanMoney("refund", "b", { id: r.id }), /没有这一笔/); const p = M.cleanMoney("refund", "a", { id: r.id, amount: 10000 }); assert.equal(p.amount, 470, "按当时那种钱算"); M.moneyDone("a", p); assert.equal(M.cleanMoney("refund", "a", { id: r.id, amount: 999999 }).amount, 940); M.moneyDone("a", M.cleanMoney("refund", "a", { id: r.id })); assert.throws(() => M.cleanMoney("refund", "a", { id: r.id }), /全退过/);
   for (const o of [{ title: "x", amount: -5 }, { title: "x", amount: "很多" }, { title: "", amount: 5 }, { title: "x", amount: 5, currency: "金币" }, { title: "x", amount: Infinity }]) assert.throws(() => M.cleanMoney("pay", "a", o));
 });
-test("往外发钱一次 200、一天 500 封顶", () => {
-  const { M } = box(); let got = 0; for (let i = 0; i < 9; i++) { let v; try { v = M.cleanMoney("earn", "a", { title: "奖金", amount: 1000 }); } catch (e) { assert.match(e.message, /到顶/); break; } assert.ok(v.amount <= 200); got += M.moneyDone("a", v).amount; } assert.equal(got, 500); assert.equal(M.cleanMoney("earn", "b", { title: "奖金", amount: 30 }).amount, 30);
+test("app 给她发钱不设上限，外币也折（她 2026-12-31「都是虚拟钱了」）", () => {
+  const { M } = box(); for (let i = 0; i < 5; i++) assert.equal(M.moneyDone("a", M.cleanMoney("earn", "a", { title: "奖金", amount: 88888 })).amount, 88888); assert.equal(M.cleanMoney("earn", "a", { title: "奖金", amount: 100, currency: "USD" }).amount, 710); assert.throws(() => M.cleanMoney("earn", "a", { title: "奖金", amount: 0 }));
 });
 test("每一笔都弹页，后台跑的 app 动不了；亲属卡走购物那同一处，退回卡主账上", () => {
   assert.match(mk, /if \(props\.__bg \|\| !pr\.current\.money\) throw/); assert.match(mk, /handAsk\(MH\.MoneyPage, \{ v \}\)/); ["pay", "refund", "earn"].forEach(k => assert.ok(R("js/gen-frame.js").includes(k + ":function("), k));
