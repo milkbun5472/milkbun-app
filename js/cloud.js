@@ -1524,7 +1524,7 @@
         this.outingAll(user, "outing_marks", "id,zone,body,placed_at,met_at,met_trip", "placed_at"),
         this.outingAll(user, "outing_letters", "id,body,written_at,read_at,reply,replied_at", "written_at"),
         this.outingAll(user, "outing_item_notes", "id,item,body,written_at", "written_at"),
-        this.outingAll(user, "outing_pets", "id,origin,first_name,species,grade,came,named,arrived_at", "arrived_at"),
+        this.outingAll(user, "outing_pets", "id,origin,first_name,species,species_id,grade,came,named,arrived_at", "arrived_at"),
         this.outingAll(user, "outing_pet_changes", "id,pet_id,name,written_at", "written_at", q => q.not("name", "is", null)),
         this.outingAll(user, "outing_pet_changes", "id,pet_id,written_at", "written_at", q => q.is("name", null)),   // 样子只先拿编号，图用到哪张取哪张
         this.outingAll(user, "outing_eggs", "id,trip_id,zone,home_at,hatching_at,hatch_at", "home_at", q => q.is("hatched_at", null)),   // ⚠️蛋里是什么（contents）这儿不取

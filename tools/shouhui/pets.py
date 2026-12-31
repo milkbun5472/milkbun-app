@@ -140,5 +140,6 @@ def imp():      # 叉着腰，一颗小虎牙，尾巴尖是桃心
     done(c, "imp")
 
 
-for f in (penguin, firedog, moonfox, ghostcat, boltbird, imp):
-    if not only or f.__name__ == only: f()
+if __name__ == "__main__":
+    for f in (penguin, firedog, moonfox, ghostcat, boltbird, imp):
+        if not only or f.__name__ == only: f()

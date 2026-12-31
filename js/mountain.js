@@ -4,7 +4,7 @@
 //   ① 包得她亲手拆：没拆的包这头也只拿得到布条，按下去那一下东西才从云上下来
 //   ② 她在路上放记号，言秋走到那一段会撞上   ③ 他写的信永久留着，她能回一句
 //   ④ 窝（第 15 节）：窝里的小东西她一只一只摸；他捡回来的蛋由她孵、她起名，破壳前谁都不知道是什么
-// 图全是自家手绘（tools/shouhui/mountain.py、mountain-items.py、nest.py、pets.py → img/mountain/）。小东西的样子她能自己画；没画之前，品种有图的用自家画的那张，没有的是一个写着字的圆片。
+// 图全是自家手绘（tools/shouhui/mountain.py、mountain-items.py、nest.py、pets.py、hatchlings.py → img/mountain/）。小东西的样子她能自己画；没画之前，品种有图的用自家画的那张，没有的是一个写着字的圆片。
 //   物件图的文件名就是物件的 id（段-类-成色），想换哪张直接换那个文件；这个文件里不写物件的名字，
 //   她没见过的只看得到灰影，名字等拆出来才跟着东西一起到。
 // ⚠️跟 施工规则/mobile-ui-layout.md 有一处不同：山景那一屏顶栏是浮在画上的两块纸（她点头的手绘稿就这样），
@@ -239,10 +239,13 @@
   // 品种有自家画的样子就用它（tools/shouhui/pets.py），添一种就在这儿添一行：品种 → 图、底色
   const ART = { 斑点企鹅: ["penguin", "#cfdfe6"], 火焰狗: ["firedog", "#f3dfb8"], 踏月狐: ["moonfox", "#d9d6ea"], 波点幽灵猫: ["ghostcat", "#c9d2d9"], 闪电鸟: ["boltbird", "#dbe3cf"], 小恶魔: ["imp", "#ecd0c4"] };
   const looks = {};   // 样子的图：编号不变图就不变，取过一次留着
+  // 蛋里孵的照蛋的编号认图（pet-egg-段-成色），底色跟着捡蛋的那一段
+  const EGG_BG = { foot: "#efd9b4", trees: "#cfdecb", snow: "#c8d6e2" };
+  const artOf = p => { const m = /^egg-(foot|trees|snow)-[0-2]$/.exec(p.species_id || ""); return m ? [m[0], EGG_BG[m[1]]] : ART[p.species]; };
   function Face({ pet, i, size }) {
     const [src, setSrc] = useState(looks[pet.look] || "");
     useEffect(() => { let on = true; const id = pet.look; setSrc(looks[id] || ""); if (id && !looks[id]) window.Cloud.nestLook(id).then(x => { looks[id] = x; if (on) setSrc(x); }).catch(() => {}); return () => { on = false; }; }, [pet.look]);
-    const art = ART[pet.species], ch = [...pet.name], box = { display: "flex", width: size, height: size, boxSizing: "border-box", borderRadius: "49% 51% 50% 48%", border: "2px solid " + INK, overflow: "hidden" };
+    const art = artOf(pet), ch = [...pet.name], box = { display: "flex", width: size, height: size, boxSizing: "border-box", borderRadius: "49% 51% 50% 48%", border: "2px solid " + INK, overflow: "hidden" };
     return src ? h("span", { style: box }, h("img", { src, alt: "", draggable: false, style: { width: "100%", height: "100%", objectFit: "cover" } }))
       : art ? h("span", { style: { ...box, background: art[1], alignItems: "center", justifyContent: "center" } }, h(Pic, { name: "pet-" + art[0], size: size * 0.86 }))
       : h("span", { style: { ...box, background: TINT[i % TINT.length], alignItems: "center", justifyContent: "center", color: PAPER, fontFamily: SERIF, fontWeight: 900, fontSize: size * 0.46 } }, ch[1] || ch[0] || "？");
@@ -304,7 +307,7 @@
       return () => { live.current = false; }; }, []);
     return h("div", { className: "absolute inset-0 flex flex-col items-center justify-center overflow-y-auto", style: { background: "#dde0d8 " + bg("paper", "cover"), color: INK, zIndex: 30, padding: "24px 26px" } },
       pet ? h("div", { className: "mt-in flex flex-col items-center", "aria-live": "polite", style: { width: "100%", maxWidth: 340 } },
-          h(Face, { pet: { name: pet.species, look: "" }, i: 1, size: 150 }), serif(pet.species, { fontSize: 25, fontWeight: 900, marginTop: 14 }), small(GRADES[pet.grade || 0] + "，住进窝里了"),
+          h(Face, { pet: { ...pet, name: pet.species, look: "" }, i: 1, size: 190 }), serif(pet.species, { fontSize: 25, fontWeight: 900, marginTop: 14 }), small(GRADES[pet.grade || 0] + "，住进窝里了"),
           h("input", { value: v, maxLength: 12, "aria-label": "给它起名字", onChange: e => setV(e.target.value), placeholder: "给它起个名字", style: { ...field, textAlign: "center", marginTop: 20 } }),
           h("div", { className: "flex", style: { gap: 10, marginTop: 14, width: "100%" } }, h(Brush, { disabled: busy, onClick: onDone, style: { flex: 1, padding: 0 } }, "回头再起"), h(Brush, { tone: "gold", disabled: busy || !v.trim(), onClick: async () => { setBusy(true); const ok = await onChange(pet.id, { name: v.trim() }); if (ok) onDone(); else setBusy(false); }, style: { flex: 1, padding: 0 } }, "就叫这个")))
         : h("div", { className: "flex flex-col items-center" }, h("div", { className: "mt-shake" }, h(Pic, { name: "egg-" + egg.zone + "-crack", size: 210 })), serif("壳在动", { marginTop: 14 })));
