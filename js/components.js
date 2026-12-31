@@ -18254,12 +18254,16 @@ function ylFx(canvas) {
   let raf = 0, alive = true, W = 0, H = 0;
   const fit = () => { const r = window.devicePixelRatio || 1; W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * r; canvas.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); };
   fit();
+  const onRs = () => fit(); try { window.addEventListener("resize", onRs); } catch (e) {}
   // 配色跟雪夜信封一套（她 2026-12-27「动画能不能也画好看」）：金、香槟、冰蓝、雾粉、白，不要大红
   const COLORS = ["#f2c879", "#ffe9b8", "#9cc7ff", "#f6b8c8", "#fff4dc", "#d9a441", "#bfe3ff"];
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  // 别堆成一团（她 2026-12-31 截图：等他写信那会儿信封上糊满了火花）：手机切后台／卡住时画面停了、放烟花的钟还在走，
+  //   回来一口气全炸出来。看不见的时候不放；火花太多（画面没跟上）也先不放新的
+  const busy = () => (typeof document !== "undefined" && document.hidden) || P.length > 900;
   const api = {
     get W() { return W; }, get H() { return H; },
-    burst(x, y, o) { o = o || {}; const n = o.n || 70, col = o.color || pick(COLORS), sp = o.speed || 3.4, col2 = o.inner || pick(COLORS.filter(c => c !== col));
+    burst(x, y, o) { if (busy()) return; o = o || {}; const n = o.n || 70, col = o.color || pick(COLORS), sp = o.speed || 3.4, col2 = o.inner || pick(COLORS.filter(c => c !== col));
       // 外圈一种颜色、拖长尾；内圈另一种颜色、小一半；尾巴燃尽时掉下一粒粒闪的金粉
       for (let i = 0; i < n; i++) { const a = Math.PI * 2 * i / n + Math.random() * .08, v = sp * (.78 + Math.random() * .3);
         P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .009 + Math.random() * .006, c: Math.random() < .2 ? "#fff8e6" : col, r: 1.5 + Math.random() * .8, px: x, py: y, gl: Math.random() < .45 }); }
@@ -18267,14 +18271,14 @@ function ylFx(canvas) {
         P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .016 + Math.random() * .008, c: col2, r: 1.2 + Math.random() * .6, px: x, py: y }); }
       P.push({ k: "flash", x, y, life: 1, dec: .06, r: (o.n || 70) * .9 });
       if (o.boom !== false) ylBoom(o.vol == null ? Math.min(1, n / 110) : o.vol); },
-    rocket(x0, y1, o) { P.push({ k: "rk", x: x0, y: H + 10, ty: y1, vy: -(6 + Math.random() * 2), o: o || {}, life: 1 }); },
-    spark(x, y, n) { for (let i = 0; i < (n || 4); i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, v = 1 + Math.random() * 2.2;
+    rocket(x0, y1, o) { if (busy()) return; P.push({ k: "rk", x: x0, y: H + 10, ty: y1, vy: -(6 + Math.random() * 2), o: o || {}, life: 1 }); },
+    spark(x, y, n) { if (P.length > 900) return; for (let i = 0; i < (n || 4); i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, v = 1 + Math.random() * 2.2;
       P.push({ k: "s", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, dec: .04 + Math.random() * .03, c: pick(["#fff4dc", "#ffd27a", "#ff9f5a"]), r: 1 + Math.random() * .8, px: x, py: y }); } },
     confetti(n) { for (let i = 0; i < (n || 90); i++) P.push({ k: "cf", x: Math.random() * W, y: -20 - Math.random() * H * .5, vx: (Math.random() - .5) * .8, vy: 1.2 + Math.random() * 1.6,
       rot: Math.random() * 6, vr: (Math.random() - .5) * .25, w: 5 + Math.random() * 5, hh: 3 + Math.random() * 4, c: pick(["#d9a441", "#f2c879", "#fff1c9", "#9cc7ff", "#f6b8c8", "#e9d9b0"]), life: 1 }); },
     envelopes(x, y, n, cb) { for (let i = 0; i < n; i++) P.push({ k: "env", x: x + (Math.random() - .5) * 30, y, vx: (i - (n - 1) / 2) * 1.1 + (Math.random() - .5) * .6, vy: -1.5 - Math.random(), life: 1, rot: (Math.random() - .5) * .6, vr: (Math.random() - .5) * .02, s: 0 }); if (cb) setTimeout(cb, 2100); },
     smoke(x, y) { for (let i = 0; i < 14; i++) P.push({ k: "sm", x: x + (Math.random() - .5) * 60, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * .3, vy: -.35 - Math.random() * .4, r: 8 + Math.random() * 10, life: .55 + Math.random() * .3 }); },
-    stop() { alive = false; cancelAnimationFrame(raf); }
+    stop() { alive = false; cancelAnimationFrame(raf); try { window.removeEventListener("resize", onRs); } catch (e) {} }
   };
   const tick = () => {
     if (!alive) return;
@@ -18286,7 +18290,7 @@ function ylFx(canvas) {
         const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, "rgba(200,195,190," + (.22 * p.life) + ")"); g.addColorStop(1, "rgba(200,195,190,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); continue; }
       if (p.k === "flash") { p.life -= p.dec; if (p.life <= 0) { P.splice(i, 1); continue; } const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, "rgba(255,240,200," + (.55 * p.life) + ")"); g.addColorStop(1, "rgba(255,240,200,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); continue; }
       if (p.k === "s") { p.px = p.x; p.py = p.y; p.x += p.vx; p.y += p.vy; p.vx *= .97; p.vy = p.vy * .97 + .045; p.life -= p.dec;
-        if (p.gl && p.life < .45 && Math.random() < .35) P.push({ k: "gl", x: p.x, y: p.y, vy: .25 + Math.random() * .5, life: 1, dec: .012 + Math.random() * .012, ph: Math.random() * 6 });
+        if (p.gl && p.life < .45 && Math.random() < .35 && P.length < 900) P.push({ k: "gl", x: p.x, y: p.y, vy: .25 + Math.random() * .5, life: 1, dec: .012 + Math.random() * .012, ph: Math.random() * 6 });
         if (p.life <= 0) { P.splice(i, 1); continue; }
         ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.max(0, p.life); ctx.strokeStyle = p.c; ctx.lineWidth = p.r; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p.px - p.vx * 3, p.py - p.vy * 3); ctx.lineTo(p.x, p.y); ctx.stroke();
         ctx.fillStyle = "#fff8e6"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * .55, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; continue; }
