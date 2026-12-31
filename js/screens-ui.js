@@ -11774,9 +11774,10 @@ function MemoryLib({
         const trace = refineSrcCount(e);
         return h("button", { key: e.id, "data-wk": "memcard", "data-open": e.open ? "1" : "0", "data-pinned": e.pinned ? "1" : "0", "data-fade": !e.pinned && !e.open && ret < 0.5 ? "1" : "0",
           onClick: () => { if (!correctionPicking) setEditing(e); else pickCorrectionRow(e); }, "aria-label": "编辑记忆", className: "text-left active:opacity-75",
-          style: { gridColumn: big ? "1 / -1" : "auto", position: "relative", display: "block", width: big ? "88%" : "100%", marginLeft: big && shift > 0 ? "12%" : 0, padding: "20px 16px 16px", background: paper, color: ink,
+          // 一条一行（她 2026-12-30「一条一行」）：照画布那张和纸，一张张左右错开、往上压一点；情绪重的那张宽一点
+          style: { position: "relative", display: "block", width: big ? "92%" : "84%", marginLeft: big ? "4%" : index % 2 ? "16%" : 0, marginTop: index ? -10 : 0, zIndex: index % 2 ? 2 : 1, padding: "22px 20px 18px", background: paper, color: ink,
             border: 0, borderRadius: 0, boxShadow: "0 10px 24px -16px rgba(50,40,25," + (0.45 + a * 0.04) + ")", backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)",
-            fontFamily: "'Songti SC','Noto Serif CJK SC','Noto Serif SC',serif", transform: "translate(" + shift + "px," + (index % 2 ? 10 : 0) + "px)", opacity: e.pinned || e.open ? 1 : 0.42 + 0.58 * Math.min(1, (ret - 0.25) / 0.75), filter: !e.pinned && !e.open && ret < 0.5 ? "saturate(.5)" : "none" } },
+            fontFamily: "'Songti SC','Noto Serif CJK SC','Noto Serif SC',serif", transform: "translateX(" + shift + "px)", opacity: e.pinned || e.open ? 1 : 0.42 + 0.58 * Math.min(1, (ret - 0.25) / 0.75), filter: !e.pinned && !e.open && ret < 0.5 ? "saturate(.5)" : "none" } },
           h("div", { className: "flex items-center justify-between", style: { gap: 8, marginBottom: 6 } },
             h("span", { className: "truncate", style: { fontSize: "calc(10.5px * var(--app-fs, 1))", letterSpacing: ".22em", color: e.open ? "#9a5a3a" : sub } }, memCnDate(d.month, d.day) + " · " + audienceOf(e) + " · " + sourceLabelOf(e)),
             states.length ? h("span", { className: "shrink-0", style: { fontSize: "calc(10px * var(--app-fs, 1))", letterSpacing: ".12em", color: e.open ? "#9a5a3a" : sub } }, states.join(" · ")) : null),
@@ -11792,7 +11793,7 @@ function MemoryLib({
       // 按情绪浓度（她 2026-12-26）：情绪最重的在上，一样重的新的在前，没评过的放最后
       const byEmo = arr => arr.slice().sort((x, y) => { const ax = typeof x.a === "number" ? x.a : -1, ay = typeof y.a === "number" ? y.a : -1; return ay - ax || (y.ts || 0) - (x.ts || 0); });
       const shown = wallBy === "emo" ? byEmo(list).slice(0, memShown) : (wallBy === "tag" && tagPick ? list.filter(e => (e.tags || []).indexOf(tagPick) >= 0 || (tagPick === "没贴标签" && !(e.tags || []).length)) : list).slice(0, memShown);
-      const grid = items => h("div", { "data-wk": "memwall", style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gridAutoFlow: "row dense", alignItems: "start", gap: "14px 10px", padding: "18px 12px 26px", margin: "0 -6px", background: "#d9d2c5" } }, items.map(noteOf));
+      const grid = items => h("div", { "data-wk": "memwall", style: { display: "flex", flexDirection: "column", padding: "22px 14px 30px", margin: "0 -6px", background: "#d9d2c5" } }, items.map(noteOf));
       if (wallBy !== "tag") return grid(shown);
       const groups = [];
       shown.forEach(e => { const k = tagPick || (e.tags || [])[0] || "没贴标签"; let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, items: [] }); g.items.push(e); });

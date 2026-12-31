@@ -41,5 +41,5 @@ test("便签墙换成和纸：日子写成十二月廿九，不再贴胶带钉�
   const f = new Function(ui.slice(i, j) + "; return memCnDate;")();
   assert.equal(f(12, 29), "十二月廿九"); assert.equal(f(1, 5), "一月初五"); assert.equal(f(11, 20), "十一月二十"); assert.equal(f(10, 14), "十月十四");
   assert.ok(!/常驻：顶上一条半透明胶带/.test(ui));
-  assert.match(ui, /background: "#d9d2c5" \} \}, items\.map\(noteOf\)/);
+  assert.match(ui, /flexDirection: "column", padding: "22px 14px 30px", margin: "0 -6px", background: "#d9d2c5" \} \}, items\.map\(noteOf\)/);
 });
