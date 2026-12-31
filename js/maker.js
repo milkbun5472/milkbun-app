@@ -99,7 +99,7 @@
   // 小窝导进来的一件：认得是以前导过的那件，就只换代码（上一版留着能退），名字和它存的东西不动
   function putNest(text, title, nid) {
     const r = readFileText(text, title), had = nid && listAll().find(a => a.nest === nid);
-    if (had) { if (htmlOf(had.id) !== r.html) patchApp(had.id, { callOk: 0 }); setHtml(had.id, r.html); return { app: appOf(had.id), updated: true }; }
+    if (had) { if (htmlOf(had.id) !== r.html) patchApp(had.id, { callOk: 0, payOk: "" }); setHtml(had.id, r.html); return { app: appOf(had.id), updated: true }; }
     const a = newApp(Object.assign(r, { src: "other", name: r.name || title })); if (nid) patchApp(a.id, { nest: nid });
     return { app: appOf(a.id), updated: false };
   }
@@ -204,7 +204,7 @@
     + "\n- qiu.schedule(id 或 id 的数组)：看选过的角色今天的行程，返回 [{ id, name, now: 正在做第几段（从 0 数，没有是 -1）, list: [{ time, title, place }], life: { asleep 行程写着在睡没有（没行程是 null）, hour 那边几点（带小数）, ease 这会儿的耐心，1 是平常 } }]，没排过行程的 list 是空的。不花调用。"
     + "\n- qiu.emotes({ who, max })：TA能用的表情包，返回 [{ name, url }]，url 直接给 <img>，可能是空的。qiu.say 里加 emote: true，TA就可以顺手配一张，这时返回的是 { text, emote: { name, url } 或 null }，不再是一段字。"
     + "\n- qiu.post({ text, image, title, to })：起个稿发朋友圈或论坛，to 填 \"moments\" 或 \"forum\"，发论坛要有 title。先弹一页给用户看、能改能换地方，点了才发，返回 true 或 false。放成按钮。"
-    + "\n- qiu.pay({ title, amount, currency, note })：用用户在秋秋机里的钱包付一笔（订房、买东西、充值、门票这类），title＝买的是什么，amount＝数字，currency 不填就是人民币，也可以是 USD、JPY、EUR、KRW 这些，note＝付款页上给用户看的明细（日期、几晚、几个人）。会弹一页付款页，用自己的余额还是亲属卡由用户挑，点了才扣；付了返回 { id, amount }（amount 是折成人民币实付的），没付或者钱不够返回 false，这时什么都别给用户，留在原来那一步让用户能再试。把 id 跟订单一起存，退款要用。qiu.refund(id, { amount, title })：取消订单时把那一笔退回去，amount 不填就是全退，用户点了才退，返回 { id, amount } 或 false，返回了才把订单标成取消。qiu.earn({ title, amount })：给用户钱（奖金、卖东西的收入），用户点了才进账，多少都行，currency 同上，返回 { id, amount } 或 false。钱包里有多少不给 app 看。都放在用户自己点的按钮后面，不花调用。游戏里自己的金币、积分用不着这几样，自己存就行；用户没说要真花钱、又看不出该花的，就用自己的金币。"
+    + "\n- qiu.pay({ title, amount, currency, note })：用用户在秋秋机里的钱包付一笔（订房、买东西、充值、门票这类），title＝买的是什么，amount＝数字，currency 不填就是人民币，也可以是 USD、JPY、EUR、KRW 这些，note＝付款页上给用户看的明细（日期、几晚、几个人）。会弹一页付款页，用自己的余额还是亲属卡由用户挑，点了才扣（用户可以设成以后不用问，那就直接扣）；付了返回 { id, amount }（amount 是折成人民币实付的），没付或者钱不够返回 false，这时什么都别给用户，留在原来那一步让用户能再试。把 id 跟订单一起存，退款要用。qiu.refund(id, { amount, title })：取消订单时把那一笔退回去，amount 不填就是全退，用户点了才退，返回 { id, amount } 或 false，返回了才把订单标成取消。qiu.earn({ title, amount })：给用户钱（奖金、卖东西的收入），用户点了才进账，多少都行，currency 同上，返回 { id, amount } 或 false。钱包里有多少不给 app 看。都放在用户自己点的按钮后面，不花调用。游戏里自己的金币、积分用不着这几样，自己存就行；用户没说要真花钱、又看不出该花的，就用自己的金币。"
     + "\n- qiu.record({ max, title, note })：请用户对着手机说一段（max＝最多几秒，不填就是 5 分钟），note＝要用户照着念的字，可以不填。返回 { text 说了什么, seconds 几秒, url 录音 }，没录就是 null；url 给 <audio> 放，要留就 qiu.save；让TA听见就把 text 放进 say 的 ask。"
     + "\n- qiu.status(一句话)：给这个 app 留一句现状，200 字以内：这个 app 现在整体怎么样，比如这周一共记了多少、养的东西长到哪一步。跟 qiu.log 不一样：log 记刚做成的一件事，两天里TA自己会提；status 一直留着、有新的就覆盖，只有用户在聊天里提到这个 app 的名字才翻出来。以后用户在聊天里提到这个 app 的名字，角色会读到这一句；有新进展就更新，空字符串清掉。不花调用。"
     + "\n- qiu.chat({ who, n })：读用户和选回来的一个角色最近 n 句单聊（默认 30，最多 300）。第一次会问用户，同意了才给，不同意返回 null。返回 [{ from: 'me' 或角色名, text, ts }]，按时间先后。不花调用。"
@@ -556,7 +556,7 @@
     const soon = useRef(null), covered = useRef(false); covered.current = !!(hand || out || pick || lorePick || mapAsk || filePick);
     const handAsk = (P, o) => { if (hand || out || pick || lorePick || mapAsk) return Promise.reject(new Error("上一件还没处理完")); return new Promise(ok => setHand({ P, o, done: v => { setHand(null); ok(v); } })); };
     const onlyChars = v => { const ok = grants(); return (Array.isArray(v) ? v : v ? [v] : []).map(S).filter(x => x !== "me" && ok.indexOf(x) >= 0); };
-    const moneyAsk = async (kind, o) => { if (props.__bg || !pr.current.money) throw new Error("现在动不了钱包"); if ((no.current.money || 0) >= 3) throw new Error("刚才关掉了好几次，这回先不问了，重新打开这个 app 再说"); const v = MH.cleanMoney(kind, app.id, o), r = await handAsk(MH.MoneyPage, { v }); no.current.money = r ? 0 : (no.current.money || 0) + 1; return r || false; };
+    const moneyAsk = async (kind, o) => { if (props.__bg || !pr.current.money) throw new Error("现在动不了钱包"); if ((no.current.money || 0) >= 3) throw new Error("刚才关掉了好几次，这回先不问了，重新打开这个 app 再说"); const v = MH.cleanMoney(kind, app.id, o), q = MH.moneyFast(pr.current.money, app, v, (appOf(app.id) || {}).payOk); if (q) return q; const r = await handAsk(MH.MoneyPage, { v }); if (r) { if (r.free) patchApp(app.id, { payOk: r.free }); delete r.free; } no.current.money = r ? 0 : (no.current.money || 0) + 1; return r || false; };
     const planAsk = async (kind, o) => handAsk(MH.PlanPage, { kind, init: MH.cleanPlan(kind, o, new Date()), to: onlyChars(o && o.who) });
     // 要看她自己的东西（日子、衣柜）：第一次问一句，点过头的记在名片上
     const seeOk = async want => { const had = () => ((appOf(app.id) || {}).lifeOk || []), ask = want.filter(k => had().indexOf(k) < 0 && !no.current[k]);
@@ -907,6 +907,7 @@
           picsIn(dataOf(app.id)).length ? row("pics", "它里面的图（" + picsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "它画的和你放进去的。一张张存到手机，或者转发到聊天。") : null,
           pingsOf(app.id).length ? row("pings", "排着让TA来找你的（" + pingsOf(app.id).length + "）", () => requestAppConfirm("全清掉？", "排着的 " + pingsOf(app.id).length + " 条都不发了。app 下次打开可能会再排。", () => { dropPings(app.id); patchApp(app.id, { pingOk: false }); say("清掉了"); }, "清掉"), "点一下全清掉，下次它要排会再问你。") : null,
           g.MakerRoom && g.MakerRoom.read(app.id) ? row("room", "在一间房里：" + g.MakerRoom.showCode(g.MakerRoom.read(app.id).code), () => requestAppConfirm("退出房间？", "别人那边就看不到你了。房间码还在的话，以后能再进。", () => { g.MakerRoom.leave(app.id).then(() => { say("退出来了"); bump(n => n + 1); }); }, "退出"), "拿着房间码的人看得到它放进去的东西。点一下退出。") : null,
+          app.payOk ? row("payok", "花钱不用问你" + (app.payOk === "me" ? "" : "：刷" + ((p => p ? p.remark || p.name : "TA")(props.allChars.find(x => x.id === app.payOk))) + "的亲属卡"), () => { patchApp(app.id, { payOk: "" }); say("收回了，它下次要动钱会先问你"); }, "它付款、退款、给你钱都直接走。点一下收回。") : null,
           ((app.chatOk || []).length) ? row("chatok", "能看聊天：" + app.chatOk.map(id => { const p = props.allChars.find(x => x.id === id); return p ? p.remark || p.name : ""; }).filter(Boolean).join("、"), () => { patchApp(app.id, { chatOk: [] }); say("收回了，它下次要看会再问你"); }, "点一下收回。") : null,
           heard ? row("hear", heard.length ? "听得到：" + heard.map(a => a.name).join("、") : "接上别的 app", () => setLink(true), heard.length ? "那边刚发生的事它听得到。点一下换。" : "听听朋友圈、论坛和别的 app 里发生了什么。") : null,
           fed ? row("feed", "往外放过的事（" + fed + "）", () => requestAppConfirm("全收回来？", g.MakerLink.feedOf(app.id).slice(-6).map(x => "· " + S(x.title || x.text).slice(0, 40)).join("\n") + "\n收回来以后，别的 app 听不到这几条了。", () => { g.MakerLink.dropFeed(app.id); patchApp(app.id, {}); say("收回来了"); }, "收回来", undefined, { danger: false }), "接上了它的 app 听得到这几句。点一下看看、收回来。") : null,

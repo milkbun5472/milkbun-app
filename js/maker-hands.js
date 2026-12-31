@@ -157,11 +157,20 @@
   function moneyDone(id, v, by) { const l = moneyLog(id);
     if (v.kind === "refund") { moneyPut(id, l.map(x => x.id === v.id ? Object.assign({}, x, { back: r2((x.back || 0) + v.amount) }) : x)); return { id: v.id, amount: v.amount }; }
     const x = { id: v.kind + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), kind: v.kind, title: v.title, amount: v.amount }; if (v.kind === "pay") Object.assign(x, { by: by || "me", rate: v.rate, back: 0 }); moneyPut(id, [x, ...l]); return { id: x.id, amount: x.amount }; }
+  // 真去动钱的那一下：付款页和「以后不用问」共用
+  const moneyGo = (M, app, v, by) => { const o = { amount: v.amount, title: v.title, app: app.name, by: v.kind === "refund" ? v.by : by }; if ((v.kind === "pay" ? M.pay(o) : v.kind === "refund" ? M.refund(o) : M.earn(o)) === false) throw new Error("没付成"); return moneyDone(app.id, v, by); };
+  // 她给过「以后不用问」的 app：直接走，弹一句；钱不够、卡没了就返回 null，照旧弹页。十秒里连着动八笔以上多半是它写坏了在打转，也弹页
+  const fast = {};
+  function moneyFast(M, app, v, how) {
+    if (!how) return null; const now = Date.now(), l = fast[app.id] = (fast[app.id] || []).filter(t => now - t < 10000); if (l.length >= 8) return null;
+    if (v.kind === "pay") { const card = how === "me" ? null : M.cards().find(x => x.charId === how); if ((how === "me" ? M.spendable() : card ? card.remain : -1) < v.amount) return null; }
+    const r = moneyGo(M, app, v, how); l.push(now); say(v.kind === "pay" ? "付了 " + yuan(v.amount) + "：" + v.title : v.kind === "refund" ? "退回来 " + yuan(v.amount) + "：" + v.title : "收到 " + yuan(v.amount) + "：" + v.title); return r;
+  }
   const yuan = n => "¥" + r2(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
   function MoneyPage({ c, app, v, props, onDone }) {
-    const M = props.money, pay = v.kind === "pay", back = v.kind === "refund", cards = pay ? M.cards() : [], have = r2(M.spendable()), [by, setBy] = useState("me"), [busy, setBusy] = useState(false), card = cards.find(x => x.charId === by), room = by === "me" ? have : card ? card.remain : 0, poor = pay && room < v.amount;
+    const M = props.money, pay = v.kind === "pay", back = v.kind === "refund", cards = pay ? M.cards() : [], have = r2(M.spendable()), [by, setBy] = useState("me"), [busy, setBusy] = useState(false), [free, setFree] = useState(false), card = cards.find(x => x.charId === by), room = by === "me" ? have : card ? card.remain : 0, poor = pay && room < v.amount;
     const kin = back && v.by !== "me" ? props.allChars.find(p => p.id === v.by) : null, once = useRef(false);
-    const go = () => { if (once.current || poor) return; once.current = true; setBusy(true); try { const ok = pay ? M.pay({ amount: v.amount, title: v.title, app: app.name, by }) : back ? M.refund({ amount: v.amount, title: v.title, app: app.name, by: v.by }) : M.earn({ amount: v.amount, title: v.title, app: app.name }); if (ok === false) throw new Error("没付成"); onDone(moneyDone(app.id, v, by)); } catch (e) { once.current = false; say(S(e && e.message || e).slice(0, 80)); setBusy(false); } };
+    const go = () => { if (once.current || poor) return; once.current = true; setBusy(true); try { const r = moneyGo(M, app, v, by); onDone(Object.assign(r, { free: free ? by : "" })); } catch (e) { once.current = false; say(S(e && e.message || e).slice(0, 80)); setBusy(false); } };
     const row = (id, zh, sub, off) => { const on = by === id; return h("button", { key: id, "data-wk": "makerpayby", "data-on": on ? "1" : "0", "aria-pressed": on, disabled: off, onClick: () => setBy(id), style: { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 58, padding: "8px 2px", border: "none", borderBottom: "1px solid " + c.line, background: "transparent", color: c.ink, textAlign: "left", opacity: off ? .45 : 1 } },
       h("span", { "aria-hidden": "true", style: { flexShrink: 0, width: 20, height: 20, boxSizing: "border-box", borderRadius: 10, border: on ? "6px solid " + c.dye : "1.5px solid " + c.sub } }), h("span", { style: { flex: 1, minWidth: 0 } }, h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(15.5) } }, zh), h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, marginTop: 2 } }, sub))); };
     return h(Sheet, { c, wk: "makermoney", zh: pay ? "付款" : back ? "退款" : "收钱", onBack: () => onDone(false), ok: busy ? "等一下…" : poor ? (by === "me" ? "余额不够" : "额度不够") : (pay ? "付 " : back ? "收下退款 " : "收下 ") + yuan(v.amount), off: busy || poor, onOk: go },
@@ -173,7 +182,8 @@
         v.note ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, lineHeight: 1.6, marginTop: 8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, v.note) : null),
       pay ? [h(Small, { key: "t", c, top: 20 }, "用什么付"), row("me", "我的钱包", poor && by === "me" ? "还能花 " + yuan(have) + "，差 " + yuan(v.amount - have) : have >= v.amount ? "付完还能花 " + yuan(have - v.amount) : "还能花 " + yuan(have)),
         ...cards.map(x => row(x.charId, x.name + "的亲属卡", "还能刷 " + yuan(x.remain) + (x.remain < v.amount ? "，不够" : "，花的是TA的钱，TA会看到这一笔"), x.remain < v.amount)), h(Small, { key: "e", c, top: 16 }, by === "me" ? "点了才扣，钱包账单里记一笔。" : "点了才扣，记在TA那张卡的账单里。")]
-        : h(Small, { c, top: 18 }, back ? (v.by === "me" ? "退回你的钱包。" : "当时刷的是" + (kin ? kin.remark || kin.name : "TA") + "的亲属卡，钱退回TA账上，额度也还回去。") + (v.amount < v.paid ? "这一笔当时付了 " + yuan(v.paid) + "。" : "") : "点了才进账，记进你的钱包账单。")); }
+        : h(Small, { c, top: 18 }, back ? (v.by === "me" ? "退回你的钱包。" : "当时刷的是" + (kin ? kin.remark || kin.name : "TA") + "的亲属卡，钱退回TA账上，额度也还回去。") + (v.amount < v.paid ? "这一笔当时付了 " + yuan(v.paid) + "。" : "") : "点了才进账，记进你的钱包账单。"),
+      h("div", { "data-wk": "makermoneyfree", style: { display: "flex", alignItems: "center", gap: 14, minHeight: 60, marginTop: 14, borderTop: "1px solid " + c.line, paddingTop: 10 } }, h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontFamily: F_BODY, fontSize: fs(15) } }, "以后不用问我"), h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, lineHeight: 1.5, marginTop: 2 } }, "「" + app.name + "」付款、退款、给钱都直接走，只弹一句。" + (pay && by !== "me" && card ? "付款都刷" + card.name + "的卡。" : "") + "在「改一改」里能收回。")), h(Toggle, { on: free, onChange: () => setFree(x => !x) }))); }
 
   // ───────── 摆到主屏上：先看清楚长什么样 ─────────
   const SIZES = [["short", "2 × 1", 2, 1], ["square", "2 × 2", 2, 2], ["wide", "4 × 1", 4, 1], ["large", "4 × 2", 4, 2]];
@@ -222,5 +232,5 @@
       h("button", { "data-wk": "makerbtn", "data-part": "voicestop", onClick: onStop, style: { minWidth: 52, minHeight: 44, border: "none", background: "transparent", color: c.sub, fontFamily: F_BODY, fontSize: fs(13.5) } }, tap ? "算了" : "停"));
   }
 
-  g.MakerHands = { Sheet, Small, pickNow, useEarly, pics, cleanPlan, cleanWidget, cleanPoke, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, MoneyPage, cleanMoney, moneyDone, moneyLog, useVoice, VoiceBar, SAY_MAX };
+  g.MakerHands = { Sheet, Small, pickNow, useEarly, pics, cleanPlan, cleanWidget, cleanPoke, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, MoneyPage, cleanMoney, moneyDone, moneyFast, moneyLog, useVoice, VoiceBar, SAY_MAX };
 })(window);

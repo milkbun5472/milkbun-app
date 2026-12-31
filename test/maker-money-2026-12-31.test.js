@@ -16,3 +16,8 @@ test("每一笔都弹页，后台跑的 app 动不了；亲属卡走购物那同
   const w = run(100, true); assert.throws(() => w.pay({ amount: 200, title: "房", app: "酒店", by: "me" }), /余额不够/); assert.equal(log.length, 0); w.pay({ amount: 50, title: "房", app: "酒店", by: "me" }); assert.deepEqual(log.pop(), ["me", -50, "「酒店」房", "maker"]);
   w.pay({ amount: 200, title: "房", app: "酒店", by: "c1" }); assert.equal(log.pop()[0], "kin"); assert.equal(run(0, false).pay({ amount: 9, title: "房", app: "酒店", by: "c1" }), false); log.length = 0; w.refund({ amount: 30, title: "房", app: "酒店", by: "c1" }); assert.deepEqual(log.slice(0, 2), [["ta", "c1", 30], ["card", 70]]); assert.match(log[2][1], /取消了刷 沈砚 亲属卡/);
 });
+test("「以后不用问」：直接走、弹一句；钱不够或者连着打转就照旧弹页；换了别人的新代码要重新给（她 2026-12-31「要」）", () => {
+  const { M } = box(), log = [], W = { spendable: () => 100, cards: () => [{ charId: "c1", remain: 50 }], pay: o => { log.push(o); return true; }, refund: () => true, earn: () => true }, a = { id: "a", name: "酒店" }, v = n => M.cleanMoney("pay", "a", { title: "房", amount: n });
+  assert.equal(M.moneyFast(W, a, v(10), ""), null); assert.equal(log.length, 0); assert.equal(M.moneyFast(W, a, v(10), "me").amount, 10); assert.equal(log[0].by, "me"); assert.equal(M.moneyFast(W, a, v(101), "me"), null); assert.equal(M.moneyFast(W, a, v(60), "c1"), null); M.moneyFast(W, a, v(40), "c1"); assert.equal(log[1].by, "c1"); assert.equal(M.moneyFast(W, a, v(1), "没了的人"), null);
+  for (let i = 0; i < 6; i++) M.moneyFast(W, a, v(1), "me"); assert.equal(M.moneyFast(W, a, v(1), "me"), null, "打转了要问"); assert.match(mk, /callOk: 0, payOk: ""/);
+});
