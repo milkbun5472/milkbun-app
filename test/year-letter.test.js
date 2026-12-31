@@ -545,3 +545,9 @@ test("年末的信里「他是怎么想这张的」这类按钮字跟着性别�
   for (const t of ["他是怎么想这张的", "让他编个曲", "让他唱出来", "他唱给你听"]) assert.ok(ex.includes('P("' + t + '")'), t);
   assert.ok(cp.includes('h(YearLetterExtras, { yid, pp, fc, who: who || "TA", character })'));
 });
+
+test("烟花不堆成一团：看不见或火花太多时不放新的", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const fx = cp.slice(cp.indexOf("function ylFx("), cp.indexOf("function YlFxLayer("));
+  assert.ok(fx.includes("document.hidden) || P.length > 900") && fx.includes("burst(x, y, o) { if (busy()) return;") && fx.includes("rocket(x0, y1, o) { if (busy()) return;"));
+});
