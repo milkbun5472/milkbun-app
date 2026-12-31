@@ -29,3 +29,9 @@ test("一天里每一条各用各的心情色，越浓越亮越粗", () => {
   assert.match(ui, /"data-wk": "memdrumdot"/);
   assert.match(ui, /"data-wk": "memdrumbar"/);   // 2026-12-30 换成片尾字幕：上下两道黑边
 });
+
+test("点开的那一天能退出来：收起压在最上面，点大日期、往下拉也收起", () => {
+  assert.match(ui, /"data-wk": "memdrumclose", onClick: e => \{ e\.stopPropagation\(\); setOpen\(-1\); \}/);
+  assert.match(ui, /zIndex: 8, minWidth: 96/);
+  assert.match(ui, /e\.changedTouches\[0\]\.clientY - y0 > 90\) setOpen\(-1\)/);
+});
