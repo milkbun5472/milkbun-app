@@ -141,6 +141,42 @@
               h("div", { style: { display: "inline-block", padding: 3, borderRadius: "50%", boxShadow: on ? "0 0 0 2.5px " + c.dye : "none" } }, h(Avatar, { character: p, size: 46 })), h("div", { style: { fontFamily: F_BODY, fontSize: fs(12), marginTop: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.remark || p.name)); }))]);
   }
 
+  // ───────── 花钱、退钱、收钱（她 2026-12-31「但是她们做那种订酒店之类的话」）─────────
+  //   app 自己动不了钱：每一笔都弹这一页，她点了才算。付多少不设上限；退只能退在这个 app 付过的；app 往外发钱有上限，不然谁都能给自己印钱。
+  //   每个 app 一本小账 x_makerMoney = { [app id]: [{ id, ts, kind: pay|earn, title, amount, by, back }] }，金额一律是钱包里的那种钱
+  const EARN_ONE = 200, EARN_DAY = 500, FX = { CNY: 1, USD: 7.1, EUR: 7.8, GBP: 9.1, JPY: .047, KRW: .0051, HKD: .91, TWD: .22, CAD: 5.2, AUD: 4.7, SGD: 5.4, THB: .21 }, r2 = n => Math.round(Number(n) * 100) / 100, MONEY = "x_makerMoney";
+  const moneyLog = id => { const l = (loadJSON(MONEY, {}) || {})[id]; return Array.isArray(l) ? l : []; };
+  const moneyPut = (id, l) => { const all = Object.assign({}, loadJSON(MONEY, {})); all[id] = l.slice(0, 400); saveJSON(MONEY, all); };
+  const dayKey = t => ymd(new Date(t)), leftToday = id => r2(Math.max(0, EARN_DAY - moneyLog(id).filter(x => x.kind === "earn" && dayKey(x.ts) === dayKey(Date.now())).reduce((n, x) => n + x.amount, 0)));
+  function cleanMoney(kind, id, o) {
+    o = o && typeof o === "object" ? o : {}; const title = S(o.title).replace(/\s+/g, " ").trim().slice(0, 40), note = S(o.note).trim().slice(0, 200);
+    if (kind === "refund") { const x = moneyLog(id).find(y => y.kind === "pay" && y.id === S(o.id)); if (!x) throw new Error("没有这一笔付款，退不了"); const left = r2(x.amount - (x.back || 0)); if (left <= 0) throw new Error("这一笔已经全退过了"); const n = o.amount == null ? left : r2(Number(o.amount) * (x.rate || 1)); if (!(n > 0)) throw new Error("没说退多少"); return { kind, id: x.id, title: title || x.title, note, amount: Math.min(left, n), by: x.by, paid: x.amount }; }
+    const cur = S(o.currency || "CNY").trim().toUpperCase(), rate = FX[cur], raw = Number(o.amount); if (!title) throw new Error(kind === "pay" ? "没说买的是什么" : "没说这笔钱是什么"); if (!rate) throw new Error("不认识这种钱：" + cur.slice(0, 8)); if (!(raw > 0) || !isFinite(raw)) throw new Error("金额不对"); const amount = r2(raw * rate); if (!(amount > 0) || amount > 1e8) throw new Error("金额不对");
+    if (kind === "earn") { const left = leftToday(id); if (left <= 0) throw new Error("今天从这个 app 领的已经到顶了，明天再来"); const n = Math.min(amount, EARN_ONE, left); return { kind, title, note, amount: n, cut: n < amount ? (n === EARN_ONE ? "一次最多领 ¥" + EARN_ONE : "今天只剩这么多能领") : "" }; }
+    return { kind, title, note, amount, rate, was: cur === "CNY" ? "" : raw.toLocaleString("en-US") + " " + cur };
+  }
+  // 点了以后记进这个 app 的小账；返回给 app 的只有这一笔，余额不给
+  function moneyDone(id, v, by) { const l = moneyLog(id);
+    if (v.kind === "refund") { moneyPut(id, l.map(x => x.id === v.id ? Object.assign({}, x, { back: r2((x.back || 0) + v.amount) }) : x)); return { id: v.id, amount: v.amount }; }
+    const x = { id: v.kind + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), kind: v.kind, title: v.title, amount: v.amount }; if (v.kind === "pay") Object.assign(x, { by: by || "me", rate: v.rate, back: 0 }); moneyPut(id, [x, ...l]); return { id: x.id, amount: x.amount }; }
+  const yuan = n => "¥" + r2(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  function MoneyPage({ c, app, v, props, onDone }) {
+    const M = props.money, pay = v.kind === "pay", back = v.kind === "refund", cards = pay ? M.cards() : [], have = r2(M.spendable()), [by, setBy] = useState("me"), [busy, setBusy] = useState(false), card = cards.find(x => x.charId === by), room = by === "me" ? have : card ? card.remain : 0, poor = pay && room < v.amount;
+    const kin = back && v.by !== "me" ? props.allChars.find(p => p.id === v.by) : null, once = useRef(false);
+    const go = () => { if (once.current || poor) return; once.current = true; setBusy(true); try { const ok = pay ? M.pay({ amount: v.amount, title: v.title, app: app.name, by }) : back ? M.refund({ amount: v.amount, title: v.title, app: app.name, by: v.by }) : M.earn({ amount: v.amount, title: v.title, app: app.name }); if (ok === false) throw new Error("没付成"); onDone(moneyDone(app.id, v, by)); } catch (e) { once.current = false; say(S(e && e.message || e).slice(0, 80)); setBusy(false); } };
+    const row = (id, zh, sub, off) => { const on = by === id; return h("button", { key: id, "data-wk": "makerpayby", "data-on": on ? "1" : "0", "aria-pressed": on, disabled: off, onClick: () => setBy(id), style: { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 58, padding: "8px 2px", border: "none", borderBottom: "1px solid " + c.line, background: "transparent", color: c.ink, textAlign: "left", opacity: off ? .45 : 1 } },
+      h("span", { "aria-hidden": "true", style: { flexShrink: 0, width: 20, height: 20, boxSizing: "border-box", borderRadius: 10, border: on ? "6px solid " + c.dye : "1.5px solid " + c.sub } }), h("span", { style: { flex: 1, minWidth: 0 } }, h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(15.5) } }, zh), h("span", { style: { display: "block", fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, marginTop: 2 } }, sub))); };
+    return h(Sheet, { c, wk: "makermoney", zh: pay ? "付款" : back ? "退款" : "收钱", onBack: () => onDone(false), ok: busy ? "等一下…" : poor ? (by === "me" ? "余额不够" : "额度不够") : (pay ? "付 " : back ? "收下退款 " : "收下 ") + yuan(v.amount), off: busy || poor, onOk: go },
+      h("div", { style: { background: c.card, border: "1px solid " + c.line, padding: "22px 18px 18px", textAlign: "center" } },
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: c.sub } }, "「" + app.name + "」" + (app.src === "mine" ? "" : " · 别人做的 app")),
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(40), lineHeight: 1.25, margin: "8px 0 4px", overflowWrap: "anywhere" } }, (pay ? "" : "+ ") + yuan(v.amount)),
+        v.was ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, marginBottom: 6 } }, "原价 " + v.was + "，按大概的汇率折的") : null,
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(16.5), lineHeight: 1.5, overflowWrap: "anywhere" } }, v.title),
+        v.note ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, lineHeight: 1.6, marginTop: 8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, v.note) : null),
+      pay ? [h(Small, { key: "t", c, top: 20 }, "用什么付"), row("me", "我的钱包", poor && by === "me" ? "还能花 " + yuan(have) + "，差 " + yuan(v.amount - have) : have >= v.amount ? "付完还能花 " + yuan(have - v.amount) : "还能花 " + yuan(have)),
+        ...cards.map(x => row(x.charId, x.name + "的亲属卡", "还能刷 " + yuan(x.remain) + (x.remain < v.amount ? "，不够" : "，花的是TA的钱，TA会看到这一笔"), x.remain < v.amount)), h(Small, { key: "e", c, top: 16 }, by === "me" ? "点了才扣，钱包账单里记一笔。" : "点了才扣，记在TA那张卡的账单里。")]
+        : h(Small, { c, top: 18 }, back ? (v.by === "me" ? "退回你的钱包。" : "当时刷的是" + (kin ? kin.remark || kin.name : "TA") + "的亲属卡，钱退回TA账上，额度也还回去。") + (v.amount < v.paid ? "这一笔当时付了 " + yuan(v.paid) + "。" : "") : (v.cut ? v.cut + "。" : "") + "点了才进账，记进你的钱包账单。")); }
+
   // ───────── 摆到主屏上：先看清楚长什么样 ─────────
   const SIZES = [["short", "2 × 1", 2, 1], ["square", "2 × 2", 2, 2], ["wide", "4 × 1", 4, 1], ["large", "4 × 2", 4, 2]];
   function WidgetPage({ c, app, html, poke, size, onDone }) {
@@ -188,5 +224,5 @@
       h("button", { "data-wk": "makerbtn", "data-part": "voicestop", onClick: onStop, style: { minWidth: 52, minHeight: 44, border: "none", background: "transparent", color: c.sub, fontFamily: F_BODY, fontSize: fs(13.5) } }, tap ? "算了" : "停"));
   }
 
-  g.MakerHands = { Sheet, Small, pickNow, useEarly, pics, cleanPlan, cleanWidget, cleanPoke, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, useVoice, VoiceBar, SAY_MAX };
+  g.MakerHands = { Sheet, Small, pickNow, useEarly, pics, cleanPlan, cleanWidget, cleanPoke, LIFE, lifeKinds, SIZES, PhotoPage, PlanPage, WidgetPage, MoneyPage, cleanMoney, moneyDone, moneyLog, EARN_ONE, EARN_DAY, useVoice, VoiceBar, SAY_MAX };
 })(window);

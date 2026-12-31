@@ -23096,6 +23096,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
   };
   // 伸手的那几样（她 2026-12-23）：提醒进备忘录、安排进她自己的日历；那一页她已经改过、点过了
+  // 造物集的 app 花钱、退钱、发钱（她 2026-12-31）：页在 js/maker-hands.js 的 MoneyPage，她点了才走到这儿；亲属卡走购物那同一处 kinCharge
+  const makerMoney = {
+    spendable: () => spendableOf(""), cards: () => (window.KinPay ? window.KinPay.cards() : []),
+    pay: o => { const why = "「" + o.app + "」" + o.title; if (o.by && o.by !== "me") return kinCharge(o.by, o.amount, o.app + " · " + o.title, "maker"); if (spendableOf("") < o.amount) throw new Error("余额不够"); changeWallet(-o.amount, why, "maker", { where: "造物集", note: o.app, mask: "" }); return true; },
+    refund: o => { const why = "退款：「" + o.app + "」" + o.title; if (!o.by || o.by === "me") { changeWallet(o.amount, why, "maker", { where: "造物集", note: o.app, mask: "" }); return true; }
+      const char = charactersRef.current.find(x => x.id === o.by); if (!char) throw new Error("那张亲属卡的主人不在了，退不回去"); adjustCharBalance(o.by, o.amount, why, "kinship"); updateKinshipCard(o.by, cd => ({ ...cd, used: Math.max(0, Math.round(((cd.used || 0) - o.amount) * 100) / 100) }));
+      pChat(o.by, p => [...p, { role: "narration", kind: "narration", read: true, ts: Date.now(), content: userName(profile) + "在「" + o.app + "」里取消了刷 " + char.name + " 亲属卡买的「" + o.title + "」，" + moneyText(o.amount, o.by) + " 退回了 " + char.name + " 的账上。" }]); return true; },
+    earn: o => { changeWallet(o.amount, "「" + o.app + "」" + o.title, "maker", { where: "造物集", note: o.app, mask: "" }); return true; }
+  };
   const makerRemind = async o => {
     const r = window.memoAddByChar && window.memoAddByChar("", { title: o.title, date: o.date, time: o.time, note: o.note, repeat: o.repeat, visibleTo: o.ids, ping: true });
     if (!r) throw new Error("没记上，看看日期对不对"); toast("记进备忘录了");
@@ -44588,6 +44597,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onSend: makerSend,
     onRemember: makerRemember,
     onRemind: makerRemind,
+    money: makerMoney,
     onEvent: makerEvent,
     onLife: makerLife,
     groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
