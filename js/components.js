@@ -7639,7 +7639,7 @@ const DEFAULT_FOLDERS = {
   f_def_daily: { name: "每日看", keys: ["cwallet", "tarot", "shop", "takeout", "astro", "health"] },
   f_def_ties:  { name: "角色关系", keys: ["ties", "cast", "lore"] },
   f_def_play:  { name: "一起玩", keys: ["games", "theater", "radio", "trpg", "shua", "netroom"] },
-  f_def_do:    { name: "一起做", keys: ["study", "read", "watch", "pomodoro", "camera", "sim"] },
+  f_def_do:    { name: "一起做", keys: ["study", "read", "watch", "pomodoro", "mountain", "camera", "sim"] },
   // ⚠️id 里带上「脑洞」的拼音不是随手起的：文件夹的颜色是【按 key 哈希】出来的，
   //   f_def_mind 那个名字算出来的色相和它左边的匿名问答只差 24，
   //   撞色那道闸（home-tone-58-45）当场就红。换个 id ＝换个色。
@@ -7878,6 +7878,9 @@ function Home({
     // 直播（v74.990）挪进了刷刷当一格：已经放过「直播」的，原位换成刷刷；没放过的，放到小剧场旁边
     if (st && Object.keys(st).length) st = swapAppOnce(st, "live", "shua", "x_shuaSwapped");
     if (st && Object.keys(st).length) st = placeNewAppOnce(st, "shua", "theater", "x_shuaPlaced");
+    // 进山（2026-12-31）：她已经摆过主屏，所以跟「一起做」里的一起读放一格；
+    // 已经摆在别处就不动，而且只搬一次。
+    if (st && Object.keys(st).length) st = placeNewAppOnce(st, "mountain", "read", "x_mountainPlaced");
     // 邮票册（2026-10-26）：她要放「回头看」，挨着时刻。已经被放进「一起玩」的挪过去一次；她自己挪过的不动
     if (st && Object.keys(st).length) st = moveAppOnce(st, "stamps", "games", "shike", "x_stampsMoved");
     if (st && Object.keys(st).length) st = placeNewAppOnce(st, "stamps", "shike", "x_stampsPlaced");
@@ -7994,7 +7997,8 @@ function Home({
     assistant: { kind: "app", zh: "秋秋", G: window.GAssist || GDuty },
     stylelab: { kind: "app", zh: "文风台", G: window.GStyleLab || GDuty },
     nest: { kind: "app", zh: "秋秋小窝", G: window.GNest || GDuty },
-    maker: { kind: "app", zh: "造物集", G: window.GMaker || GDuty }
+    maker: { kind: "app", zh: "造物集", G: window.GMaker || GDuty },
+    mountain: { kind: "app", zh: "进山", G: FG("mountain", () => window.GMountain || GGame) }
   };
   // 造物集里自己搓的 app（她 2026-12-24）：一个 app 一个图标，key 是 mk_ 加它的 id；没摆过的由下面的安全网放到最后一页
   makerApps.forEach(function (a) { REG["mk_" + a.id] = { kind: "app", zh: a.name, G: makerGlyph(a), tail: true }; });
