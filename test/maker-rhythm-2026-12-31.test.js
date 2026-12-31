@@ -1,6 +1,6 @@
 // 造物集音游（她 2026-12-31「我们造物集能不能做音游啊」「可以在后面看也可以q版小人加油之类的」）
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
-const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), src = R("造物集作品/合拍.html"), js = [...src.matchAll(/<script>\n([\s\S]*?)<\/script>/g)].pop()[1];
+const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), src = R("造物集作品/怦然失序.html"), js = [...src.matchAll(/<script>\n([\s\S]*?)<\/script>/g)].pop()[1];
 const a = js.indexOf("const FFT="), b = js.indexOf("const DEMO="), M = new Function("wait", "clamp", js.slice(a, b) + ";return{analyse,chart,tune}")(() => Promise.resolve(), (v, x, y) => Math.max(x, Math.min(y, v)));
 test("自己听歌出谱：拍速认得准，音踩在拍子上，同一道不叠，越难越密", async () => {
   const t = M.tune(), z = await M.analyse(t.x, t.sr); assert.ok(Math.abs(z.bpm - 104) < .5, "认成 " + z.bpm); let last = 0;
