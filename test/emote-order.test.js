@@ -21,6 +21,6 @@ test("单聊、群聊都按给模型看的顺序列；设置里有排列页", ()
 });
 
 test("打乱有开关：关着照表情库顺序", () => {
-  assert.match(app, /const emoteShuffle = a => \{ if \(!loadJSON\("x_emoteShuffleOn", false\)\) return a\.slice\(\);/);
+  assert.match(app, /const emoteShuffle = a => \{ \/\* 默认关（她 2026-12-31「默认关着吧」） \*\/ if \(!loadJSON\("x_emoteShuffleOn", false\)\) return a\.slice\(\);/);
   assert.match(R("js/screens-ui.js"), /"data-wk": "emoshufrow"/);
 });
