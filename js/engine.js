@@ -4115,6 +4115,9 @@ const BUBBLE_CONJ = /^(还是|但是|可是|不过|所以|然后|而且|或者|�
 const BUBBLE_CALL = /^[走来看听去等停睡说]$/;
 const BUBBLE_WANT_VERB = /(?:[往向朝][\u4e00-\u9fff]{1,3}|一起|[着快慢先想要能会不别没得该敢肯来去你我他她它们家人一])$/;
 const bubbleCalls = (w, prev) => BUBBLE_CALL.test(w) && !BUBBLE_WANT_VERB.test(prev);
+// 停在「至于账单」「说到这个」这种起了话头的地方（她 2026-12-31 群友截图：「不用替我操心 至于账单」后面那句跑到下一泡）：
+//   话头后面一定还有话，粘到下一泡前头；这人用空格断句就用空格接，用逗号就用逗号接
+const BUBBLE_TOPIC = /(?:^|[\s，,。！？!?])(?:至于|关于|说到|对于|提到|至于说)[\u4e00-\u9fffA-Za-z0-9]{1,6}$/;
 function bubbleGlueBrokenLines(list) {
   const isStr = x => typeof x === "string";
   const out = [];
@@ -4130,6 +4133,7 @@ function bubbleGlueBrokenLines(list) {
     { const m = /^([\u4e00-\u9fff]{1,2})[，,]/.exec(cur);
       // 「有啊，我十三岁……」（她 2026-12-25 截图：粘成了「多待一阵有啊」）：两个字、以语气词收尾，或者自己能单发的，是这一句自己起的头，不粘——跟上面①同一套认法
       if (m && !BUBBLE_INTERJ.test(m[1]) && !BUBBLE_ALONE.test(m[1]) && !(m[1].length === 2 && BUBBLE_TAIL_PARTICLE.test(m[1])) && isStr(prev) && !bubbleCalls(m[1], prev.trim()) && prev.trim().length >= 10 && /[\u4e00-\u9fff]$/.test(prev.trim())) { out[out.length - 1] = prev.trim() + cur; continue; } }
+    if (isStr(prev) && /^[\u4e00-\u9fffA-Za-z]/.test(cur) && BUBBLE_TOPIC.test(prev.trim())) { const pv = prev.trim(); out[out.length - 1] = pv + (/[，,]/.test(pv) ? "，" : " ") + cur; continue; }
     if (BUBBLE_CONJ.test(cur) && isStr(list[i + 1]) && /^[\u4e00-\u9fff]/.test(list[i + 1].trim())) { list = list.slice(); list[i + 1] = cur + list[i + 1].trim(); continue; }
     out.push(x);
   }
