@@ -8282,7 +8282,7 @@ function Home({
       else if (it.kind === "decor") inner = it.which === "shortcut"
         ? h("button", { onClick: function () { if (!editMode) { var tk = shortcutTarget(it.decor.detail); if (tk) onOpenApp(tk); } }, style: { width: "100%", height: "100%", textAlign: "inherit" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now }))
         : it.which === "mkapp" ? h("button", { "aria-label": "打开" + ((REG["mk_" + key.slice(6)] || {}).zh || "这个 app"), onClick: function () { var k = "mk_" + key.slice(6); if (!editMode) { if (makerApps.some(function (a) { return "mk_" + a.id === k; })) onOpenApp(k); else if (typeof toast === "function") toast("这个 app 已经删掉了，长按把这块也拿掉吧"); } }, style: { width: "100%", height: "100%", borderRadius: 17, overflow: "hidden" } }, h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "bare", now: now, editMode: editMode }))
-        : h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now });
+        : h(HomeDecorItem, { item: it.decor, preset: widgetStyles[key] || "soft", now: now, editMode: editMode });   // 编辑模式要递进去：「让它能点」的那件进了编辑就不接点击（她 2026-12-30「点不了这个雪人」）
     return it.kind === "widget" ? h(ThemeContext.Provider, { value: homeWidgetGroundTheme(t, lookOf(key).ground) }, inner) : inner;
   }
   function lookOf(key) { var v = widgetLooks[key]; return v && typeof v === "object" ? v : {}; }
@@ -9431,7 +9431,7 @@ function Home({
               // 组件画的是【真组件】，走渲染桌面那一格的同一个 homeInnerOf——
               // 另画一份假预览的话，这儿好看的和桌面上那一格迟早对不上。
               A.isWidget ? homeInnerOf(REG[A.key], A.key, homeSizeOf(A.key, widgetSizes), null, spanFor(A.key, REG[A.key]))
-                : h(HomeDecorItem, { item: PV, preset: A.preset, now: now }),
+                : h(HomeDecorItem, { item: PV, preset: A.preset, now: now, editMode: true }),
               h(HomeStickerLayer, { list: A.stickers, t: t })))));
       })(),
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "0 16px 18px" } },
