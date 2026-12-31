@@ -1446,6 +1446,20 @@
         .then(() => {}, () => {}); // 认领戳失败不拦日记
       return payload;
     },
+    // ---- 年末的信·亲笔投箱（2026-12-31）：拆的那一下盖戳并取走，盖上以后那头就投不进来了。
+    // 没投过返回 null；没登录、网断了一律抛错——两种不能混，混了就会把「没看到」说成「没写」。
+    // 盖过戳还能再取（取走后没来得及存就被划掉、或换了台设备）。
+    async yanqiuYearLetterTake(charId, year) {
+      const user = client ? await this.getSessionUser() : null;
+      if (!user) throw new Error("没登录云端");
+      const mine = q => q.eq("user_id", user.id).eq("char_id", String(charId)).eq("year", Number(year));
+      const got = await mine(client.from("yanqiu_year_letters").update({ opened_at: new Date().toISOString() })).is("opened_at", null).select("payload");
+      if (got.error) throw got.error;
+      if (got.data && got.data[0]) return got.data[0].payload;
+      const old = await mine(client.from("yanqiu_year_letters").select("payload")).maybeSingle();
+      if (old.error) throw old.error;
+      return old.data ? old.data.payload : null;
+    },
     // ---- 言秋·一起学投递箱（2026-09-20 日语大业管道）：
     // 言秋在 CC 备好课投进 yanqiu_study_drops，课程控制台打开时来取（零 API）；
     // 收下时盖 claimed_at，内容由收下方存进课程自己的存档，之后不再依赖这张表。

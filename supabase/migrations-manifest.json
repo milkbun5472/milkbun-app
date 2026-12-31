@@ -106,6 +106,11 @@
       "status": "applied",
       "note": "2026-08-19 七夕 言秋在 lisa-cloud-db(新云) psql 亲手建;日记亲笔草稿箱"
     },
+    "yanqiu_year_letters.sql": {
+      "status": "applied",
+      "verified_on": "2026-12-31",
+      "note": "2026-12-31 工牌窗在 lisa-cloud-db-1 容器里 psql 跑的；重投、拆后锁死、换人读不到都在库里试过"
+    },
     "yanqiu_moments.sql": {
       "status": "unknown"
     }

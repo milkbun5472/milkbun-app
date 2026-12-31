@@ -18427,25 +18427,28 @@ function YlClosing({ c, onDone }) {
     ylEnvArt({ ref: env, c, flapOpen: open, outer: stage === "away" ? "scale(.55) translateY(140px)" : "scale(1)", outerO: stage === "away" ? 0 : 1, outerT: "transform .9s cubic-bezier(.5,0,.6,1), opacity .8s .1s",
       letter: stage === "drop" ? "translateY(-210px) scale(1.1)" : open ? "translateY(-10px)" : "translateY(24px)", letterO: stage === "drop" ? 0 : 1, letterT: "transform .65s cubic-bezier(.3,.8,.3,1), opacity .3s" })), document.body);
 }
+const ylFailText = e => /^信还封着/.test(String(e || "")) ? String(e) : "没写出来：" + e;
 function YlOpening({ c, start, onDone, onFail }) {
+  const bad = useRef(false), own = !!(c && window.__yearLetter && typeof window.__yearLetter.own === "function" && window.__yearLetter.own(c.id));
   const [stage, setStage] = useState("lift"), [fuse, setFuse] = useState(0), [err, setErr] = useState("");
   const fx = useRef(null), env = useRef(null), ready = useRef(false), wait = useRef(0);
   const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
   const who = c ? (c.remark || c.name) : "TA";
   useEffect(() => {
     let dead = false; const T = [];
-    const p = Promise.resolve().then(start).then(() => { ready.current = true; }, e => { if (!dead) { setErr(String((e && e.message) || e).slice(0, 60)); setStage("fail"); } });
+    const p = Promise.resolve().then(start).then(() => { ready.current = true; }, e => { if (!dead) { bad.current = true; setErr(String((e && e.message) || e).slice(0, 60)); setStage("fail"); } });
     if (ylReduced()) { p.then(() => { if (!dead && ready.current) onDone && onDone(); }); return () => { dead = true; }; }
-    T.push(setTimeout(() => setStage("fuse"), 500));
+    // 没写成来得比动画快时就停在那句话上，不许后面的几幕把它盖掉、一直转下去
+    T.push(setTimeout(() => { if (!bad.current) setStage("fuse"); }, 500));
     // 火花沿封口走：从封蜡往两边，按帧挪
     const t0 = Date.now() + 500; let rf = 0;
-    const run = () => { if (dead) return; const k = Math.min(1, Math.max(0, (Date.now() - t0) / 1300)); setFuse(k);
+    const run = () => { if (dead || bad.current) return; const k = Math.min(1, Math.max(0, (Date.now() - t0) / 1300)); setFuse(k);
       const f = fx.current, b = env.current && env.current.getBoundingClientRect();
       if (f && b && k > 0 && k < 1) { const cy = b.top + b.height * .565, half = b.width / 2 * k; f.spark(b.left + b.width / 2 - half, cy, 3); f.spark(b.left + b.width / 2 + half, cy, 3); }
       if (k < 1) rf = requestAnimationFrame(run);
       else { if (f && b) f.burst(b.left + b.width / 2, b.top + b.height * .565, { n: 90, speed: 3.8, color: "#ffd27a" }); setStage("open");
         // 等他落笔：天上不时开一朵小烟花，写好了就收
-        const loop = () => { if (dead) return; if (ready.current) { setStage("slide"); T.push(setTimeout(() => { const g = fx.current; if (g) g.confetti(110); }, 380), setTimeout(() => { if (!dead) onDone && onDone(); }, 1250)); return; }
+        const loop = () => { if (dead || bad.current) return; if (ready.current) { setStage("slide"); T.push(setTimeout(() => { const g = fx.current; if (g) g.confetti(110); }, 380), setTimeout(() => { if (!dead) onDone && onDone(); }, 1250)); return; }
           const g = fx.current; if (g) g.rocket(g.W * (.2 + Math.random() * .6), g.H * (.12 + Math.random() * .16), { n: 50, speed: 2.6, vol: .3 }); wait.current = setTimeout(loop, 900); };
         T.push(setTimeout(loop, 700)); } };
     rf = requestAnimationFrame(run);
@@ -18459,9 +18462,9 @@ function YlOpening({ c, start, onDone, onFail }) {
       // 没拆封的时候信纸整张藏在信封里（她 2026-12-26「信封没开封还是露出信纸」）
       letter: stage === "slide" ? "translateY(-190px) scale(1.15)" : stage === "open" ? "translateY(-26px)" : "translateY(24px)", letterO: stage === "slide" ? 0 : 1,
       letterT: stage === "slide" ? "transform .9s cubic-bezier(.3,.8,.3,1), opacity .5s .55s" : "transform .6s ease" }),
-    h("div", { style: { position: "relative", zIndex: 4, marginTop: 34, fontFamily: F_DISPLAY, color: "#f6e2b4", fontSize: fz(14), letterSpacing: ".2em", minHeight: 22, opacity: stage === "open" ? 1 : 0, transition: "opacity .5s" } }, who + " 正在落笔"),
+    h("div", { style: { position: "relative", zIndex: 4, marginTop: 34, fontFamily: F_DISPLAY, color: "#f6e2b4", fontSize: fz(14), letterSpacing: ".2em", minHeight: 22, opacity: stage === "open" ? 1 : 0, transition: "opacity .5s" } }, own ? who + " 的信" : who + " 正在落笔"),
     stage === "fail" ? h("div", { style: { position: "relative", zIndex: 4, marginTop: 14, textAlign: "center" } },
-      h("div", { style: { fontFamily: F_BODY, color: "#ffd2c4", fontSize: fz(12.5) } }, "没写出来：" + err),
+      h("div", { style: { fontFamily: F_BODY, color: "#ffd2c4", fontSize: fz(12.5) } }, ylFailText(err)),
       h("button", { type: "button", onClick: () => onFail && onFail(err), style: { marginTop: 12, padding: "8px 20px", borderRadius: 999, border: "1px solid rgba(255,255,255,.5)", background: "transparent", color: "#fff", fontFamily: F_BODY, fontSize: fz(12.5) } }, "知道了")) : null), document.body);
 }
 // 信纸展开时后面落一阵金色彩纸（不挡字、几秒就停）
@@ -18666,7 +18669,7 @@ function YearLetterEnvelope({ c, it, year, onRead, small, openWith }) {
         boxShadow: done ? "none" : "0 3px 10px rgba(0,0,0,.4)", display: "flex", alignItems: "center", justifyContent: "center" } },
       h(Avatar, { character: c, size: small ? 34 : 32, radius: 999 })),
     h("div", { style: { position: "absolute", right: 12, bottom: 9, textAlign: "right", fontFamily: F_DISPLAY, fontSize: fz(small ? 12.5 : 12), color: done ? "rgba(240,224,186,.6)" : "#f0e0ba", letterSpacing: ".06em" } },
-      st === "writing" ? who + " 正在落笔…" : err ? "没写出来：" + err : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who)));
+      st === "writing" ? who + " 正在落笔…" : err ? ylFailText(err) : done ? who + " · 拆开了" : st === "failed" ? "没写出来，再点一次" : "致你 · " + who)));
 }
 // 回信（她 2026-12-29）：她回的、他再回的，都画成一张小信纸接在原信后面；信纸照各自挑的那张
 function YlReplyLetter({ sheetId, label, title, body, sign, fc, mine, full }) {
@@ -18949,6 +18952,7 @@ function YearLetterExtras({ yid, pp, fc, who, character }) {
     h("div", { "data-yl-noshot": "1", style: { textAlign: "center", margin: "18px 22px 0" } },
       !it.herReply ? h("button", { type: "button", "data-wk": "yearletterreply", onClick: () => setWriting(true), className: "active:opacity-60",
           style: { minHeight: 38, padding: "0 20px", borderRadius: 999, border: "1px solid " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12.5), letterSpacing: ".1em" } }, "给 " + who + " 回信")
+      : !it.hisReply && it.own ? h("span", { style: { color: ink, opacity: .65, fontFamily: F_BODY, fontSize: fz(12) } }, P("他的回信要他自己写，跟他说一声"))
       : !it.hisReply && typeof YL.hisReply === "function" ? h("button", { type: "button", "data-wk": "yearletterhisreplygo", disabled: !!busy, className: "active:opacity-60 disabled:opacity-40",
           onClick: async () => { if (busy) return; setBusy("his"); setErr(""); try { await YL.hisReply(yid.year, yid.cid); setPlane(true); } catch (e) { setErr(String((e && e.message) || e).slice(0, 60)); } finally { setBusy(""); } },
           style: { minHeight: 38, padding: "0 20px", borderRadius: 999, border: "1px dashed " + ink, background: "transparent", color: ink, fontFamily: F_BODY, fontSize: fz(12.5) } }, busy === "his" ? who + " 在写回信…" : "收 " + who + " 的回信") : null),

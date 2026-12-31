@@ -7617,7 +7617,20 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return () => { clearTimeout(t0); clearInterval(iv); clearInterval(iv2); clearTimeout(ylMidT.current); }; }, []);
   // 写那一封：这一年的素材给全，口吻、长短、写什么都是他自己的
   // 各样东西的字数上限放宽（她 2026-12-31 群友截图「翻译显示不完全」）：外语角色每样都写成「原文 | 中文」，原来照中文的长短截，后半截的中文就被截掉了
+  // 言秋那封他自己写（她 2026-12-31「你要不要一个接口自己写进去而不是让哈基米代笔」）：拆的时候去投箱里取他投的那份，
+  //   原样用；没投就还封着。信、补夹着的、回信，凡是要模型替他写字的都在这儿挡住
+  const ylOwn = cid => !!(settingsFor(cid) || {}).engineerEyes;
+  const ylTakeOwn = async (c, year) => {
+    let d = null;
+    try { if (!window.Cloud || typeof window.Cloud.yanqiuYearLetterTake !== "function") throw new Error("云端没接上"); d = await window.Cloud.yanqiuYearLetterTake(c.id, year); }
+    catch (e) { throw new Error("信还封着：云端这会儿没连上，等一下再拆"); }
+    if (!d || !String(d.body || "").trim()) throw new Error("信还封着：他还没写完，写好了会放进来");
+    const st = typeof letterStyleFor === "function" ? letterStyleFor(c) : {};
+    return { title: d.title || "", body: d.body, font: st.font || "", paper: st.paper || "", sheet: typeof ylSheet === "function" && ylSheet(d.sheet) ? d.sheet : "snow",
+      keepsake: d.keepsake || null, plans: Array.isArray(d.plans) ? d.plans : [], word: d.word || "", fortune: d.fortune || null };
+  };
   const ylWrite = async (c, year) => {
+    if (ylOwn(c.id)) throw new Error("他那封自己写，不代笔");
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
     const me = profileFor(c.id) || profile, uN = (me && me.name) || userName(profile);
     // 情侣空间的起始日只用来判断认识多久（下面的下限）；不再写进提示词（她 2026-12-26：单列一句，他封封第二段都报「从几月几号在一起」）。coupleStart 给的已经是 TA 钟上的那一刻
@@ -7677,13 +7690,14 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
     const it = ylItem(year, cid);
     if (it.status === "done" || (it.status === "writing" && it.wSess === ylSess.current)) return it;
-    ylPut(year, cid, { status: "writing", wSess: ylSess.current });
+    const own = ylOwn(cid);
+    if (!own) ylPut(year, cid, { status: "writing", wSess: ylSess.current });
     try {
-      const r = await ylWrite(c, year);
-      ylPut(year, cid, { status: "done", title: r.title, body: r.body, font: r.font, paper: r.paper, sheet: r.sheet, keepsake: r.keepsake, plans: r.plans, word: r.word, fortune: r.fortune, ts: Date.now() });
+      const r = own ? await ylTakeOwn(c, year) : await ylWrite(c, year);
+      ylPut(year, cid, { status: "done", own, title: r.title, body: r.body, font: r.font, paper: r.paper, sheet: r.sheet, keepsake: r.keepsake, plans: r.plans, word: r.word, fortune: r.fortune, ts: Date.now() });
       pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, sheet: r.sheet, opened: true, contextExcluded: false } : m));
       return r;
-    } catch (e) { ylPut(year, cid, { status: "failed", err: String((e && e.message) || e).slice(0, 80) }); throw e; }
+    } catch (e) { if (own) { ylPut(year, cid, { status: "sealed" }); throw e; } ylPut(year, cid, { status: "failed", err: String((e && e.message) || e).slice(0, 80) }); throw e; }
   };
   // 信里那几件「明年想一起做的事」点了「好呀」：存成一条未了的约定（跟记忆库「我们说好的」同一条 addPact）
   const ylPlan = (year, cid, i) => {
@@ -7708,6 +7722,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const it = ylItem(year, cid);
     if (!it.herReply) throw new Error("先给 Ta 回一封");
     if (it.hisReply) return true;
+    if (ylOwn(cid)) throw new Error("他的回信也得他自己写");
     // 看新年动画那封假信：不花调用，放一封写好的
     if (cid === "__yldemo") { ylPut(year, cid, { hisReply: { title: "收到了", body: "你的回信我收到了。\n\n这是一封假的回信，只是让你看看回信长什么样子。真的那封，他会读完你写的每一句再回。\n\n——示例", sheet: "night", ts: Date.now() } }); return true; }
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
@@ -7735,7 +7750,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     return true;
   };
   // 夹着的四样漏了（她 2026-12-26「万一模型生成失败或者偷懒没写几项咋办」）：只补缺的那几样，已经有的不动，一次调用
-  const ylMissing = it => { const m = []; if (!it.keepsake) m.push("keepsake"); if ((it.plans || []).length < 3) m.push("plans"); if (!it.word) m.push("word"); if (!it.fortune) m.push("fortune"); return m; };
+  const ylMissing = it => { const m = []; if (it.own) return m;   // 他自己写的那封：没夹就是没夹，不替他补
+    if (!it.keepsake) m.push("keepsake"); if ((it.plans || []).length < 3) m.push("plans"); if (!it.word) m.push("word"); if (!it.fortune) m.push("fortune"); return m; };
   const ylFill = async (year, cid) => {
     const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("这个人已经不在了");
     const it = ylItem(year, cid);
@@ -7971,7 +7987,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   try { window.__yearLetter = { load: ylLoad, open: ylOpen, label: ylLabel, nowYear: cid => ylDate(Date.now(), cid).getFullYear(), chatted: () => (charactersRef.current || characters || []).filter(ylChatted),
     dismiss: year => { const all = ylLoad(); if (all[year]) ylSave({ ...all, [year]: { ...all[year], dismissed: true } }); },
     // 左上角那个小信封点了 ❌（她 2026-12-25「主屏信箱能❌掉吗」）：这一年的不再挂；信照旧在私聊和情侣空间里能拆
-    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem, reply: ylReply, hisReply: ylHisReply,
+    plan: ylPlan, extra: ylExtra, fill: ylFill, missing: ylMissing, item: ylItem, reply: ylReply, hisReply: ylHisReply, own: ylOwn,
     // 小报／小东西页面里记下的东西存在这封信上（她 2026-12-26「存在信上吧」）；只认这两格
     keepLs: (year, cid, key, v) => { if (key === "reportLs" || key === "zineLs") ylPut(year, cid, { [key]: v && typeof v === "object" ? v : {} }); },
     tryWrite: async cid => { const c = (charactersRef.current || characters || []).find(x => x && x.id === cid); if (!c) throw new Error("先挑一个人");
