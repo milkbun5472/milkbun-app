@@ -7639,7 +7639,7 @@ const DEFAULT_FOLDERS = {
   f_def_daily: { name: "每日看", keys: ["cwallet", "tarot", "shop", "takeout", "astro", "health"] },
   f_def_ties:  { name: "角色关系", keys: ["ties", "cast", "lore"] },
   f_def_play:  { name: "一起玩", keys: ["games", "theater", "radio", "trpg", "shua", "netroom"] },
-  f_def_do:    { name: "一起做", keys: ["study", "read", "watch", "pomodoro", "camera", "sim"] },
+  f_def_do:    { name: "一起做", keys: ["study", "read", "watch", "pomodoro", "mountain", "camera", "sim"] },
   // ⚠️id 里带上「脑洞」的拼音不是随手起的：文件夹的颜色是【按 key 哈希】出来的，
   //   f_def_mind 那个名字算出来的色相和它左边的匿名问答只差 24，
   //   撞色那道闸（home-tone-58-45）当场就红。换个 id ＝换个色。
@@ -7878,6 +7878,9 @@ function Home({
     // 直播（v74.990）挪进了刷刷当一格：已经放过「直播」的，原位换成刷刷；没放过的，放到小剧场旁边
     if (st && Object.keys(st).length) st = swapAppOnce(st, "live", "shua", "x_shuaSwapped");
     if (st && Object.keys(st).length) st = placeNewAppOnce(st, "shua", "theater", "x_shuaPlaced");
+    // 进山（2026-12-31）：她已经摆过主屏，所以跟「一起做」里的一起读放一格；
+    // 已经摆在别处就不动，而且只搬一次。
+    if (st && Object.keys(st).length) st = placeNewAppOnce(st, "mountain", "read", "x_mountainPlaced");
     // 邮票册（2026-10-26）：她要放「回头看」，挨着时刻。已经被放进「一起玩」的挪过去一次；她自己挪过的不动
     if (st && Object.keys(st).length) st = moveAppOnce(st, "stamps", "games", "shike", "x_stampsMoved");
     if (st && Object.keys(st).length) st = placeNewAppOnce(st, "stamps", "shike", "x_stampsPlaced");
@@ -7994,7 +7997,8 @@ function Home({
     assistant: { kind: "app", zh: "秋秋", G: window.GAssist || GDuty },
     stylelab: { kind: "app", zh: "文风台", G: window.GStyleLab || GDuty },
     nest: { kind: "app", zh: "秋秋小窝", G: window.GNest || GDuty },
-    maker: { kind: "app", zh: "造物集", G: window.GMaker || GDuty }
+    maker: { kind: "app", zh: "造物集", G: window.GMaker || GDuty },
+    mountain: { kind: "app", zh: "进山", G: FG("mountain", () => window.GMountain || GGame) }
   };
   // 造物集里自己搓的 app（她 2026-12-24）：一个 app 一个图标，key 是 mk_ 加它的 id；没摆过的由下面的安全网放到最后一页
   makerApps.forEach(function (a) { REG["mk_" + a.id] = { kind: "app", zh: a.name, G: makerGlyph(a), tail: true }; });
@@ -8249,10 +8253,12 @@ function Home({
   // 各画一份的话，预览里好看的和落到桌面上的迟早对不上，而且不会有任何报错
   // （装饰那一侧早就是这个写法：decorItemOf 一份对象，预览和落档共用）。
   // 主屏图标右上角那颗数字：哪个 App 挂几，只问这一处（主屏、文件夹盖子、文件夹展开里都用它）
-  //   备忘录＝今天到期的条数；秋秋小窝＝管理员没看过的新发条数（js/nest-watch.js，只有记着管理口令的手机才有）
+  //   备忘录＝今天到期的条数；秋秋小窝＝管理员没看过的新发条数（js/nest-watch.js，只有记着管理口令的手机才有）；
+  //   进山＝到家没拆的包＋没读的信
   function appBadgeOf(key) {
     if (key === "memo") return memoDue || 0;
     if (key === "nest") return (notif && notif.nest) || 0;
+    if (key === "mountain") return (notif && notif.mountain) || 0;
     return 0;
   }
   function homeInnerOf(it, key, homeSize, fixedH, span) {
@@ -13790,7 +13796,8 @@ function ChatThread({
       // data-wk=chat/chathead/body/msg/time/row/avatar/bubble/composer，
       // 外加 data-me="1|0" 分我和TA。这些【只是名字，不带任何样式】——
       // 加了不影响现在的长相，删了才会让别人写好的主题失效，所以别改名。
-      "data-wk": "msg", "data-me": isU ? "1" : "0", "data-i": i, "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
+      // 多选时挂上：data-sel 这一屏在挑、data-picked 这条被挑中（她 2026-12-31 群友：美化想单独给选中的气泡高亮）
+      "data-wk": "msg", "data-me": isU ? "1" : "0", "data-i": i, "data-sel": selMode ? "1" : "0", "data-picked": selMode && selIds.includes(i) ? "1" : "0", "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
       ...msgRunAttrs(messages, i, part, last, (a, b) => a.role === b.role)
     }, part === 0 && (function () {
       // ⚠️原来这儿是手写的一份：`i===0 || 换轮了 || 间隔 >3 分钟`，文案走 fmtStamp——
@@ -25042,7 +25049,7 @@ function GroupThread({
     const showGroupTime = gStamp.show;
     return h("div", {
       key: i,
-      "data-wk": "msg", "data-sid": (!isU && m.senderId) || undefined, "data-me": isU ? "1" : "0", "data-i": i, "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
+      "data-wk": "msg", "data-sid": (!isU && m.senderId) || undefined, "data-me": isU ? "1" : "0", "data-i": i, "data-sel": selMode ? "1" : "0", "data-picked": selMode && selIds.includes(i) ? "1" : "0", "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
       ...msgRunAttrs(messages, i, 0, true, (a, b) => a.role === b.role && (a.senderId || "") === (b.senderId || ""))
     }, showGroupTime && h(GStampLine, { st: gStamp, t }), h("div", {
       "data-wk": "row",

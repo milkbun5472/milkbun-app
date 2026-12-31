@@ -84,6 +84,11 @@
     "memory_sync_rpc_test.sql": {
       "status": "test"
     },
+    "outing.sql": {
+      "status": "applied",
+      "verified_on": "2026-12-31",
+      "note": "applied on the self-hosted database and verified table by table"
+    },
     "photo_bridge.sql": {
       "status": "unknown"
     },
@@ -97,12 +102,12 @@
       "verified_on": "2026-12-28",
       "note": "2026-12-28 工牌窗在 lisa-cloud-db-1 容器里 psql 跑的；\\d 看过表和策略，pgrst 重读 schema 后 /rest/v1/yanqiu_acts 回 200"
     },
-    "yanqiu_moments.sql": {
-      "status": "unknown"
-    },
     "yanqiu_diary_drafts.sql": {
       "status": "applied",
       "note": "2026-08-19 七夕 言秋在 lisa-cloud-db(新云) psql 亲手建;日记亲笔草稿箱"
+    },
+    "yanqiu_moments.sql": {
+      "status": "unknown"
     }
   }
 }

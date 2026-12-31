@@ -13048,7 +13048,7 @@ function MyWallet({ credit, creditOverdue, onCreditPatch, onCreditRepay, mainBal
       onAddEntry ? h("button", { "data-wk": "walletentry", onClick: () => setEntry({ out: true, amt: "", note: "" }), className: "mb-1 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: NOTE_FOG, border: "1px solid " + NOTE_LINE, borderRadius: 2, padding: "3px 10px", whiteSpace: "nowrap", minHeight: 30 } }, "记一笔") : null,
       onSetMyCur ? h("button", { "data-wk": "walletcur", onClick: () => setCurOpen(true), className: "mb-1 active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: NOTE_FOG, border: "1px solid " + NOTE_LINE, borderRadius: 2, padding: "3px 10px", whiteSpace: "nowrap", minHeight: 30 } }, "用什么钱 " + ((myCur && myCur.symbol) || "¥") + (myCurOwn === false ? "（跟主面具）" : "")) : null)]);
   // ── 流水按类分开：只读 changeWallet 记下的那一份，一笔都不编 ──
-  const KIND_GROUPS = [["salary", "固定进账"], ["recur_out", "固定支出"], ["transfer", "转账"], ["redpacket", "红包"], ["jar", "存钱罐"], ["shop", "购物 · 外卖 · 送礼"], ["live", "直播间"], ["kinship_out", "亲属卡"], ["entry", "随手记的"], ["manual", "手动改余额"], ["misc", "其他"]];
+  const KIND_GROUPS = [["salary", "固定进账"], ["recur_out", "固定支出"], ["transfer", "转账"], ["redpacket", "红包"], ["jar", "存钱罐"], ["shop", "购物 · 外卖 · 送礼"], ["live", "直播间"], ["maker", "造物集里的 app"], ["kinship_out", "亲属卡"], ["entry", "随手记的"], ["manual", "手动改余额"], ["misc", "其他"]];
   const groupOf = k => KIND_GROUPS.some(g => g[0] === k) ? k : "misc";
   const whoOf = r => {
     if (!r) return "";
@@ -13679,6 +13679,8 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
   // 不用 FileReader.readAsText：它只按 UTF-8 解，GBK 存的表情包清单会整份变成方块
   // （跟一起读、线下文风是同一处病，编码都交给 core.js 的 readTextFileSmart）
   const readFile = async e => {
+    // 选的是图（一包解压出来的 jpg/png，或者直接挑了几张图，她 2026-12-31 群友「自己整理的压缩包，解压后就是 jpg」）：照「从相册选图」那条走
+    if (Array.from(e.target.files || []).some(x => /^image\//.test(x.type || "") || /\.(jpe?g|png|gif|webp|heic|heif|bmp|avif)$/i.test(x.name || ""))) return pickImages(e);
     const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
     let text = "";
     try { text = String(await readTextFileSmart(f) || ""); } catch (err) { if (window.__toast) window.__toast("这个文件读不出字：" + ((err && err.message) || err), 4000); return; }
@@ -13699,14 +13701,23 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
     setPicking(true);
     try {
       const items = [];
+      // jpg 选不进来（她 2026-12-31「表情包不支持 jpg 吗」）：有的手机给 jpg、heic 不填 type，原来一律跳过；压缩那步出错也会把整批吞掉。
+      //   现在按扩展名也认，一张压不了就原样存，一张坏了只跳过那一张，最后说一声几张没进来
+      let bad = 0;
       for (const f of files) {
-        if (!/^image\//.test(f.type || "")) continue;
-        const raw = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
-        const dataUrl = /gif/i.test(f.type) || typeof resizeImageFile !== "function" ? await raw() : await resizeImageFile(f, 512, 0.9);
-        const ref = typeof imgToVault === "function" ? await imgToVault(dataUrl) : dataUrl;
-        items.push({ keyword: "", url: ref });
+        const isImg = /^image\//.test(f.type || "") || /\.(jpe?g|png|gif|webp|heic|heif|bmp|avif)$/i.test(f.name || "");
+        if (!isImg) { bad++; continue; }
+        try {
+          const raw = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+          let dataUrl = null;
+          if (!/gif/i.test(f.type || f.name || "") && typeof resizeImageFile === "function") { try { dataUrl = await resizeImageFile(f, 512, 0.9); } catch (e1) { dataUrl = null; } }
+          if (!dataUrl) dataUrl = await raw();
+          const ref = typeof imgToVault === "function" ? await imgToVault(dataUrl) : dataUrl;
+          items.push({ keyword: "", url: ref });
+        } catch (e2) { bad++; }
       }
       if (items.length) setStaged(s => [...s, ...items]);
+      if (bad && window.__toast) window.__toast(bad + " 张没认出来，没加进来" + (items.length ? "，其余 " + items.length + " 张加好了" : ""), 4000);
     } finally { setPicking(false); }
   };
   // 印在离型纸上的那行说明：一句中文 + 一道横线拉到头，右边挂这一栏自己的操作
@@ -13880,11 +13891,11 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
           note("往这版上贴新的"),
           h("div", { "data-wk": "emohelp", style: { border: "1px dashed " + t.line, borderRadius: 12, padding: "14px 16px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.9, marginBottom: 14, whiteSpace: "pre-wrap" } }, "格式：每个表情「关键词 + 链接」，同行用冒号/空格分隔，或关键词一行、链接下一行。关键词写「什么时候用」最好。\n\n喜欢喜欢: https://i.postimg.cc/xxx/IMG.jpg\n为什么?: https://i.postimg.cc/yyy/IMG.jpg"),
           h("div", { className: "flex items-center gap-3", style: { marginBottom: 12 } },
-            h(FilePick, { accept: ANY_FILE, onChange: readFile, label: "从文件里读表情包清单" },
+            h(FilePick, { accept: ANY_FILE, multiple: true, onChange: readFile, label: "从文件里读表情包清单" },
               h("span", { "data-wk": "emofilebtn", "data-part": "list", className: "flex items-center gap-2 active:opacity-60", style: { display: "inline-flex", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.line, borderRadius: 10, padding: "9px 14px" } }, "从文件里读")),
             h("span", { "data-wk": "emofilehint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "支持 .txt、.json、.docx、.pdf；打不开就把清单直接贴在下面那个框里")),
           h("div", { className: "flex items-center gap-3", style: { marginBottom: 12 } },
-            h(FilePick, { accept: "image/*", multiple: true, onChange: pickImages, disabled: picking, label: "从相册选表情" },
+            h(FilePick, { accept: "image/*,.zip,application/zip", multiple: true, onChange: pickImages, disabled: picking, label: "从相册选表情" },
               h("span", { "data-wk": "emofilebtn", "data-part": "images", className: "flex items-center gap-2 active:opacity-60", style: { display: "inline-flex", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.line, borderRadius: 10, padding: "9px 14px" } }, picking ? "存着呢…" : "从相册选图")),
             h("span", { "data-wk": "emofilehint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog } }, "自己画的直接选，可多选；选完给每张写个关键词，存在这台手机上")),
           staged.length > 0 && h("div", { "data-wk": "emostaged", style: { border: "1px dashed " + t.line, borderRadius: 12, padding: 12, marginBottom: 14 } },

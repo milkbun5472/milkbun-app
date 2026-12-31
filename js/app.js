@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.115";
+const APP_VERSION = "v92.131";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -440,7 +440,7 @@ function ModelQuickSwitch({ profiles, activeId, offlineApiId, bgApiId, onSetOnli
               style: { minHeight: 36, padding: "0 12px", borderRadius: 18, border: "1px solid " + (at >= 0 ? t.ink : t.line), background: at >= 0 ? t.ink : "transparent", color: at >= 0 ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } },
               (at >= 0 ? (at + 1) + " · " : "") + zh); }))));
     })() : null,
-    h("div", { style: Object.assign({ position: "fixed", zIndex: 90, display: "flex", alignItems: "center", gap: 8 }, anchor) },
+    h("div", { "data-model-float": "1", style: Object.assign({ position: "fixed", zIndex: 90, display: "flex", alignItems: "center", gap: 8 }, anchor) },
     // ── 长相（她 2026-09-05：「这俩黑悬浮弄好看点」）──────────────────
     // 原来是一颗近黑的圆 + 一圈白边 + 一个等宽字体的 ⇄：那是随便哪个 app 都有的
     //「悬浮球」（tabs-not-plain-pills.md 的同一条判据：换个 app 还成立就是没设计）。
@@ -16886,6 +16886,11 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       //   不止粤语（她 2026-10-12：「俄语为啥自动翻译没用上」）：开着双语时，漏了中译的那几泡一样补；
       //   ⚠️只认双语开关（她 2026-10-12：「不开翻译就是不想要这个功能」）——没开就一泡都不补、不合。
       //   粤语这类认字靠 hanLineLang，别的语言照「译」那颗按钮同一个判据（translatableLang）。
+      // 动作占位被前面哪一道粘进了正文（她 2026-12-31 截图：气泡里露出「算了，actslot0」）：发之前拆回来，占位单独一项、话归话
+      words = words.reduce((acc, w) => {
+        if (typeof w !== "string" || actSlotOf(w) != null || !/actslot\d+/.test(w)) return acc.concat([w]);
+        return acc.concat(w.split(/(actslot\d+)/).map(x => x.trim()).filter(x => x && !/^[\s\p{P}]+$/u.test(x)));
+      }, []);
       const _yueFill = _bilingualOn && typeof translateToZh === "function"
         ? words.map(w => { const lg = !_biZh.get(bilingualKey(w)) && !_biCovered.has(bilingualKey(w)) && typeof w === "string" && emoteSlotOf(w) == null && voiceSlotOf(w) == null && actSlotOf(w) == null ? (hanLangOf(char) ? hanLineLang(w) : translatableLang(w)) : "";
             return lg ? translateToZh(w, lg, { noModel: true }).then(r => (r && r.zh) || "").catch(() => "") : null; })
@@ -23091,6 +23096,15 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     }
   };
   // 伸手的那几样（她 2026-12-23）：提醒进备忘录、安排进她自己的日历；那一页她已经改过、点过了
+  // 造物集的 app 花钱、退钱、发钱（她 2026-12-31）：页在 js/maker-hands.js 的 MoneyPage，她点了才走到这儿；亲属卡走购物那同一处 kinCharge
+  const makerMoney = {
+    spendable: () => spendableOf(""), cards: () => (window.KinPay ? window.KinPay.cards() : []),
+    pay: o => { const why = "「" + o.app + "」" + o.title; if (o.by && o.by !== "me") return kinCharge(o.by, o.amount, o.app + " · " + o.title, "maker"); if (spendableOf("") < o.amount) throw new Error("余额不够"); changeWallet(-o.amount, why, "maker", { where: "造物集", note: o.app, mask: "" }); return true; },
+    refund: o => { const why = "退款：「" + o.app + "」" + o.title; if (!o.by || o.by === "me") { changeWallet(o.amount, why, "maker", { where: "造物集", note: o.app, mask: "" }); return true; }
+      const char = charactersRef.current.find(x => x.id === o.by); if (!char) throw new Error("那张亲属卡的主人不在了，退不回去"); adjustCharBalance(o.by, o.amount, why, "kinship"); updateKinshipCard(o.by, cd => ({ ...cd, used: Math.max(0, Math.round(((cd.used || 0) - o.amount) * 100) / 100) }));
+      pChat(o.by, p => [...p, { role: "narration", kind: "narration", read: true, ts: Date.now(), content: userName(profile) + "在「" + o.app + "」里取消了刷 " + char.name + " 亲属卡买的「" + o.title + "」，" + moneyText(o.amount, o.by) + " 退回了 " + char.name + " 的账上。" }]); return true; },
+    earn: o => { changeWallet(o.amount, "「" + o.app + "」" + o.title, "maker", { where: "造物集", note: o.app, mask: "" }); return true; }
+  };
   const makerRemind = async o => {
     const r = window.memoAddByChar && window.memoAddByChar("", { title: o.title, date: o.date, time: o.time, note: o.note, repeat: o.repeat, visibleTo: o.ids, ping: true });
     if (!r) throw new Error("没记上，看看日期对不对"); toast("记进备忘录了");
@@ -25860,6 +25874,21 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // ⚠️2026-10-19 她：「我还是收不到小窝提醒」。第一版的十分钟那一拍写成了【在前台才查】——
   //   可系统通知只在后台才发，于是人一走开它就不查了，等于永远轮不到通知那一支。现在后台也查
   //  （只拉列表最新那一页，很轻）；iOS 把 app 整个冻住时 JS 不跑，那就等她回来那一下再报。
+  // 进山的红点：到家没拆的包 + 没读的信（js/cloud.js 的 outingNews）。开机、切回来、每 5 分钟、从屋里出来各看一次。
+  const outingWatchAt = useRef(0);
+  const outingWatchRun = async force => {
+    if (!window.MountainApp || !(window.Cloud && window.Cloud.outingNews) || (!force && Date.now() - outingWatchAt.current < 60000)) return;
+    outingWatchAt.current = Date.now();
+    let k; try { k = await window.Cloud.outingNews(); } catch (e) { return; }   // 没登录、断网：保持原样，不把红点抹掉
+    setAppNotif(p => { if ((p.mountain || 0) === k) return p; const n = { ...p, mountain: k }; appNotifRef.current = n; saveJSON("x_appNotif", n); return n; });
+  };
+  useEffect(() => {
+    if (!loaded) return;
+    const t0 = setTimeout(() => outingWatchRun(true), 6000), iv = setInterval(() => outingWatchRun(true), 5 * 60000);
+    const kick = () => { if (document.visibilityState !== "hidden") outingWatchRun(false); };
+    document.addEventListener("visibilitychange", kick); window.addEventListener("focus", kick);
+    return () => { clearTimeout(t0); clearInterval(iv); document.removeEventListener("visibilitychange", kick); window.removeEventListener("focus", kick); };
+  }, [loaded]);
   const nestWatchAt = useRef(0);
   const nestWatchRun = async force => {
     if (!window.NestWatch || !window.NestWatch.adminToken()) return;
@@ -44275,6 +44304,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     ctxFor: ctxFor,
     bgApi: bgActive,
     onBack: () => setScreen("home")
+  });else if (screen === "mountain") body = h(window.MountainApp, {
+    toast: toast,
+    onBack: () => { setScreen("home"); outingWatchRun(true); }
   });else if (screen === "yanqiu") body = h(window.YanqiuMomentsApp, {
     toast: toast,
     onBack: () => setScreen("home")
@@ -44585,6 +44617,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onRemind: makerRemind,
     onEvent: makerEvent,
     onLife: makerLife,
+    money: makerMoney,
     groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
     loreEntries: loreEntries,
     onDesk: makerDesk, onDeskMem: makerDeskMem, onChat: makerChat,

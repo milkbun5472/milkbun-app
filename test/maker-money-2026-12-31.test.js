@@ -1,0 +1,23 @@
+// 造物集接钱包（她 2026-12-31「但是她们做那种订酒店之类的话」）
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
+const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), mh = R("js/maker-hands.js"), app = R("js/app.js"), mk = R("js/maker.js");
+const box = () => { const mem = {}, g = {}; new Function("window", "React", "loadJSON", "saveJSON", "F_BODY", "F_DISPLAY", "COMPOSER_PAD_BOTTOM", mh.replace(/\}\)\((typeof window[^)]*|window|this|globalThis)[^)]*\);?\s*$/, "})(window);"))(g, { createElement: () => null, useState: () => [], useEffect() {}, useRef: () => ({}) }, (k, d) => k in mem ? JSON.parse(mem[k]) : d, (k, v) => { mem[k] = JSON.stringify(v); }, "", "", ""); return { M: g.MakerHands, mem }; };
+test("付多少不设上限，外币折好；退最多退付过的那么多，别的 app 的单不认", () => {
+  const { M } = box(), v = M.cleanMoney("pay", "a", { title: "海边酒店", amount: 30000, currency: "jpy" }); assert.equal(v.amount, 1410); assert.match(v.was, /30,000 JPY/); const r = M.moneyDone("a", v, "me"); assert.deepEqual(Object.keys(r).sort(), ["amount", "id"], "余额不给 app");
+  assert.throws(() => M.cleanMoney("refund", "b", { id: r.id }), /没有这一笔/); const p = M.cleanMoney("refund", "a", { id: r.id, amount: 10000 }); assert.equal(p.amount, 470, "按当时那种钱算"); M.moneyDone("a", p); assert.equal(M.cleanMoney("refund", "a", { id: r.id, amount: 999999 }).amount, 940); M.moneyDone("a", M.cleanMoney("refund", "a", { id: r.id })); assert.throws(() => M.cleanMoney("refund", "a", { id: r.id }), /全退过/);
+  for (const o of [{ title: "x", amount: -5 }, { title: "x", amount: "很多" }, { title: "", amount: 5 }, { title: "x", amount: 5, currency: "金币" }, { title: "x", amount: Infinity }]) assert.throws(() => M.cleanMoney("pay", "a", o));
+});
+test("app 给她发钱不设上限，外币也折（她 2026-12-31「都是虚拟钱了」）", () => {
+  const { M } = box(); for (let i = 0; i < 5; i++) assert.equal(M.moneyDone("a", M.cleanMoney("earn", "a", { title: "奖金", amount: 88888 })).amount, 88888); assert.equal(M.cleanMoney("earn", "a", { title: "奖金", amount: 100, currency: "USD" }).amount, 710); assert.throws(() => M.cleanMoney("earn", "a", { title: "奖金", amount: 0 }));
+});
+test("每一笔都弹页，后台跑的 app 动不了；亲属卡走购物那同一处，退回卡主账上", () => {
+  assert.match(mk, /if \(props\.__bg \|\| !pr\.current\.money\) throw/); assert.match(mk, /handAsk\(MH\.MoneyPage, \{ v \}\)/); ["pay", "refund", "earn"].forEach(k => assert.ok(R("js/gen-frame.js").includes(k + ":function("), k));
+  const i = app.indexOf("const makerMoney = {"), body = app.slice(i, app.indexOf("\n  };", i) + 5), log = [], run = (have, ok) => new Function("spendableOf", "window", "kinCharge", "changeWallet", "charactersRef", "adjustCharBalance", "updateKinshipCard", "pChat", "userName", "profile", "moneyText", body + "return makerMoney")(() => have, {}, (...a) => { log.push(["kin", ...a]); return ok; }, (...a) => log.push(["me", ...a.slice(0, 3)]), { current: [{ id: "c1", name: "沈砚" }] }, (...a) => log.push(["ta", a[0], a[1]]), (id, fn) => log.push(["card", fn({ used: 100 }).used]), (id, fn) => log.push(["chat", fn([])[0].content]), () => "我", {}, n => "¥" + n);
+  const w = run(100, true); assert.throws(() => w.pay({ amount: 200, title: "房", app: "酒店", by: "me" }), /余额不够/); assert.equal(log.length, 0); w.pay({ amount: 50, title: "房", app: "酒店", by: "me" }); assert.deepEqual(log.pop(), ["me", -50, "「酒店」房", "maker"]);
+  w.pay({ amount: 200, title: "房", app: "酒店", by: "c1" }); assert.equal(log.pop()[0], "kin"); assert.equal(run(0, false).pay({ amount: 9, title: "房", app: "酒店", by: "c1" }), false); log.length = 0; w.refund({ amount: 30, title: "房", app: "酒店", by: "c1" }); assert.deepEqual(log.slice(0, 2), [["ta", "c1", 30], ["card", 70]]); assert.match(log[2][1], /取消了刷 沈砚 亲属卡/);
+});
+test("「以后不用问」：直接走、弹一句；钱不够或者连着打转就照旧弹页；换了别人的新代码要重新给（她 2026-12-31「要」）", () => {
+  const { M } = box(), log = [], W = { spendable: () => 100, cards: () => [{ charId: "c1", remain: 50 }], pay: o => { log.push(o); return true; }, refund: () => true, earn: () => true }, a = { id: "a", name: "酒店" }, v = n => M.cleanMoney("pay", "a", { title: "房", amount: n });
+  assert.equal(M.moneyFast(W, a, v(10), ""), null); assert.equal(log.length, 0); assert.equal(M.moneyFast(W, a, v(10), "me").amount, 10); assert.equal(log[0].by, "me"); assert.equal(M.moneyFast(W, a, v(101), "me"), null); assert.equal(M.moneyFast(W, a, v(60), "c1"), null); M.moneyFast(W, a, v(40), "c1"); assert.equal(log[1].by, "c1"); assert.equal(M.moneyFast(W, a, v(1), "没了的人"), null);
+  for (let i = 0; i < 6; i++) M.moneyFast(W, a, v(1), "me"); assert.equal(M.moneyFast(W, a, v(1), "me"), null, "打转了要问"); assert.match(mk, /callOk: 0, payOk: ""/);
+});

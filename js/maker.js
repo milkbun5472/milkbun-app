@@ -17,6 +17,8 @@
 
   // ───────── 存取 ─────────
   // 自带的近在指尖（js/fingertip.js）：名片总在清单里，代码跟着发版走，存的东西一格一格拆开放
+  // 页面开着没刷新、造物集却是新下来的时候，指尖那份还是旧的，没有小人这一项：当没有，别让立绘也跟着拿不到（她 2026-12-31 截图）
+  const figsIn = id => FT && FT.figsOf ? FT.figsOf(id) : [];
   const FT = g.Fingertip, isFt = id => !!FT && id === FT.ID;
   const listAll = () => { const v = loadJSON(LIST, []), l = (Array.isArray(v) ? v : []).filter(x => x && x.id); return FT ? FT.withCard(l) : l; };
   const putCard = a => saveList(listAll().map(x => x.id === a.id ? a : x));
@@ -97,7 +99,7 @@
   // 小窝导进来的一件：认得是以前导过的那件，就只换代码（上一版留着能退），名字和它存的东西不动
   function putNest(text, title, nid) {
     const r = readFileText(text, title), had = nid && listAll().find(a => a.nest === nid);
-    if (had) { if (htmlOf(had.id) !== r.html) patchApp(had.id, { callOk: 0 }); setHtml(had.id, r.html); return { app: appOf(had.id), updated: true }; }
+    if (had) { if (htmlOf(had.id) !== r.html) patchApp(had.id, { callOk: 0, payOk: "" }); setHtml(had.id, r.html); return { app: appOf(had.id), updated: true }; }
     const a = newApp(Object.assign(r, { src: "other", name: r.name || title })); if (nid) patchApp(a.id, { nest: nid });
     return { app: appOf(a.id), updated: false };
   }
@@ -198,10 +200,11 @@
     + "\n- qiu.log(一句话)：用户在这个 app 里做成了一件事，就记一句给角色知道，聊天时TA会顺口提起。第三人称、写具体的那件事、四十字以内，不写「用户」，直接从做了什么写起；做成一件记一句，点来点去不记。不花调用。第一次会问用户让谁知道，用户不要就什么都不记，不用管返回什么。做得成事情的 app 都该记。"
     + "\n- qiu.daily({ title, ask, who, json, weather, saveAs })：让秋秋机每天自己把一份新的备好，用户不用等。第一次会问用户要不要开（一天花一次调用），返回 true 开着、false 没开；放成一颗用户自己点的开关，说清楚一天花一次。参数跟 write 一样，title＝备的是什么（八个字以内），weather 填 true 就把当天天气一起交给模型；从第二天起，每天写好存成 { date: \"2027-01-31\", value } 放在 saveAs 那个名字下，打开时 qiu.load 出来，date 是今天就直接摆上。日期、上一次写的那份会自动带上，不用写进 ask；ask 里提到的东西变了（多了一件、换了人）就再调一次把新的 ask 交上来，开着的时候不会再问。qiu.daily(null)：关掉。"
     + "\n- qiu.closet(id 的数组)：看衣柜，返回 [{ id, sets: [{ name, note, occasion }] }]，只有文字没有照片；用户自己的填 \"me\"，第一次会问给不给看，没给就是空的。穿搭、照相、换装用得上就别让用户重填一遍。"
-    + "\n- qiu.looks(id 或 id 的数组)：看选过的角色在「近在指尖」里画好的立绘，返回 [{ id, looks: [{ name 哪一身, now 是不是正穿着, key, at: { chin 下巴, x 和 y 胸口，都是在图里的位置 0 到 1 } 没认过是 null, live: { a 嘴微张 b 嘴张开 e 眼皮合上，各是 { key, r: [左,上,宽,高] 在图里的位置 0 到 1 } }，边上透明的小图，贴在同一张立绘上就能动嘴、眨眼，f 是挂着哪几种表情时眼皮也对得上，没画过是 null, faces: [{ name 表情, key }] }] }]，没画过的 looks 是空的；qiu.look(key) 拿到那张图的地址，给 <img> 用，要留就 qiu.save。不花调用。要立绘的 app 先问这个，没有再让用户画。"
+    + "\n- qiu.looks(id 或 id 的数组)：看选过的角色在「近在指尖」里画好的立绘，返回 [{ id, looks: [{ name 哪一身, now 是不是正穿着, key, at: { chin 下巴, x 和 y 胸口，都是在图里的位置 0 到 1 } 没认过是 null, live: { a 嘴微张 b 嘴张开 e 眼皮合上，各是 { key, r: [左,上,宽,高] 在图里的位置 0 到 1 } }，边上透明的小图，贴在同一张立绘上就能动嘴、眨眼，f 是挂着哪几种表情时眼皮也对得上，没画过是 null, faces: [{ name 表情, key }] }] }]，每个人还带 figs: [{ key, name }]，是抠好底的 Q 版小人；没画过的 looks 是空的；qiu.look(key) 拿到那张图的地址，给 <img> 用，要留就 qiu.save。不花调用。要立绘的 app 先问这个，没有再让用户画。"
     + "\n- qiu.schedule(id 或 id 的数组)：看选过的角色今天的行程，返回 [{ id, name, now: 正在做第几段（从 0 数，没有是 -1）, list: [{ time, title, place }], life: { asleep 行程写着在睡没有（没行程是 null）, hour 那边几点（带小数）, ease 这会儿的耐心，1 是平常 } }]，没排过行程的 list 是空的。不花调用。"
     + "\n- qiu.emotes({ who, max })：TA能用的表情包，返回 [{ name, url }]，url 直接给 <img>，可能是空的。qiu.say 里加 emote: true，TA就可以顺手配一张，这时返回的是 { text, emote: { name, url } 或 null }，不再是一段字。"
     + "\n- qiu.post({ text, image, title, to })：起个稿发朋友圈或论坛，to 填 \"moments\" 或 \"forum\"，发论坛要有 title。先弹一页给用户看、能改能换地方，点了才发，返回 true 或 false。放成按钮。"
+    + "\n- qiu.pay({ title, amount, currency, note })：用用户在秋秋机里的钱包付一笔（订房、买东西、充值、门票这类），title＝买的是什么，amount＝数字，currency 不填就是人民币，也可以是 USD、JPY、EUR、KRW 这些，note＝付款页上给用户看的明细（日期、几晚、几个人）。会弹一页付款页，用自己的余额还是亲属卡由用户挑，点了才扣（用户可以设成以后不用问，那就直接扣）；付了返回 { id, amount }（amount 是折成人民币实付的），没付或者钱不够返回 false，这时什么都别给用户，留在原来那一步让用户能再试。把 id 跟订单一起存，退款要用。qiu.refund(id, { amount, title })：取消订单时把那一笔退回去，amount 不填就是全退，用户点了才退，返回 { id, amount } 或 false，返回了才把订单标成取消。qiu.earn({ title, amount })：给用户钱（奖金、卖东西的收入），用户点了才进账，多少都行，currency 同上，返回 { id, amount } 或 false。钱包里有多少不给 app 看。都放在用户自己点的按钮后面，不花调用。游戏里自己的金币、积分用不着这几样，自己存就行；用户没说要真花钱、又看不出该花的，就用自己的金币。"
     + "\n- qiu.record({ max, title, note })：请用户对着手机说一段（max＝最多几秒，不填就是 5 分钟），note＝要用户照着念的字，可以不填。返回 { text 说了什么, seconds 几秒, url 录音 }，没录就是 null；url 给 <audio> 放，要留就 qiu.save；让TA听见就把 text 放进 say 的 ask。"
     + "\n- qiu.status(一句话)：给这个 app 留一句现状，200 字以内：这个 app 现在整体怎么样，比如这周一共记了多少、养的东西长到哪一步。跟 qiu.log 不一样：log 记刚做成的一件事，两天里TA自己会提；status 一直留着、有新的就覆盖，只有用户在聊天里提到这个 app 的名字才翻出来。以后用户在聊天里提到这个 app 的名字，角色会读到这一句；有新进展就更新，空字符串清掉。不花调用。"
     + "\n- qiu.chat({ who, n })：读用户和选回来的一个角色最近 n 句单聊（默认 30，最多 300）。第一次会问用户，同意了才给，不同意返回 null。返回 [{ from: 'me' 或角色名, text, ts }]，按时间先后。不花调用。"
@@ -223,7 +226,7 @@
     + "\n【不编用户的东西】该由用户自己放进来的（用户的物品、照片、记录、次数、日期、花销、去过的地方），第一次打开就是空的，数字从 0 起：不预先摆几样凑数，不写假记录，不拿示例当成用户真有的，交给模型写内容时也只给用户真放进来的，不让它编出用户没有的。空着的地方画得好看，直接摆一个能放第一样进去的按钮。本来就该由 app 备好的（游戏里的关卡和道具、题目、签文、可选的分类和样式）照常写好。"
     + g.GenFrame.design["窄屏排版"]
     + g.GenFrame.design["动起来"]
-    + "\n【标题栏】外面那条标题栏会用页面最上边的颜色，看起来跟页面是一整块：在 <meta name=\"theme-color\" content=\"\"> 里写上页面最顶端那一行的颜色（六位色号）；页面顶端从这个颜色起头，不在最上面压一条别的颜色。中途整页换色时把它的 content 一起改掉。画面本身就是主角、要铺满整个屏幕的（看图、摄影、游戏、立绘），在 <head> 里加 <meta name=\"qiu-full\" content=\"1\">：标题栏撤掉，只在左上右上各浮一颗小圆钮；页面从屏幕最顶端画起，自己的字和按钮放在 var(--qiu-top) 以下。"
+    + "\n【标题栏】外面那条标题栏会用页面最上边的颜色，看起来跟页面是一整块：在 <meta name=\"theme-color\" content=\"\"> 里写上页面最顶端那一行的颜色（六位色号）；页面顶端从这个颜色起头，不在最上面压一条别的颜色。中途整页换色时把它的 content 一起改掉。画面本身就是主角、要铺满整个屏幕的（看图、摄影、游戏、立绘），在 <head> 里加 <meta name=\"qiu-full\" content=\"1\">：标题栏撤掉，只在左上右上各浮一颗小圆钮；页面从屏幕最顶端画起，自己的字和按钮放在 var(--qiu-top) 以下。满屏都要按的游戏，开打时调 qiu.quiet(true)，把秋秋机压在页面上的浮球浮窗先藏起来，停下或打完调 qiu.quiet(false) 放回来。"
     + "\n【字体】想要圆圆胖胖、活泼一点的字：<head> 里写 <meta name=\"qiu-font\" content=\"kuaile\">，CSS 里用 font-family: \"qiu-kuaile\", \"PingFang SC\", sans-serif，字由秋秋机装好；它只有一种粗细，别写加粗。不把字体文件塞进代码里。"
     + "\n【配色】秋秋机现在的颜色在 CSS 变量里：--qiu-bg 底、--qiu-card 卡片、--qiu-ink 字、--qiu-sub 次要的字、--qiu-line 线、--qiu-accent 强调色；想跟着机子就用它们，想有自己的样子就自己定，字和底要看得清。"
     + "\n【页面上的字】按钮、标题、提示、说明、预先写好的条目和事件，都照真东西上印的、平常人说的话来写：短、具体，按钮写点了会怎么样，说明写怎么用。不写抒情的副标题、不写口号，不堆形容词和四字词，不用「不是……而是……」「仿佛」「悄悄」「温柔」这类现成的文艺腔。交给 qiu.write、qiu.say、qiu.draw 的 ask 也一样，只把事情说清楚：谁、在哪、发生了什么、要写成什么、多长；不在里面替角色规定性格和口气，不塞现成的句子让模型照抄。角色说的话，上面只标是谁，不给它起一个带性格的标题。"
@@ -553,6 +556,7 @@
     const soon = useRef(null), covered = useRef(false); covered.current = !!(hand || out || pick || lorePick || mapAsk || filePick);
     const handAsk = (P, o) => { if (hand || out || pick || lorePick || mapAsk) return Promise.reject(new Error("上一件还没处理完")); return new Promise(ok => setHand({ P, o, done: v => { setHand(null); ok(v); } })); };
     const onlyChars = v => { const ok = grants(); return (Array.isArray(v) ? v : v ? [v] : []).map(S).filter(x => x !== "me" && ok.indexOf(x) >= 0); };
+    const moneyAsk = async (kind, o) => { if (props.__bg || !pr.current.money) throw new Error("现在动不了钱包"); if ((no.current.money || 0) >= 3) throw new Error("刚才关掉了好几次，这回先不问了，重新打开这个 app 再说"); const v = MH.cleanMoney(kind, app.id, o), q = MH.moneyFast(pr.current.money, app, v, (appOf(app.id) || {}).payOk); if (q) return q; const r = await handAsk(MH.MoneyPage, { v }); if (r) { if (r.free) patchApp(app.id, { payOk: r.free }); delete r.free; } no.current.money = r ? 0 : (no.current.money || 0) + 1; return r || false; };
     const planAsk = async (kind, o) => handAsk(MH.PlanPage, { kind, init: MH.cleanPlan(kind, o, new Date()), to: onlyChars(o && o.who) });
     // 要看她自己的东西（日子、衣柜）：第一次问一句，点过头的记在名片上
     const seeOk = async want => { const had = () => ((appOf(app.id) || {}).lifeOk || []), ask = want.filter(k => had().indexOf(k) < 0 && !no.current[k]);
@@ -575,8 +579,8 @@
         if ((appOf(app.id) || {}).daily) { put(); return true; }
         return new Promise(ok => requestAppConfirm("每天给你备一份？", "「" + app.name + "」想从明天起，每天第一次打开秋秋机的时候在后台写好" + d.title + "，一天花一次调用。三天没打开它就自己停，再打开又接着备。随时在「改一改」里关。", () => { try { put(); } catch (e) { say(S(e.message)); ok(false); return; } patchApp(app.id, { daily: 1, opened: Date.now() }); if (g.AutoGate) g.AutoGate.claim("maker|" + app.id, schedDayKey(new Date())); ok(true); }, "开", () => ok(false), { danger: false })); },
       // 近在指尖里画好的立绘（她 2026-12-28）：先给名单，图一张一张拿；拿走的跟指尖用同一张，不存第二份
-      looks: async ([w]) => allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me").map(id => ({ id, looks: FT ? FT.looksOf(id).map(l => ({ name: l.name, now: l.now, key: l.img, at: l.at, live: l.live ? Object.fromEntries(Object.keys(l.live).map(k => [k, k === "f" ? l.live.f : { key: l.live[k].img, r: l.live[k].r }])) : null, faces: l.faces.map(f => ({ name: f.name, key: f.img })) })) : [] })),
-      look: async ([k]) => { k = S(k); if (!FT || !grants().some(id => FT.looksOf(id).some(l => l.img === k || l.faces.some(f => f.img === k) || Object.values(l.live || {}).some(x => x.img === k)))) throw new Error("没有这张立绘"); const u = S(await imageRefToDataUrl(k)); if (!u) throw new Error("这张图没取到"); known.current.set(u, k); return u; },
+      looks: async ([w]) => allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me").map(id => ({ id, figs: figsIn(id).map(f => ({ key: f.img, name: f.name })), looks: FT ? FT.looksOf(id).map(l => ({ name: l.name, now: l.now, key: l.img, at: l.at, live: l.live ? Object.fromEntries(Object.keys(l.live).map(k => [k, k === "f" ? l.live.f : { key: l.live[k].img, r: l.live[k].r }])) : null, faces: l.faces.map(f => ({ name: f.name, key: f.img })) })) : [] })),
+      look: async ([k]) => { k = S(k); if (!FT || !grants().some(id => figsIn(id).some(f => f.img === k) || FT.looksOf(id).some(l => l.img === k || l.faces.some(f => f.img === k) || Object.values(l.live || {}).some(x => x.img === k)))) throw new Error("没有这张立绘"); const u = S(await imageRefToDataUrl(k)); if (!u) throw new Error("这张图没取到"); known.current.set(u, k); return u; },
       closet: async ([w]) => { const l = Array.isArray(w) ? w.map(S) : w ? [S(w)] : ["me"]; allow(l.filter(x => x !== "me")); const mine = l.indexOf("me") >= 0 && (await seeOk(["closet"])).indexOf("closet") >= 0; return pr.current.onCloset(l.filter(x => x !== "me" || mine)); },
       schedule: async ([w]) => pr.current.onSchedule(allow(Array.isArray(w) ? w : w ? [w] : grants()).filter(x => x !== "me")),
       emotes: async ([o]) => pr.current.onEmotes(allow(o && o.who).filter(x => x !== "me"), Math.max(1, Math.min(40, Number(o && o.max) || 24))),
@@ -663,6 +667,10 @@
       playList: async ([o]) => { o = o && typeof o === "object" ? o : { id: o }; if (typeof g.__listenPlayList !== "function") throw new Error("一起听还没准备好"); return g.__listenPlayList(S(o.id || o.link).slice(0, 600), !!o.shuffle); },
       pause: async () => typeof g.__listenPause === "function" ? g.__listenPause() : false,
       __zh: async ([l]) => g.MakerZh.ask(l, dataOf(app.id), (pr.current.allChars || []).reduce((a, x) => a.concat(x.name, x.remark), []).concat(S((pr.current.me || {}).name))), __tr: async ([s]) => g.MakerZh.tr(S(s).slice(0, 6000)),
+      // 钱：每一笔都弹页，她点了才算；关了三次就先不再弹
+      pay: async ([o]) => moneyAsk("pay", o), refund: async ([o]) => moneyAsk("refund", o), earn: async ([o]) => moneyAsk("earn", o),
+      // 正打着的游戏：满屏都是要按的地方，压在上面的浮球、浮窗先藏起来（她 2026-12-31 做音游，秋秋那颗球正压在最右那条道上）
+      quiet: ([on]) => { quietAll(!!on); return true; },
       toast: async ([s]) => { say(S(s).slice(0, 80)); }, copy: async ([s]) => { await copyText(S(s)); say("复制好了"); }, close: async () => { onBack(); }
     };
     const api = useRef(API); api.current = API;
@@ -685,6 +693,7 @@
       return () => { live.current = false; g.removeEventListener("message", on); clearTimeout(tm); if (g.MakerRoom) g.MakerRoom.rest(app.id); }; }, [doc]);
     // 离开时手上还有排着的活（app 存着 job 那一格，近在指尖就是）：交给后台那一份接着开着画完（她 2026-12-29「指尖离开界面立绘就不画了」→「可以」）。
     //   只在点过「可以用模型」的才交：后台那份开着的时候不能弹窗问她
+    useEffect(() => () => { if (!props.__bg) quietAll(false); }, []);
     useEffect(() => () => { if (props.__bg) return; try { if (cellOf(app.id, "job") && (app.src === "mine" || granted.current || (appOf(app.id) || {}).callOk)) { g.__makerBg = { app: appOf(app.id) || app, props: pr.current, c }; g.dispatchEvent(new Event("maker-bg")); } } catch (e) {} }, []);
     // 顶栏用 app 自己最上边的颜色，记在名片上，下次一打开就是对的；字和箭头照深浅挑黑白
     const bar = Array.isArray(app.bar) ? app.bar : null, barBg = bar ? "rgb(" + bar.join(",") + ")" : t.bg || c.bg, barInk = bar ? (bar[0] * .299 + bar[1] * .587 + bar[2] * .114 < 150 ? "#ffffff" : "#1c1c1e") : undefined;
@@ -725,6 +734,7 @@
   // 给 app 一个文件（照片走 qiu.photo）：她自己点按钮去挑——小窗里点不出选文件，iPhone 也要她亲手点一下。
   //   文字类给原文；别的给 data: 地址。一个最多 FILE_MAX。
   const FILE_MAX = 8000000;
+  function quietAll(on) { const d = g.document, id = "maker-quiet", e = d.getElementById(id); if (!on) { if (e) e.remove(); return; } if (e) return; const s = d.createElement("style"); s.id = id; s.textContent = "[data-assistant-dock],[data-model-float],[data-wk=mkfloat],[data-wk=floatlyric]{visibility:hidden!important;pointer-events:none!important}"; d.head.appendChild(s); }
   const isAudio = f => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(f.name);
   const isText = f => /^text\/|json|xml|csv/i.test(f.type) || /\.(txt|md|csv|json|srt|lrc|ass|log|html?|xml)$/i.test(f.name);
   const asUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(S(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
@@ -897,6 +907,7 @@
           picsIn(dataOf(app.id)).length ? row("pics", "它里面的图（" + picsIn(dataOf(app.id)).length + "）", () => { keep(); onPics(); }, "它画的和你放进去的。一张张存到手机，或者转发到聊天。") : null,
           pingsOf(app.id).length ? row("pings", "排着让TA来找你的（" + pingsOf(app.id).length + "）", () => requestAppConfirm("全清掉？", "排着的 " + pingsOf(app.id).length + " 条都不发了。app 下次打开可能会再排。", () => { dropPings(app.id); patchApp(app.id, { pingOk: false }); say("清掉了"); }, "清掉"), "点一下全清掉，下次它要排会再问你。") : null,
           g.MakerRoom && g.MakerRoom.read(app.id) ? row("room", "在一间房里：" + g.MakerRoom.showCode(g.MakerRoom.read(app.id).code), () => requestAppConfirm("退出房间？", "别人那边就看不到你了。房间码还在的话，以后能再进。", () => { g.MakerRoom.leave(app.id).then(() => { say("退出来了"); bump(n => n + 1); }); }, "退出"), "拿着房间码的人看得到它放进去的东西。点一下退出。") : null,
+          app.payOk ? row("payok", "花钱不用问你" + (app.payOk === "me" ? "" : "：刷" + ((p => p ? p.remark || p.name : "TA")(props.allChars.find(x => x.id === app.payOk))) + "的亲属卡"), () => { patchApp(app.id, { payOk: "" }); say("收回了，它下次要动钱会先问你"); }, "它付款、退款、给你钱都直接走。点一下收回。") : null,
           ((app.chatOk || []).length) ? row("chatok", "能看聊天：" + app.chatOk.map(id => { const p = props.allChars.find(x => x.id === id); return p ? p.remark || p.name : ""; }).filter(Boolean).join("、"), () => { patchApp(app.id, { chatOk: [] }); say("收回了，它下次要看会再问你"); }, "点一下收回。") : null,
           heard ? row("hear", heard.length ? "听得到：" + heard.map(a => a.name).join("、") : "接上别的 app", () => setLink(true), heard.length ? "那边刚发生的事它听得到。点一下换。" : "听听朋友圈、论坛和别的 app 里发生了什么。") : null,
           fed ? row("feed", "往外放过的事（" + fed + "）", () => requestAppConfirm("全收回来？", g.MakerLink.feedOf(app.id).slice(-6).map(x => "· " + S(x.title || x.text).slice(0, 40)).join("\n") + "\n收回来以后，别的 app 听不到这几条了。", () => { g.MakerLink.dropFeed(app.id); patchApp(app.id, {}); say("收回来了"); }, "收回来", undefined, { danger: false }), "接上了它的 app 听得到这几句。点一下看看、收回来。") : null,
