@@ -440,7 +440,7 @@ function ModelQuickSwitch({ profiles, activeId, offlineApiId, bgApiId, onSetOnli
               style: { minHeight: 36, padding: "0 12px", borderRadius: 18, border: "1px solid " + (at >= 0 ? t.ink : t.line), background: at >= 0 ? t.ink : "transparent", color: at >= 0 ? t.bg2 : t.ink, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } },
               (at >= 0 ? (at + 1) + " · " : "") + zh); }))));
     })() : null,
-    h("div", { style: Object.assign({ position: "fixed", zIndex: 90, display: "flex", alignItems: "center", gap: 8 }, anchor) },
+    h("div", { "data-model-float": "1", style: Object.assign({ position: "fixed", zIndex: 90, display: "flex", alignItems: "center", gap: 8 }, anchor) },
     // ── 长相（她 2026-09-05：「这俩黑悬浮弄好看点」）──────────────────
     // 原来是一颗近黑的圆 + 一圈白边 + 一个等宽字体的 ⇄：那是随便哪个 app 都有的
     //「悬浮球」（tabs-not-plain-pills.md 的同一条判据：换个 app 还成立就是没设计）。
