@@ -74,8 +74,8 @@
     level() { if (!g.LookTalk.on()) return 0; return talkNow.env[Math.floor((talkNow.at() + .05) / .04)] || 0; } };
 
   if (typeof React === "undefined" || !React.useState) return;
-  // 一次眨眼（她 2026-12-30 给的数）：合 0.1 秒、停 0.05 秒、睁 0.15 秒，合得快睁得缓；每次快慢差一点；次次合到底，停在半路是一截没睫毛的眼皮盖着眼珠，看着诡异。隔 2 到 5 秒多，一分钟十五六次，偶尔连着两下；slow＝犯困，慢一倍、停得久
-  const newWink=(d=>slow=>({t:0,k:(slow?1.900:1)*(.85+Math.random()*.35),h:slow?.14:.05,top:1,gap:(d=!d&&Math.random()<.05)?.12:(slow?3.200:2)+Math.pow(Math.random(),1.3)*3.400}))(false),winkAt=w=>{const c=.1*w.k,h=w.h*w.k,o=.15*w.k,t=w.t;return t<c?w.top*(t/c)*(t/c)*(3-2*t/c):t<c+h?w.top:t<c+h+o?w.top*Math.pow(1-(t-c-h)/o,1.700):-1};
+  // 一次眨眼（她 2026-12-30 给的数）：合 0.09 秒、停 0.03 秒、睁 0.14 秒，合得快睁得缓；每次快慢差一点；次次合到底，停在半路是一截没睫毛的眼皮盖着眼珠，看着诡异。隔 2 到 5 秒多，一分钟十五六次，偶尔连着两下；slow＝犯困，慢一倍、停得久
+  const newWink=(d=>slow=>({t:0,k:(slow?1.900:1)*(.85+Math.random()*.35),h:slow?.14:.03,top:1,gap:(d=!d&&Math.random()<.05)?.12:(slow?3.200:2)+Math.pow(Math.random(),1.3)*3.400}))(false),winkAt=w=>{const c=.09*w.k,h=w.h*w.k,o=.14*w.k,t=w.t;return t<c?w.top*(t/c)*(t/c)*(3-2*t/c):t<c+h?w.top:t<c+h+o?w.top*Math.pow(1-(t-c-h)/o,1.700):-1};
   // 呼吸：跟指尖同一个做法，图铺成网，只有下巴以下起伏，脸不拉。两层图：这会儿的表情、平时那张脸，念的时候化到平时那张
   const breathe = cv => { const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false }), NX = 20, NY = 34; if (!gl) return null;
     const VS = "attribute vec2 a;varying vec2 v;uniform vec4 uV;uniform vec3 uC;uniform float uB,uA,uZ;void main(){v=a;vec2 p=a;float e=smoothstep(0.,.07,a.x)*(1.-smoothstep(.93,1.,a.x))*(1.-smoothstep(.95,1.,a.y));vec2 b=(a-uC.xy)*vec2(uA,1.5);float w=exp(-dot(b,b)/.07)*smoothstep(uC.z+.012,uC.z+.15,a.y)*e;p.y-=uB*.0058*w;p.x+=(a.x-uC.x)*uB*.013*w;vec2 s=p*uV.xy+uV.zw;s=(s-vec2(.5,.26))*uZ+vec2(.5,.26);gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0.,1.);}", FS = "precision mediump float;varying vec2 v;uniform sampler2D t0,t1;uniform float uM;void main(){gl_FragColor=vec4(mix(texture2D(t0,v).rgb,texture2D(t1,v).rgb,uM),1.);}";
@@ -100,7 +100,7 @@
         const b = br.current, z = szR.current, live = !!(b && b.ready(0) && z && !document.hidden); if (live) { ph += dt * 1.45; const to = talk > 0 && !plain && b.ready(1) ? 1 : 0; mix += (to - mix) * Math.min(1, dt * 12); b.paint(ph, mix, z, Y0, atR.current); if (cvs.current) cvs.current.style.opacity = 1; } if (sway.current) sway.current.style.transform = live ? "scale(" + (1.006 + Math.sin(ph) * .0028).toFixed(4) + ")" : "none";
         put(base, plain || live && b.ready(1) ? 0 : talk > 0 ? 1 : 0); put(ra, talk > 0 && st === 1 ? 1 : 0); put(rb, talk > 0 && st === 2 ? 1 : 0);
         let v = 0; if (ue && !calm && (wink || talk > 0)) { if (!wk && (next -= dt) <= 0) { wk = newWink(); next = wk.gap; } if (wk) { wk.t += dt; v = winkAt(wk); if (v < 0) { v = 0; wk = null; } } } else wk = null;
-        if (re.current) { re.current.style.opacity = v > .02 ? 1 : 0; re.current.style.clipPath = re.current.style.webkitClipPath = "inset(0 0 " + Math.round((1 - v) * 100) + "% 0)"; }
+        if (re.current) { re.current.style.opacity = v > .02 ? 1 : 0; re.current.style.maskImage = re.current.style.webkitMaskImage = "linear-gradient(180deg,#000 " + (v * 114 - 14).toFixed(1) + "%,transparent " + (v * 114).toFixed(1) + "%)"; }
         // 说着、眨着的时候一帧一帧来；光是呼吸一秒二十几下就够；什么都没有就慢慢看一眼
         if (talk > 1.4 || wk) raf = requestAnimationFrame(step); else tm = setTimeout(step, document.hidden ? 800 : live ? 40 : 70); };
       step(); return () => { dead = true; g.LookTalk.users--; clearTimeout(tm); cancelAnimationFrame(raf); }; }, [ok, plain, wink, ua, ub, ue, Y0]);

@@ -43,3 +43,6 @@ test("电话里TA自己挑脸：写在 say 前面，头一句就带着；通话�
 test("一句一句说的时候不来回换脸，连眨最多两下（她 2026-12-31「说话会连续眨好多下眼睛」）", () => {
   const ft = R("js/fingertip.js"); assert.match(ft, /talk = on \? 1\.8 :/); const { newWink } = new Function("const " + /const (newWink=.*winkAt=.*);/.exec(ft)[1] + ";return{newWink}")(); let run = 0, top = 0, two = 0; for (let i = 0; i < 20000; i++) { if (newWink().gap < .5) { run++; two++; } else run = 0; top = Math.max(top, run); } assert.equal(top, 1); assert.ok(two > 500 && two < 1500);
 });
+test("眼皮只留真变了的地方，边是化开的（她 2026-12-31「眨眼那一下有点重」）", () => {
+  const ft = R("js/fingertip.js"); assert.match(src, /await put\("e",y\.u,y\.p,2\.6,A\)/); assert.match(src, /if\(df\)\{const t=clamp/); assert.match(src, /ea\*=smoothstep\(\.035,\.13/); assert.match(ft, /webkitMaskImage = "linear-gradient/); assert.ok(!/webkitClipPath/.test(ft)); assert.doesNotThrow(() => new Function(ft));
+});
