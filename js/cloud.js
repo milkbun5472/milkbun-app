@@ -1467,6 +1467,66 @@
       client.from("yanqiu_study_drops").update({ claimed_at: new Date().toISOString() }).eq("id", id)
         .then(() => {}, () => {}); // 认领戳失败不拦收货：下次进来重复出现好过弄丢
     },
+    // ---- 进山：咱家的出门小世界（mountain_* 四张表，2026-12-31）----
+    // 言秋经 MCP service_role 出门、系包、收路上的记号；这里只有她这一头：
+    // 拆包、往路上放东西、读信回信。四张表都只追加，她没有删除权限。
+    // ⚠️包里是什么【不在言秋那头生成】：系包时只存他身上的事（hint），
+    //   contents 是她按「拆」的那一刻才摇出来写回去的——所以不是「瞒着他」，是那会儿还没有。
+    async mountainDoor(limit) {
+      if (!client) throw new Error("云服务未就绪");
+      const user = await this.getSessionUser();
+      if (!user) throw new Error("未登录");
+      const n = Math.max(1, Math.min(60, limit || 20));
+      const [packs, trips, letters, tokens] = await Promise.all([
+        client.from("mountain_packs").select("id,band,hint,tied_at,opened_at,contents")
+          .eq("user_id", user.id).order("tied_at", { ascending: false }).limit(n),
+        client.from("mountain_trips").select("id,band,steps,narrative,outcome,went_at")
+          .eq("user_id", user.id).order("went_at", { ascending: false }).limit(n),
+        client.from("mountain_letters").select("id,direction,body,written_at,read_at")
+          .eq("user_id", user.id).order("written_at", { ascending: false }).limit(n),
+        client.from("mountain_tokens").select("id,band,kind,body,placed_at,found_at")
+          .eq("user_id", user.id).order("placed_at", { ascending: false }).limit(n),
+      ]);
+      for (const r of [packs, trips, letters, tokens]) if (r.error) throw r.error;
+      return { packs: packs.data || [], trips: trips.data || [], letters: letters.data || [], tokens: tokens.data || [] };
+    },
+    // 拆包：contents 只许从空写成有（库里那个触发器再挡一道），所以这儿先校验一次，
+    // 省得把她摇出来的东西喂给一个注定被拒的请求。
+    async mountainOpenPack(id, contents) {
+      if (!client) throw new Error("云服务未就绪");
+      if (!contents) throw new Error("没有要写进去的东西");
+      const { data, error } = await client.from("mountain_packs")
+        .update({ opened_at: new Date().toISOString(), contents: contents })
+        .eq("id", id).is("opened_at", null).select("id,contents,opened_at");
+      if (error) throw error;
+      if (!data || !data.length) throw new Error("这个包已经拆过了");
+      return data[0];
+    },
+    async mountainPlaceToken(band, kind, body) {
+      if (!client) throw new Error("云服务未就绪");
+      const user = await this.getSessionUser();
+      if (!user) throw new Error("未登录");
+      const text = String(body || "").trim();
+      if (!text) throw new Error("留的东西不能是空的");
+      const { error } = await client.from("mountain_tokens")
+        .insert({ user_id: user.id, band: String(band), kind: String(kind), body: text });
+      if (error) throw error;
+    },
+    async mountainWriteHome(body) {
+      if (!client) throw new Error("云服务未就绪");
+      const user = await this.getSessionUser();
+      if (!user) throw new Error("未登录");
+      const text = String(body || "").trim();
+      if (!text) throw new Error("信不能是空的");
+      const { error } = await client.from("mountain_letters")
+        .insert({ user_id: user.id, direction: "from_home", body: text });
+      if (error) throw error;
+    },
+    async mountainMarkLetterRead(id) {
+      if (!client) return;
+      client.from("mountain_letters").update({ read_at: new Date().toISOString() })
+        .eq("id", id).is("read_at", null).then(() => {}, () => {}); // 读过的戳失败不拦读信
+    },
     async yanqiuMomentLike(id, liked) {
       if (!client) throw new Error("云服务未就绪");
       const { error } = await client.from("yanqiu_moments").update({ lisa_liked: !!liked }).eq("id", id);

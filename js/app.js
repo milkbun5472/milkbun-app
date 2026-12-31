@@ -44289,6 +44289,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     ctxFor: ctxFor,
     bgApi: bgActive,
     onBack: () => setScreen("home")
+  });else if (screen === "mountain") body = h(window.MountainApp, {
+    toast: toast,
+    onBack: () => setScreen("home")
   });else if (screen === "yanqiu") body = h(window.YanqiuMomentsApp, {
     toast: toast,
     onBack: () => setScreen("home")
