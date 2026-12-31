@@ -30,9 +30,9 @@ test("每一条是墙上的一张便签（2026-12-25 便签墙）：样子对着
   assert.match(CODE, /"data-wk": "memwall"/, "便签墙没了");
   // 褪色＝保持率，跟召回打分是同一个 memRetentionOf
   assert.match(CODE, /memRetentionOf\(e, now\)\.retention/, "褪色不是按召回那套算的");
-  // 常驻贴胶带、未了钉图钉；tab 上那三张的横线没被动
-  assert.match(CODE, /e\.pinned \? h\("span", \{ "aria-hidden": "true", style: \{ position: "absolute", left: "50%", top: -7/);
-  assert.match(CODE, /e\.open \? h\("span", \{ "aria-hidden": "true", style: \{ position: "absolute", left: "50%", top: -5/);
+  // 2026-12-30 换成和纸：常驻是一张深色纸、未了写赭红小字（不再贴胶带、钉图钉）；tab 上那三张的横线没被动
+  assert.match(CODE, /const paper = e\.pinned \? "#3a332a"/);
+  assert.match(CODE, /color: e\.open \? "#9a5a3a" : sub/);
   assert.match(CODE, /bottom: 7, height: 1, background: t\.line/, "tab 上那三张的横线被动了");
 });
 
