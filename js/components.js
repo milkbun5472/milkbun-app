@@ -9475,7 +9475,7 @@ function Home({
                 // 让它能点：勾了就在代码最前面挂一行 <!--tap-->（跟着这件一起存、一起导出，不另开存储）
                 h("label", { "data-wk": "decorcodetap", style: { display: "flex", alignItems: "flex-start", gap: 8, marginTop: 9, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: t.ink, lineHeight: 1.5 } },
                   h("input", { type: "checkbox", checked: HOME_DECOR_TAP_RE.test(String(A.detail || "")), onChange: function (e) { var d0 = String(A.detail || "").replace(/^\s*<!--tap-->\n?/, ""); A.setDetail(e.target.checked ? "<!--tap-->\n" + d0 : d0); }, style: { marginTop: 3 } }),
-                  h("span", null, "让它能点", h("span", { style: { display: "block", color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, "点击交给代码里的脚本。勾了以后长按这一件拿不起来，要挪它就长按桌面空白处进编辑模式再拖。"))),
+                  h("span", null, "让它能点", h("span", { style: { display: "block", color: t.fog, fontSize: "calc(11px * var(--app-fs, 1))" } }, "点击交给代码里的脚本。勾了以后长按这一件拿不起来；要挪它、改它，长按桌面上别的任意一个图标或组件进编辑模式，这时它点不动了，就能拖、点开改。"))),
                 h("div", { "data-wk": "decorcodeimgs", style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 9, alignItems: "center" } },
                   (Array.isArray(A.photos) ? A.photos : []).filter(Boolean).map(function (r, i) {
                     return h("div", { key: r + i, style: { position: "relative", width: 52, textAlign: "center" } },
