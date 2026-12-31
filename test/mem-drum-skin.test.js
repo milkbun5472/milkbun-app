@@ -27,4 +27,5 @@ test("一天里每一条各用各的心情色，越浓越亮越粗", () => {
   assert.notEqual(weak.c, strong.c);
   assert.ok(strong.o > weak.o && strong.w > weak.w);
   assert.match(ui, /"data-wk": "memdrumdot"/);
+  assert.match(ui, /"data-wk": "memdrumbar"/);   // 2026-12-30 换成片尾字幕：上下两道黑边
 });

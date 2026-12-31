@@ -11112,37 +11112,45 @@ const MEM_DRUM_MO = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SE
 let memDrumCssOnce = false;
 function memDrumCss() {
   if (memDrumCssOnce || typeof document === "undefined") return; memDrumCssOnce = true;
+  try { const lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&display=swap"; document.head.appendChild(lk); } catch (e) {}
   const st = document.createElement("style"); st.id = "memdrum-css";
-  st.textContent = ':where([data-wk="memdrum"]){position:absolute;inset:0;z-index:30;overflow:hidden;background:#151210;color:#f1ebe2;touch-action:none;user-select:none;-webkit-user-select:none}'
-    + ':where([data-wk="memdrumwash"]){position:absolute;inset:-20%;filter:blur(40px);opacity:.55;transition:background 1.4s ease;pointer-events:none}'
-    + ':where([data-wk="memdrumcard"]){box-sizing:border-box;position:absolute;width:286px;height:176px;left:-143px;top:-88px;border-radius:4px;padding:18px 20px;overflow:hidden;background:var(--c);color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 30px 50px -30px rgba(0,0,0,.9)}'
-    + ':where([data-wk="memdrumsheet"]){position:absolute;z-index:40;border-radius:4px;background:var(--c);color:var(--ink);overflow:hidden;transition:left .75s cubic-bezier(.16,1,.3,1),right .75s cubic-bezier(.16,1,.3,1),top .75s cubic-bezier(.16,1,.3,1),height .75s cubic-bezier(.16,1,.3,1),border-radius .75s,opacity .3s}'
-    + ':where([data-wk="memdrumitem"]){opacity:0;transform:translateY(24px);transition:opacity .7s,transform .9s cubic-bezier(.16,1,.3,1)}'
-    + ':where([data-wk="memdrumsheet"][data-on="1"]) :where([data-wk="memdrumitem"]){opacity:1;transform:none}'
-    + '@media (prefers-reduced-motion:reduce){:where([data-wk="memdrumsheet"]),:where([data-wk="memdrumitem"]){transition:none!important}}';
+  // 片尾字幕（她 2026-12-30 在画布上挑了 A）：上下两道黑边，一天是一个巨大的细体数字，事一条条像片尾字幕浮上来
+  st.textContent = ':where([data-wk="memdrum"]){position:absolute;inset:0;z-index:30;overflow:hidden;background:#110e0c;color:#e3c79a;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Songti SC","Noto Serif CJK SC","Noto Serif SC",serif;font-variant-numeric:lining-nums}'
+    + ':where([data-wk="memdrumbar"]){position:absolute;left:0;right:0;background:#000;pointer-events:none;z-index:4}'
+    + ':where([data-wk="memdrumday"]){position:absolute;left:0;right:0;top:50%;display:flex;flex-direction:column;align-items:center;text-align:center;will-change:transform,opacity,filter}'
+    + ':where([data-wk="memdrumsheet"]){position:absolute;inset:0;z-index:40;background:#110e0c;color:#e3c79a;font-variant-numeric:lining-nums;transition:opacity .6s ease}'
+    + '@keyframes memdrumcredit{from{transform:translateY(30px);opacity:0}}'
+    + ':where([data-wk="memdrumsheet"][data-on="1"]) :where([data-wk="memdrumitem"]){animation:memdrumcredit 1s cubic-bezier(.16,1,.3,1) both}'
+    + '@media (prefers-reduced-motion:reduce){:where([data-wk="memdrumsheet"]),:where([data-wk="memdrumitem"]){transition:none!important;animation:none!important}}';
   document.head.appendChild(st);
 }
+const MEM_DRUM_NUM = "'Cormorant Garamond','Didot','Bodoni 72',serif";
+const MEM_DRUM_CN_MO = ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"];
+const MEM_DRUM_FEEL = { warm: "开心", soft: "温柔", sore: "难受", low: "低落", calm: "平静" };
+const memDrumFeel = e => ["淡淡的", "有点", "很", "非常"][Math.max(0, Math.min(3, Number(e && e.a) || 0))] + MEM_DRUM_FEEL[memDrumTone([e || {}])];
 function MemDrumSkin({ list, whoChips, whoOn, onWho, onEdit, onAdd, onBack, onWall, title }) {
   memDrumCss();
   const days = React.useMemo(() => {
     const m = new Map();
     (list || []).forEach(e => { if (!e || !e.text) return; const d = new Date(Number(e.ts) || Date.now()); const k = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
       if (!m.has(k)) m.set(k, { k, d, items: [] }); m.get(k).items.push(e); });
-    return [...m.values()].sort((x, y) => y.d - x.d).map(x => ({ ...x, items: x.items.sort((p, q) => (q.ts || 0) - (p.ts || 0)), tone: memDrumTone(x.items) }));
+    return [...m.values()].sort((x, y) => y.d - x.d).map(x => ({ ...x, items: x.items.sort((p, q) => (q.ts || 0) - (p.ts || 0)) }));
   }, [list]);
   const [cur, setCur] = React.useState(0), [open, setOpen] = React.useState(-1), [shown, setShown] = React.useState(false);
-  const st = React.useRef({ pos: -2.2, target: 0, y0: null, p0: 0, t0: 0, mv: 0 }), cardsRef = React.useRef([]);
+  const st = React.useRef({ pos: -1.6, target: 0, y0: null, p0: 0, t0: 0, mv: 0 }), daysRef = React.useRef([]), detRef = React.useRef([]);
   React.useEffect(() => { st.current.target = Math.min(st.current.target, Math.max(0, days.length - 1)); }, [days.length]);
   React.useEffect(() => {
     let raf = 0, last = -1;
     const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const tick = () => {
-      const s = st.current; s.pos += (s.target - s.pos) * (reduce ? 1 : .11);
+      const s = st.current; s.pos += (s.target - s.pos) * (reduce ? 1 : .1);
       const c = Math.max(0, Math.min(days.length - 1, Math.round(s.pos)));
-      cardsRef.current.forEach((el, i) => { if (!el) return; const a = (i - s.pos) * 30, ab = Math.abs(i - s.pos);
-        el.style.transform = "translateZ(-420px) rotateX(" + (-a) + "deg) translateZ(420px)";
-        el.style.opacity = String(Math.max(0, 1 - ab * .3)); el.style.filter = "blur(" + Math.min(7, ab * ab * 1.5) + "px) brightness(" + (1 - ab * .2) + ")";
-        el.style.zIndex = String(100 - Math.round(ab * 10)); el.style.visibility = ab > 3.5 ? "hidden" : "visible"; });
+      daysRef.current.forEach((el, i) => { if (!el) return; const d = i - s.pos, ab = Math.abs(d);
+        const sc = Math.max(.42, 1 - ab * .58), y = d * 250 - (ab < 1 ? 0 : Math.sign(d) * (ab - 1) * 90);
+        el.style.transform = "translateY(calc(-50% + " + y + "px)) scale(" + sc + ")";
+        el.style.opacity = String(Math.max(0, ab < 1 ? 1 - ab * .62 : .38 - (ab - 1) * .3)); el.style.filter = ab < .05 ? "none" : "blur(" + Math.min(4, ab * 1.6) + "px)";
+        el.style.visibility = ab > 2.6 ? "hidden" : "visible";
+        const dt = detRef.current[i]; if (dt) dt.style.opacity = String(Math.max(0, 1 - ab * 2.2)); });
       if (c !== last) { last = c; setCur(c); }
       raf = requestAnimationFrame(tick);
     };
@@ -11152,58 +11160,60 @@ function MemDrumSkin({ list, whoChips, whoOn, onWho, onEdit, onAdd, onBack, onWa
   React.useEffect(() => { if (open < 0) { setShown(false); return; } const r = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(r); }, [open]);
   const clamp = v => Math.max(0, Math.min(days.length - 1, v));
   const down = e => { if (open >= 0) return; const s = st.current; s.y0 = e.clientY; s.p0 = s.target; s.t0 = performance.now(); s.mv = 0; };
-  const move = e => { const s = st.current; if (s.y0 == null) return; const dy = e.clientY - s.y0; s.mv = Math.max(s.mv, Math.abs(dy)); s.target = Math.max(-.4, Math.min(days.length - .6, s.p0 - dy / 95)); };
+  const move = e => { const s = st.current; if (s.y0 == null) return; const dy = e.clientY - s.y0; s.mv = Math.max(s.mv, Math.abs(dy)); s.target = Math.max(-.4, Math.min(days.length - .6, s.p0 - dy / 140)); };
   const up = e => { const s = st.current; if (s.y0 == null) return; const dy = e.clientY - s.y0, dt = Math.max(1, performance.now() - s.t0);
-    if (s.mv < 6) { if (days.length) setOpen(clamp(Math.round(s.pos))); } else s.target = clamp(Math.round(s.target - dy / dt * 3)); s.y0 = null; };
+    if (s.mv < 6) { if (days.length) setOpen(clamp(Math.round(s.pos))); } else s.target = clamp(Math.round(s.target - dy / dt * 2.4)); s.y0 = null; };
   const wheel = e => { if (open < 0) st.current.target = clamp(Math.round(st.current.target + Math.sign(e.deltaY))); };
-  const day = days[cur], pal = MEM_DRUM_PAL[(day && day.tone) || "calm"];
   const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
   const hm = ts => { const d = new Date(Number(ts) || 0); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
-  const od = open >= 0 ? days[open] : null, op = od ? MEM_DRUM_PAL[od.tone] : pal;
   const txt = e => typeof memStripAboutLead === "function" ? memStripAboutLead(e.text) : e.text;
-  const btn = { fontFamily: F_BODY, fontSize: fs(11), letterSpacing: ".2em", color: "rgba(241,235,226,.75)", minHeight: 36, padding: "0 4px", background: "transparent", border: 0 };
+  const dim = "#8d7a5e", hi = "#f0dcb3";
+  const btn = { fontFamily: "inherit", fontSize: fs(11), letterSpacing: ".4em", color: dim, minHeight: 44, padding: "0 6px", background: "transparent", border: 0 };
+  const od = open >= 0 ? days[open] : null;
+  // 每件事一根细线：长短是心情多浓，颜色是哪种心情
+  const lines = items => items.slice(0, 8).map((e, k) => { const q = memDrumInk(e); return h("span", { key: k, "data-wk": "memdrumdot", style: { display: "inline-block", width: 4 + q.w * 6, height: 1, background: q.c, opacity: q.o + .2 } }); });
   return h("div", { "data-wk": "memdrum", onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: () => { st.current.y0 = null; }, onWheel: wheel },
-    h("div", { "data-wk": "memdrumwash", style: { background: "radial-gradient(60% 40% at 30% 20%," + pal[0] + ",transparent 70%),radial-gradient(50% 40% at 80% 80%," + pal[0] + ",transparent 70%)" } }),
-    h("div", { "data-wk": "memdrumhead", style: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 5, paddingTop: "calc(var(--app-safe-top, 0px) + 8px)", paddingLeft: 14, paddingRight: 14 } },
-      h("div", { className: "flex items-center", style: { gap: 6 } },
+    h("div", { "data-wk": "memdrumbar", style: { top: 0, height: "calc(var(--app-safe-top, 0px) + 118px)" } }),
+    h("div", { "data-wk": "memdrumbar", style: { bottom: 0, height: "calc(var(--app-safe-bottom, 0px) + 96px)" } }),
+    h("div", { "data-wk": "memdrumhead", style: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 5, paddingTop: "calc(var(--app-safe-top, 0px) + 6px)", paddingLeft: 12, paddingRight: 12 } },
+      h("div", { style: { display: "flex", alignItems: "center", gap: 4 } },
         h("button", { onClick: onBack, onPointerDown: e => e.stopPropagation(), "aria-label": "返回", style: btn }, "‹ 返回"),
-        h("div", { className: "flex-1" }),
+        h("div", { style: { flex: 1 } }),
         onAdd ? h("button", { "data-wk": "memdrumadd", onClick: onAdd, onPointerDown: e => e.stopPropagation(), style: btn }, "＋ 记一条") : null,
-        h("button", { "data-wk": "memdrumwall", onClick: onWall, onPointerDown: e => e.stopPropagation(), style: btn }, "换回便签墙")),
-      h("div", { className: "flex items-baseline justify-between", style: { padding: "10px 12px 0" } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".42em", opacity: .6 } }, "MEMORY · " + (title || "记忆")),
-        h("div", { style: { fontFamily: "'Didot','Bodoni 72',serif", fontSize: fs(14), letterSpacing: ".12em", opacity: .85 } }, days.length ? String(cur + 1).padStart(2, "0") + " / " + String(days.length).padStart(2, "0") : "")),
-      h("div", { style: { padding: "6px 12px 0", fontFamily: "'Songti SC','Noto Serif CJK SC',serif", fontSize: fs(13), letterSpacing: ".5em", opacity: .55 } }, day ? memDrumTerm(day.d) : ""),
-      (whoChips || []).length > 1 ? h("div", { "data-wk": "memdrumwho", className: "flex overflow-x-auto", onPointerDown: e => e.stopPropagation(), style: { gap: 14, padding: "10px 12px 0", scrollbarWidth: "none" } },
+        h("button", { "data-wk": "memdrumwall", onClick: onWall, onPointerDown: e => e.stopPropagation(), style: btn }, "便签墙")),
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "2px 12px 0", fontFamily: MEM_DRUM_NUM, fontSize: fs(13), letterSpacing: ".32em", color: dim } },
+        h("span", null, "REEL · " + (title || "记忆")), h("span", null, days.length ? String(cur + 1).padStart(2, "0") + " / " + String(days.length).padStart(2, "0") : "")),
+      (whoChips || []).length > 1 ? h("div", { "data-wk": "memdrumwho", onPointerDown: e => e.stopPropagation(), style: { display: "flex", overflowX: "auto", gap: 16, padding: "6px 12px 0", scrollbarWidth: "none" } },
         whoChips.map(w => h("button", { key: w.id, onClick: () => { onWho(w.id); st.current.target = 0; }, "data-on": whoOn === w.id ? "1" : "0",
-          style: { flexShrink: 0, background: "transparent", border: 0, borderRadius: 0, fontFamily: F_BODY, fontSize: fs(12), letterSpacing: ".12em", color: whoOn === w.id ? "#f1ebe2" : "rgba(241,235,226,.45)", borderBottom: "1px solid " + (whoOn === w.id ? "#f1ebe2" : "transparent"), paddingBottom: 3 } }, w.name))) : null),
-    !days.length ? h("div", { style: { position: "absolute", left: 0, right: 0, top: "45%", textAlign: "center", fontFamily: F_BODY, fontSize: fs(12), letterSpacing: ".3em", opacity: .5 } }, "这一摞还空着") : null,
-    h("div", { style: { position: "absolute", left: 0, right: 0, top: 150, bottom: 70, perspective: 1200 } },
-      h("div", { style: { position: "absolute", left: "50%", top: "50%", transformStyle: "preserve-3d" } },
-        days.map((x, i) => { const p = MEM_DRUM_PAL[x.tone];
-          return h("div", { key: x.k, ref: el => { cardsRef.current[i] = el; }, "data-wk": "memdrumcard", "data-tone": x.tone, style: { "--c": p[0], "--ink": p[1] } },
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".32em", opacity: .7 } }, MEM_DRUM_MO[x.d.getMonth()] + " · " + x.d.getFullYear()),
-            h("div", { style: { marginTop: 4, fontFamily: "'Songti SC','Noto Serif CJK SC',serif", fontSize: fs(13), letterSpacing: ".3em" } }, MEM_DRUM_WD[x.d.getDay()]),
-            h("div", { style: { position: "absolute", right: 16, top: 14, fontFamily: "'Didot','Bodoni 72',serif", fontSize: 76, lineHeight: .82, letterSpacing: "-.04em", opacity: .92 } }, x.d.getDate()),
-            h("div", { style: { position: "absolute", left: 20, right: 20, bottom: 40, fontFamily: "'Songti SC','Noto Serif CJK SC',serif", fontSize: fs(13.5), lineHeight: 1.6, opacity: .9, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, txt(x.items[0])),
-            h("div", { className: "flex justify-between items-center", style: { position: "absolute", left: 20, right: 20, bottom: 16, fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".2em", opacity: .65 } },
-              h("span", null, x.items.length + " 件事" + (x.items.some(e => e.open) ? " · 有未了" : "")),
-              h("span", { className: "flex", style: { gap: 4 } }, x.items.slice(0, 8).map((e, k) => { const q = memDrumInk(e); return h("i", { key: k, "data-wk": "memdrumdot", style: { display: "inline-block", width: 4 + q.w, height: 4 + q.w, borderRadius: 9, background: q.c, opacity: q.o + .1, boxShadow: "0 0 " + (q.w * 3) + "px " + q.c } }); }))));
-        }))),
-    h("div", { style: { position: "absolute", left: 0, right: 0, bottom: "calc(var(--app-safe-bottom, 0px) + 26px)", textAlign: "center", fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".32em", opacity: .45, pointerEvents: "none" } }, "上下滑动换一天 · 轻点打开这一天"),
-    od ? h("div", { "data-wk": "memdrumsheet", "data-on": shown ? "1" : "0", "data-tone": od.tone, onPointerDown: e => e.stopPropagation(),
-        style: Object.assign({ "--c": op[0], "--ink": op[1] }, shown ? { left: 0, right: 0, top: 0, height: "100%", borderRadius: 0, opacity: 1 } : { left: "calc(50% - 143px)", right: "calc(50% - 143px)", top: "calc(50% - 8px)", height: 176, opacity: .9 }) },
-      h("button", { "data-wk": "memdrumclose", onClick: () => setOpen(-1), style: Object.assign({}, btn, { position: "absolute", right: 18, top: "calc(var(--app-safe-top, 0px) + 10px)", zIndex: 2, color: "var(--ink)", opacity: .75 }) }, "收起"),
-      h("div", { style: { position: "absolute", inset: 0, overflowY: "auto", padding: "calc(var(--app-safe-top, 0px) + 56px) 28px calc(var(--app-safe-bottom, 0px) + 50px)" } },
-        h("div", { style: { fontFamily: "'Didot','Bodoni 72',serif", fontSize: 130, lineHeight: .8, letterSpacing: "-.05em", opacity: shown ? .95 : 0, transform: shown ? "none" : "translateY(20px)", transition: "all .8s cubic-bezier(.16,1,.3,1) .25s" } }, od.d.getDate()),
-        h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".36em", opacity: shown ? .7 : 0, transition: "opacity .6s .35s" } }, MEM_DRUM_MO[od.d.getMonth()] + " · " + MEM_DRUM_WD[od.d.getDay()] + " · " + memDrumTerm(od.d) + " · " + od.items.length + " 件事"),
-        od.items.map((e, k) => { const md = typeof memMindOf === "function" ? memMindOf(e.id) : null, ev = typeof memEventOf === "function" ? memEventOf(e.id) : null;
-          return h("button", { key: e.id || k, "data-wk": "memdrumitem", onClick: () => onEdit(e), className: "w-full text-left", style: (q => ({ display: "block", width: "100%", textAlign: "left", background: "linear-gradient(90deg," + q.c + "1f, transparent 55%)", border: 0, borderLeft: q.w + "px solid " + q.c, borderRadius: 2, padding: "14px 0 14px 14px", marginTop: 22, color: "var(--ink)", opacity: undefined, boxShadow: "-6px 0 " + (q.w * 5) + "px -4px " + q.c, transitionDelay: (.45 + k * .1) + "s" }))(memDrumInk(e)) },
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".3em", opacity: .6 } }, hm(e.ts) + " · " + ["淡淡的", "有点", "很", "非常"][Math.max(0, Math.min(3, Number(e.a) || 0))] + ({ warm: "开心", soft: "温柔", sore: "难受", low: "低落", calm: "平静" })[memDrumTone([e])] + (e.pinned ? " · 常驻" : "") + (e.open ? " · 未了" : "")),
-            h("div", { style: { marginTop: 8, fontFamily: "'Songti SC','Noto Serif CJK SC',serif", fontSize: fs(17), lineHeight: 1.75, whiteSpace: "pre-wrap" } }, txt(e)),
-            md ? h("div", { "data-wk": "memdrummind", style: { marginTop: 10, fontFamily: "'Kaiti SC','STKaiti','KaiTi','Songti SC',serif", fontSize: fs(15), lineHeight: 1.7, opacity: .78, paddingLeft: 14, borderLeft: "1px solid currentColor" } }, "他心里　" + md.t) : null,
-            ev ? h("div", { style: { marginTop: 10, fontFamily: F_BODY, fontSize: fs(10), letterSpacing: ".22em", opacity: .6 } }, ev.title + "这件事 · " + (ev.done ? "已了结" : "还在进行")) : null);
-        }))) : null);
+          style: { flexShrink: 0, background: "transparent", border: 0, borderRadius: 0, padding: "4px 0", fontFamily: "inherit", fontSize: fs(12), letterSpacing: ".2em", color: whoOn === w.id ? hi : "#5f5140", borderBottom: "1px solid " + (whoOn === w.id ? hi : "transparent") } }, w.name))) : null),
+    !days.length ? h("div", { style: { position: "absolute", left: 0, right: 0, top: "48%", textAlign: "center", fontSize: fs(12), letterSpacing: ".4em", color: dim } }, "这 一 卷 还 空 着") : null,
+    days.map((x, i) => h("div", { key: x.k, ref: el => { daysRef.current[i] = el; }, "data-wk": "memdrumday" },
+      h("div", { style: { fontSize: fs(11), letterSpacing: ".6em", color: dim } }, memDrumTerm(x.d)),
+      h("div", { style: { fontFamily: MEM_DRUM_NUM, fontWeight: 300, fontSize: 132, lineHeight: .9, marginTop: 8, color: hi } }, x.d.getDate()),
+      h("div", { style: { fontSize: fs(13), letterSpacing: ".5em", marginTop: 2 } }, MEM_DRUM_CN_MO[x.d.getMonth()] + " · " + MEM_DRUM_WD[x.d.getDay()]),
+      h("div", { ref: el => { detRef.current[i] = el; }, style: { display: "flex", flexDirection: "column", alignItems: "center" } },
+        h("div", { style: { width: 1, height: 28, background: "#5c4a34", margin: "18px 0" } }),
+        h("div", { style: { fontSize: fs(15), lineHeight: 2, letterSpacing: ".08em", maxWidth: 280, fontWeight: 300, textWrap: "pretty", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } }, txt(x.items[0])),
+        h("div", { style: { display: "flex", gap: 10, marginTop: 16, alignItems: "center" } }, lines(x.items),
+          h("span", { style: { fontFamily: MEM_DRUM_NUM, fontStyle: "italic", fontSize: fs(13), color: dim, marginLeft: 4 } }, x.items.length + " 件事" + (x.items.some(e => e.open) ? " · 有未了" : "")))))),
+    h("div", { style: { position: "absolute", left: 0, right: 0, bottom: "calc(var(--app-safe-bottom, 0px) + 40px)", zIndex: 5, textAlign: "center", fontSize: fs(10), letterSpacing: ".5em", color: "#6f5f49", pointerEvents: "none" } }, "上 下 滑 动 · 轻 点 开 场"),
+    od ? h("div", { "data-wk": "memdrumsheet", "data-on": shown ? "1" : "0", onPointerDown: e => e.stopPropagation(), style: { opacity: shown ? 1 : 0 } },
+      h("div", { "data-wk": "memdrumbar", style: { top: 0, height: "calc(var(--app-safe-top, 0px) + 64px)" } }),
+      h("div", { "data-wk": "memdrumbar", style: { bottom: 0, height: "calc(var(--app-safe-bottom, 0px) + 56px)" } }),
+      h("button", { "data-wk": "memdrumclose", onClick: () => setOpen(-1), style: Object.assign({}, btn, { position: "absolute", right: 12, top: "calc(var(--app-safe-top, 0px) + 10px)", zIndex: 3 }) }, "收 起"),
+      h("div", { style: { position: "absolute", left: 0, right: 0, top: "calc(var(--app-safe-top, 0px) + 64px)", bottom: "calc(var(--app-safe-bottom, 0px) + 56px)", overflowY: "auto", padding: "28px 36px 40px" } },
+        h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" } },
+          h("div", { style: { fontFamily: MEM_DRUM_NUM, fontWeight: 300, fontSize: 96, lineHeight: .9, color: hi } }, od.d.getDate()),
+          h("div", { style: { fontSize: fs(11), letterSpacing: ".5em", marginTop: 6, color: dim } }, MEM_DRUM_CN_MO[od.d.getMonth()] + " · " + MEM_DRUM_WD[od.d.getDay()] + " · " + memDrumTerm(od.d))),
+        h("div", { style: { display: "flex", flexDirection: "column", gap: 40, marginTop: 44 } },
+          od.items.map((e, k) => { const q = memDrumInk(e), md = typeof memMindOf === "function" ? memMindOf(e.id) : null, ev = typeof memEventOf === "function" ? memEventOf(e.id) : null;
+            const lvl = Math.max(0, Math.min(3, Number(e.a) || 0));
+            return h("button", { key: e.id || k, "data-wk": "memdrumitem", onClick: () => onEdit(e), style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 8, width: "100%", textAlign: "center", background: "transparent", border: 0, padding: 0, color: "inherit", opacity: .6 + lvl * .14, animationDelay: (.2 + k * .25) + "s" } },
+              h("div", { style: { fontFamily: MEM_DRUM_NUM, fontSize: fs(12), letterSpacing: ".4em", color: q.c } }, hm(e.ts) + " · " + memDrumFeel(e) + (e.pinned ? " · 常驻" : "") + (e.open ? " · 未了" : "")),
+              h("div", { style: { fontSize: fs(14 + lvl), lineHeight: 1.9, fontWeight: 300, color: lvl >= 2 ? hi : "#e3c79a", whiteSpace: "pre-wrap", textWrap: "pretty" } }, txt(e)),
+              md ? h("div", { "data-wk": "memdrummind", style: { fontFamily: MEM_DRUM_NUM + ",'Kaiti SC','STKaiti',serif", fontStyle: "italic", fontSize: fs(15), color: "#bfa57d" } }, "“" + md.t + "”") : null,
+              ev ? h("div", { style: { fontFamily: MEM_DRUM_NUM, fontStyle: "italic", fontSize: fs(12), letterSpacing: ".2em", color: "#6f5f49" } }, "— " + ev.title + "这件事 · " + (ev.done ? "已了结" : "未完待续") + " —") : null);
+          })))) : null);
 }
 function MemoryLib({
   pactsOf,
