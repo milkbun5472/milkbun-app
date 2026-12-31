@@ -7614,6 +7614,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   useEffect(() => { const t0 = setTimeout(ylDeliver, 4000); const iv = setInterval(() => { ylDeliver(); ylArmMidnight(); }, 60000); const iv2 = setInterval(ylArmMidnight, 2000); ylArmMidnight();   // 最后一分半里才打开也接得上（她 2026-12-31「要是前一分半之后才开呢」）：一打开就看一眼，之后两秒看一回
     return () => { clearTimeout(t0); clearInterval(iv); clearInterval(iv2); clearTimeout(ylMidT.current); }; }, []);
   // 写那一封：这一年的素材给全，口吻、长短、写什么都是他自己的
+  // 各样东西的字数上限放宽（她 2026-12-31 群友截图「翻译显示不完全」）：外语角色每样都写成「原文 | 中文」，原来照中文的长短截，后半截的中文就被截掉了
   const ylWrite = async (c, year) => {
     const p = apiFor(c.id); if (!p) throw new Error("先去 设置 → 模 配一条线路");
     const me = profileFor(c.id) || profile, uN = (me && me.name) || userName(profile);
@@ -7642,11 +7643,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (!body) throw new Error("这封没写出来，再点一次");
     // 纸和字体跟情侣空间写信同一套（letterStyleFor）：她给这个人挑过就照挑的，没挑就随一张
     const st = typeof letterStyleFor === "function" ? letterStyleFor(c) : {};
-    const kp = d && d.keepsake && typeof d.keepsake === "object" ? { name: String(d.keepsake.name || "").trim().slice(0, 30), back: String(d.keepsake.back || "").trim().slice(0, 120) } : null;
-    const fo = d && d.fortune && typeof d.fortune === "object" ? { level: String(d.fortune.level || "").trim().slice(0, 12), poem: String(d.fortune.poem || "").trim().slice(0, 300), read: String(d.fortune.read || "").trim().slice(0, 300) } : null;
+    const kp = d && d.keepsake && typeof d.keepsake === "object" ? { name: String(d.keepsake.name || "").trim().slice(0, 480), back: String(d.keepsake.back || "").trim().slice(0, 480) } : null;
+    const fo = d && d.fortune && typeof d.fortune === "object" ? { level: String(d.fortune.level || "").trim().slice(0, 48), poem: String(d.fortune.poem || "").trim().slice(0, 1200), read: String(d.fortune.read || "").trim().slice(0, 1200) } : null;
     const sheetOk = typeof ylSheet === "function" && ylSheet(String((d && d.sheet) || "").trim()) ? String(d.sheet).trim() : (typeof YL_SHEETS !== "undefined" ? YL_SHEETS[Math.floor(Math.random() * YL_SHEETS.length)].id : "");
-    return { title: String((d && d.title) || "").trim().slice(0, 40), body, font: st.font || "", paper: st.paper || "", sheet: sheetOk,
-      keepsake: kp && kp.name ? kp : null, plans: (Array.isArray(d && d.plans) ? d.plans : []).map(x => String(x || "").trim().slice(0, 60)).filter(Boolean).slice(0, 5),
+    return { title: String((d && d.title) || "").trim().slice(0, 160), body, font: st.font || "", paper: st.paper || "", sheet: sheetOk,
+      keepsake: kp && kp.name ? kp : null, plans: (Array.isArray(d && d.plans) ? d.plans : []).map(x => String(x || "").trim().slice(0, 240)).filter(Boolean).slice(0, 5),
       word: String((d && d.word) || "").trim().slice(0, 2), fortune: fo && fo.poem ? fo : null };
   };
   const ylOpen = async (cid, year) => {
@@ -7707,7 +7708,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       schemaHint: "{\"sheet\":\"信纸的 id\",\"title\":\"标题（可空）\",\"body\":\"回信正文，可以分段\"}" });
     const body = String((d && d.body) || "").trim(); if (!body) throw new Error("这封没写出来，再点一次");
     const sh = typeof ylSheet === "function" && ylSheet(String((d && d.sheet) || "").trim()) ? String(d.sheet).trim() : (typeof YL_SHEETS !== "undefined" ? YL_SHEETS[Math.floor(Math.random() * YL_SHEETS.length)].id : "");
-    ylPut(year, cid, { hisReply: { title: String((d && d.title) || "").trim().slice(0, 40), body, sheet: sh, ts: Date.now() } });
+    ylPut(year, cid, { hisReply: { title: String((d && d.title) || "").trim().slice(0, 160), body, sheet: sh, ts: Date.now() } });
     return true;
   };
   // 夹着的四样漏了（她 2026-12-26「万一模型生成失败或者偷懒没写几项咋办」）：只补缺的那几样，已经有的不动，一次调用
@@ -7723,10 +7724,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       instruction: "【你写给 Ta 的那封年末的信】" + (it.title ? "《" + it.title + "》\n" : "") + String(it.body || "").slice(0, 12000) + "\n\n信封里还要夹上这几样，照这封信、照你们这一年、照你这个人来：" + miss.map(k => want[k]).join("；") + "。",
       schemaHint: "{\"keepsake\":{\"name\":\"\",\"back\":\"\"},\"plans\":[\"\"],\"word\":\"\",\"fortune\":{\"level\":\"\",\"poem\":\"\",\"read\":\"\"}}（只交要补的那几栏）" });
     const patch = {};
-    if (miss.indexOf("keepsake") >= 0 && d && d.keepsake && d.keepsake.name) patch.keepsake = { name: String(d.keepsake.name).trim().slice(0, 30), back: String(d.keepsake.back || "").trim().slice(0, 120) };
-    if (miss.indexOf("plans") >= 0 && Array.isArray(d && d.plans)) { const add = d.plans.map(x => String(x || "").trim().slice(0, 60)).filter(x => x && (it.plans || []).indexOf(x) < 0); patch.plans = (it.plans || []).concat(add).slice(0, 5); }
+    if (miss.indexOf("keepsake") >= 0 && d && d.keepsake && d.keepsake.name) patch.keepsake = { name: String(d.keepsake.name).trim().slice(0, 480), back: String(d.keepsake.back || "").trim().slice(0, 480) };
+    if (miss.indexOf("plans") >= 0 && Array.isArray(d && d.plans)) { const add = d.plans.map(x => String(x || "").trim().slice(0, 240)).filter(x => x && (it.plans || []).indexOf(x) < 0); patch.plans = (it.plans || []).concat(add).slice(0, 5); }
     if (miss.indexOf("word") >= 0 && d && d.word) patch.word = String(d.word).trim().slice(0, 2);
-    if (miss.indexOf("fortune") >= 0 && d && d.fortune && d.fortune.poem) patch.fortune = { level: String(d.fortune.level || "").trim().slice(0, 12), poem: String(d.fortune.poem).trim().slice(0, 300), read: String(d.fortune.read || "").trim().slice(0, 300) };
+    if (miss.indexOf("fortune") >= 0 && d && d.fortune && d.fortune.poem) patch.fortune = { level: String(d.fortune.level || "").trim().slice(0, 48), poem: String(d.fortune.poem).trim().slice(0, 1200), read: String(d.fortune.read || "").trim().slice(0, 1200) };
     if (!Object.keys(patch).length) throw new Error("这次还是没补上，再点一次");
     ylPut(year, cid, patch); return true;
   };
@@ -7742,9 +7743,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       schemaHint: "{" + (!(o && o.title) ? "\"title\":\"歌名\"," : "") + (!(o && o.lyrics) ? "\"lyrics\":\"歌词，用换行分开\"," : "") + (!(o && o.style) ? "\"style\":\"曲风一句话\"," : "") + "\"bpm\":\"速度，每分钟几拍\",\"meter\":\"3 或 4\",\"key\":\"调\",\"chordInst\":\"piano 钢琴|epiano 电钢琴|guitar 吉他|harp 竖琴|strings 弦乐|pad 铺底|organ 风琴|accordion 手风琴|marimba 马林巴|musicbox 八音盒\",\"melodyInst\":\"flute 长笛|violin 小提琴|clarinet 单簧管|whistle 口哨|kalimba 拇指琴|synth 合成器|bell 钟琴|musicbox 八音盒|piano 钢琴|epiano 电钢琴|harp 竖琴|marimba 马林巴\",\"bass\":true,\"play\":\"整首默认伴奏：arp 分解和弦|strum 每拍扫弦|block 长和弦|ballad 低音起头往上分解|pulse 八分连拍|sparse 稀疏两下|waltz 三拍子\",\"drums\":\"none|soft|beat|brush 刷子|half 半速|four 四踩\",\"sections\":[{\"name\":\"段名\",\"play\":\"这一段的伴奏（可空＝用整首的）\",\"drums\":\"这一段的鼓（可空）\",\"bars\":\"小节数\",\"lines\":[{\"lyric\":\"这一段的一句词\",\"melody\":\"这一句的旋律：音名八度:拍数，空格隔开，如 E4:1 G4:0.5 R:0.5；R 是休止\"}],\"chords\":[\"每小节一个和弦记号，如 C、Am、F、G7\"]}]}" });
     const sc = typeof scoreNormalize === "function" ? scoreNormalize(d) : null;
     if (!sc) throw new Error("这份谱没写成，再试一次");
-    sc.title = String((o && o.title) || (d && d.title) || "").trim().slice(0, 40);
+    sc.title = String((o && o.title) || (d && d.title) || "").trim().slice(0, 160);
     sc.lyrics = String((o && o.lyrics) || (d && d.lyrics) || "").replace(/\\n/g, "\n").trim().slice(0, 3000);
-    sc.style = String((o && o.style) || (d && d.style) || "").trim().slice(0, 80);
+    sc.style = String((o && o.style) || (d && d.style) || "").trim().slice(0, 320);
     return sc;
   };
   try { window.__composeScore = composeScore; } catch (e) {}
@@ -7757,7 +7758,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         + "\n写一首歌" + (o && o.style ? "，照这个曲风" : "，写什么、什么曲风你自己定") + "：" + (o && o.title ? "" : "歌名、") + (o && o.style ? "" : "曲风一句话、") + "完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
       schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
     const ly = String((d && d.lyrics) || "").replace(/\\n/g, "\n").trim(); if (!ly) throw new Error("这首没写出来，再试一次");
-    return { title: String((o && o.title) || (d && d.title) || "").trim().slice(0, 40), style: String((o && o.style) || (d && d.style) || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) };
+    return { title: String((o && o.title) || (d && d.title) || "").trim().slice(0, 160), style: String((o && o.style) || (d && d.style) || "").trim().slice(0, 320), lyrics: ly.slice(0, 3000) };
   };
   try { window.__writeSongText = writeSongText; } catch (e) {}
   // 唱出来（她 2026-12-26「再接一个 minimax」→ 做吧）：歌词＋曲风交给 MiniMax 官方写歌接口，出一首有人唱的；
@@ -7772,7 +7773,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const singSong = async o => {
     const cr = mmMusicCred(); if (!cr) throw new Error("要先填一个 MiniMax 密钥（设置里语音、视频或图像任一处都行）");
     const lyrics = String((o && o.lyrics) || "").trim().slice(0, 3000); if (!lyrics) throw new Error("唱出来要有歌词");
-    let prompt = String((o && o.style) || "").trim().slice(0, 300) || "抒情流行";
+    let prompt = String((o && o.style) || "").trim().slice(0, 1200) || "抒情流行";
     // 谁写的谁的声音（她 2026-12-26「女生写的歌能让女生唱吗」）：曲风里自己写了男声／女声／对唱就听曲风的；性别没填就交给 MiniMax
     const gd = String((o && o.gender) || "");
     if (!/男声|女声|对唱|合唱|童声|male|female|vocal/i.test(prompt)) { const v = /女|female|woman|girl/i.test(gd) ? "女声" : /男|male|man|boy/i.test(gd) ? "男声" : ""; if (v) prompt += "，" + v + "演唱"; }
@@ -7858,8 +7859,8 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             + "认真拍不等于两个人摆好姿势看镜头：你们俩看不看镜头、在互相做什么、是安静的还是闹的，都照你们俩平时的样子和这一刻的心情来。"
             + "再替你们俩各挑一身新年穿的衣服：两个人都是为这一天郑重打扮过的，不是平常那身，你自己那身也一样用心；款式、颜色、料子写清楚，照你的审美和你们的关系来。不写镜头参数和画质词。",
           schemaHint: "{\"scene\":\"画面，一段话，150 字以内\",\"his\":\"你穿的那一身\",\"mine\":\"Ta 穿的那一身\"}" });
-        const tidy = v => String(v || "").trim().replace(/、/g, "，").slice(0, 120);
-        shot = { scene: String((d && d.scene) || "").trim().slice(0, 300), his: tidy(d && d.his), mine: tidy(d && d.mine) };
+        const tidy = v => String(v || "").trim().replace(/、/g, "，").slice(0, 480);
+        shot = { scene: String((d && d.scene) || "").trim().slice(0, 1200), his: tidy(d && d.his), mine: tidy(d && d.mine) };
         if (!shot.scene) throw new Error("这张没想好怎么拍，再点一次");
         ylPut(year, cid, { photoPlan: shot });
       }
@@ -7938,7 +7939,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
         instruction: gist + "\n\n再给 Ta 写一首歌，写你们这一年和明年：歌名、你想要的曲风一句话、完整的歌词，怎么分段你自己定。照你这个人会写的样子写。歌词要像一首歌：用意象、比喻和留白来写，有画面、有情绪，唱起来顺口。你们之间真有过的感觉和事是这首歌的底子，化进意象里写，不用一件件点名交代，偶尔留一两处只有你们懂的小细节就够；意象可以想象，你对 Ta 的感觉得是真的。",
         schemaHint: "{\"title\":\"歌名\",\"style\":\"曲风一句话\",\"lyrics\":\"歌词，用换行分开\"}" });
       const ly = String((d && d.lyrics) || "").replace(/\\n/g, "\n").trim(); if (!ly) throw new Error("这首没写出来");
-      ylPut(year, cid, { song: { title: String(d.title || "").trim().slice(0, 40), style: String(d.style || "").trim().slice(0, 80), lyrics: ly.slice(0, 3000) } }); return true;
+      ylPut(year, cid, { song: { title: String(d.title || "").trim().slice(0, 160), style: String(d.style || "").trim().slice(0, 320), lyrics: ly.slice(0, 3000) } }); return true;
     }
     return false;
   };

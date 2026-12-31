@@ -551,3 +551,9 @@ test("烟花不堆成一团：看不见或火花太多时不放新的", () => {
   const fx = cp.slice(cp.indexOf("function ylFx("), cp.indexOf("function YlFxLayer("));
   assert.ok(fx.includes("document.hidden) || P.length > 900") && fx.includes("burst(x, y, o) { if (busy()) return;") && fx.includes("rocket(x0, y1, o) { if (busy()) return;"));
 });
+
+test("双语的明年想做的事、小东西、签、标题不再被截掉中文那半", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const seg = app.slice(app.indexOf("const ylWrite = async"), app.indexOf("try { window.__yearLetter = {"));
+  assert.ok(!/map\(x => String\(x \|\| ""\)\.trim\(\)\.slice\(0, 60\)/.test(seg) && !seg.includes(".trim().slice(0, 30)") && !seg.includes(".trim().slice(0, 12)"));
+});
