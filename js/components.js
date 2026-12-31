@@ -13790,7 +13790,8 @@ function ChatThread({
       // data-wk=chat/chathead/body/msg/time/row/avatar/bubble/composer，
       // 外加 data-me="1|0" 分我和TA。这些【只是名字，不带任何样式】——
       // 加了不影响现在的长相，删了才会让别人写好的主题失效，所以别改名。
-      "data-wk": "msg", "data-me": isU ? "1" : "0", "data-i": i, "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
+      // 多选时挂上：data-sel 这一屏在挑、data-picked 这条被挑中（她 2026-12-31 群友：美化想单独给选中的气泡高亮）
+      "data-wk": "msg", "data-me": isU ? "1" : "0", "data-i": i, "data-sel": selMode ? "1" : "0", "data-picked": selMode && selIds.includes(i) ? "1" : "0", "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
       ...msgRunAttrs(messages, i, part, last, (a, b) => a.role === b.role)
     }, part === 0 && (function () {
       // ⚠️原来这儿是手写的一份：`i===0 || 换轮了 || 间隔 >3 分钟`，文案走 fmtStamp——
@@ -25037,7 +25038,7 @@ function GroupThread({
     const showGroupTime = gStamp.show;
     return h("div", {
       key: i,
-      "data-wk": "msg", "data-sid": (!isU && m.senderId) || undefined, "data-me": isU ? "1" : "0", "data-i": i, "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
+      "data-wk": "msg", "data-sid": (!isU && m.senderId) || undefined, "data-me": isU ? "1" : "0", "data-i": i, "data-sel": selMode ? "1" : "0", "data-picked": selMode && selIds.includes(i) ? "1" : "0", "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"),
       ...msgRunAttrs(messages, i, 0, true, (a, b) => a.role === b.role && (a.senderId || "") === (b.senderId || ""))
     }, showGroupTime && h(GStampLine, { st: gStamp, t }), h("div", {
       "data-wk": "row",
