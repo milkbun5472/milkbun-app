@@ -172,7 +172,7 @@ for a in (-2.47, -1.9, -1.25, -.67): c.line([(100 + 56 * C(a), 98 + 54 * S_(a)),
 c.save(f"{out}/burst.png")
 # 贴纸：回形针、压干的叶子、小花、星星
 c = Canvas(44, 96, seed=57); q = curve([(16, 26), (16, 72), (24, 82), (32, 72), (32, 18), (22, 8), (11, 18), (11, 76)]); c.line(q, INK, 5, .3, 1, taper=False); c.line(q, "#aab7c2", 3, .3, 1, taper=False); c.save(f"{out}/clip.png")
-c = Canvas(110, 120, seed=58); st = curve([(20, 112), (46, 72), (74, 34), (92, 10)]); 
+c = Canvas(110, 120, seed=58); st = curve([(20, 112), (46, 72), (74, 34), (92, 10)]);
 for i, (x, y) in enumerate(((36, 88), (48, 70), (60, 53), (72, 37), (84, 21))):
     for s in (-1, 1):
         L = 25 - i * 2.4; ax, ay = (x - L * .95, y - L * .5) if s < 0 else (x + L * .75, y + L * .7); mx, my = (x + ax) / 2, (y + ay) / 2; px, py = -(ay - y) * .24, (ax - x) * .24; q = curve([(x, y), (mx + px, my + py), (ax, ay), (mx - px, my - py), (x, y)]); full(c, poly(q), "#8fae78" if s < 0 else "#7a9d68", bleed=1.2, edge=.6); c.line(q, "#3e5a36", 1.2, .3, .85); c.line([(x, y), (ax, ay)], "#3e5a36", .8, .2, .6)
