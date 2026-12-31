@@ -592,3 +592,9 @@ test("小报的样式漏了 <style> 外壳时包回去", () => {
   assert.equal(f("<style>a{}</style><div>x</div>"), "<style>a{}</style><div>x</div>");
   assert.ok(cp.includes("html: ylCssWrap(it.report)"));
 });
+
+test("修小报也管显示不对：样式写在 <style> 里、不露代码", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i = app.indexOf('if (kind === "reportFix") {'), seg = app.slice(i, i + 1200);
+  assert.ok(seg.includes("样式写在 <style> 里，页面上不露出代码和标签") && seg.includes("显示不对"));
+});

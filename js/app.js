@@ -7898,10 +7898,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 年度小报接回来（她 2026-12-26「年度总结小报是不是可以接回来」）：这回它就是做总结的。不给信（给了就照着信抄），
     //   给这一年本地算出来的真数字和真事；数字只用这份里的，怎么排、怎么点评照他。走造物集那套好看的写法，在造物集小窗里跑
     // 小报坏了让他修（她 2026-12-26「又打不开」）：带上报的错、或者她说点不动，只修坏的地方
+    // 修小报（她 2026-12-31「点修一下没用」：原来只叫他修点不动的地方，满屏露出样式代码那种他照原样交回来）：显示不对也算坏，样式得包在 <style> 里
     if (kind === "reportFix") {
       if (!it.report) throw new Error("还没有小报");
       const d = await runProbe(p, ctxFor(c), { voice: true, logFrom: "年末的信·修小报",
-        instruction: "【你做的那页年度小报】\n" + it.report + "\n\n它在 Ta 手机上" + (note ? "报错了：" + note : "有地方点了没反应") + "。把坏的地方修好，内容和样子都不改；点击用 addEventListener 绑好，脚本在页面画完以后再跑，不用 alert、confirm、prompt。交回修好的完整一份 HTML。",
+        instruction: "【你做的那页年度小报】\n" + it.report + "\n\n它在 Ta 手机上" + (note ? "报错了：" + note : "有地方点了没反应或者显示不对") + "。把坏的地方修好，内容和样子都不改；样式写在 <style> 里，页面上不露出代码和标签；点击用 addEventListener 绑好，脚本在页面画完以后再跑，不用 alert、confirm、prompt。交回修好的完整一份 HTML。",
         schemaHint: "{\"html\":\"修好的完整一页 HTML\"}" });
       const html = String((d && d.html) || "").trim(); if (!/<\w/.test(html)) throw new Error("没修出来，再点一次");
       ylPut(year, cid, { report: (typeof ylCssWrap === "function" ? ylCssWrap : x => x)(typeof htmlTagMend === "function" ? htmlTagMend(html) : html).slice(0, 120000), reportLs: kind === "reportFix" ? it.reportLs : {} }); return true;
