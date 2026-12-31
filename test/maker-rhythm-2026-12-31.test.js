@@ -44,3 +44,7 @@ test("好友的歌对得上：歌手歌名谁先谁后、带括号、差几秒�
   assert.ok(!y("周杰伦 - 晴天|269", "周杰伦 - 稻香|270")); assert.ok(!y("晴天|269", "晴天|140")); assert.ok(!y("demo", "晴天|67")); assert.ok(!y("晴天|200", "雨天|200"));
   assert.deepEqual(W.frBest({ b: { "晴天|270|m": [5, 1, 0], "周杰伦 - 晴天|268|m": [9, 2, 0], "晴天|270|h": [99, 1, 0] } }, "晴天|269", "m"), [9, 2, 0]); assert.equal(W.frBest(null, "晴天|269", "m"), null);
 });
+test("歌多了好找：搜歌名和谁写的，按类挑，最近打过的在前（她 2026-12-31「歌一多就会难找」）", () => {
+  const L = [{ id: "1", name: "周杰伦 - 晴天", lp: 5, best: { m: {} } }, { id: "2", name: "借火", by: "c", who: "沈砚", lp: 9, best: {} }, { id: "3", name: "Kesha - Die Young", lp: 7, fav: true }, { id: "demo", demo: 1, name: "未寄出的副歌" }], pick = new Function("allSongs", "S", js.slice(js.indexOf("const LS={q"), js.indexOf("function songBox(")) + ";return pickSongs")(() => L.slice(), (v, n) => String(v == null ? "" : v).trim().slice(0, n || 400)), ids = (q, f) => pick(q, f).map(x => x.id).join();
+  assert.equal(ids("", ""), "2,3,1,demo"); assert.equal(ids("young kesha", ""), "3"); assert.equal(ids("沈砚", ""), "2"); assert.equal(ids("", "own"), "3,1"); assert.equal(ids("", "ta"), "2"); assert.equal(ids("", "fav"), "3"); assert.equal(ids("", "new"), "2,3,demo"); assert.equal(ids("没有", ""), "");
+});
