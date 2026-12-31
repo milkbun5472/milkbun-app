@@ -57,3 +57,10 @@ test("七套皮肤：各有颜色、轨道、音符、判定线、按中，记�
     const v = Object.fromEntries([...one.matchAll(/(bg|ink|soft|ht|pan|sh|in|hot|oh|od):"(#[0-9a-f]{3,6})"/g)].slice(0, 10).map(m => [m[1], m[2].length === 4 ? "#" + [...m[2].slice(1)].map(c => c + c).join("") : m[2]])), L = c => { const q = [1, 3, 5].map(n => parseInt(c.substr(n, 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return q[0] * .2126 + q[1] * .7152 + q[2] * .0722; }, cr = (a, b) => { const [x, y] = [L(v[a]), L(v[b])].sort((p, q) => q - p); return (x + .05) / (y + .05); };
     for (const [a, b] of [["ink", "bg"], ["ink", "pan"], ["ink", "sh"], ["ink", "in"], ["soft", "pan"], ["soft", "sh"], ["soft", "bg"], ["ht", "pan"], ["ht", "sh"], ["oh", "hot"], ["od", "ink"]]) assert.ok(cr(a, b) >= 4.4, k + " " + a + "/" + b + " " + cr(a, b).toFixed(2)); }
 });
+test("手绘那六套：用到的图都塞进来了，整份不超过造物集能收的大小（她 2026-12-31「橘子草莓拼贴都重试」）", () => {
+  const ART = JSON.parse(/\/\*ART\*\/const ART=(\{.*?\});\/\*ART-END\*\//s.exec(js)[1]); assert.deepEqual(Object.keys(ART), ["soda", "techo", "cake", "rain", "piano", "fish"]); for (const k in ART) for (const n in ART[k]) assert.match(ART[k][n].slice(0, 30), /^data:image\/webp;base64,/);
+  for (const m of js.matchAll(/(?:pic1|imS|wallS)\("(\w+)","([\w-]+)"(?=[,)])/g)) assert.ok(ART[m[1]][m[2]], m[1] + " 少了 " + m[2]); for (const [k, p, l] of [["soda", "jelly-", ["a", "b", "ta", "slide"]], ["techo", "washi-", ["a", "b", "ta", "slide"]], ["cake", "eclair-", ["a", "b", "ta", "slide"]], ["rain", "brolly-", ["a", "b", "ta", "slide"]], ["piano", "felt-", ["a", "b", "ta", "slide"]], ["fish", "fish-", ["red", "white", "ta", "gold"]], ["fish", "tail-", ["red", "white", "ta", "gold"]]]) l.forEach(x => assert.ok(ART[k][p + x])); assert.ok(src.length < 2e6);
+});
+test("每张背景图里的渐变各自编号，首页和打歌页不互相抢（路灯不亮、幕布一刀切）", () => {
+  const i = js.indexOf("let svgN=0;"), f = new Function(js.slice(i, js.indexOf(",CI=(", i)) + ";return svgOf")(), a = f('<mask id="fd"/><g mask="url(#fd)"/>'), b = f('<mask id="fd"/><g mask="url(#fd)"/>'); assert.match(a, /id="fd_0".*url\(#fd_0\)/); assert.match(b, /id="fd_1".*url\(#fd_1\)/);
+});

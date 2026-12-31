@@ -5,41 +5,12 @@
 """
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(__file__))
+from PIL import Image
 from hand import Canvas, arc
+from kit import INK, curve, poly, oval, flip, full, tile, mottle
 
 out = sys.argv[1] if len(sys.argv) > 1 else "."
 os.makedirs(out, exist_ok=True)
-INK = "#2c2226"
-
-
-def curve(p, n=22):
-    """过这几个点的一条顺线（Catmull-Rom）。"""
-    q = [p[0]] + list(p) + [p[-1]]; o = []
-    for i in range(1, len(q) - 2):
-        a, b, c, d = q[i - 1], q[i], q[i + 1], q[i + 2]
-        for k in range(n):
-            t = k / n
-            o.append(tuple(.5 * ((2 * b[j]) + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in (0, 1)))
-    return o + [p[-1]]
-
-
-def poly(pts):
-    return lambda d, S: d.polygon([(x * S, y * S) for x, y in pts], fill=255)
-
-
-def oval(x, y, a, b):
-    return lambda d, S: d.ellipse([(x - a) * S, (y - b) * S, (x + a) * S, (y + b) * S], fill=255)
-
-
-def flip(p, cy):
-    return [(x, 2 * cy - y) for x, y in p]
-
-
-def full(c, f, color, alpha=1, bleed=2, edge=.35, grain=.1, under=None):
-    """压在水上要实：先垫一层不透的底，再上淡彩，才不发灰。"""
-    c.wash(f, under or color, alpha=1, bleed=bleed, edge=0, grain=0)
-    c.wash(f, color, alpha=alpha, bleed=bleed, edge=edge, grain=grain)
-
 
 # ── 金鱼：身子 150×108、尾巴 120×112，头朝右 ──
 def fish(name, base, deep, patch, veil, seed):
@@ -143,12 +114,10 @@ c.save(f"{out}/net-handle.png")
 
 # ── 水 260×260：上下、左右接得上（游戏里翻着铺）──
 c = Canvas(260, 260, seed=17); rng = random.Random(17)
-c.wash(lambda d, S: d.rectangle([-40 * S, -40 * S, 300 * S, 300 * S], fill=255), "#2f8a84", alpha=1, bleed=8, edge=0, grain=.1)
-for _ in range(9):
-    x, y = rng.uniform(0, 260), rng.uniform(0, 260); c.wash(oval(x, y, rng.uniform(26, 60), rng.uniform(8, 17)), rng.choice(["#4fb0a4", "#1f6e6c", "#5fbfae"]), alpha=.42, bleed=12, edge=.5)
+mottle(c, "#2f8a84", ["#48a89c", "#226f6d"], seed=17)
 for _ in range(17):
     x, y, w = rng.uniform(16, 200), rng.uniform(14, 246), rng.uniform(26, 58); c.line(curve([(x, y), (x + w * .25, y - 4), (x + w * .5, y), (x + w * .75, y + 4), (x + w, y - 1)]), "#d9f6ec", 1.7, .5, .62)
-c.save(f"{out}/water.png")
+tile(c.img.resize((260, 260), Image.LANCZOS)).save(f"{out}/water.png")
 
 # ── 按中的水花 200×120 ──
 c = Canvas(200, 120, seed=29)
