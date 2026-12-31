@@ -15246,13 +15246,15 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
               return "（这一套是她从你自己的照片上抠下来的，表情里那个人就是你）";
             };
             // 她照自己面具画的那一套（fromCharFace "__me:…"）：画的是她，不是你——不算你的专属，单独说一句（她 2026-10-30「能给他们用吧」）
-            const herSets = (emotePacksRef.current || []).filter(pk => String(pk.fromCharFace || "").indexOf("__me:") === 0 && (pk.global || (pk.charIds || []).includes(charId)) && (pk.emotes || []).length);
+            const _pPacks = emotePacksForPrompt(charId, (emotePacksRef.current || []).filter(pk => pk.global || (pk.charIds || []).includes(charId)));
+            const _pEmotes = [].concat(..._pPacks.map(pk => pk.emotes));
+            const herSets = _pPacks.filter(pk => String(pk.fromCharFace || "").indexOf("__me:") === 0 && (pk.emotes || []).length);
             const herIds = new Set(); herSets.forEach(pk => pk.emotes.forEach(e => herIds.add(e.id)));
             const herLine = herSets.length ? "【她自己的表情】（照她本人画的 Q 版小人，表情里那个人是她；你也能发）：" + herSets.map(pk => pk.emotes.map(e => e.keyword).join(" / ")).join(" / ") + "。" : "";
-            const own = (emotePacksRef.current || []).filter(pk => !pk.global && String(pk.fromCharFace || "").indexOf("__me:") !== 0 && (pk.charIds || []).includes(charId) && (pk.emotes || []).length);
-            if (!own.length) return herLine + "可用关键词：" + emotes.filter(e => !herIds.has(e.id)).map(e => e.keyword).join(" / ");
+            const own = _pPacks.filter(pk => !pk.global && String(pk.fromCharFace || "").indexOf("__me:") !== 0 && (pk.charIds || []).includes(charId) && (pk.emotes || []).length);
+            if (!own.length) return herLine + "可用关键词：" + _pEmotes.filter(e => !herIds.has(e.id)).map(e => e.keyword).join(" / ");
             const ownIds = new Set(); own.forEach(pk => pk.emotes.forEach(e => ownIds.add(e.id)));
-            const rest = emotes.filter(e => !ownIds.has(e.id) && !herIds.has(e.id));
+            const rest = _pEmotes.filter(e => !ownIds.has(e.id) && !herIds.has(e.id));
             return herLine + "【你的专属表情包】（她专门给你挑的，就是你的表情；她说「你的表情包」「专属的」指的就是这几套）"
               + own.map(pk => "「" + (pk.name || "未命名") + "」" + (pk.fromCharFace === charId ? faceSetNote(pk) : "") + "：" + pk.emotes.map(e => e.keyword).join(" / ")).join("；")
               + (rest.length ? "。大家共用的：" + rest.map(e => e.keyword).join(" / ") : "")
@@ -18695,7 +18697,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       // 每个成员只列他自己能用的那几套（她 2026-10-05：「群里只用自己那份」）。原来列的是全群合起来的一份，
       //   可落地只认这个人自己的（emotesForChar(spk.id)）——他挑了别人那套的词，就悄悄发不出去。
       //   频率判据跟单聊同一句：看这个人，不看最近发没发过。
-      const gEmoteRows = members.map(c => { const l = emotesForChar(c.id); return l.length ? "「" + memberLabel(members, c) + "」：" + l.map(e => e.keyword).join(" / ") : ""; }).filter(Boolean);
+      const gEmoteRows = members.map(c => { const l = emotesForPrompt(c.id); return l.length ? "「" + memberLabel(members, c) + "」：" + l.map(e => e.keyword).join(" / ") : ""; }).filter(Boolean);
       const gEmoteHint = gEmoteRows.length ? "\n【表情包】发多发少看每个成员自己是什么样的人：爱用表情的可以常发或兴头上连发，不是这种性子的不要因为列表可用、也不要模仿别的成员突然开始发；最近一阵发没发过不算数；不存在全群统一频率。每个人只能用自己那一行里的关键词：\n" + gEmoteRows.join("\n") + "\n要发就在该成员那条发言对象里加 emote 字段填一个关键词（与他那一行里的完全一致），否则省略。" : "";
       // 群自拍：只有配了图像API且成员填了外貌/参考照才开放（按需注入，平时零 token）
       // ⚠️跟单聊同一条判据（她 2026-09-09）：「有脸可锁」管的是【拍人】，不是【拍照】。
@@ -40486,6 +40488,20 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return commitEmotePacks((emotePacksRef.current || []).map(x => x.id === packId ? { ...x, emotes: (x.emotes || []).filter(e => !set.has(e.id)) } : x));
   };
   // 某角色可用的表情（全局包 + 绑定了 TA 的包），供聊天注入与用户选择器
+  // 给模型看的那一串（她 2026-12-31 群友许愿「AI 老挑表情库靠前那几版」→「都做」）：
+//   ① 这个角色在聊天设置「表情包排列」里排过的，按他自己的先后列（排前的更常被挑到）；没排过的那几版每轮随机打乱跟在后面
+//   ② 每一版里头的关键词每轮也打乱，谁都有机会排到前面。只管给模型看的顺序，表情库的顺序和谁能用哪些一概不动
+  const emoteShuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+  const emotePacksForPrompt = (charId, packs) => {
+    const pref = ((loadJSON("x_emoteOrder", {}) || {})[charId] || []).map(String);
+    const ranked = pref.map(id => packs.find(pk => String(pk.id) === id)).filter(Boolean);
+    return ranked.concat(emoteShuffle(packs.filter(pk => ranked.indexOf(pk) < 0))).map(pk => ({ ...pk, emotes: emoteShuffle(pk.emotes || []) }));
+  };
+  const emotesForPrompt = charId => {
+    const packs = (emotePacksRef.current || []).filter(pk => pk.global || (pk.charIds || []).includes(charId));
+    return [].concat(...emotePacksForPrompt(charId, packs).map(pk => pk.emotes));
+  };
+  if (typeof window !== "undefined") window.__emotePacksFor = charId => (emotePacksRef.current || []).filter(pk => pk && (pk.global || (pk.charIds || []).includes(charId)) && (pk.emotes || []).length);
   const emotesForChar = charId => {
     const out = [];
     (emotePacksRef.current || []).forEach(pk => { if (pk.global || (pk.charIds || []).includes(charId)) (pk.emotes || []).forEach(e => out.push(e)); });

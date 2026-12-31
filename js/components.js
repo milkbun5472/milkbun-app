@@ -28316,6 +28316,30 @@ function ChatImportBox({ cNm, onRead, onApply, list, onDrop }) {
       h("span", null, (r.mode === "mem" ? "抽成记忆 · " : "放进聊天 · ") + r.n + " 条 · " + day(r.from) + "–" + day(r.to)),
       r.mode === "mem" ? h("span", { style: { color: t.fog } }, "记忆在记忆库里删") : h("button", { "data-wk": "csimportdrop", onClick: () => requestAppConfirm("删掉这一批导入的？", r.n + " 条导入的聊天会从这段聊天里拿掉，别的不动。", () => onDrop && onDrop(r.id), "删掉"), style: { color: t.accent } }, "删掉这批")))) : null);
 }
+// 这个角色的表情包排列（她 2026-12-31 群友许愿）：排在前面的几版每轮先列给 TA，更容易被挑到；没排的每轮随机跟在后面。
+//   只存这个角色自己的先后（x_emoteOrder[角色id]＝版的 id 数组），表情库的顺序和谁能用哪些都不动
+function EmoteOrderPicker({ charId }) {
+  const t = useTheme();
+  const packs = (window.__emotePacksFor && window.__emotePacksFor(charId)) || [];
+  const [order, setOrder] = useState(() => ((loadJSON("x_emoteOrder", {}) || {})[charId] || []).map(String).filter(id => packs.some(pk => String(pk.id) === id)));
+  const save = next => { setOrder(next); const all = Object.assign({}, loadJSON("x_emoteOrder", {}) || {}); if (next.length) all[charId] = next; else delete all[charId]; saveJSON("x_emoteOrder", all); };
+  const ranked = order.map(id => packs.find(pk => String(pk.id) === id)).filter(Boolean), rest = packs.filter(pk => ranked.indexOf(pk) < 0);
+  const fs = n => "calc(" + n + "px * var(--app-fs, 1))";
+  const btn = (label, on, fn, wk) => h("button", { "data-wk": wk, disabled: !on, onClick: fn, className: "active:opacity-60 disabled:opacity-30", style: { minWidth: 36, minHeight: 36, fontFamily: F_BODY, fontSize: fs(12), color: t.sub, background: "transparent", border: 0 } }, label);
+  const row = (pk, i, isRanked) => h("div", { key: pk.id, "data-wk": "emoteorderrow", "data-ranked": isRanked ? "1" : "0", className: "flex items-center", style: { gap: 6, padding: "6px 0", borderBottom: "1px solid " + t.line } },
+    h("span", { style: { width: 22, fontFamily: F_BODY, fontSize: fs(11), color: t.fog } }, isRanked ? String(i + 1) : "·"),
+    pk.emotes && pk.emotes[0] && pk.emotes[0].url ? h("img", { src: typeof resolveImg === "function" ? resolveImg(pk.emotes[0].url) : pk.emotes[0].url, alt: "", style: { width: 28, height: 28, objectFit: "contain", borderRadius: 6 } }) : null,
+    h("span", { className: "flex-1 min-w-0 truncate", style: { fontFamily: F_BODY, fontSize: fs(13), color: t.ink } }, (pk.name || "未命名") + " · " + (pk.emotes || []).length + " 张"),
+    isRanked ? [btn("↑", i > 0, () => { const n = order.slice(); [n[i - 1], n[i]] = [n[i], n[i - 1]]; save(n); }, "emoteorderup"),
+      btn("↓", i < ranked.length - 1, () => { const n = order.slice(); [n[i + 1], n[i]] = [n[i], n[i + 1]]; save(n); }, "emoteorderdown"),
+      btn("拿掉", true, () => save(order.filter(x => x !== String(pk.id))), "emoteorderout")]
+      : btn("排进来", true, () => save(order.concat([String(pk.id)])), "emoteorderin"));
+  return h("div", { "data-wk": "emoteorder", className: "pt-2" },
+    h("div", { style: { fontFamily: F_BODY, fontSize: fs(11.5), color: t.fog, lineHeight: 1.6, marginBottom: 6 } }, "排进来的几版每轮按这个先后先给 TA 看，越靠前越常被挑到；没排的每轮随机跟在后面。只管这个人，表情库的顺序和谁能用哪些都不变。群聊里也照这个。"),
+    ranked.map((pk, i) => row(pk, i, true)),
+    rest.length ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(11), color: t.fog, margin: "10px 0 2px" } }, "没排的（每轮随机）") : null,
+    rest.map((pk, i) => row(pk, i, false)));
+}
 function ChatSettings({
   lucky, onDrawLucky, onPickLucky,   // 你俩的幸运字符（2026-10-26）
   onSetProactive,  // 「允许 Ta 主动发消息」点了当场存（群友 2026-10-31：开了、点返回出去，再进来又是关的——原来要点右上角 ✓ 才存）
@@ -29116,6 +29140,8 @@ function ChatSettings({
         h("div", { "data-wk": "pathint", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.6, marginTop: 4 } },
           characterText(character, "空着就是「拍了拍」。双击他的头像拍他，群里也一样。")));
     })()))),
+  character && typeof window !== "undefined" && window.__emotePacksFor && window.__emotePacksFor(character.id).length > 1
+    ? show("look", { title: "表情包排列 · 哪几版先给 TA 看", ...sec("emote-order") }, h(EmoteOrderPicker, { charId: character.id })) : null,
   show("look", { title: "气泡里显示什么", ...sec("look") }, h("div", { className: "pt-2" },
     h(Eyebrow, { style: { marginBottom: 2 } }, "气泡显示"),
     dispRow("显示我的头像", showMyAvatar, setShowMyAvatar),
