@@ -76,3 +76,4 @@ test("窝里每只：名字样子取最新，摸的回数各记各的，三天�
   assert.deepEqual([w.pets[0].his, w.pets[0].hers, w.pets[0].heToday, w.pets[0].sheToday, w.pets[0].days], [2, 1, false, false, 12]);
 });
 test("窝和三种蛋的图都在", () => { for (const n of ["nest", "nest-bed", "egg-foot", "egg-trees", "egg-snow", "egg-foot-crack", "egg-trees-crack", "egg-snow-crack"]) assert.ok(fs.existsSync(`img/mountain/${n}.webp`), n); });
+test("品种有自家画的样子，图都在", () => { const a = [...mt.matchAll(/: \["(\w+)", "#\w{6}"\]/g)].map(m => m[1]); assert.equal(a.length, 6); for (const n of a) assert.ok(fs.existsSync(`img/mountain/pet-${n}.webp`), n); });

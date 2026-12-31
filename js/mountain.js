@@ -4,7 +4,7 @@
 //   ① 包得她亲手拆：没拆的包这头也只拿得到布条，按下去那一下东西才从云上下来
 //   ② 她在路上放记号，言秋走到那一段会撞上   ③ 他写的信永久留着，她能回一句
 //   ④ 窝（第 15 节）：窝里的小东西她一只一只摸；他捡回来的蛋由她孵、她起名，破壳前谁都不知道是什么
-// 图全是自家手绘（tools/shouhui/mountain.py、mountain-items.py、nest.py → img/mountain/）。小东西的样子她来画，没画之前是一个写着字的圆片。
+// 图全是自家手绘（tools/shouhui/mountain.py、mountain-items.py、nest.py、pets.py → img/mountain/）。小东西的样子她能自己画；没画之前，品种有图的用自家画的那张，没有的是一个写着字的圆片。
 //   物件图的文件名就是物件的 id（段-类-成色），想换哪张直接换那个文件；这个文件里不写物件的名字，
 //   她没见过的只看得到灰影，名字等拆出来才跟着东西一起到。
 // ⚠️跟 施工规则/mobile-ui-layout.md 有一处不同：山景那一屏顶栏是浮在画上的两块纸（她点头的手绘稿就这样），
@@ -236,12 +236,15 @@
   // ── 窝 ──
   const PENS = [[INK, "墨"], [RED, "朱红"], ["#dd7a33", "橘"], [GOLD, "黄"], ["#5f8a63", "绿"], ["#4f7fa3", "蓝"], ["#7a5a8c", "紫"], ["#8a6242", "棕"], ["#fffdf6", "橡皮"]];
   const TINT = ["#c4523a", "#5d8a79", "#5f86a3", "#b9823a", "#7a5a8c", "#8a6242"], NONAME = "还没名字的";
+  // 品种有自家画的样子就用它（tools/shouhui/pets.py），添一种就在这儿添一行：品种 → 图、底色
+  const ART = { 斑点企鹅: ["penguin", "#cfdfe6"], 火焰狗: ["firedog", "#f3dfb8"], 踏月狐: ["moonfox", "#d9d6ea"], 波点幽灵猫: ["ghostcat", "#c9d2d9"], 闪电鸟: ["boltbird", "#dbe3cf"], 小恶魔: ["imp", "#ecd0c4"] };
   const looks = {};   // 样子的图：编号不变图就不变，取过一次留着
   function Face({ pet, i, size }) {
     const [src, setSrc] = useState(looks[pet.look] || "");
     useEffect(() => { let on = true; const id = pet.look; setSrc(looks[id] || ""); if (id && !looks[id]) window.Cloud.nestLook(id).then(x => { looks[id] = x; if (on) setSrc(x); }).catch(() => {}); return () => { on = false; }; }, [pet.look]);
-    const ch = [...pet.name], box = { display: "flex", width: size, height: size, boxSizing: "border-box", borderRadius: "49% 51% 50% 48%", border: "2px solid " + INK, overflow: "hidden" };
+    const art = ART[pet.species], ch = [...pet.name], box = { display: "flex", width: size, height: size, boxSizing: "border-box", borderRadius: "49% 51% 50% 48%", border: "2px solid " + INK, overflow: "hidden" };
     return src ? h("span", { style: box }, h("img", { src, alt: "", draggable: false, style: { width: "100%", height: "100%", objectFit: "cover" } }))
+      : art ? h("span", { style: { ...box, background: art[1], alignItems: "center", justifyContent: "center" } }, h(Pic, { name: "pet-" + art[0], size: size * 0.86 }))
       : h("span", { style: { ...box, background: TINT[i % TINT.length], alignItems: "center", justifyContent: "center", color: PAPER, fontFamily: SERIF, fontWeight: 900, fontSize: size * 0.46 } }, ch[1] || ch[0] || "？");
   }
   const cameBy = p => p.heToday && p.sheToday ? "今天都来过了" : p.heToday ? "今天他来过" : p.sheToday ? "今天你来过" : "今天都没来";
