@@ -4,7 +4,7 @@ const R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8"), src = R("
 const a = js.indexOf("const FFT="), b = js.indexOf("const DEMO="), M = new Function("wait", "clamp", js.slice(a, b) + ";return{analyse,chart,tune}")(() => Promise.resolve(), (v, x, y) => Math.max(x, Math.min(y, v)));
 test("自己听歌出谱：拍速认得准，音踩在拍子上，同一道不叠，越难越密", async () => {
   const t = M.tune(), z = await M.analyse(t.x, t.sr); assert.ok(Math.abs(z.bpm - 104) < .5, "认成 " + z.bpm); let last = 0;
-  for (const d of "emh") { const c = M.chart(z, d, "x"), g = 60 / 104 / 4, off = c.map(v => Math.abs(v[0] / 1000 - Math.round(v[0] / 1000 / g) * g)).sort((p, q) => p - q); assert.ok(off[off.length >> 1] < .01); assert.ok(c.length > last * 1.3); last = c.length; const e = {}; c.forEach(v => { assert.ok(!(e[v[1]] > v[0]), "同一道叠了"); e[v[1]] = v[0] + v[2]; }); assert.deepEqual(M.chart(z, d, "x"), c, "同一首歌每次出的谱一样"); }
+  for (const d of "emh") { const c = M.chart(z, d, "x"), g = 60 / 104 / 4, off = c.map(v => Math.abs(v[0] / 1000 - Math.round(v[0] / 1000 / g) * g)).sort((p, q) => p - q); assert.ok(off[off.length >> 1] < .01); assert.ok(c.length > last * 1.3); last = c.length; const e = {}; c.forEach(v => { assert.ok(!(e[v[1]] > v[0]), "同一道叠了"); e[v[1]] = v[0] + v[2]; }); const sl = c.filter(v => v[3] >= 0); assert.ok(sl.length >= 3, d + " 滑键太少 " + sl.length); sl.forEach(v => assert.equal(Math.abs(v[3] - v[1]), 1, "只滑到隔壁")); if (d !== "e") assert.ok(c.some((v, i) => v[2] && c[i + 1] && c[i + 1][0] === v[0] && c[i + 1][2]), "没有一起按住的"); assert.deepEqual(M.chart(z, d, "x"), c, "同一首歌每次出的谱一样"); }
 });
 test("打的时候浮球让开，退出一定放回来；小人能借给别的 app", () => {
   const mk = R("js/maker.js"); assert.match(R("js/gen-frame.js"), /quiet:function\(on\)/); assert.match(mk, /if \(!props\.__bg\) quietAll\(false\)/); assert.match(mk, /figsIn = id => FT && FT\.figsOf \? FT\.figsOf\(id\) : \[\]/);
@@ -22,4 +22,14 @@ test("判定放宽：早晚差两成多秒还算，压在两道中间也认，�
   assert.deepEqual(run(mk([n(10.08, 1)]), 1.5), [[0, 1]]); assert.deepEqual(run(mk([n(9.78, 1)]), 1.5), [[2, 1]]); assert.deepEqual(run(mk([n(10.3, 1)]), 1.5), []);
   assert.deepEqual(run(mk([n(10, 1)]), 2.2), [[0, 1]]); assert.deepEqual(run(mk([n(10, 1)]), 2.5), []); assert.deepEqual(run(mk([n(10, 1), n(10.1, 2)]), 2.2), [[1, 2]].map(() => [1, 2]));
   D.win = "s"; assert.deepEqual(run(mk([n(9.78, 1)]), 1.5), []); D.win = "w"; assert.deepEqual(run(mk([n(10.3, 1)]), 1.5), [[2, 1]]);
+});
+test("合奏：TA分走几句、偶尔手滑，前四小节是你的，同一道不撞；没叫人就全是你的（她 2026-12-31「太basic了」）", () => {
+  const i = js.indexOf("function duet("), W = new Function("rng", "clamp", js.slice(i, js.indexOf("const handOf=")) + ";return duet")(k => Math.random, (v, a, b) => Math.max(a, Math.min(b, v))), bt = Array.from({ length: 128 }, (_, k) => k * 500), N = () => bt.slice(0, 120).map((t, k) => ({ t: t / 1000, l: k % 4, len: k % 16 === 0 ? .4 : 0, to: -1, st: 0 }));
+  assert.equal(W(N(), bt, null).filter(n => n.ta).length, 0); const o = W(N(), bt, { steady: .7, save: 1 }), ta = o.filter(n => n.ta); assert.ok(ta.length > 15 && ta.every(n => n.t >= 8)); assert.ok(o.length - ta.length > 90, "你的还是多数"); assert.ok(ta.some(n => n.drop)); assert.equal(W(N(), bt, { steady: 1, save: 1 }).some(n => n.drop), false);
+  for (let k = 1; k < o.length; k++) assert.ok(o[k].t >= o[k - 1].t); o.forEach((n, k) => { const m = o[k + 1]; if (m && m.t === n.t) assert.notEqual(m.l, n.l); });
+});
+test("连续心动：同一句话旁白和台词写重了只留台词；戏里的译文点了才给（她 2026-12-31 截图）", () => {
+  const h = R("造物集作品/连续心动.html"), i = h.indexOf("const bare="), once = new Function("S", h.slice(i, h.indexOf("const line=", i)) + ";return once")(v => String(v == null ? "" : v).trim());
+  assert.deepEqual(once("「わかった、明日見るわ。」", "わかった、明日見るわ。"), ["", "わかった、明日見るわ。"]); assert.deepEqual(once("TA回头，「走吧」", "走吧。"), ["TA回头", "走吧。"]); assert.deepEqual(once("「等等」TA回头", "你先走"), ["「等等」TA回头", "你先走"]); assert.deepEqual(once("「好」", ""), ["", "好"]); assert.deepEqual(once("雨停了", ""), ["雨停了", ""]);
+  assert.ok(!/removeAttribute\("data-no-zh"\);const pk/.test(h));
 });
