@@ -1517,15 +1517,20 @@
     // ⚠️没拆的包只取布条和日子，contents 一个字都不下来——她自己这头也等拆了才知道
     async outingHouse() {
       const user = await this.outingUser();
-      const [shut, opened, trips, marks, letters, notes] = await Promise.all([
+      const [shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends] = await Promise.all([
         this.outingAll(user, "outing_packs", "id,trip_id,home_at,strip", "home_at", q => q.is("opened_at", null)),
         this.outingAll(user, "outing_packs", "id,trip_id,home_at,strip,opened_at,contents", "home_at", q => q.not("opened_at", "is", null)),
-        this.outingAll(user, "outing_trips", "id,zone,weather,night,went_at,home_at,is_empty,note", "went_at"),
+        this.outingAll(user, "outing_trips", "id,zone,weather,night,went_at,home_at,is_empty,note,companion", "went_at"),
         this.outingAll(user, "outing_marks", "id,zone,body,placed_at,met_at,met_trip", "placed_at"),
         this.outingAll(user, "outing_letters", "id,body,written_at,read_at,reply,replied_at", "written_at"),
-        this.outingAll(user, "outing_item_notes", "id,item,body,written_at", "written_at")
+        this.outingAll(user, "outing_item_notes", "id,item,body,written_at", "written_at"),
+        this.outingAll(user, "outing_pets", "id,origin,first_name,species,grade,came,named,arrived_at", "arrived_at"),
+        this.outingAll(user, "outing_pet_changes", "id,pet_id,name,written_at", "written_at", q => q.not("name", "is", null)),
+        this.outingAll(user, "outing_pet_changes", "id,pet_id,written_at", "written_at", q => q.is("name", null)),   // 样子只先拿编号，图用到哪张取哪张
+        this.outingAll(user, "outing_eggs", "id,trip_id,zone,home_at,hatching_at,hatch_at", "home_at", q => q.is("hatched_at", null)),   // ⚠️蛋里是什么（contents）这儿不取
+        this.outingAll(user, "outing_tends", "id,who,pet_id,note,day,at", "at")
       ]);
-      return { shut, opened, trips, marks, letters, notes };
+      return { shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends };
     },
     // 拆：回来的就是包里的东西。别处先拆过了就把那一份取回来，不算错
     async outingOpen(id) {
@@ -1564,22 +1569,62 @@
       if (error) throw error;
       if (!data || !data.length) throw new Error("这封已经回过了");
     },
-    // 主屏红点：到家没拆的包 + 没读的信
+    // ---- 窝和蛋（建表在 supabase/outing_nest.sql）----
+    // 摸一下：一天一只一回，今天摸过了再点不算错，也不多记
+    async nestPat(petId) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_tends").insert({ user_id: user.id, pet_id: petId, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Toronto" });
+      if (error && error.code !== "23505") throw error;
+    },
+    async nestHatchStart(id) {
+      await this.outingUser();
+      const { error } = await client.from("outing_eggs").update({ hatching_at: new Date().toISOString() }).eq("id", id).is("hatching_at", null);
+      if (error) throw error;
+    },
+    // 到点的蛋点开：破壳和住进窝里在库里是一步，回来的就是那只小东西
+    async nestHatch(id) {
+      await this.outingUser();
+      const { data, error } = await client.rpc("outing_hatch", { p_egg: id });
+      if (error) throw error;
+      if (!data || !data.length) throw new Error("没找到这颗蛋");
+      return data[0];
+    },
+    // 起名、换样子：只往后添一行，旧的都留着
+    async nestChange(petId, what) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_pet_changes").insert({ user_id: user.id, pet_id: petId, name: what.name || null, image: what.image || null });
+      if (error) throw error;
+    },
+    async nestLook(id) {
+      await this.outingUser();
+      const { data, error } = await client.from("outing_pet_changes").select("image").eq("id", id).maybeSingle();
+      if (error) throw error;
+      return (data && data.image) || "";
+    },
+    async nestMoveIn(x) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_pets").insert({ user_id: user.id, origin: "moved", first_name: x.name, species: x.species, came: x.came || "没记", named: x.named || "没记" });
+      if (error) throw error.code === "23505" ? new Error("窝里已经有一只叫这个名字的了") : error;
+    },
+    // 主屏红点：到家没拆的包 + 没读的信 + 还没开始孵的蛋和到点等她来看的蛋
     async outingNews() {
       const user = await this.outingUser();
       const count = (t, f) => f(client.from(t).select("id", { count: "exact", head: true }).eq("user_id", user.id));
-      const [a, b] = await Promise.all([
-        count("outing_packs", q => q.is("opened_at", null).lte("home_at", new Date().toISOString())),
-        count("outing_letters", q => q.is("read_at", null))
+      const now = new Date().toISOString();
+      const [a, b, c] = await Promise.all([
+        count("outing_packs", q => q.is("opened_at", null).lte("home_at", now)),
+        count("outing_letters", q => q.is("read_at", null)),
+        count("outing_eggs", q => q.is("hatched_at", null).lte("home_at", now).or("hatching_at.is.null,hatch_at.lte." + now))
       ]);
-      if (a.error || b.error) throw a.error || b.error;
-      return (a.count || 0) + (b.count || 0);
+      if (a.error || b.error || c.error) throw a.error || b.error || c.error;
+      return (a.count || 0) + (b.count || 0) + (c.count || 0);
     },
-    // 「导出全部数据」带上这间屋。没拆的包也整个带走（丢不得），所以这份文件里看得到里头是什么
+    // 「导出全部数据」带上这间屋。没拆的包、没孵的蛋也整个带走（丢不得），所以这份文件里看得到里头是什么
     async outingExport() {
       if (!client) return null;
       const user = await this.outingUser(), out = {};
-      for (const [t, by] of [["outing_trips", "went_at"], ["outing_packs", "home_at"], ["outing_marks", "placed_at"], ["outing_letters", "written_at"], ["outing_item_notes", "written_at"]])
+      for (const [t, by] of [["outing_trips", "went_at"], ["outing_packs", "home_at"], ["outing_marks", "placed_at"], ["outing_letters", "written_at"], ["outing_item_notes", "written_at"],
+        ["outing_pets", "arrived_at"], ["outing_pet_changes", "written_at"], ["outing_eggs", "home_at"], ["outing_tends", "at"]])
         out[t] = await this.outingAll(user, t, "*", by);
       return out;
     },

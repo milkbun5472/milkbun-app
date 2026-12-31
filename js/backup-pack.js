@@ -96,7 +96,7 @@
       + (videoCount ? "、" + videoCount + " 段动态形象视频" : "")
       + (videoWanted && !videoCount ? "；⚠️动态形象的视频没读出来，这份备份里没有视频" : "")
       + (missing ? "；⚠️有 " + missing + " 张图只剩门牌、图本身找不到了" : "") + "）";
-    const outingSay = outing ? "；带着进山那间屋：" + outing.outing_trips.length + " 趟、" + outing.outing_packs.length + " 个包、" + outing.outing_letters.length + " 封信" : outingMiss ? "；⚠️进山那间屋这回没连上，这份里没有它" : "";
+    const outingSay = outing ? "；带着进山那间屋：" + outing.outing_trips.length + " 趟、" + outing.outing_packs.length + " 个包、" + outing.outing_letters.length + " 封信、窝里 " + outing.outing_pets.length + " 只" : outingMiss ? "；⚠️进山那间屋这回没连上，这份里没有它" : "";
     const name = "archive-backup-" + new Date().toISOString().slice(0, 10) + ".json";
     return { name: name, text: await blob.text(), what: outingSay ? what.replace(/）$/, outingSay + "）") : what };
   }

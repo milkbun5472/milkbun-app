@@ -25955,7 +25955,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   // ⚠️2026-10-19 她：「我还是收不到小窝提醒」。第一版的十分钟那一拍写成了【在前台才查】——
   //   可系统通知只在后台才发，于是人一走开它就不查了，等于永远轮不到通知那一支。现在后台也查
   //  （只拉列表最新那一页，很轻）；iOS 把 app 整个冻住时 JS 不跑，那就等她回来那一下再报。
-  // 进山的红点：到家没拆的包 + 没读的信（js/cloud.js 的 outingNews）。开机、切回来、每 5 分钟、从屋里出来各看一次。
+  // 进山的红点：到家没拆的包 + 没读的信 + 等她动手的蛋（js/cloud.js 的 outingNews）。开机、切回来、每 5 分钟、从屋里出来各看一次。
   const outingWatchAt = useRef(0);
   const outingWatchRun = async force => {
     if (!window.MountainApp || !(window.Cloud && window.Cloud.outingNews) || (!force && Date.now() - outingWatchAt.current < 60000)) return;

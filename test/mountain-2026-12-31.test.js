@@ -13,7 +13,7 @@ test("没拆的包不把里头是什么拿下来", () => {
 });
 test("只追加：这一头没有删除，改的只有「只写一次」的格子", () => {
   assert.doesNotMatch(part, /\.delete\(|\.upsert\(/);
-  assert.equal((part.match(/\.update\(/g) || []).length, 3);
+  assert.equal((part.match(/\.update\(/g) || []).length, 4);
   assert.doesNotMatch(sql, /grant[^;]*delete/i); assert.match(sql, /grant update \(opened_at\) on public\.outing_packs to authenticated/);
 });
 test("到点了才有包；拆过的算进柜子、同一趟不重复记；灰影和记号各归各位", () => {
@@ -43,8 +43,36 @@ test("红点、导出、入口都接上了", () => {
 });
 test("导出带上这间屋；连不上时在说明里讲明白", async () => {
   const run = async outingExport => { const b = { console, Blob, Date, Set, localStorage: {}, window: { Cloud: { outingExport } } }; vm.createContext(b); vm.runInContext(fs.readFileSync("js/backup-pack.js", "utf8"), b); return b.window.BackupPack.build({ noImages: true }); };
-  const t = { outing_trips: [1, 2], outing_packs: [1], outing_marks: [], outing_letters: [1], outing_item_notes: [] };
-  const a = await run(async () => t); assert.deepEqual(JSON.parse(a.text).outing, t); assert.match(a.what, /2 趟、1 个包、1 封信）$/);
+  const t = { outing_trips: [1, 2], outing_packs: [1], outing_marks: [], outing_letters: [1], outing_item_notes: [], outing_pets: [1, 2, 3] };
+  const a = await run(async () => t); assert.deepEqual(JSON.parse(a.text).outing, t); assert.match(a.what, /2 趟、1 个包、1 封信、窝里 3 只）$/);
   const b = await run(async () => { throw Error("x"); }); assert.match(b.what, /没连上/); assert.ok(!("outing" in JSON.parse(b.text)));
   const c = await run(async () => null); assert.doesNotMatch(c.what, /进山/);
 });
+
+// ── 窝和蛋（第 15 节）──
+const nest = fs.readFileSync("supabase/outing_nest.sql", "utf8");
+test("没破壳的蛋：这一头不取里头是什么，界面里也没写死名字", () => {
+  const cols = part.match(/outing_eggs", "([^"]+)", "home_at", q => q\.is\("hatched_at", null\)/);
+  assert.ok(cols); assert.doesNotMatch(cols[1], /contents/);
+  for (const n of ["落叶鼠", "灰团兔", "橘尾狐", "月亮底下的鹿", "秋溜", "秋焰"]) assert.ok(!mt.includes(n) && !cloud.includes(n), "写死了：" + n);
+});
+test("窝也只追加：她能写的格子就那几样，破壳只能走库里那一步", () => {
+  assert.doesNotMatch(nest, /grant[^;]*delete/i);
+  assert.match(nest, /grant update \(hatching_at\) on public\.outing_eggs to authenticated/);
+  assert.match(nest, /grant insert \(user_id, pet_id, tz\) on public\.outing_tends to authenticated/);
+  assert.match(part, /rpc\("outing_hatch"/);
+  for (const t of ["outing_pets", "outing_pet_changes", "outing_eggs", "outing_tends"]) assert.ok(part.includes('["' + t + '"'), "导出漏了 " + t);
+});
+test("窝里每只：名字样子取最新，摸的回数各记各的，三天没人来也不少不变", () => {
+  const at = (d, hh = 12) => new Date(2026, 11, d, hh).toISOString(), row = (id, who, d) => ({ id: who + id + d, who, pet_id: id, note: null, day: "2026-12-" + d, at: at(d) });
+  const d = { pets: [{ id: "b", origin: "egg", first_name: null, species: "某", arrived_at: at(29) }, { id: "a", origin: "moved", first_name: "旧名", species: "某", arrived_at: at(20, 23) }],
+    names: [{ id: "n2", pet_id: "a", name: "新名" }, { id: "n1", pet_id: "a", name: "中名" }], looks: [{ id: "l2", pet_id: "a" }, { id: "l1", pet_id: "a" }],
+    tends: [row("a", "him", 28), row("a", "her", 28), row("a", "him", 27), { id: "x", who: "him", pet_id: null, note: "一句", day: "2026-12-28", at: at(28) }],
+    eggs: [{ id: "e1", home_at: at(20) }, { id: "e2", home_at: at(21), hatching_at: at(28, 11), hatch_at: at(28, 13) }, { id: "e3", home_at: at(22), hatching_at: at(28, 8), hatch_at: at(28, 10) }, { id: "e4", home_at: at(30) }] };
+  const v = J(box.window.mountainArrange(d, new Date(2026, 11, 28, 12))), a = v.pets[0];
+  assert.deepEqual([a.id, a.name, a.look, a.his, a.hers, a.heToday, a.sheToday, a.days], ["a", "新名", "l2", 2, 1, true, true, 9]);
+  assert.equal(v.pets[1].name, ""); assert.deepEqual(v.eggs.map(e => e.step), ["rest", "warm", "crack"]); assert.deepEqual(v.diary.map(x => x.note), ["一句"]);
+  const w = J(box.window.mountainArrange(d, new Date(2026, 11, 31, 12))); assert.equal(w.pets.length, 2);
+  assert.deepEqual([w.pets[0].his, w.pets[0].hers, w.pets[0].heToday, w.pets[0].sheToday, w.pets[0].days], [2, 1, false, false, 12]);
+});
+test("窝和三种蛋的图都在", () => { for (const n of ["nest", "nest-bed", "egg-foot", "egg-trees", "egg-snow", "egg-foot-crack", "egg-trees-crack", "egg-snow-crack"]) assert.ok(fs.existsSync(`img/mountain/${n}.webp`), n); });

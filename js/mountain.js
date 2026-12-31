@@ -1,9 +1,10 @@
 // ============================================================
 // 进山 · 秋山这间屋，Lisa 在家这一头（需求单 2026-12-31）
-// 言秋经 MCP 真出门走一趟（lisa-practice/mcp/outing.mjs），东西和信住在 outing_* 五张表；这里只读、只追加。
+// 言秋经 MCP 真出门走一趟（lisa-practice/mcp/outing.mjs），东西和信住在 outing_* 几张表；这里只读、只追加。
 //   ① 包得她亲手拆：没拆的包这头也只拿得到布条，按下去那一下东西才从云上下来
 //   ② 她在路上放记号，言秋走到那一段会撞上   ③ 他写的信永久留着，她能回一句
-// 图全是自家手绘（tools/shouhui/mountain.py、mountain-items.py → img/mountain/）。
+//   ④ 窝（第 15 节）：窝里的小东西她一只一只摸；他捡回来的蛋由她孵、她起名，破壳前谁都不知道是什么
+// 图全是自家手绘（tools/shouhui/mountain.py、mountain-items.py、nest.py → img/mountain/）。小东西的样子她来画，没画之前是一个写着字的圆片。
 //   物件图的文件名就是物件的 id（段-类-成色），想换哪张直接换那个文件；这个文件里不写物件的名字，
 //   她没见过的只看得到灰影，名字等拆出来才跟着东西一起到。
 // ⚠️跟 施工规则/mobile-ui-layout.md 有一处不同：山景那一屏顶栏是浮在画上的两块纸（她点头的手绘稿就这样），
@@ -48,7 +49,7 @@
   const PARCELS = [[6, 1836], [82, 1836], [158, 1836], [6, 1914], [82, 1914], [158, 1914], [234, 1914], [310, 1914]];
 
   // 界面上那几句给人看的错：数据库触发器抛的原话直接能看，其余的翻成人话
-  const say = e => { const m = (e && e.message) || ""; return /他还没到家|路上已经有|已经回过|写过的格子/.test(m) ? m.replace(/：\w+$/, "") : /未登录/.test(m) ? "先登录云端再来" : "没连上云端，再试一次"; };
+  const say = e => { const m = (e && e.message) || ""; return /他还没到家|路上已经有|已经回过|写过的格子|窝里已经有|破壳的时候|没找到这颗蛋/.test(m) ? m.replace(/：\w+$/, "") : /未登录/.test(m) ? "先登录云端再来" : "没连上云端，再试一次"; };
 
   // 云端给的这一屋，理成界面要的样子（导出给测试跑）
   function arrange(d, now) {
@@ -69,29 +70,39 @@
     ZONES.forEach(z => trips.filter(x => x.zone === z && new Date(x.home_at) <= now).slice(0, 2).forEach((x, i) => flags.push({ trip: x, ...at(SLOTS[z][i ? 1 : 3]) })));
     let walker = null;
     if (away) { const a = new Date(away.went_at), p = clamp((now - a) / (new Date(away.home_at) - a)); walker = at(Math.max(0.12, Math.sin(Math.PI * p) * SLOTS[away.zone][3])); }
-    return { away, shut, got, wait, met, seat, flags, walker, byTrip, free };
+    // 窝：名字和样子都取最新那一条；今天谁来过、各摸过几回照着 tends 数
+    const today = new Date(now).getFullYear() + "-" + two(new Date(now).getMonth() + 1) + "-" + two(new Date(now).getDate()), first = (l, id) => (l || []).find(x => x.pet_id === id);
+    const pets = (d.pets || []).slice().sort((a, b) => new Date(a.arrived_at) - new Date(b.arrived_at) || (a.id < b.id ? -1 : 1)).map(p => {
+      const t = (d.tends || []).filter(x => x.pet_id === p.id), n = first(d.names, p.id), a0 = new Date(p.arrived_at), look = first(d.looks, p.id);
+      const cnt = w => t.filter(x => x.who === w).length, on = w => t.some(x => x.who === w && x.day === today);
+      return { ...p, name: (n && n.name) || p.first_name || "", look: look ? look.id : "", his: cnt("him"), hers: cnt("her"), heToday: on("him"), sheToday: on("her"),
+        days: Math.max(1, Math.round((new Date(new Date(now).toDateString()) - new Date(a0.toDateString())) / 864e5) + 1) };
+    });
+    const eggs = (d.eggs || []).filter(e => new Date(e.home_at) <= now).sort((a, b) => new Date(a.home_at) - new Date(b.home_at)).map(e => ({ ...e, step: !e.hatching_at ? "rest" : new Date(e.hatch_at) > now ? "warm" : "crack" }));
+    const diary = (d.tends || []).filter(x => x.note), petBy = id => pets.find(p => p.id === id) || null;
+    return { away, shut, got, wait, met, seat, flags, walker, byTrip, free, pets, eggs, diary, petBy };
   }
   window.mountainArrange = arrange;
 
-  // 图压到能放进记号里（云上那一格最多 60 万字符）
-  async function shrinkPhoto(file) {
+  // 图压到能放进云上那一格（记号最多 60 万字符，小东西的样子最多 30 万）
+  async function shrinkPhoto(file, big = 1000, limit = 580000) {
     const url = URL.createObjectURL(file);
     try {
       const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("这张图打不开，换一张")); i.src = url; });
-      for (let side = 1000, q = 0.82; side > 200; side -= 160, q -= 0.06) {
+      for (let side = big, q = 0.82; side > 100; side -= big * 0.16, q -= 0.06) {
         const k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
         const x = c.getContext("2d"); x.fillStyle = PAPER; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-        const out = c.toDataURL("image/jpeg", Math.max(0.5, q)); if (out.length < 580000) return out;
+        const out = c.toDataURL("image/jpeg", Math.max(0.5, q)); if (out.length < limit) return out;
       }
       throw new Error("这张图太大了，换一张");
     } finally { URL.revokeObjectURL(url); }
   }
 
-  const CSS = ".mt-s{animation:mtS 3.4s ease-in-out infinite;transform-origin:50% 100%}.mt-r{animation:mtR 1.6s ease-in-out infinite}.mt-in{animation:mtIn .5s ease-out}.mt-rain{animation:mtRain .7s linear infinite}.mt-snow{animation:mtSnow 9s linear infinite}"
-    + "@keyframes mtS{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}@keyframes mtR{50%{transform:scale(1.16)}}@keyframes mtIn{from{opacity:0;transform:translateY(14px) scale(.8)}}@keyframes mtRain{to{background-position:-24px 90px}}@keyframes mtSnow{to{background-position:30px 180px,-40px 240px}}"
+  const CSS = ".mt-s{animation:mtS 3.4s ease-in-out infinite;transform-origin:50% 100%}.mt-r{animation:mtR 1.6s ease-in-out infinite}.mt-in{animation:mtIn .5s ease-out}.mt-pat{animation:mtPat .55s ease-out}.mt-shake{animation:mtShake 1.5s ease-in-out infinite;transform-origin:50% 92%}.mt-rain{animation:mtRain .7s linear infinite}.mt-snow{animation:mtSnow 9s linear infinite}"
+    + "@keyframes mtPat{0%{transform:none}30%{transform:scale(1.1,.86)}60%{transform:scale(.95,1.08)}100%{transform:none}}@keyframes mtShake{0%,60%,100%{transform:none}10%,30%{transform:rotate(-7deg)}20%,40%{transform:rotate(7deg)}}@keyframes mtS{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}@keyframes mtR{50%{transform:scale(1.16)}}@keyframes mtIn{from{opacity:0;transform:translateY(14px) scale(.8)}}@keyframes mtRain{to{background-position:-24px 90px}}@keyframes mtSnow{to{background-position:30px 180px,-40px 240px}}"
     + ".mt-room button{-webkit-tap-highlight-color:transparent}.mt-room button:focus-visible,.mt-room textarea:focus-visible,.mt-room input:focus-visible{outline:3px solid " + GOLD + ";outline-offset:2px}.mt-room ::placeholder{color:#6b665d;opacity:1}"
-    + "@media (prefers-reduced-motion:reduce){.mt-s,.mt-r,.mt-in,.mt-rain,.mt-snow{animation:none}}";
+    + "@media (prefers-reduced-motion:reduce){.mt-s,.mt-r,.mt-in,.mt-pat,.mt-shake,.mt-rain,.mt-snow{animation:none}}";
   const paperBox = { background: PAPER, border: LINE, borderRadius: "9px 14px 8px 12px" };
   const field = { width: "100%", boxSizing: "border-box", padding: "12px 14px", ...paperBox, color: INK, fontFamily: SERIF, fontSize: 18, lineHeight: 1.6, resize: "none", outline: "none" };
   const Brush = ({ tone, disabled, onClick, children, style }) => h("button", { type: "button", disabled, onClick, className: "active:opacity-70", style: { minHeight: 52, padding: "0 26px", background: bg(tone === "gold" && !disabled ? "btn-gold" : "btn-paper"), color: disabled ? "#6b665d" : INK, fontFamily: F_BODY, fontSize: 15, fontWeight: 700, ...style } }, children);
@@ -103,7 +114,7 @@
     h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "8px 18px 24px" } }, children), foot || null);
 
   // ── 拆包：往下拉绳头，绳松、四片布依次翻开，东西一样一样现出来 ──
-  function Unwrap({ pack, trip, seen, toast, onDone, onLeave }) {
+  function Unwrap({ pack, trip, seen, petBy, toast, onDone, onLeave }) {
     const [t, setT] = useState(0), [items, setItems] = useState(null), [shown, setShown] = useState(0);
     const tr = useRef(0), drag = useRef(null), raf = useRef(0), asked = useRef(false), live = useRef(true), timers = useRef([]);
     const put = v => { tr.current = clamp(v); setT(tr.current); };
@@ -129,7 +140,7 @@
     const tap = () => { if (wasDrag.current) { wasDrag.current = false; return; } if (asked.current) return; const to = goal.current = Math.min(0.9, Math.max(goal.current, tr.current) + 0.31); run(to, 360, () => { if (to >= 0.9) ask(); }); };
     const loose = clamp(t / 0.35), open = t >= 1, done = open && items && shown >= items.length, dye = DYE[trip ? trip.zone : "foot"];
     const flaps = [[66, 66, 234, 66, 0, -1], [234, 66, 234, 234, 1, 0], [66, 66, 66, 234, -1, 0], [66, 234, 234, 234, 0, 1]].map((b, i) => { const f = clamp((t - 0.35 - i * 0.1) / 0.35), c = [150 + b[4] * 168 * f, 150 + b[5] * 168 * f]; return { b, c, inner: f > 0.5 }; });
-    const spots = items ? ({ 1: [[95, 95, 150]], 2: [[62, 108, 116], [162, 112, 116]], 3: [[116, 62, 108], [56, 150, 108], [176, 150, 108]] })[items.length] || [] : [];
+    const spots = items ? ({ 1: [[95, 95, 150]], 2: [[62, 108, 116], [162, 112, 116]], 3: [[116, 62, 108], [56, 150, 108], [176, 150, 108]], 4: [[62, 62, 104], [174, 62, 104], [62, 172, 104], [174, 172, 104]] })[items.length] || [] : [];
     return h("div", { className: "absolute inset-0 flex flex-col items-center overflow-y-auto", style: { background: "#dde0d8 " + bg("paper", "cover"), color: INK, zIndex: 30, paddingBottom: 24 } },
       h("div", { className: "flex justify-between items-center shrink-0", style: { alignSelf: "stretch", padding: safeTop(6) + " 14px 0" } },
         h("button", { onClick: items ? onDone : onLeave, style: { minHeight: 44, padding: "0 10px", fontSize: 15, fontWeight: 600 } }, items ? "收好了" : "先不拆"),
@@ -145,23 +156,28 @@
         !asked.current ? h("button", { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onClick: tap, "aria-label": "往下拉绳头，解开包", style: { position: "absolute", left: 134, top: 134 + t * 190, width: 72, height: 72, borderRadius: "50%", background: PAPER, border: "2px solid " + INK, fontWeight: 700, fontSize: 15, touchAction: "none", userSelect: "none", WebkitUserSelect: "none" } }, "往下拉") : null),
       items
         ? h("div", { "aria-live": "polite", style: { alignSelf: "stretch", padding: "0 28px", textAlign: "center" } },
-          items.slice(0, shown).map((x, i) => h("div", { key: i, className: "mt-in", style: { marginBottom: 10 } }, serif(x.name, { fontSize: 25, fontWeight: 900, lineHeight: 1.4 }), small(GRADES[x.grade] + (seen[x.id] ? "" : "，头一回见")))),
+          items.slice(0, shown).map((x, i) => h("div", { key: i, className: "mt-in", style: { marginBottom: 10 } }, serif(x.name, { fontSize: 25, fontWeight: 900, lineHeight: 1.4 }), small(GRADES[x.grade] + (seen[x.id] ? "" : "，头一回见") + (x.by ? "，" + ((petBy(x.by) || {}).name || "它") + "叼回来的" : "")))),
           done ? h(Brush, { tone: "gold", onClick: onDone, style: { marginTop: 10 } }, "收进柜子") : null)
         : h("div", { style: { padding: "10px 34px", textAlign: "center" } }, small("系在包上的布条"), serif(pack.strip || "这根布条是空的", { fontSize: 21, marginTop: 4 })));
   }
 
+  // 画板：放记号和给小东西画样子共用。pens 给了就多一排颜色
+  function DrawPad({ image, onImage, w = 680, h: hh = 560, pens }) {
+    const cv = useRef(null), pen = useRef(null), [col, setCol] = useState(pens ? pens[0][0] : RED);
+    const reset = () => { const c = cv.current; if (!c) return; const x = c.getContext("2d"); x.fillStyle = "#fffdf6"; x.fillRect(0, 0, c.width, c.height); };
+    useEffect(() => { reset(); if (image) { const i = new Image(); i.onload = () => { if (cv.current) cv.current.getContext("2d").drawImage(i, 0, 0, w, hh); }; i.src = image; } }, []);
+    const pt = e => { const r = e.currentTarget.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * w, (e.clientY - r.top) / r.height * hh]; };
+    const stroke = (a, b) => { const x = cv.current.getContext("2d"); x.strokeStyle = col; x.lineWidth = w * (col === "#fffdf6" ? 0.05 : 0.0118); x.lineCap = "round"; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0] + 0.01, b[1]); x.stroke(); };
+    const lift = () => { if (!pen.current) return; pen.current = null; onImage(cv.current.toDataURL("image/jpeg", 0.85)); };
+    return h("div", null,
+      pens ? h("div", { className: "flex", style: { gap: 4, marginBottom: 8, flexWrap: "wrap" } }, pens.map(([c, zh]) => h("button", { key: c, type: "button", "aria-label": zh, "aria-pressed": col === c, onClick: () => setCol(c), className: "flex items-center justify-center", style: { width: 44, height: 44 } }, h("span", { style: { width: 28, height: 28, boxSizing: "border-box", borderRadius: "48% 52% 50% 46%", background: c, border: (col === c ? "4px" : "1.5px") + " solid " + INK } })))) : null,
+      h("canvas", { ref: cv, width: w, height: hh, role: "img", "aria-label": "画板，用手指画", onPointerDown: e => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} pen.current = pt(e); stroke(pen.current, pen.current); }, onPointerMove: e => { if (!pen.current) return; const p = pt(e); stroke(pen.current, p); pen.current = p; }, onPointerUp: lift, onPointerCancel: lift, style: { display: "block", width: "100%", boxSizing: "border-box", ...paperBox, touchAction: "none" } }),
+      h("button", { onClick: () => { reset(); onImage(""); }, style: { minHeight: 44, padding: "0 4px", fontSize: 14, textDecoration: "underline" } }, "擦掉重画"));
+  }
+
   // ── 放记号：写一句、可以配一张画或照片，再去山路上挑地方 ──
   function Compose({ draft, setDraft, onBack, onGo, toast }) {
-    const cv = useRef(null), pen = useRef(null), [busy, setBusy] = useState(false);
-    const kind = draft.kind || "none";
-    const reset = () => { const c = cv.current; if (!c) return; const x = c.getContext("2d"); x.fillStyle = "#fffdf6"; x.fillRect(0, 0, c.width, c.height); };
-    useEffect(() => {
-      if (kind !== "draw" || !cv.current) return; reset();
-      if (draft.image) { const i = new Image(); i.onload = () => { if (cv.current) cv.current.getContext("2d").drawImage(i, 0, 0); }; i.src = draft.image; }
-    }, [kind]);
-    const pt = e => { const r = e.currentTarget.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 680, (e.clientY - r.top) / r.height * 560]; };
-    const stroke = (a, b) => { const x = cv.current.getContext("2d"); x.strokeStyle = RED; x.lineWidth = 8; x.lineCap = "round"; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0] + 0.01, b[1]); x.stroke(); };
-    const lift = () => { if (!pen.current) return; pen.current = null; const image = cv.current.toDataURL("image/jpeg", 0.85); setDraft(d => ({ ...d, image })); };
+    const [busy, setBusy] = useState(false), kind = draft.kind || "none";
     const file = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBusy(true); try { const image = await shrinkPhoto(f); setDraft(d => ({ ...d, kind: "photo", image })); } catch (x) { toast(x.message || "这张图打不开，换一张"); } setBusy(false); };
     const ok = !busy && (draft.body.trim() || draft.image);
     const opt = (k, zh) => h("button", { key: k, "aria-pressed": kind === k, onClick: () => setDraft(d => ({ ...d, kind: k, image: k === kind ? d.image : "" })), style: { flex: 1, minHeight: 48, background: kind === k ? "none" : bg("btn-paper"), borderBottom: kind === k ? "4px solid " + RED : "4px solid transparent", fontWeight: kind === k ? 900 : 500, fontSize: 15 } }, zh);
@@ -169,9 +185,7 @@
       h("label", { htmlFor: "mt-word" }, small("他走到那儿撞上了才看得到，最多 100 字")),
       h("textarea", { id: "mt-word", value: draft.body, maxLength: 100, rows: 4, onChange: e => { const body = e.target.value; setDraft(d => ({ ...d, body })); }, placeholder: "写一句给路过的他", style: { ...field, marginTop: 6 } }),
       h("div", { className: "flex", style: { gap: 8, margin: "16px 0 12px" } }, opt("none", "不配图"), opt("draw", "画一张"), opt("photo", "放张照片")),
-      kind === "draw" ? h("div", null,
-        h("canvas", { ref: cv, width: 680, height: 560, role: "img", "aria-label": "画板，用手指画", onPointerDown: e => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} pen.current = pt(e); stroke(pen.current, pen.current); }, onPointerMove: e => { if (!pen.current) return; const p = pt(e); stroke(pen.current, p); pen.current = p; }, onPointerUp: lift, onPointerCancel: lift, style: { display: "block", width: "100%", boxSizing: "border-box", ...paperBox, touchAction: "none" } }),
-        h("button", { onClick: () => { reset(); setDraft(d => ({ ...d, image: "" })); }, style: { minHeight: 44, padding: "0 4px", fontSize: 14, textDecoration: "underline" } }, "擦掉重画")) : null,
+      kind === "draw" ? h(DrawPad, { image: draft.image, onImage: image => setDraft(d => ({ ...d, image })) }) : null,
       kind === "photo" ? h("div", null,
         draft.image ? h("img", { src: draft.image, alt: "选好的照片", style: { display: "block", maxWidth: "100%", maxHeight: 280, border: LINE, borderRadius: 8, marginBottom: 10 } }) : null,
         h("label", { style: { display: "inline-flex", alignItems: "center", minHeight: 48, padding: "0 24px", background: bg("btn-paper"), fontWeight: 700, fontSize: 15 } }, draft.image ? "换一张" : "从相册挑", h("input", { type: "file", accept: "image/*", onChange: file, style: { position: "absolute", width: 1, height: 1, opacity: 0 } }))) : null);
@@ -219,11 +233,92 @@
           : h("div", null, h("textarea", { value: v, maxLength: 2000, rows: 3, "aria-label": "回信", onChange: e => setV(e.target.value), placeholder: "回他一句", style: { ...field, fontSize: 17 } }), h("div", { className: "flex justify-between items-center", style: { marginTop: 8, gap: 10 } }, small("一封只能回一次，寄出去不能改"), h(Brush, { tone: "gold", disabled: busy || !v.trim(), onClick: async () => { setBusy(true); await onReply(l.id, v); setBusy(false); }, style: { flexShrink: 0 } }, "寄回去")))) : null); });
   }
 
+  // ── 窝 ──
+  const PENS = [[INK, "墨"], [RED, "朱红"], ["#dd7a33", "橘"], [GOLD, "黄"], ["#5f8a63", "绿"], ["#4f7fa3", "蓝"], ["#7a5a8c", "紫"], ["#8a6242", "棕"], ["#fffdf6", "橡皮"]];
+  const TINT = ["#c4523a", "#5d8a79", "#5f86a3", "#b9823a", "#7a5a8c", "#8a6242"], NONAME = "还没名字的";
+  const looks = {};   // 样子的图：编号不变图就不变，取过一次留着
+  function Face({ pet, i, size }) {
+    const [src, setSrc] = useState(looks[pet.look] || "");
+    useEffect(() => { let on = true; const id = pet.look; setSrc(looks[id] || ""); if (id && !looks[id]) window.Cloud.nestLook(id).then(x => { looks[id] = x; if (on) setSrc(x); }).catch(() => {}); return () => { on = false; }; }, [pet.look]);
+    const ch = [...pet.name], box = { display: "flex", width: size, height: size, boxSizing: "border-box", borderRadius: "49% 51% 50% 48%", border: "2px solid " + INK, overflow: "hidden" };
+    return src ? h("span", { style: box }, h("img", { src, alt: "", draggable: false, style: { width: "100%", height: "100%", objectFit: "cover" } }))
+      : h("span", { style: { ...box, background: TINT[i % TINT.length], alignItems: "center", justifyContent: "center", color: PAPER, fontFamily: SERIF, fontWeight: 900, fontSize: size * 0.46 } }, ch[1] || ch[0] || "？");
+  }
+  const cameBy = p => p.heToday && p.sheToday ? "今天都来过了" : p.heToday ? "今天他来过" : p.sheToday ? "今天你来过" : "今天都没来";
+
+  function Nest({ v, now, out, onPat, onHatch, onCrack, onPick, onMove }) {
+    const [hit, setHit] = useState({}), [warm, setWarm] = useState(null);
+    const pat = p => { setHit(x => ({ ...x, [p.id]: (x[p.id] || 0) + 1 })); onPat(p); };
+    return h("div", null,
+      h("div", { style: { position: "relative", maxWidth: 360, margin: "0 auto", paddingTop: v.eggs.length ? 44 : 0 } },
+        h("img", { src: img("nest-bed"), alt: "", style: { display: "block", width: "100%" } }),
+        v.eggs.length ? h("div", { className: "flex justify-center", style: { position: "absolute", left: "14%", right: "14%", bottom: "36%" } }, v.eggs.slice(0, 5).map(e => h("button", { key: e.id, "aria-label": ZH[e.zone] + "捡的蛋，" + (e.step === "rest" ? "还没孵" : e.step === "warm" ? "在孵" : "裂了一道缝，点开看"), onClick: () => e.step === "crack" ? onCrack(e) : setWarm(e.id), className: e.step === "crack" ? "mt-shake" : "", style: { width: 66, height: 72, padding: 0, margin: "0 -3px" } }, h(Pic, { name: "egg-" + e.zone + (e.step === "crack" ? "-crack" : ""), size: 72, style: { marginLeft: -3 } })))) : null),
+      v.eggs.length ? v.eggs.map(e => h("div", { key: e.id, className: "flex items-center justify-between", style: { ...paperBox, background: warm === e.id ? "#fffdf6" : PAPER, padding: "8px 8px 8px 16px", marginTop: 10, gap: 10, minHeight: 52 } },
+          h("div", { className: "min-w-0" }, h("div", { style: { fontWeight: 700, fontSize: 15 } }, ZH[e.zone] + "捡的蛋"), small(day(e.home_at) + (e.step === "rest" ? "带回来的，不孵也放不坏" : e.step === "warm" ? "带回来的，" + (sameDay(e.hatch_at, now) ? "" : day(e.hatch_at)) + clock(e.hatch_at) + " 破壳" : "带回来的，里头有动静了"))),
+          e.step === "warm" ? h("span", { style: { fontSize: 14, fontWeight: 700, padding: "0 10px", flexShrink: 0 } }, "孵着呢") : h(Brush, { tone: "gold", onClick: () => e.step === "crack" ? onCrack(e) : onHatch(e), style: { flexShrink: 0, padding: "0 20px", minHeight: 48 } }, e.step === "crack" ? "看它出来" : "孵 2 个钟头")))
+        : small("窝边没有蛋。他进山偶尔会捡着一颗，放在这儿等你来孵", { textAlign: "center", marginTop: 6 }),
+      h("div", { className: "flex items-baseline justify-between", style: { margin: "24px 2px 10px" } }, h("h2", { style: { fontFamily: SERIF, fontWeight: 900, fontSize: 20 } }, "窝里"), small("点它摸一下，一天算一回")),
+      h("div", { className: "grid", style: { gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 12 } }, v.pets.map((p, i) => h("div", { key: p.id, className: "flex flex-col items-center", style: { ...paperBox, padding: "14px 8px 6px", minWidth: 0 } },
+        h("button", { onClick: () => pat(p), "aria-label": "摸摸" + (p.name || NONAME), style: { position: "relative", padding: 0, borderRadius: "50%" } },
+          h("span", { key: hit[p.id] || 0, className: hit[p.id] ? "mt-pat" : "", style: { display: "block" } }, h(Face, { pet: p, i, size: 92 })),
+          p.sheToday ? h("svg", { width: 26, height: 26, viewBox: "0 0 24 24", "aria-hidden": true, style: { position: "absolute", right: -6, bottom: 0 } }, h("path", { d: "M12 20.5C5 15.5 3 12 3 8.7 3 5.8 5.2 4 7.5 4 9.5 4 11.2 5.2 12 7c.8-1.8 2.5-3 4.5-3C18.8 4 21 5.8 21 8.7c0 3.300-2 6.800-9 11.800z", fill: RED, stroke: INK, strokeWidth: 1.6, strokeLinejoin: "round" })) : null),
+        h("div", { style: { fontFamily: SERIF, fontWeight: 900, fontSize: 19, marginTop: 8, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name || NONAME),
+        small(out === p.id ? "跟他在山上" : cameBy(p)),
+        small("他摸 " + p.his + " 回，你摸 " + p.hers + " 回"),
+        h("button", { onClick: () => onPick(p.id), "aria-label": (p.name || NONAME) + "的来历", style: { minHeight: 44, width: "100%", fontSize: 14, fontWeight: 700, textDecoration: "underline", textUnderlineOffset: 4 } }, p.name ? "进门 " + p.days + " 天" : "给它起名")))),
+      h(Brush, { onClick: onMove, style: { width: "100%", marginTop: 16 } }, "搬一只进来"),
+      h("div", { style: { margin: "26px 2px 6px" } }, h("h2", { style: { fontFamily: SERIF, fontWeight: 900, fontSize: 20 } }, "窝志")),
+      v.diary.length ? v.diary.map(x => h("div", { key: x.id, style: { borderBottom: "1px dashed " + INK, padding: "8px 2px" } }, serif(x.note, { fontSize: 17 }), small(day(x.at)))) : small("他喂它们的时候写下的话会记在这儿"));
+  }
+
+  function PetPage({ p, i, names, onBack, onChange, toast }) {
+    const [v, setV] = useState(""), [busy, setBusy] = useState(false), [pic, setPic] = useState(null);   // pic：null 没在换；字符串＝正在画
+    const save = async what => { setBusy(true); const ok = await onChange(p.id, what); setBusy(false); return ok; };
+    const file = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBusy(true); let image = ""; try { image = await shrinkPhoto(f, 480, 290000); } catch (x) { toast(x.message || "这张图打不开，换一张"); } setBusy(false); if (image) save({ image }); };
+    const row = (k, t) => h("div", { className: "flex", style: { gap: 12, padding: "9px 0", borderBottom: "1px dashed " + INK } }, small(k, { width: 88, flexShrink: 0 }), h("div", { className: "min-w-0", style: { fontFamily: SERIF, fontWeight: 600, fontSize: 16, lineHeight: 1.5, overflowWrap: "anywhere" } }, t));
+    const old = names.filter(n => n.pet_id === p.id), past = old.length ? old.slice(1).map(n => n.name).concat(p.first_name || []).join("、") : "";
+    return h(Page, { title: p.name || NONAME, onBack },
+      pic == null ? h("div", { className: "flex flex-col items-center", style: { padding: "6px 0 10px" } }, h(Face, { pet: p, i, size: 170 }),
+        h("div", { className: "flex", style: { gap: 10, marginTop: 14 } }, h(Brush, { disabled: busy, onClick: () => setPic("") }, "画它的样子"),
+          h("label", { style: { position: "relative", display: "inline-flex", alignItems: "center", minHeight: 52, padding: "0 26px", background: bg("btn-paper"), fontWeight: 700, fontSize: 15 } }, busy ? "正在收图" : "从相册挑", h("input", { type: "file", accept: "image/*", disabled: busy, onChange: file, style: { position: "absolute", width: 1, height: 1, opacity: 0 } }))))
+        : h("div", { style: { maxWidth: 420, margin: "0 auto 10px" } }, h(DrawPad, { image: "", w: 480, h: 480, pens: PENS, onImage: setPic }),
+          h("div", { className: "flex", style: { gap: 10 } }, h(Brush, { onClick: () => setPic(null), style: { flex: 1 } }, "不画了"), h(Brush, { tone: "gold", disabled: busy || !pic, onClick: async () => { if (await save({ image: pic })) setPic(null); }, style: { flex: 1 } }, "就长这样"))),
+      h("div", { className: "flex", style: { gap: 8, margin: "14px 0 18px" } },
+        h("input", { value: v, maxLength: 12, "aria-label": p.name ? "换个名字" : "起名字", onChange: e => setV(e.target.value), placeholder: p.name ? "想改名就写在这儿" : "给它起个名字", style: { ...field, flex: 1, minWidth: 0, fontSize: 16, padding: "10px 12px" } }),
+        h(Brush, { tone: "gold", disabled: busy || !v.trim() || v.trim() === p.name, onClick: async () => { if (await save({ name: v.trim() })) setV(""); }, style: { padding: "0 20px", flexShrink: 0 } }, p.name ? "改名" : "就叫这个")),
+      p.name ? null : small("起了名字，他才能带它出门", { marginBottom: 10 }),
+      p.origin === "moved"
+        ? h("div", null, row("原来是什么", p.species), row("哪天来的", p.came), row("名字的来历", p.named), row("进这个门", day(p.arrived_at) + "，" + p.days + " 天了"))
+        : h("div", null, row("是什么", p.species + "，" + GRADES[p.grade || 0]), row("怎么来的", "他带回来的蛋，你孵的"), row("破壳", day(p.arrived_at) + " " + clock(p.arrived_at) + "，" + p.days + " 天了")),
+      row("他摸过", p.his + " 回"), row("你摸过", p.hers + " 回"), past ? row("以前叫", past) : null);
+  }
+
+  // 破壳：蛋先晃两下，小东西再冒出来；名字可以当场起，也可以回头再起
+  function Hatch({ egg, toast, onChange, onDone, onLeave }) {
+    const [pet, setPet] = useState(null), [v, setV] = useState(""), [busy, setBusy] = useState(false), live = useRef(true);
+    useEffect(() => { live.current = true; const t0 = Date.now();
+      window.Cloud.nestHatch(egg.id).then(p => setTimeout(() => live.current && setPet(p), Math.max(0, (still() ? 0 : 1800) - (Date.now() - t0)))).catch(e => { if (live.current) { toast(say(e)); onLeave(); } });
+      return () => { live.current = false; }; }, []);
+    return h("div", { className: "absolute inset-0 flex flex-col items-center justify-center overflow-y-auto", style: { background: "#dde0d8 " + bg("paper", "cover"), color: INK, zIndex: 30, padding: "24px 26px" } },
+      pet ? h("div", { className: "mt-in flex flex-col items-center", "aria-live": "polite", style: { width: "100%", maxWidth: 340 } },
+          h(Face, { pet: { name: pet.species, look: "" }, i: 1, size: 150 }), serif(pet.species, { fontSize: 25, fontWeight: 900, marginTop: 14 }), small(GRADES[pet.grade || 0] + "，住进窝里了"),
+          h("input", { value: v, maxLength: 12, "aria-label": "给它起名字", onChange: e => setV(e.target.value), placeholder: "给它起个名字", style: { ...field, textAlign: "center", marginTop: 20 } }),
+          h("div", { className: "flex", style: { gap: 10, marginTop: 14, width: "100%" } }, h(Brush, { disabled: busy, onClick: onDone, style: { flex: 1, padding: 0 } }, "回头再起"), h(Brush, { tone: "gold", disabled: busy || !v.trim(), onClick: async () => { setBusy(true); const ok = await onChange(pet.id, { name: v.trim() }); if (ok) onDone(); else setBusy(false); }, style: { flex: 1, padding: 0 } }, "就叫这个")))
+        : h("div", { className: "flex flex-col items-center" }, h("div", { className: "mt-shake" }, h(Pic, { name: "egg-" + egg.zone + "-crack", size: 210 })), serif("壳在动", { marginTop: 14 })));
+  }
+
+  function MoveIn({ onBack, onSave }) {
+    const [x, setX] = useState({ name: "", species: "", came: "", named: "" }), [busy, setBusy] = useState(false);
+    const f = (k, zh, n, hint) => h("label", { style: { display: "block", marginBottom: 14 } }, small(zh), h("input", { value: x[k], maxLength: n, placeholder: hint, onChange: e => { const t = e.target.value; setX(o => ({ ...o, [k]: t })); }, style: { ...field, marginTop: 4, fontSize: 16, padding: "10px 12px" } }));
+    return h(Page, { title: "搬一只进来", onBack, foot: h("div", { className: "shrink-0", style: { padding: "8px 18px", paddingBottom: COMPOSER_PAD_BOTTOM } }, h(Brush, { tone: "gold", disabled: busy || !x.name.trim() || !x.species.trim(), onClick: async () => { setBusy(true); const o = {}; Object.keys(x).forEach(k => { o[k] = x[k].trim(); }); if (!await onSave(o)) setBusy(false); }, style: { width: "100%" } }, "搬进窝里")) },
+      small("来历存进去就不能改了，名字以后还能换", { marginBottom: 14 }), f("name", "名字", 12, "它叫什么"), f("species", "原来是什么", 40, "比如什么样的猫"), f("came", "哪天来的", 80, "空着就写没记"), f("named", "名字谁起的、哪天定的", 80, "空着就写没记"));
+  }
+
   function MountainApp({ toast, onBack }) {
     const say2 = m => toast && toast(m);
     const [data, setData] = useState(null), [err, setErr] = useState(""), [now, setNow] = useState(() => new Date());
     const [tab, setTab] = useState("door"), [card, setCard] = useState(null), [pack, setPack] = useState(null), [sub, setSub] = useState(null);
-    const [placing, setPlacing] = useState(false), [draft, setDraft] = useState({ body: "", kind: "none", image: "" }), [putting, setPutting] = useState(false), [letter, setLetter] = useState(null);
+    const [placing, setPlacing] = useState(false), [draft, setDraft] = useState({ body: "", kind: "none", image: "" }), [putting, setPutting] = useState(false), [letter, setLetter] = useState(null), [egg, setEgg] = useState(null);
     const scroll = useRef(null), box = useRef(null), alive = useRef(true), [k, setK] = useState(1), keep = useRef(null);
     const load = async () => {
       try {
@@ -240,7 +335,8 @@
     // 山是照 390 宽画的，屏幕多宽就放多大（平板上封顶，两边留纸）
     useEffect(() => {
       const el = box.current; if (!el) return; const fit = () => setK(Math.min(1.35, (el.clientWidth || 390) / 390)); fit();
-      if (typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+      if (typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => { fit(); if (keep.current == null) jump(2000); });   // 头一次进来屋子的高度晚一拍才定，定了再滚到门口
+       ro.observe(el); return () => ro.disconnect();
     }, []);
     const jump = (y, soft) => { const el = scroll.current; if (el) el.scrollTo({ top: y * k, behavior: soft && !still() ? "smooth" : "auto" }); };
     useEffect(() => { if (keep.current == null) jump(2000); }, [k]);
@@ -261,13 +357,18 @@
       setCard(c);
       try { const image = await window.Cloud.outingMarkImage(m.id); if (image && alive.current) setCard(x => x && x.id === m.id ? { ...x, image } : x); } catch (e) {}
     };
+    const withPet = x => { const p = x.companion && v.petBy(x.companion); return p ? (p.name || "它") : ""; };
+    const act = async (fn, ok) => { try { await fn(); await load(); if (ok) say2(ok); return true; } catch (e) { say2(say(e)); return false; } };
+    const change = (id, what) => act(() => window.Cloud.nestChange(id, what));
+    const pat = async p => { if (p.sheToday) return; const at = new Date(), day = at.getFullYear() + "-" + two(at.getMonth() + 1) + "-" + two(at.getDate());
+      try { await window.Cloud.nestPat(p.id); if (alive.current) setData(d => d.tends.some(t => t.who === "her" && t.pet_id === p.id && t.day === day) ? d : { ...d, tends: [{ id: "now" + p.id + day, who: "her", pet_id: p.id, day, at }, ...d.tends] }); } catch (e) { say2(say(e)); } };
     const metOf = id => v.met.filter(m => m.met_trip === id);
-    const tripMeta = x => day(x.went_at) + "，" + ZH[x.zone] + "，" + x.weather + (x.night ? "，夜里" : "");
+    const tripMeta = x => day(x.went_at) + "，" + ZH[x.zone] + "，" + x.weather + (x.night ? "，夜里" : "") + (withPet(x) ? "，带着" + withPet(x) : "");
     const showTrip = x => setCard({ id: x.id, meta: tripMeta(x), text: x.note || "这一趟他没写见闻", foot: (x.is_empty ? "空着手回来的" : "带回来一个包") + (metOf(x.id).length ? "，还撞见了你留的记号" : "") });
     const pin = (key, p, w, hh, label, onClick, child, cls) => h("button", { key, className: cls, onClick, "aria-label": label, style: { position: "absolute", left: p.x - w / 2, top: p.y - hh, width: w, height: hh, padding: 0 } }, child);
     const openLetter = async l => { setLetter(l && l.id); if (l && !l.read_at) { try { await window.Cloud.outingLetterRead(l.id); await load(); } catch (e) {} } };
 
-    const where = !data ? "" : v.away ? "他在" + ZH[v.away.zone] + "，" + clock(v.away.home_at) + " 回来" : "他在家";
+    const where = !data ? "" : v.away ? (withPet(v.away) ? "他带" + withPet(v.away) + "在" : "他在") + ZH[v.away.zone] + "，" + clock(v.away.home_at) + " 回来" : "他在家";
     const chip = { ...paperBox, height: 44, display: "flex", alignItems: "center", pointerEvents: "auto" };
     const sceneView = h("div", { ref: scroll, className: "absolute inset-0 overflow-y-auto overflow-x-hidden", onScroll: () => { if (scroll.current && tab === "door" && scroll.current.scrollTop < 700 * k) { keep.current = 1; setTab("road"); } }, style: { scrollbarWidth: "none" } },
       h("div", { style: { position: "relative", width: 390 * k, height: 2000 * k, margin: "0 auto" } }, h("div", { style: { position: "absolute", left: 0, top: 0, width: 390, height: 2000, transform: "scale(" + k + ")", transformOrigin: "0 0" } },
@@ -278,6 +379,7 @@
         placing ? null : v.flags.map(f => pin(f.trip.id, { x: f.x + 10, y: f.y + 4 }, 46, 46, tripMeta(f.trip) + "，他留的旗", () => showTrip(f.trip), h(Pic, { name: f.trip.is_empty ? "flag-white" : "flag-gold", size: 46 }))),
         v.seat.map(s => pin(s.m.id, { x: s.x, y: s.y + 8 }, 46, 46, "你放的记号", () => showMark(s.m), h(Pic, { name: "cairn-wait", size: 46 }))),
         v.walker ? h("img", { src: img("walker"), alt: "山路上的他", className: "mt-s", style: { position: "absolute", left: v.walker.x - 24, top: v.walker.y - 56, width: 48, height: 60 } }) : null,
+        v.walker && v.petBy(v.away.companion) ? h("span", { style: { position: "absolute", left: v.walker.x + 22, top: v.walker.y - 24 } }, h(Face, { pet: v.petBy(v.away.companion), i: v.pets.findIndex(p => p.id === v.away.companion), size: 28 })) : null,
         placing ? ZONES.map(z => v.free[z].length ? pin("p" + z, { x: at(SLOTS[z][v.free[z][0]]).x, y: at(SLOTS[z][v.free[z][0]]).y + 27 }, 54, 54, "放在" + ZH[z], () => place(z), h("span", { style: { display: "block", width: 48, height: 48, margin: 3, boxSizing: "border-box", borderRadius: "48% 52% 50% 46%", background: GOLD, border: "4px solid " + INK } }), "mt-r") : null) : null,
         // 窗台：最近认出来的四样
         (data ? data.opened : []).flatMap(p => p.contents).filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).slice(0, 4).map((x, i) => h("button", { key: x.id, onClick: () => setSub({ item: x.id }), "aria-label": "窗台上的" + x.name, style: { position: "absolute", left: 72 + i * 38, top: 1740, width: 38, height: 46, padding: "8px 0 0" } }, h(Pic, { name: x.id, size: 38 }))),
@@ -289,8 +391,8 @@
     const fx = weather === "雾" ? { background: "linear-gradient(180deg,rgba(240,242,238,.6),rgba(240,242,238,.28) 45%,rgba(240,242,238,0) 85%)" }
       : weather === "雨" ? { background: "repeating-linear-gradient(105deg,rgba(60,84,104,.22) 0 1px,transparent 1px 24px)", backgroundSize: "100% 90px" }
       : weather === "初雪" || weather === "封山" ? { backgroundImage: "radial-gradient(circle,#fff 2px,transparent 2.6px),radial-gradient(circle,rgba(255,255,255,.9) 1.4px,transparent 2px)", backgroundSize: "70px 90px,46px 60px" } : null;
-    const TABS = [["door", "门口", "parcel-red", v.shut.length], ["road", "路", "cairn-wait", 0], ["shelf", "柜子", "cabinet", 0], ["letters", "信匣", "mailbox", (data ? data.letters : []).filter(l => !l.read_at).length]];
-    const itemX = sub && sub.item ? seen[sub.item] : null;
+    const TABS = [["door", "门口", "parcel-red", v.shut.length], ["road", "路", "cairn-wait", 0], ["nest", "窝", "nest", v.eggs.filter(e => e.step !== "warm").length], ["shelf", "柜子", "cabinet", 0], ["letters", "信匣", "mailbox", (data ? data.letters : []).filter(l => !l.read_at).length]];
+    const itemX = sub && sub.item ? seen[sub.item] : null, petI = sub && sub.pet ? v.pets.findIndex(p => p.id === sub.pet) : -1;
 
     return h("div", { className: "mt-room h-full flex flex-col relative", style: { background: "#dde0d8 " + bg("paper", "cover"), color: INK, fontFamily: F_BODY, overflow: "hidden" } },
       h("style", null, CSS),
@@ -312,6 +414,9 @@
           h("div", { className: "flex items-center justify-between" }, small(card.meta), h("button", { onClick: () => setCard(null), "aria-label": "收起", className: "flex items-center justify-center", style: { width: 44, height: 44, margin: "-8px -12px -8px 0", flexShrink: 0 } }, h("svg", { width: 18, height: 18, viewBox: "0 0 18 18", "aria-hidden": true }, h("path", { d: "M3 3l12 12M15 3 3 15", stroke: INK, strokeWidth: 2.2, strokeLinecap: "round" })))),
           card.text ? serif(card.text, { fontSize: 19, marginTop: 4 }) : null, card.image ? h("img", { src: card.image, alt: "你配的图", style: { display: "block", maxWidth: "100%", maxHeight: 220, marginTop: 8, border: LINE, borderRadius: 6 } }) : null, small(card.foot, { marginTop: 8, whiteSpace: "pre-wrap" })) : null,
         tab === "shelf" ? h(Page, { title: "柜子", right: h("span", { style: { fontSize: 14, fontWeight: 700, color: INK } }, total + "/36"), onBack: () => go("door") }, h(Shelf, { got: seen, onPick: id => setSub({ item: id }) })) : null,
+        tab === "nest" ? h(Page, { title: "窝", right: h("span", { style: { fontSize: 14, fontWeight: 700, color: INK } }, data ? v.pets.length + " 只" : ""), onBack: () => go("door") },
+          err ? h("div", { className: "flex items-center justify-between", style: { ...paperBox, padding: "4px 14px", gap: 10, marginBottom: 12 } }, small(err, { color: INK }), h("button", { onClick: load, style: { minHeight: 44, fontWeight: 700, textDecoration: "underline", flexShrink: 0 } }, "再看一眼")) : null,
+          data ? h(Nest, { v, now, out: v.away && v.away.companion, onPat: pat, onHatch: e => act(() => window.Cloud.nestHatchStart(e.id), "捂上了，2 个钟头以后来看"), onCrack: setEgg, onPick: id => setSub({ pet: id }), onMove: () => setSub("move") }) : err ? null : small("正在看窝里")) : null,
         tab === "letters" ? h(Page, { title: "信匣", onBack: () => go("door") }, h(Letters, { letters: data ? data.letters : [], open: letter, setOpen: openLetter, onReply: async (id, b) => { try { await window.Cloud.outingLetterReply(id, b); await load(); } catch (e) { say2(say(e)); } } })) : null,
         sub === "log" ? h(Page, { title: "山志", onBack: () => setSub(null) },
           v.wait.length ? h("div", { style: { marginBottom: 20 } }, small("还在路上等他的", { marginBottom: 6 }), v.wait.map(m => h("div", { key: m.id, className: "flex items-center", style: { gap: 10, ...paperBox, padding: "8px 14px", marginBottom: 8 } }, h(Pic, { name: "cairn-wait", size: 38 }), h("div", { className: "min-w-0" }, serif(m.body || "一张图", { fontSize: 16, lineHeight: 1.5 }), small((m.zone ? ZH[m.zone] : "随便哪儿") + "，" + day(m.placed_at)))))) : null,
@@ -320,13 +425,16 @@
             small(tripMeta(x) + (new Date(x.home_at) > now ? "，还在山上" : x.is_empty ? "，空手" : "，带回一个包")), new Date(x.home_at) > now && !x.note ? null : serif(x.note || "没写见闻", { fontSize: 17, color: x.note ? INK : SUB }),
             metOf(x.id).map(m => h("button", { key: m.id, onClick: () => { setSub(null); setTab("road"); showMark(m); }, className: "flex items-center", style: { gap: 8, minHeight: 44, textAlign: "left", color: INK } }, h(Pic, { name: "cairn-met", size: 34 }), small(clock(m.met_at) + " 撞见了你留的：" + (m.body || "一张图"), { color: INK })))))) : null,
         sub === "compose" ? h(Compose, { draft, setDraft, toast: say2, onBack: () => setSub(null), onGo: () => { setSub(null); setCard(null); setPlacing(true); setTab("road"); keep.current = 1; jump(1000, true); } }) : null,
+        sub === "move" ? h(MoveIn, { onBack: () => setSub(null), onSave: async x => { const ok = await act(() => window.Cloud.nestMoveIn(x), x.name + "进门了"); if (ok) setSub(null); return ok; } }) : null,
+        petI >= 0 ? h(PetPage, { key: sub.pet, p: v.pets[petI], i: petI, names: data.names, toast: say2, onChange: change, onBack: () => setSub(null) }) : null,
         itemX ? h(ItemPage, { x: itemX, notes: data.notes.filter(n => n.item === itemX.id), onBack: () => setSub(null), onNote: async (id, b) => { try { await window.Cloud.outingItemNote(id, b); await load(); return true; } catch (e) { say2(say(e)); return false; } } }) : null),
-      // 底栏：四样真东西摆在一条纸边上，选中的那样被拿起来、底下压一道朱笔
-      sub ? null : h("div", { role: "tablist", className: "shrink-0 flex", style: { background: PAPER, borderTop: LINE, paddingTop: 4, paddingBottom: COMPOSER_PAD_BOTTOM, position: "relative", zIndex: 5 } }, TABS.map(([id, zh, pic, n]) => { const on = tab === id;
+      // 底栏：五样真东西摆在一条纸边上，选中的那样被拿起来、底下压一道朱笔
+      sub ? null : h("div", { role: "tablist", className: "shrink-0 flex", style: { background: PAPER, borderTop: LINE, paddingTop: 4, paddingBottom: COMPOSER_PAD_BOTTOM, position: "relative", zIndex: 21 } }, TABS.map(([id, zh, pic, n]) => { const on = tab === id;
         return h("button", { key: id, role: "tab", "aria-selected": on, onClick: () => go(id), className: "flex-1 flex flex-col items-center", style: { minHeight: 54, position: "relative", color: INK } },
           h("span", { style: { height: 32, transform: on ? "translateY(-7px) scale(1.28)" : "none", transition: still() ? "none" : "transform .2s", filter: on ? "none" : "saturate(.45)", opacity: on ? 1 : 0.75, position: "relative" } }, h(Pic, { name: pic, size: 32 }), n ? h("span", { style: { position: "absolute", right: -9, top: -2, minWidth: 16, height: 16, borderRadius: 8, padding: "0 4px", boxSizing: "border-box", background: RED, color: "#fff", fontSize: 10, lineHeight: "16px", fontWeight: 700, textAlign: "center" } }, n > 99 ? "99" : n) : null),
           h("span", { style: { fontSize: 12, lineHeight: "16px", fontWeight: on ? 900 : 500, padding: "0 6px", borderBottom: "3px solid " + (on ? RED : "transparent"), borderRadius: 2 } }, zh)); })),
-      pack ? h(Unwrap, { key: pack.id, pack, trip: v.byTrip[pack.trip_id], seen, toast: say2, onLeave: () => setPack(null), onDone: () => { setPack(null); load(); } }) : null);
+      egg ? h(Hatch, { key: egg.id, egg, toast: say2, onChange: change, onLeave: () => setEgg(null), onDone: () => { setEgg(null); load(); } }) : null,
+      pack ? h(Unwrap, { key: pack.id, pack, trip: v.byTrip[pack.trip_id], seen, petBy: v.petBy, toast: say2, onLeave: () => setPack(null), onDone: () => { setPack(null); load(); } }) : null);
   }
   window.MountainApp = MountainApp;
 })();

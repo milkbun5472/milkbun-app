@@ -89,6 +89,11 @@
       "verified_on": "2026-12-31",
       "note": "applied on the self-hosted database and verified table by table"
     },
+    "outing_nest.sql": {
+      "status": "applied",
+      "verified_on": "2026-12-31",
+      "note": "applied on the self-hosted database and verified table by table"
+    },
     "photo_bridge.sql": {
       "status": "unknown"
     },
