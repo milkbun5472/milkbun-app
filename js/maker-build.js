@@ -70,7 +70,9 @@
       all = all ? joinCut(all, got) : got;
       if (isDone(all)) return { text: all, calls };
       // 一上来就没写代码（在说话、在拒绝），接着写也没有用
-      if (!/<!doctype|<html|@@原文/i.test(all)) return { text: all, calls };
+      //   开头没写 <!doctype>/<html>、直接从 <head>、<style>、<div> 写起的也算在写代码（她 2026-12-31 群友截图：年末的信造 app「写到一半断了（写出了 374 个字）」，
+      //   原来这种当成「没在写代码」直接交出去，不接着写）
+      if (!/<!doctype|<html|<head|<body|<style|<div|<script|<main|<section|@@原文/i.test(all)) return { text: all, calls };
       if (calls > MORE_MAX) throw stop(new Error("接着写了 " + MORE_MAX + " 次还没写完。把要求拆小一点，或者换一个写得长的模型"));
     }
   }
