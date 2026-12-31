@@ -17,3 +17,9 @@ test("TA写的歌：写歪的也读得进来，弹出来不破，谱踩在拍子
   const bar = (c, m) => ({ c, m, w: "一句" }), c = W.readSong({ bpm: "90", key: "eb", mode: "小调", parts: [{ id: "a", power: 1, bars: [bar("1", "5/1 3/.5 4/.5 5/2"), bar("6", "1/2 6-/2")] }, { id: "b", power: 3, bars: [bar("Ⅳ", "1+/1 7/1 5/2"), bar("5", "")] }], order: ["a", "b", "没有的", "a", "b", "b", "a", "b"] });
   assert.equal(c.key, "Eb"); assert.equal(c.order.length, 7); const t = await W.render(c); assert.ok(t.x.every(v => Math.abs(v) <= 1)); const z = W.known(await W.analyse(t.x, t.sr), t), g = t.q / 4, off = W.chart(z, "m", "x").map(v => { const u = v[0] / 1000 - t.lead; return Math.abs(u - Math.round(u / g) * g); }).sort((p, q) => p - q); assert.ok(off.length > 30 && off[off.length >> 1] < .01);
 });
+test("判定放宽：早晚差两成多秒还算，压在两道中间也认，宽严能调（她 2026-12-31「判定范围太小了」）", () => {
+  const i = js.indexOf("JD=[["), k = js.indexOf("function give("), D = { off: 0, win: "n" }, mk = notes => ({ T: 10, i0: 0, er: [], lane: [0, 0, 0, 0], notes }), run = (G, x) => { const got = []; new Function("D", "G", "clamp", "give", "x", "const " + js.slice(i, js.indexOf(";", js.indexOf("MISS=", i)) + 1) + js.slice(js.indexOf("function near("), k) + ";hit(x,0)")(D, G, (v, a, b) => Math.max(a, Math.min(b, v)), (j, l) => got.push([j, l]), x); return got; }, n = (t, l) => ({ t, l, len: 0, st: 0 });
+  assert.deepEqual(run(mk([n(10.08, 1)]), 1.5), [[0, 1]]); assert.deepEqual(run(mk([n(9.78, 1)]), 1.5), [[2, 1]]); assert.deepEqual(run(mk([n(10.3, 1)]), 1.5), []);
+  assert.deepEqual(run(mk([n(10, 1)]), 2.2), [[0, 1]]); assert.deepEqual(run(mk([n(10, 1)]), 2.5), []); assert.deepEqual(run(mk([n(10, 1), n(10.1, 2)]), 2.2), [[1, 2]].map(() => [1, 2]));
+  D.win = "s"; assert.deepEqual(run(mk([n(9.78, 1)]), 1.5), []); D.win = "w"; assert.deepEqual(run(mk([n(10.3, 1)]), 1.5), [[2, 1]]);
+});
