@@ -2742,6 +2742,8 @@ function Forum({
   const [altProfile, setAltProfile] = useState(null); // 角色小号公开足迹；页面不暴露背后真身
   const [altEdit, setAltEdit] = useState(null), [altBusy, setAltBusy] = useState(false); // 换个网名：null＝收着，字符串＝正在改的草稿
   const [pmId, setPmId] = useState(null);            // 打开的私信会话
+  // 键盘顶掉私信（群友 2027-01-01「在论坛私信里输入消息的时候，键盘会把屏幕顶上去」）：跟单聊同一个 useBrowserKbPad，键盘弹起时在底下垫出被压住的那一截，输入栏和最近几条留在键盘上面
+  const forumKbRef = typeof useBrowserKbPad === "function" ? useBrowserKbPad() : null;
   const [pmText, setPmText] = useState("");
   const [fwd, setFwd] = useState(null);              // 转发中的帖子
 
@@ -3880,7 +3882,7 @@ function Forum({
   //   头像左半边和返回键都不见了）。里头该修的照修，但这一道得先拦住整页跑偏。
   // 美化钩子（群里 2026-10-10：「论坛的面板没法改颜色，让秋秋生了应用了也没有用」）——
   //   原来整页只有帖子和楼层里的小零件挂着钩子，底色、顶栏、版块那排、底栏、设置一个都对不上，秋秋写什么都落空。
-  return h("div", { "data-wk": "forumpage", "data-nav": nav, "data-sub": inSub ? "1" : "0", className: "h-full flex flex-col relative", style: { background: FORUM_SKIN.bg, color: FORUM_SKIN.ink, overflowX: "hidden" } },
+  return h("div", { ref: forumKbRef, "data-wk": "forumpage", "data-nav": nav, "data-sub": inSub ? "1" : "0", className: "h-full flex flex-col relative", style: { background: FORUM_SKIN.bg, color: FORUM_SKIN.ink, overflowX: "hidden" } },
     boardSortPage,
     // 紧凑居中顶栏：左右等宽，论坛不再是普通列表左上角的一行大字。
     h(Head, { zh: title, sub: (!inSub && nav === "home" && !cardLayout) ? "街坊的告示板" : "",
