@@ -28,11 +28,13 @@ test("判定放宽：早晚差两成多秒还算，压在两道中间也认，�
   assert.deepEqual(run(mk([n(10, 1)]), 2.2), [[0, 1]]); assert.deepEqual(run(mk([n(10, 1)]), 2.5), []); assert.deepEqual(run(mk([n(10, 1), n(10.1, 2)]), 2.2), [[0, 1]]);
   // 明明按了却判漏（她 2026-12-31）：同一道挨着的两个，按晚了一起算；压着边的时候，不让隔壁还没到的抢走
   { const g = mk([n(9.85, 1), n(10.02, 1)]); assert.deepEqual(run(g, 1.5), [[2, 1], [0, 1]]); assert.ok(g.notes.every(x => x.st === 1)); } { const g = mk([n(10, 2), n(10.2, 1)]); assert.deepEqual(run(g, 1.9), [[0, 2]]); assert.equal(g.notes[1].st, 0); }
+  // TA手滑的跟你的挨着：先算你的（她 2027-01-01「他有时候会漏很影响我的combo」）
+  { const g = mk([{ ...n(10.01, 1), ta: true, drop: true }, n(10.12, 1)]); assert.deepEqual(run(g, 1.5), [[1, 1]]); assert.equal(g.notes[0].st, 0); } { const g = mk([{ ...n(10, 1), ta: true, drop: true }, n(10.1, 2)]); assert.deepEqual(run(g, 1.9), [[1, 2]]); }
   D.win = "s"; assert.deepEqual(run(mk([n(9.78, 1)]), 1.5), []); D.win = "w"; assert.deepEqual(run(mk([n(10.3, 1)]), 1.5), [[2, 1]]);
 });
 test("合奏：TA分走几句、偶尔手滑，前四小节是你的，同一道不撞；没叫人就全是你的（她 2026-12-31「太basic了」）", () => {
   const i = js.indexOf("function duet("), W = new Function("rng", "clamp", js.slice(i, js.indexOf("const handOf=")) + ";return duet")(k => Math.random, (v, a, b) => Math.max(a, Math.min(b, v))), bt = Array.from({ length: 128 }, (_, k) => k * 500), N = () => bt.slice(0, 120).map((t, k) => ({ t: t / 1000, l: k % 4, len: k % 16 === 0 ? .4 : 0, to: -1, st: 0 }));
-  assert.equal(W(N(), bt, null).filter(n => n.ta).length, 0); const o = W(N(), bt, { steady: .7, save: 1 }), ta = o.filter(n => n.ta); assert.ok(ta.length > 15 && ta.every(n => n.t >= 8)); assert.ok(o.length - ta.length > 90, "你的还是多数"); assert.ok(ta.some(n => n.drop)); assert.equal(W(N(), bt, { steady: 1, save: 1 }).some(n => n.drop), false);
+  assert.equal(W(N(), bt, null).filter(n => n.ta).length, 0); const o = W(N(), bt, { steady: .7, save: 1 }), ta = o.filter(n => n.ta); assert.ok(ta.length > 15 && ta.every(n => n.t >= 8)); assert.ok(o.length - ta.length > 90, "你的还是多数"); assert.ok(ta.filter(n => n.drop).length <= 3); assert.equal(W(N(), bt, { steady: .7, save: 1, slip: false }).some(n => n.drop), false); { const sp = () => N().filter((n, k) => k < 16 || k % 32 < 17 || k % 32 > 23 || k % 4 < 2).map(n => ({ ...n, len: 0 })); let got = 0; for (let k = 0; k < 20; k++) { const z = W(sp(), bt, { steady: .7, save: 1 }), d = z.filter(n => n.drop); got += d.length; d.forEach(x => z.forEach(m => assert.ok(m.ta || Math.abs(m.t - x.t) >= .3, "手滑的旁边有你的音"))); } assert.ok(got > 0); } assert.equal(W(N(), bt, { steady: 1, save: 1 }).some(n => n.drop), false);
   for (let k = 1; k < o.length; k++) assert.ok(o[k].t >= o[k - 1].t); o.forEach((n, k) => { const m = o[k + 1]; if (m && m.t === n.t) assert.notEqual(m.l, n.l); });
 });
 test("连续心动：同一句话旁白和台词写重了只留台词；戏里的译文点了才给（她 2026-12-31 截图）", () => {
