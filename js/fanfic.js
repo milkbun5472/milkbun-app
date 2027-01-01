@@ -1187,9 +1187,14 @@
                     style: { minHeight: 44, padding: "0 16px", borderRadius: 12, border: "1px solid " + t.line, background: "transparent", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub }, "data-wk": "ficreaderbtn", "data-part": "12" }, "不改了"),
                   h("button", { onClick: function () { saveEditChapter(idx); }, className: "flex-1 active:opacity-80",
                     style: { minHeight: 44, borderRadius: 12, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))" }, "data-wk": "ficreaderbtn", "data-part": "13" }, "改好了"))) :
-              String(ch.content || "").split(/\n\s*\n|\n/).filter(function (x) { return x.trim(); }).map(function (para, pi) {
-                return h("p", { key: pi, style: { margin: "0 0 1.05em" } }, para.trim());
-              })),
+              // 正文里夹着一块 HTML（她 2027-01-01「同人文也接 html 显示，跟线下和别册一样」）：正文照旧一段段排，那块画成卡片接在后面
+              (function () {
+                const sp = typeof proseHtmlSplit === "function" ? proseHtmlSplit(String(ch.content || "")) : null;
+                const paras = String(sp ? sp.rest : (ch.content || "")).split(/\n\s*\n|\n/).filter(function (x) { return x.trim(); }).map(function (para, pi) {
+                  return h("p", { key: pi, style: { margin: "0 0 1.05em" } }, para.trim());
+                });
+                return sp && typeof HtmlCardBox === "function" ? paras.concat([h("div", { key: "html", "data-wk": "fichtml", style: { margin: "14px 0 18px", lineHeight: "normal", letterSpacing: "normal" } }, h(HtmlCardBox, { html: sp.html }))]) : paras;
+              })()),
             ((ch.cot || ch.cotRequested) && typeof CotReveal === "function") ? h(CotReveal, { cot: ch.cot, requested: ch.cotRequested }) : null,
             // 原作者看完这一章在底下留的那句话。挂在【这一章】上，所以它出现在这儿，
             // 不是混在书评区里（书评区那边只渲染不带 chapterIdx 的——一份数据，两处各管各的）。
