@@ -22642,7 +22642,7 @@ function OfflineMode({
   const [sTasteFocus, setSTasteFocus] = useState(activeSession && activeSession.taste && activeSession.taste.focus || os.tasteFocus || "auto");
   const [sTasteDensity, setSTasteDensity] = useState(activeSession && activeSession.taste && activeSession.taste.density || os.tasteDensity || "auto");
   const [sBg, setSBg] = useState(os.bg || "");
-  const [sLayout, setSLayout] = useState(os.layout || "card");   // 线下排版：卡片／书页／剧本（她 2027-01-01）
+  const [sLayout, setSLayout] = useState(os.layout || "card"), [sPaper, setSPaper] = useState(os.paperAlpha == null ? .5 : Number(os.paperAlpha));   // 线下排版：卡片／书页／剧本（她 2027-01-01）
   const bgFileRef = useRef(null);
   // 这个人自己的线下长相（她 2026-10-03：「线下每个角色能不能单独做一个美化页面」）。
   //   走的是聊天那条「只给 TA 写 CSS」的同一条路：同一个编辑器、同一支限作用域，
@@ -22698,7 +22698,7 @@ function OfflineMode({
     h(Head, { zh: offSetTab ? (offSetPages.find(x => x.key === offSetTab) || {}).title || "线下设置" : "线下设置",
       bg: "transparent",
       onBack: () => { if (offSetTab) { setOffSetTab(""); setOffSec(""); } else setSetOpen(false); },
-      right: h("button", { onClick: () => { onSaveSettings({ layout: sLayout, hideThought: !sShowTh, stateCardInline: sCardIn, noAutoShot: sNoShot, presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, looseOld: sLoose, writeOnce: sOnce, memN: sMemN, onlineCtxN: sOnlineN, rawBeats: sRawN, selfP: sSelf, userP: sUser, describeMe: sDesc, tastePace: sTastePace, tasteFocus: sTasteFocus, tasteDensity: sTasteDensity, bg: sBg, customCSS: sCss, fontSize: sFont, font: (window.FontChoice ? window.FontChoice.clean(sFace, ((window.ThemeStudio && window.ThemeStudio.current()) || {}).customFonts) : sFace), replyOpts: sOpts }); onChangeStyle && onChangeStyle({ styleKey, presetOn, presetId, stylePrompt: (curStyle && curStyle.prompt) || "", taste: { pace: sTastePace, focus: sTasteFocus, density: sTasteDensity } }); setSetOpen(false); } }, h(ICheck, { size: 19, color: t.ink })) }),
+      right: h("button", { onClick: () => { onSaveSettings({ layout: sLayout, paperAlpha: sPaper, hideThought: !sShowTh, stateCardInline: sCardIn, noAutoShot: sNoShot, presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, looseOld: sLoose, writeOnce: sOnce, memN: sMemN, onlineCtxN: sOnlineN, rawBeats: sRawN, selfP: sSelf, userP: sUser, describeMe: sDesc, tastePace: sTastePace, tasteFocus: sTasteFocus, tasteDensity: sTasteDensity, bg: sBg, customCSS: sCss, fontSize: sFont, font: (window.FontChoice ? window.FontChoice.clean(sFace, ((window.ThemeStudio && window.ThemeStudio.current()) || {}).customFonts) : sFace), replyOpts: sOpts }); onChangeStyle && onChangeStyle({ styleKey, presetOn, presetId, stylePrompt: (curStyle && curStyle.prompt) || "", taste: { pace: sTastePace, focus: sTasteFocus, density: sTasteDensity } }); setSetOpen(false); } }, h(ICheck, { size: 19, color: t.ink })) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 18px 40px" } },
       !offSetTab && h(SettingCatalog, { pages: offSetPages, onOpen: k => { setOffSetTab(k); setOffSec(""); } }),
       offShow("scene", "bg", "场景背景图",
@@ -22795,7 +22795,7 @@ function OfflineMode({
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.55 } }, sNoShot ? characterText(char, "关着：他不会在戏里顺手拍照生图；你点「拍一张」照样能拍") : characterText(char, "开着：戏里他觉得该拍的时候会自己拍一张（会花一次生图）"))),
       h("span", { style: { flexShrink: 0, width: 44, height: 26, borderRadius: 999, background: sNoShot ? t.line : (t.accent || t.ink), position: "relative", transition: "background .15s" } },
         h("span", { style: { position: "absolute", top: 3, left: sNoShot ? 3 : 21, width: 20, height: 20, borderRadius: 999, background: t.bg2, transition: "left .15s" } })))),
-      offShow("look", "layout", "排版", h(OffLayoutPick, { t, value: sLayout, onChange: setSLayout })),
+      offShow("look", "layout", "排版", h(OffLayoutPick, { t, value: sLayout, onChange: setSLayout, alpha: sPaper, onAlpha: setSPaper })),
       offShow("look", "font", "正文字号",
     h("div", { "data-wk": "offfontsize", className: "pt-5" },
       h("div", { className: "flex items-baseline justify-between mb-1" },
@@ -22939,7 +22939,7 @@ function OfflineMode({
   //   「只给这个人的线下写 CSS」限在 [data-wk="offline"] 里面，设置页原来也长在里面，
   //   写的样式就把设置页自己一起刷了（群友 2026-11-29：「结果都在聊天设置这里渲染了」）。
   return h(React.Fragment, null, h("div", { "data-wk": "offline", "data-offlayout": os.layout || "card", className: "absolute inset-0 z-20 flex flex-col", style: meetLook ? { isolation: "isolate", background: t.bg } : os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) }, meetLook ? h(window.LookBg, { img: meetLook, id: char.id, veil: 58, kind: "meet" }) : null,
-    os.layout && os.layout !== "card" ? h("style", { "data-wk": "offlayoutcss" }, offLayoutCss(os.layout, t)) : null,
+    os.layout && os.layout !== "card" ? h("style", { "data-wk": "offlayoutcss" }, offLayoutCss(os.layout, t, os.paperAlpha)) : null,
     h("div", { "data-wk": "chathead", className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { paddingTop: safeTop(12), position: "relative", zIndex: 3, borderBottom: `1px solid ${t.line}`, background: os.bg ? "rgba(255,255,255,0.5)" : "transparent", backdropFilter: os.bg ? "blur(8px)" : "none", WebkitBackdropFilter: os.bg ? "blur(8px)" : "none" } },
       h("button", { "data-wk": "chatback", onClick: exit, className: "active:opacity-50 flex items-center gap-1" }, h(IArrow, { size: 20, color: t.ink }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "离开")),
       h("button", { "data-wk": "headname", onClick: () => setModeOpen(true), className: "flex-1 text-center active:opacity-60", style: { minWidth: 0 } },
@@ -23604,11 +23604,13 @@ const OFF_LAYOUTS = [
   { id: "book", zh: "书页", note: "不分卡片，连成一页书；你写的那段左边挂一道细线" },
   { id: "script", zh: "剧本", note: "说话的人名字居中，台词单独一行，动作写在旁边" }
 ];
-function offLayoutCss(layout, t) {
+function offLayoutCss(layout, t, alpha) {
   if (layout !== "book" && layout !== "script") return "";
   const d = offDark(t), R = '[data-wk="offline"][data-offlayout="' + layout + '"] ';
-  const paper = d ? "rgba(24,26,32,.74)" : "rgba(250,248,243,.8)";
-  const common = R + '[data-wk="offbody"]{background:' + paper + ';-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);margin:6px 10px 0;border-radius:12px}'
+  // 纸有多浓（她 2027-01-01「不够透啊」）：设置里能调，默认比原来淡一截；0＝全透明只剩字
+  const a = Math.max(0, Math.min(1, alpha == null || alpha === "" ? .5 : Number(alpha)));
+  const paper = d ? "rgba(24,26,32," + a + ")" : "rgba(250,248,243," + a + ")", blur = Math.round(4 + a * 10);
+  const common = R + '[data-wk="offbody"]{background:' + paper + ';-webkit-backdrop-filter:blur(' + blur + 'px);backdrop-filter:blur(' + blur + 'px);margin:6px 10px 0;border-radius:12px}'
     + R + '[data-wk="offcard"]{background:none!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0 4px!important}'
     + R + '[data-wk="offsay"]{background:none!important;padding:0!important}'
     + R + '[data-wk="offthought"]{border-left:none!important;padding-left:0!important;text-align:center;opacity:.85}';
@@ -23629,14 +23631,20 @@ function offLayoutCss(layout, t) {
     + R + '[data-wk="offtext"]{color:' + t.sub + '!important;font-size:calc((var(--off-fs, 14px) - .5px) * var(--app-fs, 1))!important}'
     + R + '[data-wk="offsay"]{display:block;text-align:center;margin:6px 18px;font-weight:400!important;color:' + t.ink + '!important;font-size:1.08em}';
 }
-function OffLayoutPick({ t, value, onChange }) {
+function OffLayoutPick({ t, value, onChange, alpha, onAlpha }) {
   const cur = value || "card";
   return h("div", { "data-wk": "offlayoutpick", className: "pt-5" },
     h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "排版"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 2, lineHeight: 1.55 } }, "只换长相，写的内容不变；背景图会从纸底下透出来。点右上角的勾存好才生效。"),
     h("div", { className: "flex gap-2 mt-3" }, OFF_LAYOUTS.map(o => h("button", { key: o.id, type: "button", "data-wk": "offlayoutopt", "data-on": cur === o.id ? "1" : "0", onClick: () => onChange(o.id), className: "active:opacity-70",
       style: { flex: 1, minHeight: 44, borderRadius: 10, border: "1px solid " + (cur === o.id ? t.ink : t.line), background: cur === o.id ? t.bg2 : "transparent", color: cur === o.id ? t.ink : t.sub, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, o.zh))),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 8, lineHeight: 1.55 } }, (OFF_LAYOUTS.find(o => o.id === cur) || OFF_LAYOUTS[0]).note));
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 8, lineHeight: 1.55 } }, (OFF_LAYOUTS.find(o => o.id === cur) || OFF_LAYOUTS[0]).note),
+    cur !== "card" && onAlpha ? h("div", { "data-wk": "offpaperalpha", className: "pt-4" },
+      h("div", { className: "flex items-baseline justify-between mb-1" },
+        h("span", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.sub } }, "纸有多浓"),
+        h("span", { style: { fontFamily: F_DISPLAY, fontStyle: "italic", fontSize: "calc(15px * var(--app-fs, 1))", color: t.ink } }, Math.round((alpha == null ? .5 : alpha) * 100) + "%")),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginBottom: 8, lineHeight: 1.55 } }, "越往左越透，背景看得越清楚；背景很花、字看不清就往右调。"),
+      h(Slider, { value: alpha == null ? .5 : alpha, min: 0, max: .95, step: .05, onChange: onAlpha })) : null);
 }
 function offBody(t, text, accent, whoId, sayZh, people, msgId) {
   // <#0.5#> 停顿记号只给语音用，线下正文里不摆（群里 2026-10-10：「线下听说也会漏」）
@@ -23969,7 +23977,7 @@ function GroupOfflineMode({
   const [gSetTab, setGSetTab] = useState("");
   const [gSec, setGSec] = useState("");
   const [sBg, setSBg] = useState(os.bg || "");
-  const [sLayout, setSLayout] = useState(os.layout || "card");   // 线下排版：卡片／书页／剧本（她 2027-01-01）
+  const [sLayout, setSLayout] = useState(os.layout || "card"), [sPaper, setSPaper] = useState(os.paperAlpha == null ? .5 : Number(os.paperAlpha));   // 线下排版：卡片／书页／剧本（她 2027-01-01）
   const [sFace, setSFace] = useState(os.font && typeof os.font === "object" ? os.font : { body: "", display: "" });   // 这一场群见面的字
   // 群线下没设过时的默认（v73.01 从 3200 抬到 12000）：3200 写七个人的戏不够，
   // 四段就满了——她那边早拉满所以没事，别人一次都没进过这页（engine 那头同一个数）。
@@ -24104,11 +24112,11 @@ function GroupOfflineMode({
     h(Head, { zh: gSetTab ? (gSetPages.find(x => x.key === gSetTab) || {}).title || "线下设置" : "线下设置",
       bg: "transparent",
       onBack: () => { if (gSetTab) { setGSetTab(""); setGSec(""); } else setSetOpen(false); },
-      right: h("button", { onClick: () => { onSaveSettings && onSaveSettings({ layout: sLayout, hideThought: !sShowTh, stateCardInline: sCardIn, noAutoShot: sNoShot, presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, looseOld: sLoose, writeMode: sWriteMode, memN: sMemN, onlineCtxN: sOnlineN, bg: sBg, font: (window.FontChoice ? window.FontChoice.clean(sFace, ((window.ThemeStudio && window.ThemeStudio.current()) || {}).customFonts) : sFace), describeMe: sDesc, tastePace: sTastePace, tasteFocus: sTasteFocus, tasteDensity: sTasteDensity }); onChangeStyle && onChangeStyle({ styleKey, presetOn, presetId, stylePrompt: (curStyle && curStyle.prompt) || "", taste: { pace: sTastePace, focus: sTasteFocus, density: sTasteDensity } }); setSetOpen(false); }, className: "active:opacity-60" }, h(ICheck, { size: 19, color: t.ink })) }),
+      right: h("button", { onClick: () => { onSaveSettings && onSaveSettings({ layout: sLayout, paperAlpha: sPaper, hideThought: !sShowTh, stateCardInline: sCardIn, noAutoShot: sNoShot, presetOn, presetId, maxTokens: sMax, minWords: sMinW, lengthMode: sLengthMode, looseOld: sLoose, writeMode: sWriteMode, memN: sMemN, onlineCtxN: sOnlineN, bg: sBg, font: (window.FontChoice ? window.FontChoice.clean(sFace, ((window.ThemeStudio && window.ThemeStudio.current()) || {}).customFonts) : sFace), describeMe: sDesc, tastePace: sTastePace, tasteFocus: sTasteFocus, tasteDensity: sTasteDensity }); onChangeStyle && onChangeStyle({ styleKey, presetOn, presetId, stylePrompt: (curStyle && curStyle.prompt) || "", taste: { pace: sTastePace, focus: sTasteFocus, density: sTasteDensity } }); setSetOpen(false); }, className: "active:opacity-60" }, h(ICheck, { size: 19, color: t.ink })) }),
     h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "4px 18px 40px" } },
       !gSetTab && h(SettingCatalog, { pages: gSetPages, onOpen: k => { setGSetTab(k); setGSec(""); },
         note: "保存后下次开场生效" }),
-      gShow("scene", "layout", "排版", h(OffLayoutPick, { t, value: sLayout, onChange: setSLayout })),
+      gShow("scene", "layout", "排版", h(OffLayoutPick, { t, value: sLayout, onChange: setSLayout, alpha: sPaper, onAlpha: setSPaper })),
       gShow("scene", "bg", "场景背景图",
     h("div", { "data-wk": "offfontface", style: { marginBottom: 22 } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15px * var(--app-fs, 1))", color: t.sub, marginBottom: 4 } }, "这个群线下的字"),
@@ -24190,7 +24198,7 @@ function GroupOfflineMode({
       h(Toggle, { on: sDesc, onChange: () => setSDesc(v => !v) })))));
   const directorNotes = h(DirectorNotesPanel, { t: t, notes: activeSession && activeSession.customNotes, onDeleteNote: onDeleteNote, onEditNote: onEditNote });
   return h("div", { "data-wk": "offline", "data-offlayout": os.layout || "card", className: "absolute inset-0 z-20 flex flex-col", style: os.bg ? { backgroundImage: "url(\"" + resolveImg(os.bg) + "\")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : offSceneBg(t) },
-    os.layout && os.layout !== "card" ? h("style", { "data-wk": "offlayoutcss" }, offLayoutCss(os.layout, t)) : null,
+    os.layout && os.layout !== "card" ? h("style", { "data-wk": "offlayoutcss" }, offLayoutCss(os.layout, t, os.paperAlpha)) : null,
     h("div", { "data-wk": "chathead", className: "flex items-center gap-3 px-4 py-3 shrink-0", style: { paddingTop: safeTop(12), position: "relative", zIndex: 3, borderBottom: `1px solid ${t.line}`, background: os.bg ? "rgba(255,255,255,0.5)" : "transparent", backdropFilter: os.bg ? "blur(8px)" : "none", WebkitBackdropFilter: os.bg ? "blur(8px)" : "none" } },
       h("button", { "data-wk": "chatback", onClick: exit, className: "active:opacity-50 flex items-center gap-1" }, h(IArrow, { size: 20, color: t.ink }), h("span", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "离开")),
       h("button", { "data-wk": "headname", onClick: () => setModeOpen(true), className: "flex-1 text-center active:opacity-60", style: { minWidth: 0 } },
