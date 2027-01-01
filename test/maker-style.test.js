@@ -22,3 +22,9 @@ test("接上：造物集入口、秋秋／角色两路、回程条回到美化�
   assert.match(app, /pk\.back === "maker"\) \{ window\.__openSub = \{ screen: "maker", sub: "__style:"/);
   assert.match(idx, /js\/maker-style\.js\?v=/);
 });
+test("每一页写进那一页自己那格，某个人的聊天窗／线下写进那个人那格", () => {
+  assert.match(ms, /pageCSS: pc/);
+  assert.match(ms, /props\.onPatchChatSetting\(w\.charId, \{ customCSS: css \}\)/);
+  assert.match(ms, /props\.onPatchOfflineSetting\(w\.charId, \{ customCSS: css \}\)/);
+  assert.match(app, /onStyle: makerStyle, onPatchChatSetting:/);
+});

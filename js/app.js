@@ -44777,7 +44777,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     money: makerMoney,
     groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
     loreEntries: loreEntries,
-    onDesk: makerDesk, onDeskMem: makerDeskMem, onChat: makerChat, onStyle: makerStyle,
+    onDesk: makerDesk, onDeskMem: makerDeskMem, onChat: makerChat, onStyle: makerStyle, onPatchChatSetting: (charId, patch) => patchChatSetting(charId, patch), onPatchOfflineSetting: (charId, patch) => saveOfflineSettings(charId, patch),
     onBond: makerBond,
     onCloset: makerCloset,
     onSchedule: makerSchedule,
