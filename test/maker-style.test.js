@@ -28,3 +28,8 @@ test("每一页写进那一页自己那格，某个人的聊天窗／线下写�
   assert.match(ms, /props\.onPatchOfflineSetting\(w\.charId, \{ customCSS: css \}\)/);
   assert.match(app, /onStyle: makerStyle, onPatchChatSetting:/);
 });
+test("美化是造物集首页的另一个标签，跟造 app 同一张启事、同一种吊牌", () => {
+  assert.match(mk, /\[\["app", "造 app"\], \["style", "美化"\]\]/);
+  assert.match(mk, /g\.MakerBits = \{ Top, css, Face, board, Tag, Label, Notice, PickPage, useColors \}/);
+  assert.match(ms, /h\(Notice, \{[^\n]*onWay, pics, setPics, title: "想把哪一页改成什么样？"/);
+});
