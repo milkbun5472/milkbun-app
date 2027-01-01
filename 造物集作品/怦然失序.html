@@ -362,13 +362,13 @@ function near(l,t){let b=null,bd=MISS();for(let i=G.i0;i<G.notes.length;i++){con
 function hit(x4,now){const t=G.T+(G.lead||!G.lt?0:clamp((now-G.lt)/1000,0,.05))-D.off/1000;let l=clamp(Math.floor(x4),0,3),b=near(l,t);
  // 手指压在两道边上：哪边那个更到点就算哪边，不让隔壁一个还没到的抢走
  const f=x4-l,k=f<.35?l-1:f>.65?l+1:-1;if(k>=0&&k<4){const o=near(k,t);if(o&&(!b||b.ta&&!o.ta||!(o.ta&&!b.ta)&&Math.abs(o.t-t)+.045<Math.abs(b.t-t))){b=o;l=k}}
- G.lane[l]=now;if(!b)return null;if(b.ta){b.st=1;G.ct++;G.ex+=8000;G.cb++;G.mx=Math.max(G.mx,G.cb);G.fx.push({l,t:now,j:0,ta:1});G.jt={t:now,s:"替TA接了",j:4};tick();speak("caught");look(["惊讶","羞","笑"],1500);score();return null}const bd=Math.abs(b.t-t),j=JD.findIndex(x=>bd<=x[0]*WD());if(j<0)return null;// 同一道前面还有一个没算的（两个挨得近、你按晚了一点）：一起算上，不判漏
+ G.lane[l]=now;if(!b)return null;if(b.ta){b.st=1;G.ct++;G.ex+=8000;G.cb++;G.mx=Math.max(G.mx,G.cb);G.fx.push({l,t:now,j:0,ta:1});G.jt={t:now,s:"接住",j:4};tick();speak("caught");look(["惊讶","羞","笑"],1500);score();return null}const bd=Math.abs(b.t-t),j=JD.findIndex(x=>bd<=x[0]*WD());if(j<0)return null;// 同一道前面还有一个没算的（两个挨得近、你按晚了一点）：一起算上，不判漏
  for(let i=G.i0;i<G.notes.length;i++){const n=G.notes[i];if(n.t>=b.t)break;if(!n.st&&!n.ta&&n.l===l&&!n.len){n.st=1;give(2,l,now)}}
  G.er.push((t-b.t)*1000);b.st=1;give(j,l,now);if(b.len){b.h=true;return b}return null}
 function give(j,l,now){G.cnt[j]++;G.sum+=JD[j][1];if(G.wild)G.ex+=9e5/G.total*JD[j][1];G.cb++;G.mx=Math.max(G.mx,G.cb);G.ms=0;G.fx.push({l,t:now,j});G.jt={t:now,s:JD[j][2],j};tick();if(G.cb===30)speak("c30");if(G.cb===30||G.cb===80||G.cb%100===0){G.jump=now;look(G.cb>=80?["坏笑","笑"]:["笑"],2600)}if(G.cb===80)speak("c80");score()}
 function miss(now,l,why){const had=G.cb;
  // TA伸手救一个：连着的才救，隔一阵才有一回
- if(G.ta&&!G.auto&&had>=10&&now-G.svT>9000&&Math.random()<G.ta.save){G.svT=now;G.sv++;G.sum+=.3;if(l!=null)G.fx.push({l,t:now,j:0,ta:1});G.jt={t:now,s:(D.who?D.who.name:"TA")+"接住了",j:4};G.jump=now;look(["坏笑","笑"],1600);speak("save");return score()}
+ if(G.ta&&!G.auto&&had>=10&&now-G.svT>9000&&Math.random()<G.ta.save){G.svT=now;G.sv++;G.sum+=.3;if(l!=null)G.fx.push({l,t:now,j:0,ta:1});G.jt={t:now,s:"救回来",j:4};G.jump=now;look(["坏笑","笑"],1600);speak("save");return score()}
  G.cnt[3]++;if(G.wild){calm(true);G.wl=0;G.wNext=G.bar+3}G.cb=0;G.ms++;G.jt={t:now,s:why||(had>4?"断了":"Miss"),j:3};if(had>=25){G.sad=now;look(["惊讶","委屈"],1800);speak("brk")}else if(G.ms===6){G.sad=now;look(["不高兴","委屈"],2400);speak("bad")}score()}
 // 失序：连得够长，到下一小节轨道就跟着心跳乱起来，撑住的每一下双倍；断了啪一下变回来
 const word=(t,c,sub)=>{const e=$("#wd");e.replaceChildren(t,sub?h("small",null,sub):"");e.className="";void e.offsetWidth;e.className="on "+(c||"")};
@@ -386,7 +386,7 @@ function frame(now){if(!G||G.over)return;raf=requestAnimationFrame(frame);if(G.s
  if(G.auto)for(let i=G.i0;i<G.notes.length;i++){const n=G.notes[i];if(n.t>t)break;if(n.st||n.ta&&!n.drop)continue;if(n.ta){n.st=1;G.fx.push({l:n.l,t:now,j:0,ta:1});continue}n.st=1;G.lane[n.l]=now;give(0,n.l,now);if(n.len){n.h=true;G.hold["a"+n.l]=n}}
  while(G.li<G.ly.length&&G.ly[G.li][0]<=G.T+.12){$("#ly").textContent=G.ly[G.li][1];G.li++}
  // 过了没敲的
- for(let i=G.i0;i<G.notes.length;i++){const n=G.notes[i];if(n.t-t>-MISS())break;if(!n.st){n.st=2;if(n.ta){G.jt={t:now,s:"TA漏了，不算你的",j:4};G.sad=now;speak("slip")}else miss(now,n.l)}if(i===G.i0&&n.st&&!n.h)G.i0++}
+ for(let i=G.i0;i<G.notes.length;i++){const n=G.notes[i];if(n.t-t>-MISS())break;if(!n.st){n.st=2;if(n.ta){G.sad=now;speak("slip")}else miss(now,n.l)}if(i===G.i0&&n.st&&!n.h)G.i0++}
  // TA的音TA自己接
  for(let i=G.i0;i<G.notes.length;i++){const n=G.notes[i];if(n.t>t)break;if(!n.ta||n.st||n.drop)continue;n.st=1;G.tn++;G.lane[n.l]=now;G.fx.push({l:n.l,t:now,j:0,ta:1});if(n.len){n.h=true;G.hold["t"+n.l]=n}}
  // 拐弯的滑键：每拐到一道，手指得在那附近
