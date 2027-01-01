@@ -122,8 +122,9 @@ test("书架：一章只认最新那版，旧稿上的批注还在；读没读�
   const v = J(box.window.mountainArrange(d, new Date())); assert.deepEqual(v.shelf[0].chapters.map(x => [x.no, x.title, x.read, x.notes.length]), [[1, "一", true, 0], [2, "二改", false, 1], [3, "三", false, 0]]); assert.equal(v.unread, 2);
 });
 
-test("小屋不占底栏，从门口那间屋进；没读的章数挂在门上", () => {
+test("小屋和信匣不占底栏，从门口进；没读的数挂在门上和信箱上", () => {
   const s = fs.readFileSync("js/mountain.js", "utf8"), tabs = s.match(/const TABS = .*/)[0];
-  assert.ok(!tabs.includes('"house"')); assert.equal((tabs.match(/\["\w+", "/g) || []).length, 5);
+  assert.ok(!/"house"|"letters"/.test(tabs)); assert.equal((tabs.match(/\["\w+", "/g) || []).length, 4);
   const door = s.slice(s.indexOf('onClick: () => go("house")')).slice(0, 700); assert.ok(door.includes("v.unread"));
+  assert.ok(s.slice(s.indexOf('onClick: () => go("letters")')).slice(0, 400).includes("mail ?"));
 });
