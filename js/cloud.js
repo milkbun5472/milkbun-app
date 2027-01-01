@@ -1517,7 +1517,7 @@
     // ⚠️没拆的包只取布条和日子，contents 一个字都不下来——她自己这头也等拆了才知道
     async outingHouse() {
       const user = await this.outingUser();
-      const [shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, book] = await Promise.all([
+      const [shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, pats, book] = await Promise.all([
         this.outingAll(user, "outing_packs", "id,trip_id,home_at,strip", "home_at", q => q.is("opened_at", null)),
         this.outingAll(user, "outing_packs", "id,trip_id,home_at,strip,opened_at,contents", "home_at", q => q.not("opened_at", "is", null)),
         this.outingAll(user, "outing_trips", "id,zone,weather,night,went_at,home_at,is_empty,note,companion,fork,chose,bring", "went_at"),
@@ -1533,9 +1533,10 @@
         this.outingAll(user, "outing_used", "pack_id,idx,craft_id,item,at", "at"),
         this.outingAll(user, "outing_house", "id,spot,thing,who,at", "at"),
         this.outingAll(user, "outing_wishes", "id,want,body,placed_at,found_at,found_pack,gone_at", "placed_at"),
+        this.outingPats(),
         client.from("outing_book").select("k,v").then(r => { if (r.error) throw r.error; const o = {}; (r.data || []).forEach(x => { o[x.k] = x.v; }); return o; })
       ]);
-      return { shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, book };
+      return { shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, pats, book };
     },
     // 拆：回来的就是包里的东西。别处先拆过了就把那一份取回来，不算错
     async outingOpen(id) {
@@ -1611,6 +1612,14 @@
       const { error } = await client.from("outing_pets").insert({ user_id: user.id, origin: "moved", first_name: x.name, species: x.species, came: x.came || "没记", named: x.named || "没记" });
       if (error) throw error.code === "23505" ? new Error("窝里已经有一只叫这个名字的了") : error;
     },
+    // ---- 摸头和一起按（建表在 supabase/outing_pats.sql）---- 几点按的、凑没凑成都由库里的钟说了算
+    async outingPats() { return this.outingAll(await this.outingUser(), "outing_pats", "id,who,day,at,counted,note,pair_at", "at"); },
+    async outingPat() {
+      await this.outingUser();
+      const { data, error } = await client.rpc("outing_pat_her", { p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "" });
+      if (error) throw error;
+      return data && data[0];
+    },
     // ---- 小屋（建表在 supabase/outing_house.sql）----
     // 做手作：点名用哪几件（包 + 第几件），够不够、用没用过由库里核对
     async houseCraft(recipe, uses) {
@@ -1657,7 +1666,7 @@
       if (!client) return null;
       const user = await this.outingUser(), out = {};
       for (const [t, by] of [["outing_trips", "went_at"], ["outing_packs", "home_at"], ["outing_marks", "placed_at"], ["outing_letters", "written_at"], ["outing_item_notes", "written_at"],
-        ["outing_pets", "arrived_at"], ["outing_pet_changes", "written_at"], ["outing_eggs", "home_at"], ["outing_tends", "at"], ["outing_crafts", "made_at"], ["outing_used", "at"], ["outing_house", "at"], ["outing_wishes", "placed_at"]])
+        ["outing_pets", "arrived_at"], ["outing_pet_changes", "written_at"], ["outing_eggs", "home_at"], ["outing_tends", "at"], ["outing_crafts", "made_at"], ["outing_used", "at"], ["outing_house", "at"], ["outing_wishes", "placed_at"], ["outing_pats", "at"]])
         out[t] = await this.outingAll(user, t, "*", by);
       return out;
     },
