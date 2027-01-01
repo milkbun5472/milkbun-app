@@ -12325,6 +12325,55 @@ function OfflineLogCard({ m, t, sel, onResummarize, onRestore, onUndo }) {
 // 白边、里面一块相面（描述压在上面）、底下一行手写位。跟有图那一张同一副骨架，
 // 一眼看过去是同一种东西，区别只是相面里是像素还是字。
 function photoCaption(m) { return String((m && (m.desc || m.caption)) || "").trim(); }
+// ── 视频消息（她 2027-01-01 群友许愿「像发语音发图片一样的发视频，可以自己描述视频内容」）────────
+//   不拍真视频：写一段画面＋时长，卡片像个视频。点了就「放」：进度条走、画面那一格一行行露出写的内容；
+//   TA 那段里有说的话（say），TA 配了声音的话卡片上有个「念」能开，开了放的时候用 TA 的声音念。
+//   封面：配了生图才有「生成封面」，点了才画（花一次生图）。{ kind:"video", desc, dur, say?, cover? }
+const VID_DURS = [5, 15, 30, 60];
+const vidLen = d => { const n = Math.max(1, Math.round(Number(d) || 15)); return n >= 60 ? Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0") : "0:" + String(n).padStart(2, "0"); };
+function VideoCard({ m, mine, spk, tp, onOpen }) {
+  const [play, setPlay] = useState(false), [p, setP] = useState(0), [speak, setSpeak] = useState(false), [busy, setBusy] = useState(false);
+  const dur = Math.max(3, Math.min(60, Number(m.dur) || 15)), run = Math.min(dur, 20) * 1000;   // 放的时候最多走 20 秒，长的按比例快一点
+  const canSpeak = !mine && m.say && spk && spk.voiceId && tp && typeof ttsReady === "function" && ttsReady();
+  const k = "vid" + (m.ts || "");
+  useEffect(() => { if (!play) return; const t0 = Date.now(); let raf = 0;
+    const step = () => { const r = Math.min(1, (Date.now() - t0) / run); setP(r); if (r < 1) raf = requestAnimationFrame(step); else setTimeout(() => setPlay(false), 600); };
+    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf); }, [play]);
+  const go = e => { e && e.stopPropagation(); if (play) { setPlay(false); return; } setP(0); setPlay(true); if (speak && canSpeak) tp.toggle(k, m.say, spk.voiceId); };
+  const cover = m.cover ? resolveImg(m.cover) : "";
+  const mkCover = async e => { e.stopPropagation(); if (busy) return; setBusy(true);
+    try { const out = await generateSelfieImage("A single still frame from a phone video, cinematic, natural light, no text, no subtitles: " + String(m.desc || "").slice(0, 400), null, {});
+      const uri = out && (out.dataUrl || (out.blob && typeof blobToDataUrl === "function" ? await blobToDataUrl(out.blob) : "")); if (!uri) throw new Error("没画出来");
+      const ref = typeof imgToVault === "function" ? await imgToVault(uri) : uri; window.__vidPatch && window.__vidPatch(m.ts, { cover: ref });
+    } catch (er) { window.__toast && window.__toast("封面没画成：" + ((er && er.message) || "再试一次")); } finally { setBusy(false); } };
+  const lines = String(m.desc || "").split(/[。！？!?\n]+/).map(x => x.trim()).filter(Boolean);
+  const shown = play ? Math.max(1, Math.ceil(p * lines.length)) : 0;
+  return h("div", { "data-wk": "videocard", "data-me": mine ? "1" : "0", onClick: onOpen, style: { width: 232, borderRadius: 12, overflow: "hidden", background: "#15171c", color: "#f2f0ea", position: "relative", cursor: "pointer" } },
+    h("div", { style: { position: "relative", width: "100%", aspectRatio: "16 / 10", background: cover ? "center/cover no-repeat url(\"" + cover + "\")" : "linear-gradient(160deg,#2a2e38,#15171c)" } },
+      play ? h("div", { "data-wk": "videoplaying", style: { position: "absolute", inset: 0, background: cover ? "rgba(10,12,16,.55)" : "transparent", padding: "14px 14px 26px", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 4 } },
+        lines.slice(0, shown).slice(-4).map((x, i) => h("div", { key: i, style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", lineHeight: 1.55, textShadow: "0 1px 3px rgba(0,0,0,.6)" } }, typeof transShow === "function" && !mine ? transShow(x) : x)))
+        : h("button", { type: "button", "data-wk": "videoplay", "aria-label": "播放", onClick: go, style: { position: "absolute", left: "50%", top: "50%", width: 48, height: 48, marginLeft: -24, marginTop: -24, borderRadius: 99, border: "none", background: "rgba(255,255,255,.88)", display: "flex", alignItems: "center", justifyContent: "center" } },
+          h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "#15171c", "aria-hidden": "true" }, h("path", { d: "M7 4.5v15l12-7.5z" }))),
+      h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 0, height: 3, background: "rgba(255,255,255,.18)" } }, h("div", { style: { width: (p * 100) + "%", height: "100%", background: "#f2f0ea" } })),
+      h("span", { style: { position: "absolute", right: 8, bottom: 8, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", padding: "1px 6px", borderRadius: 4, background: "rgba(0,0,0,.45)" } }, vidLen(dur))),
+    h("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "8px 10px" } },
+      h("span", { style: { flex: 1, minWidth: 0, fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "rgba(242,240,234,.7)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, play ? "正在放" : (lines[0] || "视频")),
+      canSpeak ? h("button", { type: "button", "data-wk": "videospeak", "data-on": speak ? "1" : "0", onClick: e => { e.stopPropagation(); setSpeak(v => !v); }, style: { minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px solid rgba(242,240,234," + (speak ? ".8" : ".3") + ")", background: speak ? "rgba(242,240,234,.15)" : "transparent", color: "#f2f0ea", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))" } }, speak ? "念出来" : "不念") : null,
+      !m.cover && typeof imgApiReady === "function" && imgApiReady() ? h("button", { type: "button", "data-wk": "videocover", onClick: mkCover, disabled: busy, style: { minHeight: 28, padding: "0 10px", borderRadius: 999, border: "1px solid rgba(242,240,234,.3)", background: "transparent", color: "#f2f0ea", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", opacity: busy ? .5 : 1 } }, busy ? "在画…" : "生成封面") : null));
+}
+// 她发视频：写画面、挑时长
+function VideoCompose({ t, onSend, onClose }) {
+  const [desc, setDesc] = useState(""), [dur, setDur] = useState(15);
+  return h(Sheet, { onClose },
+    h("div", { "data-wk": "videocompose" },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink, marginBottom: 4 } }, "发一段视频"),
+      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.55, marginBottom: 10 } }, "写视频里拍了什么、发生了什么、谁说了什么话。不用真的拍，对方收到的是这段内容；想发真视频，去「照片」里从相册挑。"),
+      h("textarea", { "data-wk": "textarea", value: desc, onChange: e => setDesc(e.target.value), rows: 4, placeholder: "视频里是……", style: { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 10, border: "1px solid " + t.line, background: t.bg, color: t.ink, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", lineHeight: 1.6, resize: "none" } }),
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.sub, margin: "12px 0 6px" } }, "时长"),
+      h("div", { className: "flex gap-2" }, VID_DURS.map(d => h("button", { key: d, type: "button", "data-on": dur === d ? "1" : "0", onClick: () => setDur(d), className: "active:opacity-70", style: { flex: 1, minHeight: 40, borderRadius: 10, border: "1px solid " + (dur === d ? t.ink : t.line), background: dur === d ? t.bg2 : "transparent", color: dur === d ? t.ink : t.sub, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, d >= 60 ? "1 分钟" : d + " 秒"))),
+      h("button", { type: "button", "data-wk": "videosend", disabled: !desc.trim(), onClick: () => { const v = desc.trim(); if (!v) return; onSend({ role: "user", kind: "video", desc: v.slice(0, 1200), dur, content: "[视频 " + vidLen(dur) + "] " + v.slice(0, 1200) }); onClose(); },
+        className: "active:opacity-80 disabled:opacity-40", style: { width: "100%", marginTop: 16, minHeight: 46, borderRadius: 12, border: "none", background: t.ink, color: t.bg2, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, "发送")));
+}
 function PhotoCard({ m, mine, onOpen, max }) {
   const t = useTheme();
   const cap = photoCaption(m);
@@ -12877,7 +12926,7 @@ function ChatThread({
     return out.slice(0, 5);
   }, [messages]);
   // 给自己（selfMode）：要对面有人接的那几样不给，别的照旧；多两格画自拍、画别的
-  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["maker", "造物集", "maker"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => key !== "maker" || !!onOpenMaker).filter(([key]) => room && !room.main ? !["maker", "moments", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true) /* 转账、红包房里也能发（她 2026-12-21 定的：落在房里、不走钱包）；12-28 她发现加号里又没了，补回来 */.filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone).filter(([key]) => !selfMode || ["voice", "video", "calllog", "transfer", "packet", "ask", "mykin", "pat", "peekphone", "dateinvite", "topics"].indexOf(key) < 0).concat(selfMode && onSelfDraw ? [["selfie", "画自拍", "picture"], ["drawother", "画别的", "picture"]] : []);
+  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["vidmsg", "视频", "camcorder"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["moments", "朋友圈", "grid"], ["maker", "造物集", "maker"], ["transfer", "转账", "bill"], ["packet", "红包", "packet"], ["ask", "请示", "checklist"], ["mykin", "亲属卡", "card"], ["pat", "拍一拍", "hand"], ["namecard", "名片", "contact"], ["peekphone", "给TA看手机", "mobile"], ["dateinvite", "邀约", "invite"], ["file", "文件", "file"], ["halfwin", "半窗", "halfwin"], ["topics", "话题卡", "quote"]].filter(([key]) => key !== "halfwin" || !!onHalfWin).filter(([key]) => key !== "topics" || !!character).filter(([key]) => key !== "maker" || !!onOpenMaker).filter(([key]) => room && !room.main ? !["maker", "moments", "ask", "mykin", "peekphone", "dateinvite"].includes(key) : true) /* 转账、红包房里也能发（她 2026-12-21 定的：落在房里、不走钱包）；12-28 她发现加号里又没了，补回来 */.filter(([key]) => key !== "ask" || !!onSendAsk).filter(([key]) => key !== "mykin" || !!onMyKin).filter(([key]) => key !== "dateinvite" || !!onDateInvite).filter(([key]) => key !== "peekphone" || !!onHandPhone).filter(([key]) => !selfMode || ["voice", "video", "calllog", "transfer", "packet", "ask", "mykin", "pat", "peekphone", "dateinvite", "topics"].indexOf(key) < 0).concat(selfMode && onSelfDraw ? [["selfie", "画自拍", "picture"], ["drawother", "画别的", "picture"]] : []);
   // 我发一张表情包：表情包面板和打字联想都走这一处
   const sendMyEmote = em => {
     sendRich({ role: "user", kind: "emote", url: em.url, keyword: em.keyword, content: "[表情] " + em.keyword + (em.selfFace ? "（画的是她自己）" : "") });
@@ -12894,8 +12943,10 @@ function ChatThread({
     setPanelOpen(false);
   };
   const [selfDrawAsk, setSelfDrawAsk] = useState(null), [selfDrawTx, setSelfDrawTx] = useState(""), [selfDrawBusy, setSelfDrawBusy] = useState(false);
+  const [vidOpen, setVidOpen] = useState(false);   // 发视频（她 2027-01-01）
   const onPanelTap = k => {
     if (k === "selfie" || k === "drawother") { setPanelOpen(false); setSelfDrawAsk(k === "selfie" ? "self" : "other"); return; }
+    if (k === "vidmsg") { setPanelOpen(false); setVidOpen(true); return; }
     if (k === "namecard") {
       setPanelOpen(false);
       setCardPick(true);
@@ -13869,7 +13920,7 @@ function ChatThread({
       "data-wk": "bubble", "data-me": isU ? "1" : "0", "data-kind": cardLayout(m.content) ? "htmlcard" : (m.kind || "text"), "data-sel": selMode ? "1" : undefined,
       style: Object.assign({
         position: "relative", // 贴纸的锚点：贴纸对着气泡自己定位
-        padding: m.kind === "photo" ? "8px 10px" : "9px 13px",
+        padding: m.kind === "photo" ? "8px 10px" : m.kind === "video" ? "4px" : "9px 13px",
         fontFamily: F_BODY,
         fontSize: "calc(14.5px * var(--app-fs, 1))",
         lineHeight: 1.5,
@@ -13885,8 +13936,8 @@ function ChatThread({
         userSelect: "none",
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none"
-      }, (cardLayout(m.content) || {}).bubble, m.kind === "photo" ? PHOTO_SKIN : null)
-    }, cardLayout(m.content) || m.kind === "photo" ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "photo" ? h(PhotoCard, { m: m, mine: isU, onOpen: selMode ? () => toggleSel(i) : () => setDescView(m) }) : m.kind === "location" ? h("span", {
+      }, (cardLayout(m.content) || {}).bubble, m.kind === "photo" || m.kind === "video" ? PHOTO_SKIN : null)
+    }, cardLayout(m.content) || m.kind === "photo" || m.kind === "video" ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "video" ? h(VideoCard, { m: m, mine: isU, spk: character, tp, onOpen: selMode ? () => toggleSel(i) : undefined }) : m.kind === "photo" ? h(PhotoCard, { m: m, mine: isU, onOpen: selMode ? () => toggleSel(i) : () => setDescView(m) }) : m.kind === "location" ? h("span", {
       className: "flex items-center gap-1.5"
     }, h(Svg, {
       size: 15,
@@ -14155,7 +14206,7 @@ function ChatThread({
     photoSendMode === "ask" && h("div", { "data-wk": "askphotokind", className: "flex gap-2 mb-3" },
       [["self", "自拍"], ["other", characterText(character, "拍他")], ["duo", "合照"]].map(([id, label]) => h("button", { key: id, "data-on": askKind === id ? "1" : "0", onClick: () => setAskKind(id), className: "flex-1 active:opacity-75",
         style: { minHeight: 36, borderRadius: 999, border: "1px solid " + (askKind === id ? t.ink : t.line), background: askKind === id ? t.ink : "transparent", color: askKind === id ? t.bg2 : t.sub, fontWeight: askKind === id ? 700 : 400, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }, pickMark(askKind === id, label)))),
-    photoSendMode === "real" && h(ChatPhotoPick, { imgs: specialImgs, setImgs: setSpecialImgs, toast, t }),
+    photoSendMode === "real" && h(ChatPhotoPick, { imgs: specialImgs, setImgs: setSpecialImgs, toast, t, onVideo: f => { setSpecialKind(null); sendVideoAsPhoto(f, sendRich, "private-chat"); } }),
     h("input", { "data-wk": "input", value: specialText, onChange: e => setSpecialText(e.target.value), placeholder: photoSendMode === "ask" ? "想看什么（选填），比如此刻在干嘛" : photoSendMode === "real" ? "可以顺手说一句（选填）" : photoSendMode === "selfme" ? "你在哪、在干嘛、想拍成什么样（必填）" : "描述照片里有什么（必填，不会上传图片）", className: "w-full outline-none px-3 py-2.5 rounded-lg", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.bg, color: t.ink, border: `1px solid ${t.line}` } }),
     photoSendMode !== "real" && h(PhotoPromptChips, { value: specialText, onPick: setSpecialText }),
     photoSendMode === "selfme" && h(SelfMeAngle, { third: selfThird, onPick: setSelfThird, t }),
@@ -14221,7 +14272,7 @@ function ChatThread({
       sendRich({ role: "user", kind: "geo", name: name, content: "[位置] " + name });
       setGeoOpen(false);
     }
-  }), stickAt != null && onStickMsg && (stickPacks
+  }), vidOpen ? h(VideoCompose, { t, onSend: sendRich, onClose: () => setVidOpen(false) }) : null, stickAt != null && onStickMsg && (stickPacks
     ? h(Sheet, { onClose: () => { setStickAt(null); setStickPacks(false); }, tall: true },
       h(StickerPanel, {
         packs: emotePacks, emotes: emotes,
@@ -21087,12 +21138,15 @@ async function chatPhotoRead(f) {
   try { return await Promise.race([resizeImageFile(f, 1600, 0.86), timeout]); }
   catch (e) { if (f && f.size && f.size <= 3 * 1024 * 1024) return await readRawImage(f); throw e; }
 }
-function ChatPhotoPick({ imgs, setImgs, toast, t }) {
+function ChatPhotoPick({ imgs, setImgs, toast, t, onVideo }) {
   const ref = useRef(null);
   const [one, setOne] = useState(chatPhotoOneOnly);
   const list = Array.isArray(imgs) ? imgs : [];
   const pick = async e => {
     const fs = Array.from((e.target.files) || []); e.target.value = "";
+    // 相册里挑的是视频（她 2027-01-01「发图片那里也可以发送真视频的对吧」）：跟「文件」那条同一个 sendVideoAsPhoto，截几个画面拼成一张发出去
+    const vid = onVideo ? fs.find(f => /^video\//.test(f.type || "")) : null;
+    if (vid) { onVideo(vid); return; }
     if (!fs.length) {
       if (!one) { try { localStorage.setItem(CHAT_PHOTO_ONE_KEY, "1"); } catch (err) {} setOne(true); toast && toast("这台手机的相册没把图交回来，换成一次选一张，再点一下试试"); }
       return;
@@ -21105,7 +21159,7 @@ function ChatPhotoPick({ imgs, setImgs, toast, t }) {
   };
   const open = () => ref.current && ref.current.click();
   return h("div", { "data-wk": "chatphotopick", "data-n": String(list.length), style: { marginBottom: 10 } },
-    h("input", { ref: ref, type: "file", accept: "image/*", multiple: !one, style: { display: "none" }, onChange: pick }),
+    h("input", { ref: ref, type: "file", accept: onVideo ? "image/*,video/*" : "image/*", multiple: !one, style: { display: "none" }, onChange: pick }),
     list.length === 0
       ? h("button", { "data-wk": "block", onClick: open, className: "w-full active:opacity-75", style: { minHeight: 150, borderRadius: 12, background: t.bg, border: "1px dashed " + t.line, display: "flex", alignItems: "center", justifyContent: "center" } },
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.8, whiteSpace: "pre-line" } }, "点这里选择照片\n相机或相册都可以，一次能挑 " + CHAT_PHOTO_MAX + " 张"))
@@ -24566,7 +24620,8 @@ function GroupThread({
   const [groupPhotoImgs, setGroupPhotoImgs] = useState([]);   // 挑好的那几张（一次最多 6 张）
   const groupPhotoImg = groupPhotoImgs[0] || "";
   const setGroupPhotoImg = u => setGroupPhotoImgs(u ? [u] : []);
-  const [groupPhotoMode, setGroupPhotoMode] = useState("real"); // real | describe | selfme
+  const [groupPhotoMode, setGroupPhotoMode] = useState("real");
+  const [gVidOpen, setGVidOpen] = useState(false);   // 发视频（她 2027-01-01） // real | describe | selfme
   const [gSelfThird, setGSelfThird] = useState(false);
   useEffect(() => {   // 在群里某张照片上画完：同单聊，落进发照片那一步
     const f = e => { const d = (e && e.detail) || {}, u = d.dataUrl; if (!u) return; setGroupPhotoMode("real"); setGroupPhotoImg(u); if (typeof setPhotoText === "function") setPhotoText(d.text || ""); setPhotoOpen(true); };
@@ -24734,7 +24789,7 @@ function GroupThread({
   // 群聊 + 面板：跟私聊对齐（匿名箱→投票、拍一拍→红包）
   // 旁观群里没有接龙、悄悄话（她不在场）。这一格原来只在单聊那边定义了，群这边没有，进群就白屏（v89.883）
   const _gSpect = !!((settings && settings.spectate) || (group && group.roomKind === "spectate"));
-  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["poll", "投票", "bars"], ...(!_gSpect ? [["chain", "接龙", "checklist"]] : []), ...(members.length && !_gSpect ? [["whisper", "悄悄话", "wave"]] : []), ["luck", "骰子 · 抽签", "dice"], ...(onStartAsk ? [["ask", "请示", "checklist"]] : []), ["transfer", "转账", "bill"], ["rp", "红包", "packet"], ...(onGroupDateInvite ? [["dateinvite", "邀约", "invite"]] : []), ["file", "文件", "file"], ...(onHalfWin ? [["halfwin", "半窗", "halfwin"]] : [])];
+  const PANEL = [["location", "位置", "pin"], ["sticker", "表情包", "sticker"], ["photo", "照片", "picture"], ["vidmsg", "视频", "camcorder"], ["voicemsg", "发语音", "wave"], ["voice", "语音通话", "handset"], ["video", "视频通话", "camcorder"], ["calllog", "通话记录", "clock"], ["chatsearch", "查找记录", "magnifier"], ["poll", "投票", "bars"], ...(!_gSpect ? [["chain", "接龙", "checklist"]] : []), ...(members.length && !_gSpect ? [["whisper", "悄悄话", "wave"]] : []), ["luck", "骰子 · 抽签", "dice"], ...(onStartAsk ? [["ask", "请示", "checklist"]] : []), ["transfer", "转账", "bill"], ["rp", "红包", "packet"], ...(onGroupDateInvite ? [["dateinvite", "邀约", "invite"]] : []), ["file", "文件", "file"], ...(onHalfWin ? [["halfwin", "半窗", "halfwin"]] : [])];
   // 我发一张表情包：表情包面板和打字联想都走这一处
   const sendMyEmote = em => sendRich({ role: "user", kind: "emote", url: em.url, keyword: em.keyword, content: "[表情] " + em.keyword + (em.selfFace ? "（画的是她自己）" : "") });
   const sendRich = msg => {
@@ -24744,6 +24799,7 @@ function GroupThread({
   const onPanelTap = k => {
     setPanel(false);
     if (k === "dateinvite") { setGInviteOpen(true); return; }
+    if (k === "vidmsg") { setGVidOpen(true); return; }
     if (k === "halfwin") { onHalfWin && onHalfWin(); return; }
     if (k === "file") { pickTextFile(msg => sendRich(Object.assign({ role: "user" }, msg)), { onVideo: f => sendVideoAsPhoto(f, sendRich, "group-chat") }); return; }
     if (k === "location") setGeoOpen(true);
@@ -25280,8 +25336,8 @@ function GroupThread({
         userSelect: "none",
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none"
-      }, (cardLayout(m.content) || {}).bubble, m.kind === "photo" ? PHOTO_SKIN : null)
-    }, cardLayout(m.content) || m.kind === "photo" ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "photo" && !m.recalled ? h(PhotoCard, { m: m, mine: isU, onOpen: selMode ? () => toggleSel(i) : () => setGPhotoView(m) }) : m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
+      }, (cardLayout(m.content) || {}).bubble, m.kind === "photo" || m.kind === "video" ? PHOTO_SKIN : null)
+    }, cardLayout(m.content) || m.kind === "photo" || m.kind === "video" ? null : bubbleSticker(isU), msgStickEl(m, isU), m.kind === "video" && !m.recalled ? h(VideoCard, { m: m, mine: isU, spk: c, tp, onOpen: selMode ? () => toggleSel(i) : undefined }) : m.kind === "photo" && !m.recalled ? h(PhotoCard, { m: m, mine: isU, onOpen: selMode ? () => toggleSel(i) : () => setGPhotoView(m) }) : m.recalled ? m.content : isU && m.parenAct ? h(ParenActText, { text: m.content }) : h(TransText, { text: m.content, isU: isU, zhReady: m.zh, zhBy: m.zhBy, zhSave: m.id && typeof window.__saveMsgZh === "function" ? (z, by) => window.__saveMsgZh(m.id, null, z, by) : null, langHint: m.lang || (!isU && m.senderId && typeof hanLangHintOf === "function" ? hanLangHintOf(memberById(m.senderId)) : "") })), msgStickOut(m, isU), msgFoot(i, m, !m.recalled && subLine(m))), isU && gsp.showMyAvatar && h("span", { "data-wk": "avatar", className: "shrink-0", style: { display: "inline-flex" } }, h(Avatar, { character: meAv, size: 34, radius: 8 }))));
   }).flatMap((row, i) => {
     // 思考链画在这一组回复的上方（和单聊、线下同一个组件、同一个位置）。
     // 群聊一次调用写完所有人，所以它挂在这一轮最先冒出来的那条上（v56.75）。
@@ -25479,7 +25535,7 @@ function GroupThread({
       canOpen, amountText: mine ? "¥" + mine.amount : "", claims: rp.claims || [], total: rp.total, count: rp.count, meName,
       status: rp.byMe && rp.toId ? "你发的红包" : (!mine && rp.toId && rp.toId !== "me") ? "这是给 " + (rp.toName || "别人") + " 的专属红包" : (!mine && (rp.claims || []).length >= rp.count) ? "手慢了，红包派完了" : "",
       onOpen: async () => { const r = onClaim(rpView); return typeof r === "number" ? "¥" + r : null; },
-      onClose: () => setRpView(null) }); })(), gInviteOpen && h(DateComposeDialog, { places: invitePlaces || [], members: members, who: "大家",
+      onClose: () => setRpView(null) }); })(), gVidOpen ? h(VideoCompose, { t, onSend: sendRich, onClose: () => setGVidOpen(false) }) : null, gInviteOpen && h(DateComposeDialog, { places: invitePlaces || [], members: members, who: "大家",
     onCancel: () => setGInviteOpen(false),
     onSend: v => { setGInviteOpen(false); onGroupDateInvite(v.place, v); } }), geoOpen && h(GeoStampSheet, {
     recent: geoRecent,
@@ -25504,7 +25560,7 @@ function GroupThread({
         key: id, "data-on": groupPhotoMode === id ? "1" : "0", onClick: () => setGroupPhotoMode(id), className: "flex-1 active:opacity-75",
         style: { padding: "8px 5px", borderRadius: 8, fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", fontWeight: groupPhotoMode === id ? 700 : 400, color: groupPhotoMode === id ? t.bg2 : t.fog, background: groupPhotoMode === id ? t.ink : "transparent" }
       }, pickMark(groupPhotoMode === id, label)))),
-    groupPhotoMode === "real" && h(ChatPhotoPick, { imgs: groupPhotoImgs, setImgs: setGroupPhotoImgs, toast, t }),
+    groupPhotoMode === "real" && h(ChatPhotoPick, { imgs: groupPhotoImgs, setImgs: setGroupPhotoImgs, toast, t, onVideo: f => { setPhotoOpen(false); sendVideoAsPhoto(f, sendRich, "group-chat"); } }),
     h("input", { "data-wk": "input", value: photoText, onChange: e => setPhotoText(e.target.value), placeholder: groupPhotoMode === "real" ? "可以顺手说一句（选填）" : groupPhotoMode === "selfme" ? "你在哪、在干嘛、想拍成什么样" : "描述照片里有什么（必填，不会上传图片）", className: "w-full outline-none px-4 py-3 rounded-xl", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, background: "#fff", border: "1px solid " + t.line } }),
     groupPhotoMode !== "real" && h(PhotoPromptChips, { value: photoText, onPick: setPhotoText }),
     groupPhotoMode === "describe" && h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.5, marginTop: 7 } }, "群成员只会收到文字描述；不会读取或上传真实照片。"),
