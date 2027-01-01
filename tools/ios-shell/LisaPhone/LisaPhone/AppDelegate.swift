@@ -106,7 +106,7 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     webView.configuration.userContentController.addUserScript(fakeStandalone)
     // 壳会什么，原样告诉网页（2026-10-05 补摄像头）：Info.plist 里有 NSCameraUsageDescription 才写 camera:true。
     // ⚠️没有这条声明的旧壳一申请镜头，iOS 会当场把 App 杀掉——所以网页只认这个牌子，不靠猜。
-    let caps = WKUserScript(source: "window.__qqShellCaps={camera:true,carry:true,turns:true,card:true};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    let caps = WKUserScript(source: "window.__qqShellCaps={camera:true,carry:true,turns:true,card:\(Carrier.useSystemCard)};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
     webView.configuration.userContentController.addUserScript(caps)
     // 电量（2026-12-27）：苹果的网页读不到，壳替它读。网页那头照标准的 navigator.getBattery 用，不用另写一套
     UIDevice.current.isBatteryMonitoringEnabled = true
@@ -585,7 +585,7 @@ extension ShellViewController: UNUserNotificationCenterDelegate {
 // ── 切出去也接着收的那一枪(2027-01-01)──────────────────────────────
 // 她:「我发了什么消息然后在等待 api 的时候我退出后台不会被杀」。
 // 网页自己的 fetch 在 app 挂起那一刻就断了。这里由壳来发、壳来收;有枪在路上时切出去,
-// 先向系统要一张「继续处理任务」,要不到、被收走了就放一段无声的音频,让 app 一直醒着,收完、网页拆完气泡就停。整段回话交还网页,网页照常弹通知。
+// 就放一段无声的音频(useSystemCard 开着时先向系统要「继续处理任务」),让 app 一直醒着,收完、网页拆完气泡就停。整段回话交还网页,网页照常弹通知。
 // ⚠️不许换成 background URLSession:它六十几秒没收到字节就自己把请求重发一遍
 //   (2027-01-01 实测 150 秒的回话发了 3 次),按次计费的线路会多扣钱。
 // 边界:收的是【整段】,没有逐字增量(通话那种边收边念的不走这儿);她上划杀掉 app 就没人接了。
@@ -750,7 +750,10 @@ final class Carrier: NSObject {
     if t != .invalid { UIApplication.shared.endBackgroundTask(t) }
   }
 
-  // ── 优先走苹果的「继续处理任务」(iOS 26),它不行了才放无声音频(2027-01-01)──
+  // ── 苹果的「继续处理任务」(iOS 26),留给要过审的公共版用(2027-01-01)──
+  // ⚠️自用版关着:它必须在锁屏挂一张进度卡,去不掉也挪不走,她嫌碍事;自用版不过审,只放无声音频就够。
+  //   公共版搬过去时把这里改成 true(网页那张 caps 的 card 跟着变)。
+  static let useSystemCard = false
   // 真机试过(iOS 26.6.2):锁屏、切 app 各 3 分钟都跑完,网一直通。
   // 它的规矩:前台提交、一直报进度(看着不动会被收走)、系统在锁屏挂一张进度卡、随时可能被收走。
   // ⚠️每次用一个全新的 id、提交前现注册:论坛上通配符注册的收不到回调,同一个 id 注册两次系统会杀 app。
@@ -759,7 +762,7 @@ final class Carrier: NSObject {
 
   // 正要离开(锁屏、切走、下拉通知栏)而且还有活:趁还算在前台,向系统要
   func appLeaving() {
-    guard #available(iOS 26.0, *), grant == nil, busy else { return }
+    guard Self.useSystemCard, #available(iOS 26.0, *), grant == nil, busy else { return }
     began = Date()   // 进度从这一次离开算起
     let id = (Bundle.main.bundleIdentifier ?? "") + ".carry." + UUID().uuidString
     let ok = BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: .main) { [weak self] t in
