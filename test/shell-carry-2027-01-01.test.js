@@ -77,7 +77,13 @@ test("优先苹果的继续处理任务：离开前就要、id 每次全新且�
   assert.match(f("private func playSilence()", "\n  }\n"), /if grant != nil \|\|/);
   assert.match(f("private func grantLost()", "\n  }\n"), /playSilence\(\)/);
   assert.match(f("private func letGo()", "\n  }\n"), /endGrant\(/);
-  assert.match(sw, /static let useSystemCard = true/, "进度卡她说留着");
+  assert.match(sw, /forKey: "carryCard"\) as\? Bool \?\? true/, "进度卡默认开、能关");
+  const ui = fs.readFileSync(__dirname + "/../js/screens-ui.js", "utf8"); assert.match(ui, /__qqShellCaps\.cardSwitch \? h\(ShellCardRow\)/);
   assert.match(f("func appLeaving()", "let id ="), /Self\.useSystemCard/);
   assert.ok(!/carryProbe/.test(sw + eng));
+});
+test("进度卡开关：问和改是两回事，问的时候不会把它改掉", async () => {
+  const w = world({ caps: { carry: true, turns: true }, reply: { on: false } }), C = w.ctx.window.LlmCarry;
+  assert.equal(await C.card(), false); await C.card(true);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.sent)), [{ carryCard: "?" }, { carryCard: true, set: 1 }]);
 });

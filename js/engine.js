@@ -604,6 +604,8 @@ function carryTellBusy() {
 if (typeof window !== "undefined") window.LlmCarry = { handler: carryHandler, send: carryFetch,
   turns: n => { carryBusy.lanes = Math.max(0, Number(n) || 0); carryTellBusy(); },
   early: d => { carryBusy.early = Math.max(0, carryBusy.early + d); carryTellBusy(); },
+  // 锁屏那张「正在等回复」要不要：值存在壳里。不带参数＝只问
+  card: async on => { const h = nativeHttpHandler(); const r = h ? await h.postMessage(on === undefined ? { carryCard: "?" } : { carryCard: !!on, set: 1 }) : null; return !!(r && r.on); },
   log: async () => { const h = nativeHttpHandler(); const r = h ? await h.postMessage({ carryLog: true }) : null; return (r && r.log) || ""; } };
 async function fetchT(url, options, ms, opts) {
   const carry = carryHandler(url, opts);

@@ -106,7 +106,7 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     webView.configuration.userContentController.addUserScript(fakeStandalone)
     // 壳会什么，原样告诉网页（2026-10-05 补摄像头）：Info.plist 里有 NSCameraUsageDescription 才写 camera:true。
     // ⚠️没有这条声明的旧壳一申请镜头，iOS 会当场把 App 杀掉——所以网页只认这个牌子，不靠猜。
-    let caps = WKUserScript(source: "window.__qqShellCaps={camera:true,carry:true,turns:true,card:\(Carrier.useSystemCard)};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    let caps = WKUserScript(source: "window.__qqShellCaps={camera:true,carry:true,turns:true,cardSwitch:\(Carrier.cardPossible)};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
     webView.configuration.userContentController.addUserScript(caps)
     // 电量（2026-12-27）：苹果的网页读不到，壳替它读。网页那头照标准的 navigator.getBattery 用，不用另写一套
     UIDevice.current.isBatteryMonitoringEnabled = true
@@ -362,6 +362,10 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
                                 replyHandler: @escaping (Any?, String?) -> Void) {
     if let b = rawBody as? [String: Any] {
       if let n = b["carryTurns"] as? Int { Carrier.shared.pageTurns(n); replyHandler(["ok": true], nil); return }
+      if let c = b["carryCard"] {   // 布尔＝改;别的＝只问现在开没开
+        if let on = c as? Bool, b["set"] != nil { Carrier.useSystemCard = on }
+        replyHandler(["on": Carrier.useSystemCard], nil); return
+      }
       if b["carryLog"] != nil { replyHandler(["log": Carrier.shared.log()], nil); return }
     }
     guard let body = rawBody as? [String: Any],
@@ -751,8 +755,13 @@ final class Carrier: NSObject {
   }
 
   // ── 优先走苹果的「继续处理任务」(iOS 26),它不行了才放无声音频(2027-01-01)──
-  // 它必须在锁屏挂一张进度卡,去不掉也挪不走。她说过碍事,后来说留着;哪天不要了把这里改成 false,就只放无声音频。
-  static let useSystemCard = true
+  // 它必须在锁屏挂一张进度卡,去不掉也挪不走,所以给了开关(设置→知,默认开):关掉就只放无声音频。
+  //   值只存在壳这头,网页每次来问,不另存一份。
+  static var useSystemCard: Bool {
+    get { UserDefaults.standard.object(forKey: "carryCard") as? Bool ?? true }
+    set { UserDefaults.standard.set(newValue, forKey: "carryCard") }
+  }
+  static var cardPossible: Bool { if #available(iOS 26.0, *) { return true }; return false }
   // 真机试过(iOS 26.6.2):锁屏、切 app 各 3 分钟都跑完,网一直通。
   // 它的规矩:前台提交、一直报进度(看着不动会被收走)、系统在锁屏挂一张进度卡、随时可能被收走。
   // ⚠️每次用一个全新的 id、提交前现注册:论坛上通配符注册的收不到回调,同一个 id 注册两次系统会杀 app。
