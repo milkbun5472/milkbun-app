@@ -18,3 +18,10 @@ test("TA 发视频：提示词、解析落聊天、上下文，单聊和群聊�
 test("照片入口也能挑真视频，走 sendVideoAsPhoto", () => {
   assert.ok(cp.includes('accept: onVideo ? "image/*,video/*" : "image/*"') && cp.split('sendVideoAsPhoto(f, sendRich, "').length - 1 >= 4);
 });
+test("视频卡的美化挂点都在，挂点清单里也写了", () => {
+  const ts = fs.readFileSync(path.join(__dirname, "..", "js", "theme-studio.js"), "utf8");
+  for (const k of ["videocard", "videoframe", "videoplay", "videoplaying", "videoline", "videotrack", "videoprogress", "videodur", "videofoot", "videolabel", "videospeak", "videocover", "videocompose", "videodurpick", "videosend"]) {
+    assert.ok(cp.includes('"data-wk": "' + k + '"'), "组件里没有 " + k);
+    assert.ok(ts.includes('["' + k + '",'), "清单里没有 " + k);
+  }
+});

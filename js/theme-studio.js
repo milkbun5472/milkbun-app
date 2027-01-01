@@ -562,6 +562,12 @@
         ["selfmeangle", "生成我的照片「自拍／别人拍的」那两格"], ["shoototherhint", "照片面板「生成别的」下面那行说明"],["selfmehint", "照片里「生成我的自拍」底下那句说明"], ["rpsingle", "私聊红包那一张（钱走转账那套，脸是红包）；data-status＝pending 没拆／accepted 已领／returned 退回"], ["transfercard", "转账卡整张（那张纸的底、边、圆角）；data-status＝pending 待收／accepted 已收款／returned 已退回，data-receipt＝1 是收款回执那张，data-me＝1 是她转出去的"], ["transferamount", "转账卡上的金额"], ["transfercur", "转账卡金额旁的货币符号"], ["transferrule", "转账卡中间那道虚线"], ["transfernotch", "虚线两头的半圆缺口（换了卡底色要跟着改；data-part=l/r）"], ["transferfoot", "转账卡底下那一条（data-part=status 是状态行，没写是退回／收下按钮条）"], ["transferbtn", "退回／收下按钮；data-part=back/take"], ["transferlabel", "转账卡左上角「转账／收款／退还」那几个字（想换成别的字：font-size:0 再用 ::after 写 content）"],
         ["transfernote", "转账卡上的附言那一行"], ["transferseal", "转账卡上那枚印章"],
         ["photocard", "照片卡整张（相纸的底、边、影）"], ["photocap", "照片底下那行配文"],
+        // 视频卡（她 2027-01-01「搞点美化挂点」）
+        ["videocard", "视频卡整张（带 data-me＝谁发的、data-play=\"1\" 正在放、data-cover=\"1\" 有封面）"], ["videoframe", "视频卡上面那块画面（没封面时是深色渐变，改色写 background）"],
+        ["videoplay", "画面中间那颗播放键"], ["videoplaying", "正在放时盖在画面上、一行行露出内容的那一层"], ["videoline", "放的时候露出来的每一行字"],
+        ["videotrack", "画面底下那条进度槽"], ["videoprogress", "进度槽里走的那一截"], ["videodur", "画面右下角的时长"],
+        ["videofoot", "视频卡底下那一条（标签和按钮）"], ["videolabel", "底条左边那行字（画面第一句／正在放）"], ["videospeak", "「不念／念出来」那颗（data-on=\"1\" 是开着）"], ["videocover", "「生成封面」那颗"],
+        ["videocompose", "「发一段视频」那一页"], ["videodurpick", "发视频时挑时长的那几格（data-on=\"1\" 是选中的）"], ["videosend", "发视频页的「发送」"],
         ["photoface", "没真图的照片卡里那块相面（米色渐变那块，改色写 background）"], ["phototext", "相面上那句描述的字"], ["photohint", "照片卡右下「点开看这张」"],
         ["msgstickout", "气泡被美化裁了形状时，贴的表情改画在气泡外面的那一层"], ["composer", "底部输入栏整条"], ["narrbar", "旁白模式时输入栏上面那一条（两档＋还在生效的便签）"], ["narrkind", "旁白那两档「此刻发生了什么／往后的方向」（data-on=\"1\" 选中）"], ["dirlong", "「管接下来两轮／整场有效」那颗切换"], ["dirnote", "一条还在生效的方向便签"], ["chatback", "返回键"], ["namecard", "聊天里那张推荐名片整张"], ["namecardname", "名片上的名字"], ["namecardpick", "选名片那一页的一行"], ["wxcard", "聊天里的天气小卡片整张（data-kind＝sun/partly/cloud/fog/rain/storm/snow）"], ["wxcardsky", "天气卡上半截那块天"], ["wxcardtemp", "天气卡上的大字气温"], ["wxcardrain", "天气卡上的降雨概率小签"], ["wxcardsay", "天气卡下半截TA那一句叮嘱"], ["chatmore", "右上角更多/设置键"],
         ["chatplus", "输入栏加号键"], ["chatinput", "输入框"], ["send", "发送键"], ["chatreply", "让 TA/他们回复的 AI 键；在等回复时带 data-busy=\"1\"，整颗会轻轻摇"],
