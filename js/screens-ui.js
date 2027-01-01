@@ -8803,7 +8803,7 @@ function SenseConfig({
     }
   }), notifOn ? h("button", { onClick: () => { if (window.Notify && window.Notify.test(0)) toast && toast("几秒内会弹一条，可以先锁屏等着看"); },
     style: { border: "none", background: "transparent", color: t.accent, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", minHeight: 40 } }, "测试通知") : null, window.__qqShellCaps && window.__qqShellCaps.turns ? h("button", { onClick: async () => { try { const s = await window.LlmCarry.log(); if (!s) { toast && toast("还没有记录：等回复时切走一次再来"); return; } await navigator.clipboard.writeText(s); toast && toast("已复制，里面只有时间和状态，没有聊天内容"); } catch (e) { toast && toast("没复制成，再点一次"); } },
-    style: { border: "none", background: "transparent", color: t.fog, fontFamily: F_BODY, fontSize: 12, minHeight: 40 } }, "复制切走记录") : null)), window.__qqShellCaps && window.__qqShellCaps.cardSwitch ? h(ShellCardRow) : null, h("div", {
+    style: { border: "none", background: "transparent", color: t.fog, fontFamily: F_BODY, fontSize: 12, minHeight: 40 } }, "复制切走记录") : null)), h("div", {
     className: "flex items-center justify-between py-4",
     style: { borderBottom: `1px solid ${t.line}` }
   }, h("div", { style: { paddingRight: 12 } }, h("div", {
@@ -9465,17 +9465,6 @@ function CloudSync({ toast, onExport }) {
   return h("div", { className: "pt-6 pb-6", style: { borderBottom: `1px solid ${t.line}` } },
     label("云备份"), ...inner,
     h(PushCard, { loggedIn: !!user }));
-}
-// 锁屏那张「正在等回复」的卡（她 2027-01-01「好碍事」「搞个开关吧」）：只有 iOS 26 起的新壳有，值存在壳里
-function ShellCardRow() {
-  const t = useTheme();
-  const [on, setOn] = useState(true);
-  useEffect(() => { let al = true; window.LlmCarry.card().then(v => { if (al) setOn(v); }).catch(() => {}); return () => { al = false; }; }, []);
-  return h("div", { className: "flex items-center justify-between py-4", style: { borderBottom: `1px solid ${t.line}` } },
-    h("div", { style: { paddingRight: 12 } },
-      h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "锁屏上挂「正在等回复」"),
-      h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } }, "关掉就不挂，切走照样接着收，只是等的那几分钟多费一点电。下次切走起生效")),
-    h(Toggle, { on, onChange: v => { setOn(v); window.LlmCarry.card(v).then(setOn).catch(() => setOn(!v)); } }));
 }
 // 锁屏推送（v48.33）：这台设备订阅后，锁屏能收到「TA 给你留了消息」。
 // v54.67 拆掉云端定时信之后这块【继续留着】——发信端是 VPS 上常驻的 push-sender(:8792)，

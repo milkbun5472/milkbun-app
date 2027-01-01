@@ -68,22 +68,7 @@ test("年末的信造 app：写着 onDelta 也交给壳整段收；每一枪都�
   await once(async () => 1)(); await assert.rejects(once(async () => { throw new Error("x"); })());
   assert.deepEqual(seen, [1, -1, 1, -1]);
 });
-test("优先苹果的继续处理任务：离开前就要、id 每次全新且在 plist 名单里；要不到或被收走才放无声", () => {
-  const d = __dirname + "/../tools/ios-shell/LisaPhone/LisaPhone/", sw = fs.readFileSync(d + "AppDelegate.swift", "utf8");
-  assert.match(fs.readFileSync(d + "Info.plist", "utf8"), /<string>\$\(PRODUCT_BUNDLE_IDENTIFIER\)\.carry\.\*<\/string>/);
-  assert.match(sw, /"\.carry\." \+ UUID\(\)\.uuidString/);
-  assert.match(sw, /applicationWillResignActive[^\n]*appLeaving\(\)/);
-  const f = (a, b) => sw.slice(sw.indexOf(a), sw.indexOf(b, sw.indexOf(a)));
-  assert.match(f("private func playSilence()", "\n  }\n"), /if grant != nil \|\|/);
-  assert.match(f("private func grantLost()", "\n  }\n"), /playSilence\(\)/);
-  assert.match(f("private func letGo()", "\n  }\n"), /endGrant\(/);
-  assert.match(sw, /forKey: "carryCard"\) as\? Bool \?\? true/, "进度卡默认开、能关");
-  const ui = fs.readFileSync(__dirname + "/../js/screens-ui.js", "utf8"); assert.match(ui, /__qqShellCaps\.cardSwitch \? h\(ShellCardRow\)/);
-  assert.match(f("func appLeaving()", "let id ="), /Self\.useSystemCard/);
-  assert.ok(!/carryProbe/.test(sw + eng));
-});
-test("进度卡开关：问和改是两回事，问的时候不会把它改掉", async () => {
-  const w = world({ caps: { carry: true, turns: true }, reply: { on: false } }), C = w.ctx.window.LlmCarry;
-  assert.equal(await C.card(), false); await C.card(true);
-  assert.deepEqual(JSON.parse(JSON.stringify(w.sent)), [{ carryCard: "?" }, { carryCard: true, set: 1 }]);
+test("壳只放无声音频撑着，不用苹果的继续处理任务（真机上网页会睡死，还挂卡）", () => {
+  const sw = fs.readFileSync(__dirname + "/../tools/ios-shell/LisaPhone/LisaPhone/AppDelegate.swift", "utf8").replace(/^\s*\/\/.*$/gm, "");
+  assert.ok(!/BGContinuedProcessing/.test(sw)); assert.match(sw, /if working \{ playSilence\(\) \}/);
 });
