@@ -216,6 +216,7 @@
     + "\n- qiu.room：和好友在一间房里比战绩、看进度，不用同时在线，不花调用。await qiu.room.make() 开一间、await qiu.room.join(房间码) 进一间，都会先问用户，返回 { code 房间码, id 我的号 }，不同意是 null；放成按钮，code 配一颗复制。await qiu.room.now()：刚打开时问一句在不在房里，不在是 null。await qiu.room.put(对象)：放我自己的最新一条，每人只留一条、后放的盖掉前面的，两万字符以内（头像缩到 80px 的小图），名字、分数、日期都自己写进去；分数变了就放一次，不要定时放。await qiu.room.list()：房里每个人的最新一条 [{ id, me 是不是我, at 时间戳, data }]。qiu.room.on(函数)：谁的变了就带着新的 list 调一次函数，打开时挂一次。await qiu.room.leave() 退出。一间最多 100 人，满了 join 会报错，把原因显示给用户；人多时名次表要能滚、自己那行一眼找得到。没有服务器，不能当聊天用，也防不了作弊；要传话（比如戳一下谁）就写在自己那条里，写上给谁的 id 和时间。拿到的 data 是别人放的，文字用 textContent 画，少了哪样都要照样能用。"
     + "\n- 翻译不用做：角色写的、说的是外语时，秋秋机会自己在页面上那段字后面挂一颗「译」，点开就是中文；拿到手的都是原文，照常显示、照常存。"
     + "\n- 写字和让TA说话时可以加 cheap: true：抽签、起名、打分、分类这种不用写得好的杂活走用户便宜的那条线路，省用户的钱；要写得像样的（信、日记、TA说的话）别加。"
+    + "\n- qiu.scores()：年末的信里角色给用户写的歌，返回 [{ id, title, who 谁写的, year, ready 编没编好曲 }]，第一次会问用户给不给，所以放在用户点的按钮里；没有就是空的。qiu.score(id)：拿编好曲的那首，返回 { title, who, url 一段 wav 的 data: 地址, bpm, meter 每小节几拍, start 第一拍在第几秒, beats 一共几拍, lines: [{ t 第几秒, text 哪一句词 }], lyrics }，没编曲会报错说明怎么办。要等几秒，不花调用。适合音游、歌词本、播放器。"
     + "\n- qiu.songs()：用户「一起听」歌库里的歌，[{ id, title, artist }]，可能是空的。qiu.play(id)：放这一首，在秋秋机自己的播放条里放，关掉 app 还在放。不能搜歌、不能放歌库以外的。qiu.lists()：能整张放的歌单，[{ id, name, count, from: \"listen\" 一起听里的／\"netease\" 用户网易云账号里的 }]。qiu.playList({ id 或 link 网易云歌单的分享链接, shuffle })：整张连着放，返回 { name, count }。qiu.pause()：停下正在放的歌。用户自己传的声音走 qiu.file，拿到 data: 地址转成 Blob 再给 <audio>，能直接 qiu.save。"
     + "\n- qiu.toast(一句话)：弹一句提示。qiu.copy(文字)：复制。qiu.close()：退出这个 app。"
     + "\n【花钱的地方】qiu.write、qiu.say、qiu.draw、qiu.speak 每调一次就花用户一次调用：只在用户点了按钮以后才调，不在打开时自动调，不循环调，失败了显示原因和一个「再试一次」让用户自己点。写的过程中按钮变成不能点，界面上看得出正在写。"
@@ -515,6 +516,9 @@
     const placeWeather = async p => { const w = await weatherFor(p.lat, p.lng); if (!w) throw new Error("天气没查到，可能是网不好，等一下再试"); return { place: p.name, temp: w.t, desc: wmoZh(w.code), high: w.hi, low: w.lo, rain: w.pp, isDay: w.isDay }; };
     // 走哪条线路：她给这个 app 挑过的最大；没挑过、app 说这次是杂活（cheap）就走后台
     const routeOf = o => { const r = S((appOf(app.id) || {}).route); return r || (o && o.cheap ? "bg" : ""); };
+    const scoreWav = useRef({}).current;
+    const scoreList = () => { const all = loadJSON("x_yearLetters", {}) || {}, out = []; Object.keys(all).forEach(y => { const its = (all[y] || {}).items || {}; Object.keys(its).forEach(id => { const it = its[id]; if (!it || !it.song && !it.score) return; const c = pr.current.allChars.find(p => p.id === id); out.push({ id: y + ":" + id, title: S((it.song || {}).title || (it.score || {}).title) || "没起名字的歌", who: c ? c.remark || c.name : "TA", year: y, it }); }); }); return out; };
+    const scoreGate = () => (appOf(app.id) || {}).scoreOk ? Promise.resolve() : new Promise((ok, no) => requestAppConfirm("「" + app.name + "」想拿年末的信里 TA 写的歌", "给它歌名、谁写的、歌词和弹出来的声音。信的正文不给。", () => { if (appOf(app.id)) patchApp(app.id, { scoreOk: 1 }); ok(); }, "可以", () => no(new Error("这次没让它拿")), { danger: false }));
     const songList = () => { const L = loadJSON("x_listen", {}) || {}; const all = (L.songs || []).concat((L.playlists || []).reduce((a, pl) => a.concat(pl.songs || []), [])), seen = new Set();
       return all.filter(x => x && x.id && x.source !== "keepalive" && !seen.has(x.id) && seen.add(x.id)); };
     // 它用 localStorage 存的那一份在打开前就要备好；里面有图的话先把图取回来
@@ -661,6 +665,12 @@
         if (!text && !/^data:/.test(url)) throw new Error("没有要存的内容"); if ((text.length || url.length) > 20000000) throw new Error("太大了，存不下");
         return new Promise(ok => requestAppConfirm("存成文件？", "「" + app.name + "」想把「" + name + "」存到你手机上。", async () => { try { const blob = text ? new Blob([text], { type: S(o.type) || "text/plain;charset=utf-8" }) : await (await fetch(url)).blob(); await saveFile(new File([blob], name, { type: blob.type || "application/octet-stream" })); ok(true); } catch (e) { say("没存成：" + S(e && e.message || e).slice(0, 60)); ok(false); } }, "存", () => ok(false), { danger: false })); },
       file: ([o]) => { if (filePick) throw new Error("上一次还没挑完"); o = o && typeof o === "object" ? o : {}; return new Promise(ok => setFilePick({ req: o, done: v => { setFilePick(null); ok(v || null); } })); },
+      // 年末的信里TA写的歌（她 2027-01-01「那个年末信的歌也可以连上去吧」）：有编曲的渲染成一段声音给出去，速度和每句词落在第几秒也给；第一次会问
+      scores: async () => { await scoreGate(); return scoreList().map(x => ({ id: x.id, title: x.title, who: x.who, year: x.year, ready: !!x.it.score })); },
+      score: async ([id]) => { await scoreGate(); const x = scoreList().find(y => y.id === S(id)); if (!x) throw new Error("年末的信里没有这首"); const sc = x.it.score; if (!sc) throw new Error("这首还没编曲：去年末的信里这首歌底下点一下编曲，再回来"); if (typeof scoreRender !== "function") throw new Error("编曲那边还没准备好，刷新一下");
+        const key = x.id + "|" + JSON.stringify(sc).length, r = scoreWav.key === key ? scoreWav.r : await scoreRender(sc); if (!r) throw new Error("这台手机弹不出来"); if (scoreWav.key !== key) { if (scoreWav.r) try { URL.revokeObjectURL(scoreWav.r.url); } catch (e) {} scoreWav.key = key; scoreWav.r = r; }
+        const url = await new Promise((ok, no) => fetch(r.url).then(q => q.blob()).then(b => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => no(new Error("声音没取到")); f.readAsDataURL(b); }, no)), t0 = r.r.t0;
+        return { id: x.id, title: x.title, who: x.who, year: x.year, url, bpm: sc.bpm, meter: sc.meter, start: t0, beats: sc.sections.reduce((n, s) => n + s.bars, 0) * sc.meter, lines: r.r.lineMarks.map(m => ({ t: Math.round((t0 + m.t) * 1000) / 1000, text: S(((sc.sections[m.si].lines || [])[m.li] || {}).text) })).filter(l => l.text), lyrics: S(sc.lyrics || (x.it.song || {}).lyrics) }; },
       songs: async () => songList().map(x => ({ id: x.id, title: S(x.title) || "一首歌", artist: S(x.artist) })),
       play: async ([id]) => { const x = songList().find(y => y.id === S(id)); if (!x) throw new Error("一起听里没有这首"); if (typeof g.__listenPlay !== "function") throw new Error("一起听还没准备好"); g.__listenPlay(x); return true; },
       lists: async () => { if (typeof g.__listenLists !== "function") throw new Error("一起听还没准备好"); return g.__listenLists(); },
