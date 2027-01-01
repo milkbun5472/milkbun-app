@@ -104,3 +104,12 @@ test("挑料：寻常的、多的先用，摆着的不动，不够就不做", ()
   const u = (k, id, kind, grade = 0) => ({ key: k, thing: k, x: IT(id, kind, grade), home: k }), units = [u("1", "a", "羽"), u("2", "b", "羽"), u("3", "b", "羽"), u("4", "c", "羽", 2), u("5", "s", "石")], go = (needs, placed = {}) => { const r = box.window.mountainPickUses({ needs }, units, placed); return r && J(r).map(x => x.key); };
   assert.deepEqual(go([{ kind: "羽", n: 2 }]), ["2", "1"]); assert.deepEqual(go([{ kind: "羽", n: 2 }], { 1: 1, 2: 1 }), ["3", "4"]); assert.equal(go([{ item: "a", n: 2 }]), null); assert.deepEqual(go([{ item: "a", n: 1 }, { kind: "羽", n: 1 }]), ["1", "2"]);
 });
+
+// ── 摸头（第 16 节）──
+test("摸头：只能经库里那一步按，几点和凑没凑成都由库说了算；断了从 1 数起", () => {
+  const sql2 = fs.readFileSync("supabase/outing_pats.sql", "utf8"); assert.doesNotMatch(sql2, /grant (insert|update|delete)/i); assert.match(sql2, /interval '60 seconds'/); assert.match(part, /rpc\("outing_pat_her"/); assert.ok(part.includes('["outing_pats"'));
+  const r = (who, day, pair_at) => ({ id: who + day, who, day, at: day + "T15:00:00", counted: true, pair_at }), rows = [r("her", "2027-01-05"), r("him", "2027-01-04"), r("her", "2027-01-04"), r("her", "2027-01-03", "2027-01-03T15:00:20Z"), r("him", "2027-01-03", "2027-01-03T15:00:20Z"), r("him", "2027-01-01")];
+  const v = J(box.window.mountainArrange({ pats: rows }, new Date(2027, 0, 5, 12))).pat; assert.deepEqual([v.herDays, v.hisDays, !!v.her, !!v.him, v.both.length], [3, 2, true, false, 1]);
+  const w = J(box.window.mountainArrange({ pats: rows }, new Date(2027, 0, 9, 12))).pat; assert.deepEqual([w.herDays, w.hisDays, w.both.length], [0, 0, 1]);
+  for (const n of ["pat", "pat-two"]) assert.ok(fs.existsSync(`img/mountain/${n}.webp`), n);
+});

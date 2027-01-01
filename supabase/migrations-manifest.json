@@ -99,6 +99,11 @@
       "verified_on": "2026-12-31",
       "note": "applied on the self-hosted database and verified table by table"
     },
+    "outing_pats.sql": {
+      "status": "applied",
+      "verified_on": "2027-01-01",
+      "note": "applied on the self-hosted database; rules verified in a rolled-back transaction first"
+    },
     "outing_thick.sql": {
       "status": "applied",
       "verified_on": "2027-01-01",
