@@ -13,12 +13,24 @@
   const one = id => listAll().find(x => x.id === id) || null;
   const patch = (id, fn) => { const l = listAll().map(x => x.id === id ? Object.assign({}, x, fn(x)) : x); saveAll(l); return l.find(x => x.id === id); };
   const TS = () => g.ThemeStudio || null;
-  // 能挑的页：主题工作台登记过挂点的那几组，外加「整个 App」
-  const pagesList = () => [{ zh: "整个 App（所有页都用）", page: "all" }].concat(((TS() && TS().WK_SCOPED) || []).map(x => ({ zh: S(x.zh), page: S((x.pages || [])[0] || "") })).filter(x => x.page));
+  // 能挑的：每一页各写各的（主题工作台「页面 CSS」那一页一格，她 2027-01-01「要每个 app 单独写包括线上线下」），
+  //   外加某个人的聊天窗、某个人的线下——这两格存在那个人自己的聊天设置／线下设置里，跟聊天设置里「TA 的聊天长相」是同一格
+  const pagesList = () => [{ zh: "某个人的聊天窗", kind: "chat", page: "thread" }, { zh: "某个人的线下", kind: "offline", page: "offline" }]
+    .concat(((TS() && TS().PAGES) || []).map(x => ({ zh: x[0] === "all" ? "整个 App（所有页都用）" : S(x[1]), kind: x[0] === "all" ? "all" : "page", page: S(x[0]) })));
+  const kindOf = w => w.kind || (w.page === "all" ? "all" : "page");
+  // 这一件该写进哪一格：读出那一格现在的 CSS、写回去
+  const slotGet = w => { const k = kindOf(w);
+    if (k === "chat" || k === "offline") return S(((loadJSON(k === "chat" ? "x_chatSettings" : "x_offlineSettings", {}) || {})[w.charId] || {}).customCSS);
+    const t = TS() && TS().load ? TS().load() : {}; return k === "all" ? S(t.globalCSS) : S((t.pageCSS || {})[w.page]); };
+  const slotSet = (w, css, props) => { const k = kindOf(w);
+    if (k === "chat") { if (!props.onPatchChatSetting) throw new Error("这一页没接聊天窗写入口"); props.onPatchChatSetting(w.charId, { customCSS: css }); return; }
+    if (k === "offline") { if (!props.onPatchOfflineSetting) throw new Error("这一页没接线下写入口"); props.onPatchOfflineSetting(w.charId, { customCSS: css }); return; }
+    const t = TS().load(); if (k === "all") TS().commit(Object.assign({}, t, { globalCSS: css }));
+    else { const pc = Object.assign({}, t.pageCSS || {}); if (css.trim()) pc[w.page] = css; else delete pc[w.page]; TS().commit(Object.assign({}, t, { pageCSS: pc })); } };
   const mark = id => ["/* 美化·" + id + " 开始 */", "/* 美化·" + id + " 结束 */"];
   const strip = (css, id) => { const [a, b] = mark(id), s = S(css), i = s.indexOf(a), j = s.indexOf(b); return i >= 0 && j > i ? (s.slice(0, i).replace(/\n+$/, "") + "\n" + s.slice(j + b.length).replace(/^\n+/, "")).trim() : s; };
   const withBlock = (css, w) => { const base = strip(css, w.id), [a, b] = mark(w.id); return S(w.css).trim() ? (base ? base + "\n\n" : "") + a + "\n/* " + S(w.name) + " · " + S(w.zh) + " */\n" + S(w.css).trim() + "\n" + b : base; };
-  const used = w => { const t = TS() && TS().load ? TS().load() : null; return !!(t && S(t.globalCSS).indexOf(mark(w.id)[0]) >= 0); };
+  const used = w => { try { return slotGet(w).indexOf(mark(w.id)[0]) >= 0; } catch (e) { return false; } };
 
   function Studio({ c, props, onBack, openId }) {
     const Bits = g.MakerBits || {}, css = Bits.css, Top = Bits.Top;
@@ -31,28 +43,32 @@
     return h("div", { "data-wk": "mkstylepage", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
       Top ? h(Top, { c, zh: "美化", onBack }) : null,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "16px 16px 40px" } },
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: c.sub, lineHeight: 1.7, marginBottom: 12 } }, "挑一页、挑跟秋秋还是跟哪个角色一起，说想要什么样子，TA 照那一页的挂点写 CSS。能先去那一页看看，满意了点「用上」，写进全 App 的页面 CSS；再改、撤掉只动这一件自己那一截。"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: c.sub, lineHeight: 1.7, marginBottom: 12 } }, "挑一页、挑跟秋秋还是跟哪个角色一起，说想要什么样子，TA 照那一页的挂点写 CSS。能先去那一页看看，满意了点「用上」：每一页写进那一页自己的 CSS，某个人的聊天窗、线下写进那个人自己那一格；再改、撤掉只动这一件自己那一截。"),
         h("button", { "data-wk": "makerbtn", "data-part": "stylenew", onClick: () => setV({ p: "new" }), className: "active:opacity-70", style: Object.assign({}, css ? css.btn(c, true) : {}, { width: "100%", minHeight: 52 }) }, "美化一页"),
         l.length ? h("div", { style: { marginTop: 18 } }, l.map(w => h("div", { key: w.id, "data-wk": "mkstylerow", "data-used": used(w) ? "1" : "0", className: "flex items-center", style: { gap: 10, background: c.card, borderLeft: "4px solid " + c.dye, padding: "0 12px", marginBottom: 8 } },
           h("button", { onClick: () => setV({ p: "desk", id: w.id }), style: { flex: 1, minWidth: 0, minHeight: 60, border: "none", background: "transparent", textAlign: "left", color: c.ink, padding: 0, fontFamily: F_BODY } },
             h("div", { style: { fontSize: fs(14.5) } }, S(w.name) || S(w.zh)),
             h("div", { style: { fontSize: fs(12), color: c.sub, marginTop: 3 } }, S(w.zh) + " · 跟" + who(w) + (used(w) ? " · 用着" : ""))),
-          h("button", { "data-wk": "makerbtn", "data-part": "styledrop", onClick: () => requestAppConfirm("删掉这一件？", used(w) ? "它正用着，删掉会一起从页面 CSS 里撤下来。" : "聊过的和写的 CSS 会一起删。", () => { if (used(w) && TS()) { const t = TS().load(); TS().commit(Object.assign({}, t, { globalCSS: strip(t.globalCSS, w.id) })); } saveAll(listAll().filter(x => x.id !== w.id)); bump(n => n + 1); }, "删掉"), style: { minHeight: 44, padding: "0 6px", border: "none", background: "transparent", color: c.sub, fontFamily: F_BODY, fontSize: fs(12.5) } }, "删")))) : null));
+          h("button", { "data-wk": "makerbtn", "data-part": "styledrop", onClick: () => requestAppConfirm("删掉这一件？", used(w) ? "它正用着，删掉会一起撤下来。" : "聊过的和写的 CSS 会一起删。", () => { if (used(w)) { try { slotSet(w, strip(slotGet(w), w.id), props); } catch (e) {} } saveAll(listAll().filter(x => x.id !== w.id)); bump(n => n + 1); }, "删掉"), style: { minHeight: 44, padding: "0 6px", border: "none", background: "transparent", color: c.sub, fontFamily: F_BODY, fontSize: fs(12.5) } }, "删")))) : null));
   }
 
   function NewPage({ c, props, onBack, onMade }) {
     const Bits = g.MakerBits || {}, css = Bits.css, Top = Bits.Top;
-    const [page, setPage] = useState(null), [partner, setPartner] = useState("qiu");
+    const [page, setPage] = useState(null), [partner, setPartner] = useState("qiu"), [whose, setWhose] = useState("");
     const chip = (on, zh, fn, part, key) => h("button", { key: key || zh, "data-wk": "makerbtn", "data-part": part, "data-on": on ? "1" : "0", onClick: fn, className: "active:opacity-70", style: { minHeight: 40, padding: "0 12px", margin: "0 8px 8px 0", border: "1px solid " + (on ? c.dye : c.line), background: on ? c.dye : c.card, color: on ? c.onDye : c.ink, fontFamily: F_BODY, fontSize: fs(13) } }, zh);
     const chars = (props.allChars || []).filter(x => x && !x.npc).slice(0, 40);
-    const go = () => { if (!page) { if (props.toast) props.toast("先挑一页"); return; }
-      const w = { id: "st" + Date.now().toString(36), name: "", page: page.page, zh: page.zh, partner, rows: [], css: "", ts: Date.now() };
+    const perChar = page && (page.kind === "chat" || page.kind === "offline"), whoC = chars.find(x => x.id === whose);
+    const go = () => { if (!page) { if (props.toast) props.toast("先挑一页"); return; } if (perChar && !whoC) { if (props.toast) props.toast("先挑是谁的"); return; }
+      const zh = perChar ? (whoC.remark || whoC.name) + (page.kind === "chat" ? "的聊天窗" : "的线下") : page.zh;
+      const w = { id: "st" + Date.now().toString(36), name: "", kind: page.kind, page: page.page, charId: perChar ? whoC.id : "", zh, partner, rows: [], css: "", ts: Date.now() };
       saveAll([w].concat(listAll())); onMade(w.id); };
     return h("div", { "data-wk": "mkstylenew", className: "h-full flex flex-col", style: { background: c.bg, color: c.ink } },
       Top ? h(Top, { c, zh: "美化哪一页", onBack }) : null,
       h("div", { className: "flex-1 min-h-0 overflow-y-auto", style: { padding: "16px 16px 30px" } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), margin: "0 0 10px" } }, "哪一页"),
-        h("div", { style: { display: "flex", flexWrap: "wrap" } }, pagesList().map((p, i) => chip(page && page.zh === p.zh, p.zh, () => setPage(p), "stylepagepick", p.zh + i))),
+        h("div", { style: { display: "flex", flexWrap: "wrap", maxHeight: 260, overflowY: "auto" } }, pagesList().map((p, i) => chip(page && page.zh === p.zh, p.zh, () => setPage(p), "stylepagepick", p.zh + i))),
+        perChar ? h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), margin: "18px 0 10px" } }, "是谁的") : null,
+        perChar ? h("div", { style: { display: "flex", flexWrap: "wrap" } }, chars.map(x => chip(whose === x.id, x.remark || x.name, () => setWhose(x.id), "stylewhose", "w" + x.id))) : null,
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(15), margin: "18px 0 10px" } }, "跟谁一起做"),
         h("div", { style: { display: "flex", flexWrap: "wrap" } }, [chip(partner === "qiu", "秋秋", () => setPartner("qiu"), "stylemate", "qiu")].concat(chars.map(x => chip(partner === x.id, x.remark || x.name, () => setPartner(x.id), "stylemate", x.id)))),
         h("button", { "data-wk": "makerbtn", "data-part": "stylego", onClick: go, className: "active:opacity-70", style: Object.assign({}, css ? css.btn(c, true) : {}, { width: "100%", minHeight: 52, marginTop: 18 }) }, "开始")));
@@ -68,20 +84,26 @@
     const send = async () => { const t = txt.trim(); if ((!t && !pics.length) || busy) return;
       const rows = w.rows.concat([{ role: "user", content: t || "（发了图，照这个感觉来）" }]); put(() => ({ rows, ts: Date.now() })); setTxt(""); setBusy(true); setErr("");
       try {
-        const r = await props.onStyle({ partner: w.partner, page: w.page, zh: w.zh, rows, css: w.css, images: pics });
+        const r = await props.onStyle({ partner: w.partner, page: kindOf(w) === "all" ? "all" : w.page, zh: w.zh, rows, css: w.css, images: pics });
         setPics([]);
         put(x => ({ rows: x.rows.concat((r.say || []).map(s => ({ role: "assistant", content: S(s) }))).concat(S(r.css).trim() && S(r.css).trim() !== S(x.css).trim() ? [{ role: "note", content: "改了一版 CSS" }] : []),
           css: S(r.css).trim() || x.css, name: x.name || S(r.name).slice(0, 16), ts: Date.now() }));
       } catch (e) { setErr(S(e && e.message || e).slice(0, 120)); }
       setBusy(false); };
     const addPics = async e => { const l = [...(e.target.files || [])].slice(0, 2); e.target.value = ""; const got = []; for (const f of l) { try { got.push(typeof resizeImageFile === "function" ? await resizeImageFile(f, 900, 0.85) : await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); })); } catch (er) {} } setPics(p => p.concat(got).slice(0, 2)); };
-    const themeWith = cur => { const t = TS().current ? TS().current() : TS().load(); return Object.assign({}, t, { globalCSS: withBlock(t.globalCSS, cur) }); };
-    const peek = () => { if (!TS() || !S(w.css).trim()) return; TS().preview(themeWith(w), 10 * 60000);
-      const page = w.page === "all" ? "home" : w.page;
+    // 试穿：页面那几格走主题工作台的预览（不落盘）；某个人的聊天窗／线下没有草稿层，先用上、回来不满意点「撤下来」
+    const themeWith = cur => { const t = TS().current ? TS().current() : TS().load(), k = kindOf(cur);
+      if (k === "all") return Object.assign({}, t, { globalCSS: withBlock(t.globalCSS, cur) });
+      return Object.assign({}, t, { pageCSS: Object.assign({}, t.pageCSS || {}, { [cur.page]: withBlock((t.pageCSS || {})[cur.page], cur) }) }); };
+    const perChar = kindOf(w) === "chat" || kindOf(w) === "offline";
+    const peek = () => { if (!TS() || !S(w.css).trim()) return;
+      if (perChar) { apply(); if (props.toast) props.toast("先用上了：去" + w.zh + "看看，不满意回来点「撤下来」"); return; }
+      TS().preview(themeWith(w), 10 * 60000);
+      const page = kindOf(w) === "all" ? "home" : w.page;
       if (g.__themePeekOpen) g.__themePeekOpen({ page, zh: w.zh, back: "maker", styleId: w.id });
       const why = g.__goScreen ? g.__goScreen(page) : "没去成"; if (why && props.toast) props.toast(why); };
-    const apply = () => { if (!TS() || !S(w.css).trim()) return; const t = TS().load(); TS().commit(Object.assign({}, t, { globalCSS: withBlock(t.globalCSS, w) })); put(() => ({ usedTs: Date.now() })); if (props.toast) props.toast("用上了，写进了全 App 的页面 CSS"); };
-    const unuse = () => { if (!TS()) return; const t = TS().load(); TS().commit(Object.assign({}, t, { globalCSS: strip(t.globalCSS, w.id) })); put(() => ({ usedTs: 0 })); if (props.toast) props.toast("撤下来了"); };
+    const apply = () => { if (!TS() || !S(w.css).trim()) return; try { slotSet(w, withBlock(slotGet(w), w), props); } catch (e) { setErr(S(e && e.message || e)); return; } put(() => ({ usedTs: Date.now() })); if (props.toast) props.toast("用上了：" + w.zh); };
+    const unuse = () => { if (!TS()) return; try { slotSet(w, strip(slotGet(w), w.id), props); } catch (e) { setErr(S(e && e.message || e)); return; } put(() => ({ usedTs: 0 })); if (props.toast) props.toast("撤下来了"); };
     const copy = async () => { try { await navigator.clipboard.writeText(S(w.css)); if (props.toast) props.toast("CSS 复制好了"); } catch (e) { setShowCss(true); } };
     const isUsed = used(w), me = props.me || {};
     const bub = (r, i) => r.role === "note" ? h("div", { key: i, "data-wk": "mkstylenote", style: { textAlign: "center", fontFamily: F_BODY, fontSize: fs(12), color: c.sub, padding: "12px 0 2px" } }, S(r.content))
@@ -110,5 +132,5 @@
         h("button", { "data-wk": "makerbtn", "data-part": "stylesend", onClick: send, disabled: busy || (!txt.trim() && !pics.length), className: "active:opacity-70 disabled:opacity-30", style: Object.assign({}, css ? css.btn(c, true) : {}, { minHeight: 42, padding: "0 14px" }) }, "发")));
   }
 
-  g.MakerStyle = { Studio, strip, withBlock, mark };
+  g.MakerStyle = { Studio, strip, withBlock, mark, pagesList, kindOf };
 })();
