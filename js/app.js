@@ -1506,9 +1506,11 @@ function App() {
   const [busyLanes, setBusyLanes] = useState({});
   const busyLanesRef = useRef({});
   const laneBusy = key => !!busyLanesRef.current[key];
+  // 苹果壳：还有几轮没写完。请求出门前要备料（翻记忆、算向量、拉工具），那几秒里锁屏，壳得知道这一轮还没完
+  function tellShellTurns() { try { if (window.LlmCarry) window.LlmCarry.turns(Object.keys(busyLanesRef.current).length); } catch (e) {} }
   const anyLaneBusy = () => Object.keys(busyLanesRef.current).length > 0;
-  const startLane = key => { busyLanesRef.current = { ...busyLanesRef.current, [key]: true }; setBusyLanes(busyLanesRef.current); };
-  const endLane = key => { const n = { ...busyLanesRef.current }; delete n[key]; busyLanesRef.current = n; setBusyLanes(n); };
+  const startLane = key => { busyLanesRef.current = { ...busyLanesRef.current, [key]: true }; setBusyLanes(busyLanesRef.current); tellShellTurns(); };
+  const endLane = key => { const n = { ...busyLanesRef.current }; delete n[key]; busyLanesRef.current = n; setBusyLanes(n); tellShellTurns(); };
   // 气泡上那个叉（x_genStopOn 开着才有）：这条 lane 的这一轮当场放手——气泡立刻收掉，
   //   在飞的那次模型调用由 callAI 按 signal 丢掉结果。只有登记过断点的 lane 才断得了（目前是单聊那一路）。
   const laneAbortRef = useRef({});
@@ -14529,7 +14531,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 外置记忆库：拿她这句（没有就拿最近她说的那句）去搜一下，最多等 6 秒；隔离房不带记忆就不搜
     if (char && window.ExtMem && roomReads("formalMemory")) {
       const _q = extraText || ((base.filter(m => m && m.role === "user" && m.content).slice(-1)[0] || {}).content || "");
-      await window.ExtMem.prefetch(char, String(_q));
+      try { window.LlmCarry && window.LlmCarry.early(1); await window.ExtMem.prefetch(char, String(_q)); } finally { window.LlmCarry && window.LlmCarry.early(-1); }
     }
     if (extraText != null && extraText !== "") {
       const um = {

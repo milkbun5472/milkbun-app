@@ -48,3 +48,11 @@ test("三种协议和云端代理都带上了 opts；壳挂了牌子也认 carry
   assert.ok(!/URLSessionConfiguration\.background\(/.test(sw), "系统后台传输会自己重发，按次计费会多扣");
   assert.match(sw, /__qqShellCaps=\{[^}]*carry:true/); assert.match(sw, /body\["carry"\] as\? Bool == true/);
 });
+test("请求还没出门（在备料）就锁屏：壳已经知道这一轮没完；写完再报 0，不重复报", async () => {
+  const w = world({ caps: { carry: true, turns: true } }); const C = w.ctx.window.LlmCarry;
+  C.early(1); C.turns(1); C.early(-1); C.turns(1); C.turns(0);
+  assert.deepEqual(w.sent.map(m => m.carryTurns), [1, 2, 1, 0]);
+  const old = world({}); old.ctx.window.LlmCarry.turns(1); assert.equal(old.sent.length, 0);
+  const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
+  assert.equal((app.match(/setBusyLanes\(/g) || []).length, (app.match(/setBusyLanes\([^)]*\); tellShellTurns\(\);/g) || []).length, "每处改 busyLanes 都要报给壳");
+});

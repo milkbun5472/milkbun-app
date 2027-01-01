@@ -592,7 +592,19 @@ async function carryFetch(h, url, init, ms, opts) {
   const ct = Object.keys(r.headers || {}).find(k => k.toLowerCase() === "content-type");
   return new Response(r.status === 204 || r.status === 304 ? null : String(r.text || ""), { status: r.status, headers: { "content-type": (ct && r.headers[ct]) || "application/json" } });
 }
-if (typeof window !== "undefined") window.LlmCarry = { handler: carryHandler, send: carryFetch };
+// 告诉壳这会儿还有几轮没写完（lane 数＋还没开 lane 的备料）：壳据此决定切走之后要不要一直醒着
+const carryBusy = { lanes: 0, early: 0, sent: 0 };
+function carryTellBusy() {
+  const n = carryBusy.lanes + carryBusy.early;
+  if (n === carryBusy.sent || !window.__qqShellCaps || !window.__qqShellCaps.turns) return;
+  carryBusy.sent = n;
+  const h = nativeHttpHandler();
+  if (h) try { Promise.resolve(h.postMessage({ carryTurns: n })).catch(() => {}); } catch (e) {}
+}
+if (typeof window !== "undefined") window.LlmCarry = { handler: carryHandler, send: carryFetch,
+  turns: n => { carryBusy.lanes = Math.max(0, Number(n) || 0); carryTellBusy(); },
+  early: d => { carryBusy.early = Math.max(0, carryBusy.early + d); carryTellBusy(); },
+  log: async () => { const h = nativeHttpHandler(); const r = h ? await h.postMessage({ carryLog: true }) : null; return (r && r.log) || ""; } };
 async function fetchT(url, options, ms, opts) {
   const carry = carryHandler(url, opts);
   if (opts && carry) return carryFetch(carry, url, options, ms, opts);
