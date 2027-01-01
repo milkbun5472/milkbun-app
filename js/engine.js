@@ -577,7 +577,7 @@ function netFailMsg(e, kind) {
 //   不走这条的：边收边念的（onDelta，要的就是增量）；旧壳、网页、安卓。
 //   ⚠️这里不挂网页自己的超时钟：挂起再醒来时那只钟会抢在回话前头响，把收好的话判成超时。时限交给壳数。
 function carryHandler(url, opts) {
-  if (opts && typeof opts.onDelta === "function") return null;
+  if (opts && typeof opts.onDelta === "function" && !opts.carryWhole) return null;   // carryWhole：虽然写着 onDelta，界面上没人看增量，整段收也行
   if (typeof window === "undefined" || !window.__qqShellCaps || !window.__qqShellCaps.carry) return null;
   if (!/^https:/i.test(String(url))) return null;
   const h = nativeHttpHandler();
@@ -1200,7 +1200,10 @@ async function callAI(p, system, messages, opts) {
     messages = await Promise.all(messages.map(async m => !m || !Array.isArray(m.imageDataUrls) ? m
       : { ...m, imageDataUrls: await Promise.all(m.imageDataUrls.map(u => /^data:image\/gif/i.test(String(u || "")) ? gifFirstFramePng(u) : u)) }));
   }
-  const once = () => !o.signal ? callAIOnce(p, system, messages, o) : userAborted() ? Promise.reject(abortErr())
+  // 每一枪都告诉壳「还没完」，不只聊天：造 app 这类一步接一步的，上一步在后台收完、下一步在后台开写，壳得接着撑（她 2027-01-01 年末信造 app 断在第二步）
+  const carry1 = d => { try { if (typeof window !== "undefined" && window.LlmCarry && window.LlmCarry.early) window.LlmCarry.early(d); } catch (e) {} };
+  const once = async () => { carry1(1); try { return await once0(); } finally { carry1(-1); } };
+  const once0 = () => !o.signal ? callAIOnce(p, system, messages, o) : userAborted() ? Promise.reject(abortErr())
     : Promise.race([callAIOnce(p, system, messages, o), new Promise((_, rej) => o.signal.addEventListener("abort", () => rej(abortErr()), { once: true }))]);
   try {
     const first = await once();

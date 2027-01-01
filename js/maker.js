@@ -296,7 +296,7 @@
     return BG().start(buildKey(id || desk), { label: "在造" }, async update => {
       if (fromTalk && deskOf(desk)) { const d = deskOf(desk); images = await readPics(d.rows.slice(d.cut || 0, seen)); }
       const cur = id ? htmlOf(id) : "", r = await writeCode(props, buildInstruction(want, cur, images.length), cur, update, images.length ? images : undefined, { key: hk, resume, more: { want, seen } });
-      if (!id) { const a = newApp(Object.assign({ src: "mine" }, r)); patchApp(a.id, { want: want.slice(0, 2000) }); linkDesk(props, desk, a, seen); say("「" + a.name + "」造好了，主屏最后一页也有它的图标"); return a.id; }
+      if (!id) { const a = newApp(Object.assign({ src: "mine" }, r)); patchApp(a.id, { want: want.slice(0, 2000) }); linkDesk(props, desk, a, seen); say("「" + a.name + "」造好了，主屏最后一页也有它的图标"); if (g.Notify) g.Notify.push({ title: "「" + a.name + "」造好了", body: "在造物集里，主屏最后一页也有图标", tag: "maker-" + a.id, screen: "maker" }); return a.id; }
       if (!appOf(id)) throw new Error("这个 app 已经删掉了");
       if (htmlOf(id) !== cur) throw new Error("写的时候这份代码又被改过了，没存。再点一次");
       setHtml(id, r.html); if (r.icon) patchApp(id, { icon: r.icon }); if (desk) patchDesk(desk, d => ({ cut: seen, rows: d.rows.concat([{ role: "note", content: "改好了", ts: Date.now() }]) })); say("「" + appOf(id).name + "」改好了"); return id;
