@@ -3970,7 +3970,8 @@ function Forum({
       h("div", { "data-wk": "block", style: { position: "absolute", top: safeTop(46), right: 12, zIndex: 41, minWidth: 168, padding: 5, borderRadius: 10, background: FORUM_SKIN.paper, border: "1px solid " + FORUM_SKIN.line, boxShadow: "0 12px 28px rgba(39,49,38,.18)", animation: "qqIn .16s ease both" } },
         [tab !== "关注" && ["刷新", tab === "发现" ? "网友来发笔记，话题随机" : "网友来发帖", () => onGenBoard(tab === "发现" ? xhsRandBoard() : tab)],
          onGenCharPosts && ["请TA们发帖", tab === "关注" || tab === "发现" ? "你的 char，自己挑吧" : "你的 char，发到「" + tab + "」", () => onGenCharPosts(tab === "发现" ? "关注" : tab)],
-         onGenCharPosts && tab !== "关注" && tab !== "发现" && ["指定谁来发", "勾几个 char，发到「" + tab + "」", () => setWhoPick([])],
+         // 「关注」「发现」也能指定（群友 2027-01-01 问怎么没有「指定」）：跟「请TA们发帖」一样，TA们自己挑发到哪
+         onGenCharPosts && ["指定谁来发", tab === "关注" || tab === "发现" ? "勾几个 char，他们自己挑发到哪" : "勾几个 char，发到「" + tab + "」", () => setWhoPick([])],
          onDeletePosts && ["多选", "点几帖勾上，一起收藏或删掉", () => setPick([])]]
           .filter(Boolean).map((x, k) => h("button", { key: k, onClick: () => { setRefreshMenu(false); x[2](); }, className: "w-full text-left active:opacity-60",
             style: { display: "block", minHeight: 44, padding: "7px 11px", borderRadius: 7, borderTop: k ? "1px solid " + FORUM_SKIN.line : "none" } },
@@ -3988,7 +3989,7 @@ function Forum({
         h("div", { className: "flex flex-wrap", style: { gap: 8 } }, (characters || []).filter(c => c && !c.npc && !(forumOff || []).includes(c.id)).map(c => { const on = whoPick.includes(c.id);
           return h("button", { key: c.id, "data-wk": "fowhopickone", "data-on": on ? "1" : "0", onClick: () => setWhoPick(on ? whoPick.filter(x => x !== c.id) : whoPick.concat([c.id])), className: "active:opacity-70",
             style: { minHeight: 36, padding: "5px 13px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: on ? FORUM_SKIN.paper : FORUM_SKIN.sub, background: on ? FORUM_SKIN.accent : "transparent", border: "1px solid " + (on ? FORUM_SKIN.accent : FORUM_SKIN.line) } }, c.remark || c.name); })),
-        h("button", { "data-wk": "fowhopickgo", disabled: !whoPick.length, onClick: () => { const ids = whoPick; setWhoPick(null); onGenCharPosts(tab, ids); }, className: "w-full active:opacity-80", style: { marginTop: 14, minHeight: 44, borderRadius: 12, background: whoPick.length ? FORUM_SKIN.accent : FORUM_SKIN.line, color: FORUM_SKIN.paper, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, whoPick.length ? "请这 " + whoPick.length + " 个人来发" : "先勾人"))),
+        h("button", { "data-wk": "fowhopickgo", disabled: !whoPick.length, onClick: () => { const ids = whoPick; setWhoPick(null); onGenCharPosts(tab === "发现" ? "关注" : tab, ids); }, className: "w-full active:opacity-80", style: { marginTop: 14, minHeight: 44, borderRadius: 12, background: whoPick.length ? FORUM_SKIN.accent : FORUM_SKIN.line, color: FORUM_SKIN.paper, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, whoPick.length ? "请这 " + whoPick.length + " 个人来发" : "先勾人"))),
     // 「让 TA 发一条」挑发在哪个吧（她 2026-12-15「不要写死日常吧」）
     boardPick && h(Sheet, { onClose: () => setBoardPick(null) },
       h("div", { "data-wk": "foboardpick", style: { padding: "4px 4px 8px" } },
