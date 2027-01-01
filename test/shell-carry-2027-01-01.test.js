@@ -68,10 +68,14 @@ test("年末的信造 app：写着 onDelta 也交给壳整段收；每一枪都�
   await once(async () => 1)(); await assert.rejects(once(async () => { throw new Error("x"); })());
   assert.deepEqual(seen, [1, -1, 1, -1]);
 });
-test("后台试验：只有新壳露按钮；id 在 plist 名单里、每次全新；试验不动正常那条路", () => {
-  const ui = fs.readFileSync(__dirname + "/../js/screens-ui.js", "utf8"), d = __dirname + "/../tools/ios-shell/LisaPhone/LisaPhone/";
-  assert.match(ui, /__qqShellCaps\.probe \? h\("button"/);
+test("优先苹果的继续处理任务：离开前就要、id 每次全新且在 plist 名单里；要不到或被收走才放无声", () => {
+  const d = __dirname + "/../tools/ios-shell/LisaPhone/LisaPhone/", sw = fs.readFileSync(d + "AppDelegate.swift", "utf8");
   assert.match(fs.readFileSync(d + "Info.plist", "utf8"), /<string>\$\(PRODUCT_BUNDLE_IDENTIFIER\)\.carry\.\*<\/string>/);
-  const sw = fs.readFileSync(d + "AppDelegate.swift", "utf8");
-  assert.match(sw, /"\.carry\." \+ UUID\(\)\.uuidString/); assert.match(sw, /if probing && !working \{ return \}/);
+  assert.match(sw, /"\.carry\." \+ UUID\(\)\.uuidString/);
+  assert.match(sw, /applicationWillResignActive[^\n]*appLeaving\(\)/);
+  const f = (a, b) => sw.slice(sw.indexOf(a), sw.indexOf(b, sw.indexOf(a)));
+  assert.match(f("private func playSilence()", "\n  }\n"), /if grant != nil \|\|/);
+  assert.match(f("private func grantLost()", "\n  }\n"), /playSilence\(\)/);
+  assert.match(f("private func letGo()", "\n  }\n"), /endGrant\(/);
+  assert.ok(!/carryProbe/.test(sw + eng));
 });

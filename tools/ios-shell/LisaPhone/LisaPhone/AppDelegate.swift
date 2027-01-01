@@ -24,6 +24,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     try? BGTaskScheduler.shared.submit(req)
     Carrier.shared.appWentAway()
   }
+  func applicationWillResignActive(_ application: UIApplication) { Carrier.shared.appLeaving() }
+  func applicationDidBecomeActive(_ application: UIApplication) { Carrier.shared.appActive() }
   func applicationWillEnterForeground(_ application: UIApplication) { Carrier.shared.appCameBack() }
   func application(_ application: UIApplication,
                    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -104,7 +106,7 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     webView.configuration.userContentController.addUserScript(fakeStandalone)
     // 壳会什么，原样告诉网页（2026-10-05 补摄像头）：Info.plist 里有 NSCameraUsageDescription 才写 camera:true。
     // ⚠️没有这条声明的旧壳一申请镜头，iOS 会当场把 App 杀掉——所以网页只认这个牌子，不靠猜。
-    let caps = WKUserScript(source: "window.__qqShellCaps={camera:true,carry:true,turns:true,probe:true};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    let caps = WKUserScript(source: "window.__qqShellCaps={camera:true,carry:true,turns:true,card:true};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
     webView.configuration.userContentController.addUserScript(caps)
     // 电量（2026-12-27）：苹果的网页读不到，壳替它读。网页那头照标准的 navigator.getBattery 用，不用另写一套
     UIDevice.current.isBatteryMonitoringEnabled = true
@@ -360,7 +362,6 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
                                 replyHandler: @escaping (Any?, String?) -> Void) {
     if let b = rawBody as? [String: Any] {
       if let n = b["carryTurns"] as? Int { Carrier.shared.pageTurns(n); replyHandler(["ok": true], nil); return }
-      if b["carryProbe"] != nil { replyHandler(["why": Carrier.shared.probe()], nil); return }
       if b["carryLog"] != nil { replyHandler(["log": Carrier.shared.log()], nil); return }
     }
     guard let body = rawBody as? [String: Any],
@@ -584,7 +585,7 @@ extension ShellViewController: UNUserNotificationCenterDelegate {
 // ── 切出去也接着收的那一枪(2027-01-01)──────────────────────────────
 // 她:「我发了什么消息然后在等待 api 的时候我退出后台不会被杀」。
 // 网页自己的 fetch 在 app 挂起那一刻就断了。这里由壳来发、壳来收;有枪在路上时切出去,
-// 就放一段无声的音频让 app 一直醒着,收完、网页拆完气泡就停。整段回话交还网页,网页照常弹通知。
+// 先向系统要一张「继续处理任务」,要不到、被收走了就放一段无声的音频,让 app 一直醒着,收完、网页拆完气泡就停。整段回话交还网页,网页照常弹通知。
 // ⚠️不许换成 background URLSession:它六十几秒没收到字节就自己把请求重发一遍
 //   (2027-01-01 实测 150 秒的回话发了 3 次),按次计费的线路会多扣钱。
 // 边界:收的是【整段】,没有逐字增量(通话那种边收边念的不走这儿);她上划杀掉 app 就没人接了。
@@ -638,7 +639,6 @@ final class Carrier: NSObject {
   // 切出去:不管有没有活都先看一会儿——请求可能还在网页那头备料,没出门
   func appWentAway() {
     note("切走 在途\(tasks.count) 未完\(turns)")
-    if probing && !working { return }   // 试验时不帮忙撑,才看得出苹果那套自己行不行
     stayAwake()
   }
   // 回到前台就不用撑着了
@@ -657,27 +657,29 @@ final class Carrier: NSObject {
   func pageGone(_ why: String) { note(why); turns = 0 }
 
   // ── 切走之后这一段 ──
-  // 每 5 秒看一眼:还有活(请求在途/网页说没写完)就接着撑,没活了再等 20 秒收尾(拆气泡、弹通知)
+  // 每 2 秒看一眼:还有活(请求在途/网页说没写完)就接着撑,没活了再等 20 秒收尾(拆气泡、弹通知)
   private func stayAwake() {
     until = Date().addingTimeInterval(20)
     if clock == nil {
       began = Date()
-      clock = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.tick() }
+      clock = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.tick() }
     }
     if hold == .invalid {
       hold = UIApplication.shared.beginBackgroundTask(withName: "carry") { [weak self] in
         guard let self else { return }
-        self.note("半分钟到头 无声\(self.player?.isPlaying == true ? "在放" : "没放")")
+        self.note("半分钟到头 靠\(self.grant != nil ? "系统任务" : self.player?.isPlaying == true ? "无声音频" : "没东西撑着")")
         let t = self.hold; self.hold = .invalid
-        UIApplication.shared.endBackgroundTask(t)   // 后面靠那段无声音频
+        UIApplication.shared.endBackgroundTask(t)   // 后面靠系统任务或那段无声音频
       }
     }
     holdPage()
     if working { playSilence() }
   }
-  private var working: Bool { (!tasks.isEmpty || turns > 0) && Date().timeIntervalSince(began) < 900 }
+  private var busy: Bool { !tasks.isEmpty || turns > 0 }
+  private var working: Bool { busy && Date().timeIntervalSince(began) < 900 }
 
   private func tick() {
+    nudge()
     if working {
       until = Date().addingTimeInterval(20)
       playSilence()      // 来电、别的 app 抢了声音会把它停掉:停了就再放
@@ -708,6 +710,7 @@ final class Carrier: NSObject {
   }
 
   private func playSilence() {
+    if grant != nil || Date().timeIntervalSince(asked) < 4 { return }   // 系统那张在撑着,或者刚要、还没回话
     if player?.isPlaying == true { return }
     // 正开着麦(语音通话)就别碰声音设置,录着音 app 本来就醒着
     if let w = ShellViewController.current?.webView, w.microphoneCaptureState != .none { return }
@@ -732,6 +735,8 @@ final class Carrier: NSObject {
   }
 
   private func letGo() {
+    asked = .distantPast
+    endGrant(!busy || UIApplication.shared.applicationState != .background)
     clock?.invalidate(); clock = nil
     owed = nil
     pageHeld = .distantPast
@@ -745,66 +750,52 @@ final class Carrier: NSObject {
     if t != .invalid { UIApplication.shared.endBackgroundTask(t) }
   }
 
-  // ── 试验:苹果的「继续处理任务」(iOS 26)能不能代替无声音频(2027-01-01)──
-  // 公共版要过审,不想带无声音频。它的规矩:前台提交、一直报进度、系统挂一张进度卡、随时可能被收走;
-  //   有人报告过锁屏会停。空跑 3 分钟,不调模型,只记它停没停、网通不通。正常那条路一点不受影响。
+  // ── 优先走苹果的「继续处理任务」(iOS 26),它不行了才放无声音频(2027-01-01)──
+  // 真机试过(iOS 26.6.2):锁屏、切 app 各 3 分钟都跑完,网一直通。
+  // 它的规矩:前台提交、一直报进度(看着不动会被收走)、系统在锁屏挂一张进度卡、随时可能被收走。
   // ⚠️每次用一个全新的 id、提交前现注册:论坛上通配符注册的收不到回调,同一个 id 注册两次系统会杀 app。
-  private var probing = false
-  func probe() -> String {
-    guard #available(iOS 26.0, *) else { return "这台手机的系统是 iOS \(UIDevice.current.systemVersion)，要 iOS 26 才有" }
-    if probing { return "正在试，等它跑完" }
+  private var grant: BGTask?
+  private var asked = Date.distantPast
+
+  // 正要离开(锁屏、切走、下拉通知栏)而且还有活:趁还算在前台,向系统要
+  func appLeaving() {
+    guard #available(iOS 26.0, *), grant == nil, busy else { return }
+    began = Date()   // 进度从这一次离开算起
     let id = (Bundle.main.bundleIdentifier ?? "") + ".carry." + UUID().uuidString
     let ok = BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: .main) { [weak self] t in
-      if let t = t as? BGContinuedProcessingTask { self?.runProbe(t) } else { t.setTaskCompleted(success: false) }
+      guard let self, let t = t as? BGContinuedProcessingTask, self.grant == nil, self.busy,
+            UIApplication.shared.applicationState != .active else { t.setTaskCompleted(success: true); return }
+      self.note("系统接了")
+      self.grant = t
+      t.progress.totalUnitCount = 1_000_000
+      self.nudge()
+      t.expirationHandler = { [weak self] in DispatchQueue.main.async { self?.grantLost() } }
     }
-    guard ok else { note("试 注册不上"); return "系统没让注册" }
-    let r = BGContinuedProcessingTaskRequest(identifier: id, title: "后台试验", subtitle: "三分钟后自己结束")
+    guard ok else { note("系统没让注册"); return }
+    let r = BGContinuedProcessingTaskRequest(identifier: id, title: "正在等回复", subtitle: "写好了会通知你")
     r.strategy = .fail
-    do { try BGTaskScheduler.shared.submit(r) }
-    catch { note("试 提交失败 \((error as NSError).code)"); return "系统没接（\((error as NSError).code)）" }
-    probing = true
-    note("试 已提交 iOS\(UIDevice.current.systemVersion)")
-    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-      guard let self, self.probing, self.probeClock == nil else { return }
-      self.probing = false; self.note("试 十秒没开始")
-      BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: id)
-    }
-    return ""
+    do { try BGTaskScheduler.shared.submit(r); asked = Date() } catch { note("系统没接 \((error as NSError).code)") }
   }
-  private var probeClock: Timer?
-  @available(iOS 26.0, *)
-  private func runProbe(_ t: BGContinuedProcessingTask) {
-    let t0 = Date(), total = 180.0
-    var last = t0, said = 0, worst = 0.0
-    note("试 开始")
-    t.progress.totalUnitCount = Int64(total)
-    let end: (Bool, String) -> Void = { [weak self] good, line in
-      guard let self, self.probing else { return }
-      self.probing = false
-      self.probeClock?.invalidate(); self.probeClock = nil
-      self.note("试 " + line)
-      t.setTaskCompleted(success: good)
-      let c = UNMutableNotificationContent()
-      c.title = "后台试验"; c.body = line; c.sound = .default
-      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "carry-probe", content: c, trigger: nil), withCompletionHandler: nil)
-    }
-    t.expirationHandler = { DispatchQueue.main.async { end(false, "第 \(Int(Date().timeIntervalSince(t0))) 秒被系统收走，最长停了 \(Int(worst)) 秒") } }
-    probeClock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-      guard let self else { return }
-      let now = Date(), gap = now.timeIntervalSince(last), gone = now.timeIntervalSince(t0)
-      last = now
-      if gap > 4 { worst = max(worst, gap); self.note("试 中间停了\(Int(gap))秒") }
-      t.progress.completedUnitCount = Int64(min(gone, total))
-      if Int(gone) / 30 > said {
-        said = Int(gone) / 30
-        let where_ = UIApplication.shared.applicationState == .background ? (UIApplication.shared.isProtectedDataAvailable ? "后台" : "锁屏") : "前台"
-        let n = Int(gone)
-        self.session.dataTask(with: URL(string: "https://www.apple.com/library/test/success.html")!) { _, r, _ in
-          self.note("试 \(n)秒 \(where_) 网\((r as? HTTPURLResponse) == nil ? "不通" : "通")")
-        }.resume()
-      }
-      if gone >= total { end(true, worst > 0 ? "跑完了，但中间最长停了 \(Int(worst)) 秒" : "3 分钟一直没停") }
-    }
+  // 只是拉了一下通知栏又回来:把卡收掉
+  func appActive() { asked = .distantPast; endGrant(true) }
+
+  private func grantLost() {
+    guard let t = grant else { return }
+    grant = nil; asked = .distantPast
+    note("系统收走了")
+    if working, UIApplication.shared.applicationState == .background { playSilence() }
+    t.setTaskCompleted(success: false)
+  }
+  private func endGrant(_ good: Bool) {
+    guard let t = grant else { return }
+    grant = nil
+    t.setTaskCompleted(success: good)
+  }
+  // 还要多久谁也不知道,进度按等了多久往前挪:一直在动、越走越慢、到不了头;写完了才走满
+  private func nudge() {
+    guard #available(iOS 26.0, *), let t = grant as? BGContinuedProcessingTask else { return }
+    let waited = max(0, Date().timeIntervalSince(began))
+    t.progress.completedUnitCount = working ? max(t.progress.completedUnitCount, Int64(990_000 * (1 - exp(-waited / 180)))) : 1_000_000
   }
 
   // 切走那段发生了什么,只记时间和状态,不记内容;设置里能复制出来
