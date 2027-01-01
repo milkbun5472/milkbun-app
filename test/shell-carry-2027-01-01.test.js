@@ -56,3 +56,15 @@ test("请求还没出门（在备料）就锁屏：壳已经知道这一轮没�
   const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
   assert.equal((app.match(/setBusyLanes\(/g) || []).length, (app.match(/setBusyLanes\([^)]*\); tellShellTurns\(\);/g) || []).length, "每处改 busyLanes 都要报给壳");
 });
+test("年末的信造 app：写着 onDelta 也交给壳整段收；每一枪都报没写完，报错也要收回来", async () => {
+  const w = world({ caps: { carry: true, turns: true }, reply: { status: 200, headers: {}, text: "{}" } });
+  await w.ctx.fetchT(U, I, 1000, { onDelta() {}, carryWhole: true });
+  assert.equal(w.fetched.length, 0); assert.equal(w.sent[0].carry, true);
+  const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
+  assert.match(app, /carryWhole: true, noBi: true, tag: "maker", logLabel: "年末的信·造 app"/);
+  const a = eng.indexOf("  const carry1 = d =>"), b = eng.indexOf("  const once0 = ", a);
+  const seen = [], ctx = vm.createContext({ window: { LlmCarry: { early: d => seen.push(d) } } });
+  const once = vm.runInContext("(once0 => {" + eng.slice(a, b) + "return once; })", ctx);
+  await once(async () => 1)(); await assert.rejects(once(async () => { throw new Error("x"); })());
+  assert.deepEqual(seen, [1, -1, 1, -1]);
+});

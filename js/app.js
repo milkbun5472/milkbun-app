@@ -8003,11 +8003,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const want = String((d && d.want) || "").trim().slice(0, 1200); if (!want) throw new Error(typeof characterText === "function" ? characterText(c, "他没想好造什么，再点一次") : "他没想好造什么，再点一次");
       const ins = M.buildInstruction("这是" + (c.remark || c.name) + "亲手送给" + uN0 + "的新年礼物。" + want, "", 0);
       const { text } = await MB.writeAll((i, sofar, onText) => callAI(p, i, sofar ? [{ role: "user", content: "交出这一份。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。" }],
-        { ...LONG_WRITE, onDelta: (x, full) => onText(full), noBi: true, tag: "maker", logLabel: "年末的信·造 app" }), ins, MB.doneHtml, () => {}, "", null);
+        { ...LONG_WRITE, onDelta: (x, full) => onText(full), carryWhole: true, noBi: true, tag: "maker", logLabel: "年末的信·造 app" }), ins, MB.doneHtml, () => {}, "", null);
       const r = M.parseBuilt(text), bad = MB.syntaxBad(r.html); if (bad) throw new Error("写出来的代码读不通（" + bad + "），再点一次");
       const app = M.newApp(Object.assign({}, r, { src: "mine", name: String((d && d.name) || r.name || "").trim() || r.name }));
       if (M.patchApp) M.patchApp(app.id, { want: want.slice(0, 2000), giftFrom: c.id });
-      ylPut(year, cid, { gift: { appId: app.id, name: app.name, desc: app.desc || "", ts: Date.now() } }); return true;
+      ylPut(year, cid, { gift: { appId: app.id, name: app.name, desc: app.desc || "", ts: Date.now() } });
+      if (window.Notify) window.Notify.push({ title: (c.remark || c.name) + " 给你造好了一个 app", body: "「" + app.name + "」，在年末的信里", tag: "yl-app-" + cid, charId: cid });
+      return true;
     }
     if (kind === "score") {
       if (!it.song) throw new Error(typeof characterText === "function" ? characterText(c, "先让他写一首歌") : "先让他写一首歌");
