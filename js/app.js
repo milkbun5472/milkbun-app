@@ -35412,6 +35412,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       { const L = listenRef.current || {}; if (L.partnerId === char.id && player.songId && player.songId !== KEEPALIVE_ID && typeof resolveSong === "function") { const sg = resolveSong(player.songId); if (sg) { _song = sg; _chipVals.music = String(sg.title || "").slice(0, 20); } } }
       const _hr = new Date(typeof vclockMap === "function" ? vclockMap(Date.now(), char.id) : Date.now()).getHours(), _night = _hr < 5 || _hr >= 23;
       const related = (characters || []).filter(c => c && c.id !== char.id && ((rels || {})[char.id + "->" + c.id] || (rels || {})[c.id + "->" + char.id])).slice(0, 8);
+      // 他一天内在单聊里发过的照片（她 2027-01-01「生了图然后发限时动态写的就是这张图，能不能直接挂上去」）：列给他，说的就是哪张就写 usePhoto，原图直接挂，不重画
+      const _recentShots = (chatsRef.current[char.id] || loadJSON("x_chat:" + char.id, []) || []).filter(m => m && m.role === "assistant" && m.kind === "selfie" && m.imgKey && !m.recalled && Date.now() - (Number(m.ts) || 0) < 86400000).slice(-6);
       const d = await runProbe(apiFor(char.id), ctxFor(char), {
         voice: true, logLabel: "限时动态",
         instruction: relSay(char) + "。你要发一条限时动态（挂 24 小时就收起来），" + (idea ? "此刻想发的是：「" + idea + "」。" : "发什么由你自己定：限时动态是你自己日子的一角——照你今天的日程此刻在干嘛、在哪儿、看见了什么、手边有什么、心里过了什么都行；跟她有关的、只关你自己的都可以，照你这一下真在想的是哪件。") + "把它排成一张竖版手机卡，照你自己的审美来："
@@ -35427,6 +35429,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           // 她 2026-11-17「限时动态为啥不会发自拍类或者合照」：上面那句「日子的一角」列的全是往外拍的东西，模型就几乎只挑风景和东西
           + "；photoY 是照片中心在卡上的高度（0.3 到 0.7），字和贴纸别压在照片中间。"
           + (canPhoto ? "这张照片会马上拍出来放上去。" : "这张照片先不拍，卡上先只有字；她想看时会照你这句补拍。")
+          + (_recentShots.length ? "你今天在聊天里发过这几张照片：" + _recentShots.map((m, k) => (k + 1) + ". " + String(m.desc || "一张照片").replace(/\s+/g, " ").slice(0, 60)).join("；") + "。这条要配的就是其中一张的话，写 usePhoto 它的编号，那张原图直接挂上去，photo 可以不写；说的是别的，就不写 usePhoto。" : "")
           + ((window.Stories.activeOf(char.id) || []).length ? "你已经挂着这几条，别跟它们重样：" + window.Stories.activeOf(char.id).map(s0 => "「" + (s0.text || s0.desc) + "」").join("、") + "。" : "")
           + (related.length ? "跟你有关系的这几个人也会刷到这条：" + related.map(c => c.name + "（" + (_rl(char.id, c.id) || _rl(c.id, char.id)) + "）").join("、")
             + "。crowd 写他们里真会看到、会有反应的那几个（0 到 4 个，不是人人都理你）：name 是谁、answer 是回答你的提问框（你贴了才写）、vote 是投第几个选项（你贴了投票才写，0 或 1）、reply 是私下回你的一句（可空）。照各人跟你的关系和性子来。" : "")
@@ -35440,10 +35443,12 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           + (_night ? "现在是深夜，这条是半夜发的，卡会是夜色的底；半夜的话常常白天看了会想删。" : "")
           + "想连着发一组（像小故事：出门→路上→到了）的话，more 写后面的一到两张，每张跟这张一样有 bg、texts、stickers，按顺序挂；一张就说完的就不写。"
           + "字是你会发出去的那几句，不是解说。想的话可以加一个互动贴纸 sticker（不加就不写这一格）：提问框 {\"type\":\"ask\",\"q\":\"问她什么\"}、投票 {\"type\":\"poll\",\"q\":\"问题\",\"opts\":[\"选项一\",\"选项二\"]}、倒计时 {\"type\":\"countdown\",\"q\":\"倒数什么\",\"days\":几天后}。",
-        schemaHint: "{\"bg\":\"背景\",\"font\":\"字体\",\"texts\":[{\"t\":\"字\",\"x\":0.5,\"y\":0.3,\"size\":90,\"color\":\"#hex\",\"r\":0}],\"stickers\":[{\"ch\":\"emoji\",\"x\":0.8,\"y\":0.2,\"size\":120}]" + ",\"photo\":\"照片拍的是什么\",\"photoKind\":\"self|view|thing|her|duo\",\"photoY\":0.45" + (!_song && musicReady ? ",\"song\":\"歌名 歌手\"" : "") + (musicReady ? ",\"songAt\":60" : "") + ",\"chips\":[{\"type\":\"location|weather|mood|music\",\"x\":0.2,\"y\":0.1}],\"regret\":0,\"more\":[]" + ",\"who\":\"all|me" + (related.length ? "|close\",\"closeNames\":[\"名字\"]" : "\"") + (related.length ? ",\"crowd\":[{\"name\":\"谁\",\"vote\":0,\"answer\":\"\",\"reply\":\"\"}]" : "") + "}",
+        schemaHint: "{\"bg\":\"背景\",\"font\":\"字体\",\"texts\":[{\"t\":\"字\",\"x\":0.5,\"y\":0.3,\"size\":90,\"color\":\"#hex\",\"r\":0}],\"stickers\":[{\"ch\":\"emoji\",\"x\":0.8,\"y\":0.2,\"size\":120}]" + ",\"usePhoto\":0,\"photo\":\"照片拍的是什么\",\"photoKind\":\"self|view|thing|her|duo\",\"photoY\":0.45" + (!_song && musicReady ? ",\"song\":\"歌名 歌手\"" : "") + (musicReady ? ",\"songAt\":60" : "") + ",\"chips\":[{\"type\":\"location|weather|mood|music\",\"x\":0.2,\"y\":0.1}],\"regret\":0,\"more\":[]" + ",\"who\":\"all|me" + (related.length ? "|close\",\"closeNames\":[\"名字\"]" : "\"") + (related.length ? ",\"crowd\":[{\"name\":\"谁\",\"vote\":0,\"answer\":\"\",\"reply\":\"\"}]" : "") + "}",
       });
       let photoBlob = null;
-      if (canPhoto && d && d.photo) {
+      const _useN = d ? Number(d.usePhoto) : 0, _useShot = Number.isInteger(_useN) && _useN >= 1 ? _recentShots[_useN - 1] : null;
+      if (_useShot) { try { photoBlob = await idbImgGet(_useShot.imgKey); if (photoBlob && !d.photo) d.photo = String(_useShot.desc || "").slice(0, 200); } catch (e) { photoBlob = null; } }
+      if (!photoBlob && canPhoto && d && d.photo) {
         try { photoBlob = await storyShoot(char, String(d.photo).slice(0, 200), d.photoKind); } catch (e) { /* 照片没拍成就发纯字卡，不拦这一条 */ }
       }
       // 照片会画成什么那句写过来了，最后排出来的字跟挂着的重样也不发

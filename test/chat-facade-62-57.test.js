@@ -17,7 +17,7 @@ test("消息列表：灰地白格，顶栏走公共 Head，24px 自写大标题�
   // ⚠️口径改了（v64.15）：那块地起了名字（msgAppBg），因为**朋友圈个人页也要铺同一块**。
   //   起名字还有第二个作用：`style: { background: t.bg }` 那种裸写法跟「忘了装修」
   //   长得一模一样，而 last-flat-shells 那道闸拦的正是后者——有名字，闸才分得清。
-  assert.match(seg, /className: "h-full flex flex-col",\s*style: msgAppBg\(t\)/, "外壳不是灰地了");
+  assert.match(seg, /className: "h-full flex flex-col",[\s\S]{0,300}style: Object\.assign\(\{ maxHeight: "var\(--app-full-h, 100%\)" \}, msgAppBg\(t\)\)/, "外壳不是灰地了");   // 2026-12-30 外壳加了最大高度（底栏不被挤出屏幕），底色照旧 msgAppBg
   assert.match(comp, /function msgAppBg\(t\) \{ return \{ background: momPaper\(t\) === "#ffffff" \? "#ededed" : t\.bg \}; \}/, "那块地的定义没了");
   assert.match(seg, /pinnedSet\.has\(id\) \? "linear-gradient\(rgba\(0,0,0,0\.035\),rgba\(0,0,0,0\.035\)\) " \+ momPaper\(t\) : momPaper\(t\)/,
     "聊天格子不再是白格，或者置顶那层淡灰丢了");
