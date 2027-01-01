@@ -35,7 +35,7 @@ test('拒绝权限、不安全网页和旧壳都有可操作说明；旧壳不�
   assert.match(camera.environmentError({isSecureContext:false}),/https/);
   let count=0;const states=[];const c=camera.create(s=>states.push(s),{isSecureContext:true,webkit:{messageHandlers:{nativeMedia:{}}},navigator:{mediaDevices:{getUserMedia:()=>count++}}});await c.open();assert.equal(count,0);assert.match(states.at(-1).message,/Safari/);
   const plist=fs.readFileSync('tools/ios-shell/LisaPhone/LisaPhone/Info.plist','utf8');assert.match(plist,/NSCameraUsageDescription/,'新壳带摄像头权限');
-  const swift=fs.readFileSync('tools/ios-shell/LisaPhone/LisaPhone/AppDelegate.swift','utf8');assert.match(swift,/window\.__qqShellCaps=\{camera:true\};/,'新壳把能力告诉网页');
+  const swift=fs.readFileSync('tools/ios-shell/LisaPhone/LisaPhone/AppDelegate.swift','utf8');assert.match(swift,/window\.__qqShellCaps=\{camera:true[,}]/,'新壳把能力告诉网页');
   let n2=0;const s2=[];const c2=camera.create(s=>s2.push(s),{isSecureContext:true,__qqShellCaps:{camera:true},webkit:{messageHandlers:{nativeMedia:{}}},navigator:{mediaDevices:{getUserMedia:async()=>{n2++;throw Object.assign(new Error('x'),{name:'NotAllowedError'});}}}});await c2.open();assert.equal(n2,1,'新壳里照常申请');
 });
 test('新一轮只附当前一张图，历史和挂断转录不写像素；无画面正常发文字',()=>{

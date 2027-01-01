@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.176";
+const APP_VERSION = "v92.199";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -1506,9 +1506,11 @@ function App() {
   const [busyLanes, setBusyLanes] = useState({});
   const busyLanesRef = useRef({});
   const laneBusy = key => !!busyLanesRef.current[key];
+  // 苹果壳：还有几轮没写完。请求出门前要备料（翻记忆、算向量、拉工具），那几秒里锁屏，壳得知道这一轮还没完
+  function tellShellTurns() { try { if (window.LlmCarry) window.LlmCarry.turns(Object.keys(busyLanesRef.current).length); } catch (e) {} }
   const anyLaneBusy = () => Object.keys(busyLanesRef.current).length > 0;
-  const startLane = key => { busyLanesRef.current = { ...busyLanesRef.current, [key]: true }; setBusyLanes(busyLanesRef.current); };
-  const endLane = key => { const n = { ...busyLanesRef.current }; delete n[key]; busyLanesRef.current = n; setBusyLanes(n); };
+  const startLane = key => { busyLanesRef.current = { ...busyLanesRef.current, [key]: true }; setBusyLanes(busyLanesRef.current); tellShellTurns(); };
+  const endLane = key => { const n = { ...busyLanesRef.current }; delete n[key]; busyLanesRef.current = n; setBusyLanes(n); tellShellTurns(); };
   // 气泡上那个叉（x_genStopOn 开着才有）：这条 lane 的这一轮当场放手——气泡立刻收掉，
   //   在飞的那次模型调用由 callAI 按 signal 丢掉结果。只有登记过断点的 lane 才断得了（目前是单聊那一路）。
   const laneAbortRef = useRef({});
@@ -2225,7 +2227,7 @@ function App() {
   }, [activeChar, activeGroup, characters, groups, kinshipCards, activeCardId]);
   // 预览台开关：工作台按下「去这一页看看」时挂上，回程条按下时摘掉。
   useEffect(() => {
-    const open = info => setThemePeek(info && info.page ? { page: String(info.page), zh: String(info.zh || info.page) } : null);
+    const open = info => setThemePeek(info && info.page ? { page: String(info.page), zh: String(info.zh || info.page), back: info.back || "", styleId: info.styleId || "" } : null);
     window.__themePeekOpen = open;
     return () => { if (window.__themePeekOpen === open) delete window.__themePeekOpen; };
   }, []);
@@ -8001,11 +8003,13 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const want = String((d && d.want) || "").trim().slice(0, 1200); if (!want) throw new Error(typeof characterText === "function" ? characterText(c, "他没想好造什么，再点一次") : "他没想好造什么，再点一次");
       const ins = M.buildInstruction("这是" + (c.remark || c.name) + "亲手送给" + uN0 + "的新年礼物。" + want, "", 0);
       const { text } = await MB.writeAll((i, sofar, onText) => callAI(p, i, sofar ? [{ role: "user", content: "交出这一份。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }] : [{ role: "user", content: "交出这一份。" }],
-        { ...LONG_WRITE, onDelta: (x, full) => onText(full), noBi: true, tag: "maker", logLabel: "年末的信·造 app" }), ins, MB.doneHtml, () => {}, "", null);
+        { ...LONG_WRITE, onDelta: (x, full) => onText(full), carryWhole: true, noBi: true, tag: "maker", logLabel: "年末的信·造 app" }), ins, MB.doneHtml, () => {}, "", null);
       const r = M.parseBuilt(text), bad = MB.syntaxBad(r.html); if (bad) throw new Error("写出来的代码读不通（" + bad + "），再点一次");
       const app = M.newApp(Object.assign({}, r, { src: "mine", name: String((d && d.name) || r.name || "").trim() || r.name }));
       if (M.patchApp) M.patchApp(app.id, { want: want.slice(0, 2000), giftFrom: c.id });
-      ylPut(year, cid, { gift: { appId: app.id, name: app.name, desc: app.desc || "", ts: Date.now() } }); return true;
+      ylPut(year, cid, { gift: { appId: app.id, name: app.name, desc: app.desc || "", ts: Date.now() } });
+      if (window.Notify) window.Notify.push({ title: (c.remark || c.name) + " 给你造好了一个 app", body: "「" + app.name + "」，在年末的信里", tag: "yl-app-" + cid, charId: cid });
+      return true;
     }
     if (kind === "score") {
       if (!it.song) throw new Error(typeof characterText === "function" ? characterText(c, "先让他写一首歌") : "先让他写一首歌");
@@ -10405,7 +10409,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const personId = offlinePersonId(scopeKey), roomId = String(scopeKey).split("::room::")[1];
     return window.ChatRooms.get(personId, roomId);
   };
-  const pOffline = (scopeKey, updater) => setOfflines(prev => {
+  // 开机时本机的文字库还没读完（她 2027-01-01「小房间里的线下总是丢」）：这时读到的是旧的那份，拿它当底写回去会把新的盖掉。
+  //   等读完了再写；打开线下那一下也等读完了再换成读到的那份
+  const offVaultWait = fn => { if (typeof txtVaultState === "function" && typeof txtVaultReady === "function" && !txtVaultState().done) { txtVaultReady(15000).then(() => fn(), () => fn()); return true; } return false; };
+  const pOffline = (scopeKey, updater) => { if (offVaultWait(() => pOffline(scopeKey, updater))) return; pOfflineNow(scopeKey, updater); };
+  const pOfflineNow = (scopeKey, updater) => setOfflines(prev => {
     // ⚠️内存里还没这个人的线下（这次开 App 还没进过他的线下）就先从存储读，绝不拿 [] 当底（2026-10-08 群友：
     //   「往期只能看到最近一次的了」）。约会、旅行、扭蛋兑线下、地图上撞见这几条入口直接 startOffline，
     //   不走 openOffline 那道先读存储的门——拿 [] 当底再存回去，往期就被「只有新这一场」整份盖掉了。
@@ -10431,6 +10439,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const list = loadJSON("x_offline:" + scopeKey, []);
     setOfflines(prev => ({ ...prev, [scopeKey]: list }));
     offlinesRef.current = { ...offlinesRef.current, [scopeKey]: list };
+    offVaultWait(() => { const l2 = loadJSON("x_offline:" + scopeKey, []); offlinesRef.current = { ...offlinesRef.current, [scopeKey]: l2 }; setOfflines(prev => ({ ...prev, [scopeKey]: l2 })); });
     setOfflineRoomId(rid);
     setOfflineChar(char);
   };
@@ -12376,7 +12385,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const log = ((isG ? groupChatsRef.current[ownerId] : chatsRef.current[threadKey]) || [])[msgIndex];
     if (!log || log.kind !== "offlinelog") return;
     const list = isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, []) || [])
-      : (offlinesRef.current[ownerId] || loadJSON("x_offline:" + ownerId, []) || []);
+      : (offlinesRef.current[threadKey || ownerId] || loadJSON("x_offline:" + (threadKey || ownerId), []) || []);   // 小房间的线下存在房间那一份（她 2027-01-01「小房间里的线下总是丢」）
     if (offlineLogSessionFor(list, log)) { if (!quiet) toast("这一场还在往期里，不用放"); return offlineLogSessionFor(list, log); }
     const raw = String(log.transcript || "").trim();
     if (!raw) { if (!quiet) toast("这张卡上没存原话，放不回去"); return null; }
@@ -12401,7 +12410,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const sess = { id: log.ofs || ("off_card_" + endTs), startTs, endTs, styleKey: "default", stylePrompt: "", taste: "", customNotes: [],
       summary: String(log.content || ""), cardRestored: true, msgs };
     const put = l => [...l, sess].sort((x, y) => (y.startTs || 0) - (x.startTs || 0));
-    if (isG) pGOffline(ownerId, l => put(l)); else pOffline(ownerId, l => put(l));
+    if (isG) pGOffline(ownerId, l => put(l)); else pOffline(threadKey || ownerId, l => put(l));
     if (!quiet) toast("放回往期了" + (raw.length >= TRANSCRIPT_KEEP_MAX - 20 ? "：这一场太长，卡上只留了后半截" : ""));
     return sess;
   };
@@ -12413,7 +12422,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const prev = log.prevSummary, ofs = log.ofs, since = Number(log.resumTs || 0);
     const back = m => { const { prevSummary, resumTs, ...rest } = m; return { ...rest, content: prev }; };
     if (isG) { pGChat(ownerId, p => p.map((m, i) => i === msgIndex ? back(m) : m)); if (ofs) pGOffline(ownerId, list => list.map(x => x.id === ofs ? { ...x, summary: prev } : x)); }
-    else { pChat(threadKey, p => p.map((m, i) => i === msgIndex ? back(m) : m)); if (ofs) pOffline(ownerId, list => list.map(x => x.id === ofs ? { ...x, summary: prev } : x)); }
+    else { pChat(threadKey, p => p.map((m, i) => i === msgIndex ? back(m) : m)); if (ofs) pOffline(threadKey || ownerId, list => list.map(x => x.id === ofs ? { ...x, summary: prev } : x)); }
     if (ofs && since) saveMemLib((memLibRef.current || []).filter(x => !(x && x.ofs === ofs && Number(x.ts || 0) >= since)));
     toast("换回上一版了");
   };
@@ -12423,7 +12432,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (!log || log.kind !== "offlinelog") return;
     // 往期里没这一场（群友 2026-12-11：频道结束线下时掉线，卡上有原话，重新总结却说找不到）：往期那张表没读进来的先从存档读；
     //   真没了就照卡上存的原话放回往期再总结——跟「放回往期」同一条路
-    let sess = offlineLogSessionFor(isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, [])) : (offlinesRef.current[ownerId] || loadJSON("x_offline:" + ownerId, [])), log);
+    let sess = offlineLogSessionFor(isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, [])) : (offlinesRef.current[threadKey || ownerId] || loadJSON("x_offline:" + (threadKey || ownerId), [])), log);
     if (!sess) sess = restoreOfflineFromCard(kind, ownerId, threadKey, msgIndex, true);
     if (!sess) { toast("找不到这场线下的记录了，卡上也没存原话，没法补总结"); return; }
     const group = isG ? groups.find(g => g.id === ownerId) : null;
@@ -12456,7 +12465,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       pGChat(ownerId, p => p.map((m, i) => i === msgIndex ? { ...m, content: summary, ofs: sess.id, prevSummary: _prevSum, resumTs: _resumTs } : m));
       toast(interopOn ? "已补记入记忆库" : "已补上总结（记忆只留在本群）");
     } else {
-      pOffline(ownerId, list => list.map(x => x.id === sess.id ? { ...x, summary: summary } : x));
+      pOffline(threadKey || ownerId, list => list.map(x => x.id === sess.id ? { ...x, summary: summary } : x));
       addMemEntry({ text: summary, tags: ["线下"], charIds: [ownerId], knownBy: [ownerId], source: "auto", ofs: sess.id });
       details.forEach(dt => addMemEntry({ text: dt, tags: ["线下", "细节"], charIds: [ownerId], knownBy: [ownerId], source: "auto", ofs: sess.id }));
       opens.forEach(op => addMemEntry({ text: op, tags: ["线下", "约定"], charIds: [ownerId], knownBy: [ownerId], source: "auto", open: true, ofs: sess.id }));
@@ -14524,7 +14533,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     // 外置记忆库：拿她这句（没有就拿最近她说的那句）去搜一下，最多等 6 秒；隔离房不带记忆就不搜
     if (char && window.ExtMem && roomReads("formalMemory")) {
       const _q = extraText || ((base.filter(m => m && m.role === "user" && m.content).slice(-1)[0] || {}).content || "");
-      await window.ExtMem.prefetch(char, String(_q));
+      try { window.LlmCarry && window.LlmCarry.early(1); await window.ExtMem.prefetch(char, String(_q)); } finally { window.LlmCarry && window.LlmCarry.early(-1); }
     }
     if (extraText != null && extraText !== "") {
       const um = {
@@ -23236,6 +23245,32 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return out;
   };
   // 工作间里TA说的话（她 2026-12-24「一起造」）：TA 知道做到哪一步、页面上有哪些字，写代码不归TA
+  // 造物集·美化（她 2027-01-01）：跟秋秋或角色边聊边写一页的 CSS。挂点说明用主题工作台「复制给别的 AI」那一份（aiBrief），不另写一套
+  const makerStyle = async o => {
+    const TS = window.ThemeStudio, brief = TS && TS.aiBrief ? TS.aiBrief(o.page === "all" ? "" : o.page, o.css || "") : "";
+    const me = userName(profile), talk = (o.rows || []).map(r => r.role === "note" ? "（" + r.content + "）" : (r.role === "user" ? me : "你") + "：" + r.content).join("\n");
+    const task = "【要美化的】" + o.zh + "\n" + (o.css ? "【现在这一版 CSS】\n" + o.css + "\n" : "") + "【你们在这儿说过的】\n" + talk + "\n"
+      + (o.images && o.images.length ? "【跟着的图】是" + me + "发来的参考，照它的感觉来。\n" : "")
+      + "照" + me + "最后那几句改：css 交回改好以后的【整份】CSS（只用上面列出的挂点，每条声明带 !important；没要改就原样交回）；say 是你跟" + me + "说的话，一条一个气泡，短一点，说你改了什么或者问一句拿不准的；name 给这一件起个四到八个字的名字（已经有了就写原来的）。";
+    const schema = "{\"say\":[\"话\"],\"css\":\"整份 CSS\",\"name\":\"名字\"}";
+    let d;
+    if (o.partner && o.partner !== "qiu") {
+      const char = (characters || []).find(c => c && c.id === o.partner), api = char && apiFor(char.id);
+      if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
+      d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起美化", images: o.images || [],
+        instruction: "你和" + me + "正用手机上「造物集」的美化，一起给手机里的一页换样子，边做边发消息聊。" + me + "拿主意，你有想法就说。CSS 你会写，照下面的规矩写。\n" + brief + "\n" + task + stampVoice(char, true), schemaHint: schema });
+    } else {
+      if (!active) throw new Error("请先到设置配置 API");
+      const raw = await callAI(active, "你是秋秋，一只帮人装修手机 App 的小鸟，说话活泼、简短。现在陪" + me + "给 App 的一页写 CSS。\n" + brief + "\n" + task + "\n只输出合法 JSON：" + schema,
+        [{ role: "user", content: "照上面的改。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { logLabel: "造物集·美化" });
+      d = typeof extractJSON === "function" ? extractJSON(raw) : JSON.parse(String(raw).replace(/^[^{]*/, "").replace(/[^}]*$/, ""));
+    }
+    const say = (Array.isArray(d && d.say) ? d.say : [d && d.say]).map(x => String(x == null ? "" : x).trim()).filter(Boolean);
+    const cssOut = String((d && d.css) || "").replace(/^```[a-z]*\s*|```\s*$/g, "").trim();
+    if (TS && TS.unsafeReason && cssOut) { const why = TS.unsafeReason(cssOut); if (why) throw new Error("这版 CSS 不能用：" + why); }
+    if (!say.length && !cssOut) throw new Error("没写出东西来，再说一次");
+    return { say, css: cssOut, name: String((d && d.name) || "").trim() };
+  };
   const makerDesk = async o => {
     const char = (characters || []).find(c => c && c.id === o.id), api = char && apiFor(char.id);
     if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
@@ -44746,7 +44781,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     money: makerMoney,
     groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
     loreEntries: loreEntries,
-    onDesk: makerDesk, onDeskMem: makerDeskMem, onChat: makerChat,
+    onDesk: makerDesk, onDeskMem: makerDeskMem, onChat: makerChat, onStyle: makerStyle, onPatchChatSetting: (charId, patch) => patchChatSetting(charId, patch), onPatchOfflineSetting: (charId, patch) => saveOfflineSettings(charId, patch),
     onBond: makerBond,
     onCloset: makerCloset,
     onSchedule: makerSchedule,
@@ -46415,7 +46450,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onClose: () => { bdayCardSeen(bdayCard); setBdayCard(null); }
   }), themePeek && h(ThemePeekBar, {
     zh: themePeek.zh,
-    onBack: () => { setThemePeek(null); setConfigPage("themeStudio"); setScreen("config"); }
+    onBack: () => { const pk = themePeek; setThemePeek(null); if (pk && pk.back === "maker") { window.__openSub = { screen: "maker", sub: "__style:" + (pk.styleId || "") }; setScreen("maker"); return; } setConfigPage("themeStudio"); setScreen("config"); }
   }), /*#__PURE__*/React.createElement(Toast, {
     msg: toastMsg
   }), h(MsgBanners, {

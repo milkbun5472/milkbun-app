@@ -5,7 +5,8 @@
   <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
   <key>CFBundleName</key><string>LisaPhone</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleVersion</key><string>7</string>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
   <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <!-- audio=静音保活那条曲目; fetch=后台刷新窗口,让「他攒够思念了」那一轮在 app 关着时也跑得到 -->

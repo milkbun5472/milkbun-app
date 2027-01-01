@@ -3642,6 +3642,18 @@ function FolderIcon({ apps, label, onOpen, onWallpaper, badge }) {
     h("span", { "data-wk": "iconlabel", style: Object.assign({ fontFamily: F_BODY, fontSize: 11 }, glassLabelInk(onWallpaper, t)) }, label));
 }
 // 文件夹展开层：半透明背景 + 内部 app 网格 + 改名 + 整理模式（✕ 移回主屏）
+function FolderPager({ pages, grid }) {
+  const ref = useRef(null), [pg, setPg] = useState(0);
+  const onScroll = e => { const el = e.currentTarget, k = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)); if (k !== pg) setPg(k); };
+  const go = k => { const el = ref.current; if (!el) return; try { el.scrollTo({ left: k * el.clientWidth, behavior: "smooth" }); } catch (e) { el.scrollLeft = k * el.clientWidth; } };
+  return h("div", { "data-wk": "folderpager" },
+    h("div", { ref, onScroll, style: { display: "flex", overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } },
+      pages.map((list, k) => h("div", { key: k, style: { flex: "0 0 100%", scrollSnapAlign: "start", minWidth: 0 } }, grid(list)))),
+    h("div", { "data-wk": "folderdots", className: "flex justify-center", style: { gap: 0, marginTop: 10 } },
+      pages.map((_, k) => h("button", { key: k, type: "button", "aria-label": "第 " + (k + 1) + " 页", "data-on": k === pg ? "1" : "0", onClick: () => go(k),
+        style: { width: 22, height: 22, padding: 0, border: "none", background: "none", display: "flex", alignItems: "center", justifyContent: "center" } },
+        h("span", { style: { width: 7, height: 7, borderRadius: 99, background: k === pg ? "rgba(40,36,30,.75)" : "rgba(40,36,30,.25)" } })))));
+}
 function FolderOverlay({ apps, label, onPick, onClose, onRename, onRemove, badgeOf }) {
   const t = useTheme();
   const [arrange, setArrange] = useState(false);
@@ -3657,11 +3669,16 @@ function FolderOverlay({ apps, label, onPick, onClose, onRename, onRemove, badge
         : h("button", { onClick: () => { if (onRename) { setNm(label || "文件夹"); setEditName(true); } }, className: "w-full flex items-center justify-center gap-1.5 active:opacity-70", style: { marginBottom: 18 } },
             h("span", { style: { fontFamily: F_DISPLAY, fontSize: 20, color: t.ink } }, label),
             onRename ? h(IPencil, { size: 13, color: t.fog }) : null),
-      // 3 列 + 明确行列距：4 列时图标(62px)把宽度挤满、贴在一起没空隙
-      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3,1fr)", rowGap: 20, columnGap: 14, justifyItems: "center" } },
-        (apps || []).map(a => h("div", { key: a.key, className: "relative", style: { animation: arrange ? "wk-jiggle .32s ease-in-out infinite" : "none" } },
+      // 翻页（她 2027-01-01「一个文件夹多了能不能文件夹内也做翻页跟苹果一样」）：一页九个（3×3），横着滑、底下一排小圆点；九个以内跟原来一样
+      (() => { const all = apps || [], PER = 9, pages = []; for (let k = 0; k < all.length; k += PER) pages.push(all.slice(k, k + PER)); if (!pages.length) pages.push([]);
+        const cell = a => h("div", { key: a.key, className: "relative", style: { animation: arrange ? "wk-jiggle .32s ease-in-out infinite" : "none" } },
           h(GlassIcon, { G: a.G, label: a.zh, appKey: a.key, soon: a.soon, onWallpaper: true, badge: badgeOf ? badgeOf(a.key) : 0, onClick: () => { if (!arrange) onPick(a); } }),
-          arrange && h("button", { "data-wk": "block", onClick: () => onRemove && onRemove(a.key), className: "absolute flex items-center justify-center active:opacity-70", style: { top: -7, left: 2, width: 21, height: 21, borderRadius: 999, background: t.ink, color: "#fff", fontSize: 12, lineHeight: 1, boxShadow: "0 2px 8px rgba(0,0,0,0.3)", zIndex: 3 } }, "✕")))),
+          arrange && h("button", { "data-wk": "block", onClick: () => onRemove && onRemove(a.key), className: "absolute flex items-center justify-center active:opacity-70", style: { top: -7, left: 2, width: 21, height: 21, borderRadius: 999, background: t.ink, color: "#fff", fontSize: 12, lineHeight: 1, boxShadow: "0 2px 8px rgba(0,0,0,0.3)", zIndex: 3 } }, "✕"));
+        // 3 列 + 明确行列距：4 列时图标(62px)把宽度挤满、贴在一起没空隙
+        const grid = list => h("div", { "data-wk": "folderpage", style: { display: "grid", gridTemplateColumns: "repeat(3,1fr)", rowGap: 20, columnGap: 14, justifyItems: "center", alignContent: "start" } }, list.map(cell));
+        if (pages.length === 1) return grid(pages[0]);
+        return h(FolderPager, { pages, grid });
+      })(),
       onRemove ? h("div", { className: "flex justify-center", style: { marginTop: 18 } },
         h("button", { "data-wk": "block", onClick: () => setArrange(a => !a), style: { fontFamily: F_BODY, fontSize: 12.5, color: arrange ? t.ink : t.fog, fontWeight: arrange ? 700 : 400, padding: "5px 16px", borderRadius: 999, background: "rgba(255,255,255,0.55)", border: "1px solid " + t.line } }, arrange ? "完成" : "整理（取出 app）")) : null,
       arrange ? h("div", { style: { fontFamily: F_BODY, fontSize: 10.5, color: t.fog, textAlign: "center", marginTop: 8 } }, "点 ✕ 把 app 放回主屏；取空了文件夹自动消失") : null));

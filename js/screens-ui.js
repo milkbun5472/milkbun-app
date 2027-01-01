@@ -3970,7 +3970,8 @@ function Forum({
       h("div", { "data-wk": "block", style: { position: "absolute", top: safeTop(46), right: 12, zIndex: 41, minWidth: 168, padding: 5, borderRadius: 10, background: FORUM_SKIN.paper, border: "1px solid " + FORUM_SKIN.line, boxShadow: "0 12px 28px rgba(39,49,38,.18)", animation: "qqIn .16s ease both" } },
         [tab !== "关注" && ["刷新", tab === "发现" ? "网友来发笔记，话题随机" : "网友来发帖", () => onGenBoard(tab === "发现" ? xhsRandBoard() : tab)],
          onGenCharPosts && ["请TA们发帖", tab === "关注" || tab === "发现" ? "你的 char，自己挑吧" : "你的 char，发到「" + tab + "」", () => onGenCharPosts(tab === "发现" ? "关注" : tab)],
-         onGenCharPosts && tab !== "关注" && tab !== "发现" && ["指定谁来发", "勾几个 char，发到「" + tab + "」", () => setWhoPick([])],
+         // 「关注」也能指定（群友 2027-01-01）：TA们自己挑发到哪；「发现」只刷随机的，不放点名（她 2027-01-01「拿掉」）
+         onGenCharPosts && tab !== "发现" && ["指定谁来发", tab === "关注" ? "勾几个 char，他们自己挑发到哪" : "勾几个 char，发到「" + tab + "」", () => setWhoPick([])],
          onDeletePosts && ["多选", "点几帖勾上，一起收藏或删掉", () => setPick([])]]
           .filter(Boolean).map((x, k) => h("button", { key: k, onClick: () => { setRefreshMenu(false); x[2](); }, className: "w-full text-left active:opacity-60",
             style: { display: "block", minHeight: 44, padding: "7px 11px", borderRadius: 7, borderTop: k ? "1px solid " + FORUM_SKIN.line : "none" } },
@@ -3988,7 +3989,7 @@ function Forum({
         h("div", { className: "flex flex-wrap", style: { gap: 8 } }, (characters || []).filter(c => c && !c.npc && !(forumOff || []).includes(c.id)).map(c => { const on = whoPick.includes(c.id);
           return h("button", { key: c.id, "data-wk": "fowhopickone", "data-on": on ? "1" : "0", onClick: () => setWhoPick(on ? whoPick.filter(x => x !== c.id) : whoPick.concat([c.id])), className: "active:opacity-70",
             style: { minHeight: 36, padding: "5px 13px", borderRadius: 999, fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: on ? FORUM_SKIN.paper : FORUM_SKIN.sub, background: on ? FORUM_SKIN.accent : "transparent", border: "1px solid " + (on ? FORUM_SKIN.accent : FORUM_SKIN.line) } }, c.remark || c.name); })),
-        h("button", { "data-wk": "fowhopickgo", disabled: !whoPick.length, onClick: () => { const ids = whoPick; setWhoPick(null); onGenCharPosts(tab, ids); }, className: "w-full active:opacity-80", style: { marginTop: 14, minHeight: 44, borderRadius: 12, background: whoPick.length ? FORUM_SKIN.accent : FORUM_SKIN.line, color: FORUM_SKIN.paper, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, whoPick.length ? "请这 " + whoPick.length + " 个人来发" : "先勾人"))),
+        h("button", { "data-wk": "fowhopickgo", disabled: !whoPick.length, onClick: () => { const ids = whoPick; setWhoPick(null); onGenCharPosts(tab === "发现" ? "关注" : tab, ids); }, className: "w-full active:opacity-80", style: { marginTop: 14, minHeight: 44, borderRadius: 12, background: whoPick.length ? FORUM_SKIN.accent : FORUM_SKIN.line, color: FORUM_SKIN.paper, fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))" } }, whoPick.length ? "请这 " + whoPick.length + " 个人来发" : "先勾人"))),
     // 「让 TA 发一条」挑发在哪个吧（她 2026-12-15「不要写死日常吧」）
     boardPick && h(Sheet, { onClose: () => setBoardPick(null) },
       h("div", { "data-wk": "foboardpick", style: { padding: "4px 4px 8px" } },
@@ -6738,8 +6739,12 @@ function TtsApiConfig({ toast, characters, onAssignVoice }) {
     if (oaFetching) return;
     if (!c.oaKey) { window.__toast && window.__toast("先填密钥再拉"); return; }
     setOaFetching(true);
+    // 模思自家平台没有模型列表（群友 2027-01-01「模思弄不了」）：认出是它就直接摆它文档里那两个
+    const mosi = /mosi\.cn|moss\.cn/i.test(String(c.oaBase || ""));
+    const MOSI_MODELS = ["moss-tts-1.5-flash", "moss-tts-1.0-pro"];
     try {
-      const all = await fetchModelList({ baseUrl: c.oaBase || "https://api.openai.com", apiKey: c.oaKey });
+      const all = await fetchModelList({ baseUrl: c.oaBase || "https://api.openai.com", apiKey: c.oaKey }).catch(e => { if (mosi) return []; throw e; });
+      if (mosi && !(all || []).length) { setOaList(MOSI_MODELS); window.__toast && window.__toast("模思没给列表，摆了它的两个语音模型，点模型框挑"); return; }
       // 语音模型名里多半带 tts／speech／audio／voice；挑得出就只摆这些，挑不出（有的站名字不带）就全摆
       const voiceish = (all || []).filter(m => /tts|speech|audio|voice|sound|moss|cosy|fish|index/i.test(m));
       const show = voiceish.length ? voiceish : (all || []);
@@ -8784,7 +8789,7 @@ function SenseConfig({
     style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink }
   }, "后台通知（试用）"), h("div", {
     style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 }
-  }, "切到别处后，单聊回复按气泡通知；系统暂停或关闭网页后不保证送达。iPhone 请先添加到主屏幕并从图标打开；Android、电脑需浏览器支持并允许通知。通知可能显示聊天内容。")), h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 8, flexShrink: 0 } }, h(Toggle, {
+  }, window.__qqShellCaps && window.__qqShellCaps.carry ? "等回复的时候可以切出去或锁屏，收到了会弹通知。别把 app 从后台划掉，划掉这一次就断了。通知可能显示聊天内容。" : "切到别处后，单聊回复按气泡通知；系统暂停或关闭网页后不保证送达。iPhone 请先添加到主屏幕并从图标打开；Android、电脑需浏览器支持并允许通知。通知可能显示聊天内容。")), h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 8, flexShrink: 0 } }, h(Toggle, {
     on: notifOn,
     onChange: v => {
       if (!window.Notify || !window.Notify.supported()) { toast && toast((window.Notify && window.Notify.whyUnsupported && window.Notify.whyUnsupported()) || "此设备/浏览器不支持通知"); return; }
@@ -8797,7 +8802,8 @@ function SenseConfig({
       } else { window.Notify.disable(); setNotifOn(false); toast && toast("已关闭锁屏通知"); }
     }
   }), notifOn ? h("button", { onClick: () => { if (window.Notify && window.Notify.test(0)) toast && toast("几秒内会弹一条，可以先锁屏等着看"); },
-    style: { border: "none", background: "transparent", color: t.accent, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", minHeight: 40 } }, "测试通知") : null)), h("div", {
+    style: { border: "none", background: "transparent", color: t.accent, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", minHeight: 40 } }, "测试通知") : null, window.__qqShellCaps && window.__qqShellCaps.turns ? h("button", { onClick: async () => { try { const s = await window.LlmCarry.log(); if (!s) { toast && toast("还没有记录：等回复时切走一次再来"); return; } await navigator.clipboard.writeText(s); toast && toast("已复制，里面只有时间和状态，没有聊天内容"); } catch (e) { toast && toast("没复制成，再点一次"); } },
+    style: { border: "none", background: "transparent", color: t.fog, fontFamily: F_BODY, fontSize: 12, minHeight: 40 } }, "复制切走记录") : null)), h("div", {
     className: "flex items-center justify-between py-4",
     style: { borderBottom: `1px solid ${t.line}` }
   }, h("div", { style: { paddingRight: 12 } }, h("div", {

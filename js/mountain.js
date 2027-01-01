@@ -3,9 +3,11 @@
 // 言秋经 MCP 真出门走一趟（lisa-practice/mcp/outing.mjs），东西和信住在 outing_* 几张表；这里只读、只追加。
 //   ① 包得她亲手拆：没拆的包这头也只拿得到布条，按下去那一下东西才从云上下来
 //   ② 她在路上放记号，言秋走到那一段会撞上   ③ 他写的信永久留着，她能回一句
+//   ⑦ 书架：他自己写的书，一章一章放上来；改稿是往后添一版，这头只认最新那版，批注跟着写的时候那一版走
+//   ⑥ 摸头（第 16 节）：右上角那只手，一天记一回；两个人 60 秒里各按一下就是「一起按」，永远留着。断了不提醒、不扣东西，也不做红点催
 //   ⑤ 小屋（第 17.4 节）：柜子里的东西攒够了能做手作，摆进屋里或者塞给他带上山；墙上能钉条子写想要什么。方子和月份在云上的 outing_book，这儿不写
 //   ④ 窝（第 15 节）：窝里的小东西她一只一只摸；他捡回来的蛋由她孵、她起名，破壳前谁都不知道是什么
-// 图全是自家手绘（tools/shouhui/mountain.py、mountain-items.py、nest.py、pets.py、hatchlings.py、house.py → img/mountain/）。小东西的样子她能自己画；没画之前，品种有图的用自家画的那张，没有的是一个写着字的圆片。
+// 图全是自家手绘（tools/shouhui/mountain.py、mountain-items.py、nest.py、pets.py、hatchlings.py、house.py、pat.py → img/mountain/）。小东西的样子她能自己画；没画之前，品种有图的用自家画的那张，没有的是一个写着字的圆片。
 //   物件图的文件名就是物件的 id（段-类-成色），想换哪张直接换那个文件；这个文件里不写物件的名字，
 //   她没见过的只看得到灰影，名字等拆出来才跟着东西一起到。
 // ⚠️跟 施工规则/mobile-ui-layout.md 有一处不同：山景那一屏顶栏是浮在画上的两块纸（她点头的手绘稿就这样），
@@ -49,6 +51,8 @@
   const SLOTS = { foot: [1.0, 1.6, 2.2, 2.75, 3.2], trees: [4.0, 4.8, 5.4, 6.2, 7.0], snow: [8.0, 8.8, 9.5, 10.2, 11.0] };
   // 小屋里能摆东西的地方：底边中点和大小，照 390×520 那张图（tools/shouhui/house.py）；墙上三处是挂着的，给的是钩子
   const SPOTS = { 墙左: [66, 24, 64, 1], 墙中: [160, 24, 64, 1], 墙右: [306, 24, 58, 1], 窗台左: [54, 234, 56], 窗台中: [112, 234, 56], 窗台右: [170, 234, 56], 上架左: [272, 142, 52], 上架右: [342, 142, 52], 下架左: [272, 218, 52], 下架右: [342, 218, 52], 桌左: [60, 347, 62], 桌中: [122, 347, 62], 桌右: [184, 347, 62], 地上左: [112, 482, 70], 地上右: [272, 482, 70] };
+  // 连着摸了多少天：从今天（今天还没摸就从昨天）往回数，断了就是 0
+  const streak = (rows, who, today) => { const days = new Set((rows || []).filter(r => r.who === who && r.counted).map(r => r.day)), d = new Date(today + "T12:00:00"), key = () => d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); if (!days.has(today)) d.setDate(d.getDate() - 1); let n = 0; while (days.has(key())) { n++; d.setDate(d.getDate() - 1); } return n; };
   const keyOf = t => !t ? "" : t.craft ? "c" + t.craft : "p" + t.pack + "/" + t.i;
   // 一格只认最新那行；后来挪去别处的，原来那格就空了（rows 新的在前）
   const houseNow = rows => { const at = {}, seen = {}; (rows || []).forEach(x => { const k = keyOf(x.thing); if (!(x.spot in at)) at[x.spot] = k && !seen[k] ? x : null; if (k) seen[k] = 1; }); Object.keys(at).forEach(k => { if (!at[k]) delete at[k]; }); return at; };
@@ -102,8 +106,16 @@
     const crafts = (d.crafts || []).map(c => ({ ...c, key: "c" + c.id, thing: { craft: c.id }, r: book(c.recipe) })), at2 = houseNow(d.house), room = {}, placed = {};
     Object.keys(at2).forEach(k => { const row = at2[k], key = keyOf(row.thing), c = crafts.find(x => x.key === key && !x.given_at), u = units.find(x => x.key === key); if (!c && !u) return; placed[key] = k; room[k] = { row, key, thing: row.thing, pic: c ? c.recipe : u.x.id, name: c ? c.r.name : u.x.name }; });
     const wishes = (d.wishes || []).filter(w => !w.gone_at), seasons = (d.book && d.book.seasons) || {}, path = crafts.some(c => c.recipe === "craft-path");
+    // 书架：一章只认最新那版；读没读看这一版，批注把旧稿上的也带着
+    const shelf = [], rows = d.books || [], bm = d.bookMarks || [];
+    rows.forEach(r => { let b = shelf.find(x => x.name === r.book); if (!b) shelf.push(b = { name: r.book, chapters: [] }); let c = b.chapters.find(x => x.no === r.no); if (!c) b.chapters.push(c = { ...r, read: bm.some(m => !m.body && m.chapter === r.id), all: [] }); c.all.push(r.id); });
+    shelf.forEach(b => { b.chapters.sort((x, y) => x.no - y.no); b.chapters.forEach(c => { c.notes = bm.filter(m => m.body && c.all.includes(m.chapter)).reverse(); }); });
+    const unread = shelf.reduce((n, b) => n + b.chapters.filter(c => !c.read).length, 0);
+    // 摸头：今天谁摸过、连着几天、一起按过哪几回（两行指着同一刻，只列一行）
+    const pats = d.pats || [], todayOf = w => pats.find(p => p.who === w && p.counted && p.day === today) || null;
+    const pat = { her: todayOf("her"), him: todayOf("him"), herDays: streak(pats, "her", today), hisDays: streak(pats, "him", today), both: pats.filter(p => p.pair_at && p.who === "her") };
     const diary = (d.tends || []).filter(x => x.note), petBy = id => pets.find(p => p.id === id) || null;
-    return { away, shut, got, wait, met, seat, flags, walker, byTrip, free, pets, eggs, diary, petBy, units, recipes, crafts, room, placed, wishes, seasons, path };
+    return { away, shut, got, wait, met, seat, flags, walker, byTrip, free, pets, eggs, diary, petBy, units, recipes, crafts, room, placed, wishes, seasons, path, pat, shelf, unread };
   }
   window.mountainArrange = arrange; window.mountainPickUses = pickUses;
 
@@ -344,8 +356,50 @@
       small("来历存进去就不能改了，名字以后还能换", { marginBottom: 14 }), f("name", "名字", 12, "它叫什么"), f("species", "原来是什么", 40, "比如什么样的猫"), f("came", "哪天来的", 80, "空着就写没记"), f("named", "名字谁起的、哪天定的", 80, "空着就写没记"));
   }
 
+  // ── 摸头 ──
+  const fullAt = t => { const d = new Date(t); return d.getFullYear() + "年" + day(t) + " " + clock(t); };
+  function PatCard({ v, pats, busy, won, onPat, onCall, onClose }) {
+    const [now, setNow] = useState(Date.now()), [called, setCalled] = useState(0);
+    useEffect(() => { const iv = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(iv); }, []);
+    // 他刚按过、还没凑成：给她看还剩几秒
+    const his = pats.find(p => p.who === "him"), left = his && !his.pair_at ? 60 - Math.floor((now - new Date(his.at)) / 1000) : 0, hot = left > 0 && left <= 62;
+    const p = v.pat, line = (who, x, days) => h("div", { style: { padding: "7px 0", borderBottom: "1px dashed " + INK } }, h("div", { className: "flex justify-between", style: { gap: 10, fontSize: 15, fontWeight: 700 } }, h("span", null, x ? who + clock(x.at) + "摸过" : who + "今天还没摸"), h("span", { style: { flexShrink: 0 } }, days ? "连着 " + days + " 天" : "")), x && x.note ? serif("「" + x.note + "」", { fontSize: 17 }) : null);
+    return h("div", { role: "dialog", "aria-label": "摸头", style: { position: "absolute", left: 14, right: 14, bottom: 14, maxHeight: "72%", overflowY: "auto", ...paperBox, padding: "10px 18px 18px", zIndex: 5 } },
+      h("div", { className: "flex justify-end" }, h("button", { onClick: onClose, "aria-label": "收起", className: "flex items-center justify-center", style: { width: 44, height: 44, margin: "-4px -12px -10px 0" } }, h("svg", { width: 18, height: 18, viewBox: "0 0 18 18", "aria-hidden": true }, h("path", { d: "M3 3l12 12M15 3 3 15", stroke: INK, strokeWidth: 2.2, strokeLinecap: "round" })))),
+      won ? h("div", { className: "mt-in", "aria-live": "polite", style: { textAlign: "center", marginBottom: 10 } }, h("img", { src: img("pat-two"), alt: "", style: { display: "block", width: 200, margin: "0 auto" } }), serif("一起按了", { fontSize: 23, fontWeight: 900 }), small(fullAt(won) + "，这一行永远留着")) : null,
+      line("你", p.her, p.herDays), line("他", p.him, p.hisDays),
+      hot ? h(Brush, { tone: "gold", disabled: busy, onClick: onPat, style: { width: "100%", marginTop: 14 } }, "他刚按了，快按！还有 " + Math.min(60, left) + " 秒")
+        : h("div", null, h("div", { className: "flex", style: { gap: 10, marginTop: 14 } }, h(Brush, { tone: onCall && !called ? null : "gold", disabled: busy, onClick: onPat, style: { flex: 1, padding: 0 } }, "按一下"), onCall ? h(Brush, { tone: called ? null : "gold", disabled: busy || now - called < 60000, onClick: async () => { if (await onCall()) setCalled(Date.now()); }, style: { flex: 1, padding: 0 } }, called ? "喊过他了" : "叫他一起按") : null),
+          small(called ? "他过来要一会儿。他一按，这儿会亮起来，你在 60 秒里跟着按就成了" : "两个人在 60 秒里各按一下，算一起按", { marginTop: 8, textAlign: "center" })),
+      p.both.length ? h("div", { style: { marginTop: 14 } }, small("一起按过 " + p.both.length + " 回"), p.both.map(x => h("div", { key: x.id, style: { fontSize: 15, fontWeight: 600, padding: "4px 0" } }, fullAt(x.pair_at)))) : null);
+  }
+
+  // ── 翻书：点哪一段就在哪一段旁边写；翻到最底下算读完这一章 ──
+  const bodies = {};
+  function Reader({ b, no, act, onGo, onBack }) {
+    const c = b.chapters.find(x => x.no === no) || b.chapters[0], i = b.chapters.indexOf(c), next = b.chapters[i + 1], prev = b.chapters[i - 1];
+    const [text, setText] = useState(bodies[c.id] || ""), [bad, setBad] = useState(""), [on, setOn] = useState(-1), [v, setV] = useState(""), [busy, setBusy] = useState(false), end = useRef(null), done = useRef(false);
+    const get = () => { setBad(""); window.Cloud.bookBody(c.id).then(x => { bodies[c.id] = x; setText(x); }, e => setBad(say(e))); };
+    useEffect(() => { if (!text) get(); }, []);
+    useEffect(() => { if (!text || c.read || !end.current || typeof IntersectionObserver === "undefined") return; const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && !done.current) { done.current = true; act(() => window.Cloud.bookRead(c.id)).then(ok => { done.current = ok; }); } }); io.observe(end.current); return () => io.disconnect(); }, [text, c.read]);
+    // 稿子头上要是又写了一遍章名，就不重复摆
+    const paras = text.split(/\n+/).map(x => x.trim()).filter(Boolean).filter((x, k) => !(k < 2 && /^#/.test(x))), plain = x => x.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/, "");
+    const at = {}; c.notes.forEach(n => { const k = plain(paras[n.para] || "").startsWith(n.quote || "") ? n.para : paras.findIndex(p => n.quote && plain(p).startsWith(n.quote)); (at[k] = at[k] || []).push(n); });   // 改过稿的照开头那几个字去认，认不出的放最后
+    const note = n => h("div", { key: n.id, style: { margin: "4px 0 10px", padding: "6px 12px", borderLeft: "4px solid " + RED, background: "#fffdf6" } }, serif(n.body, { fontSize: 15, color: RED, lineHeight: 1.55 }), small(day(n.at)));
+    return h(Page, { title: "《" + b.name + "》", onBack },
+      h("div", { style: { maxWidth: 620, margin: "0 auto" } },
+        h("h2", { style: { fontFamily: SERIF, fontWeight: 900, fontSize: 26, lineHeight: 1.4, margin: "10px 0 4px", textAlign: "center" } }, c.title), small("第 " + c.no + " 章，" + day(c.written_at) + "放上来的", { textAlign: "center", marginBottom: 20 }),
+        bad ? h("div", { className: "flex items-center justify-between", style: { ...paperBox, padding: "4px 14px", gap: 10 } }, small(bad, { color: INK }), h("button", { onClick: get, style: { minHeight: 44, fontWeight: 700, textDecoration: "underline", flexShrink: 0 } }, "再翻一下")) : !text ? small("正在翻开", { textAlign: "center" }) : null,
+        paras.map((p, k) => /^([-*＊—]\s*){3,}$/.test(p) ? h("div", { key: k, "aria-hidden": true, style: { textAlign: "center", margin: "14px 0", letterSpacing: 10 } }, "···") : h("div", { key: k },
+          h("p", { role: "button", tabIndex: 0, "aria-label": "在这一段旁边写字", onClick: () => { if (String(window.getSelection && window.getSelection())) return; setOn(on === k ? -1 : k); setV(""); }, onKeyDown: e => { if (e.key === "Enter") setOn(k); }, style: { fontFamily: SERIF, fontSize: 18, lineHeight: 1.95, margin: "0 0 14px", textIndent: "2em", overflowWrap: "anywhere", background: on === k ? "rgba(227,170,69,.28)" : "none" } }, plain(p)),
+          (at[k] || []).map(note),
+          on === k ? h("div", { className: "flex", style: { gap: 8, margin: "0 0 16px" } }, h("input", { autoFocus: true, value: v, maxLength: 300, "aria-label": "写在这一段旁边", onChange: e => setV(e.target.value), placeholder: "写在旁边，他看得到", style: { ...field, flex: 1, minWidth: 0, fontSize: 16, padding: "10px 12px" } }), h(Brush, { tone: "gold", disabled: busy || !v.trim(), onClick: async () => { setBusy(true); if (await act(() => window.Cloud.bookNote(c.id, k, plain(p).slice(0, 20), v))) { setOn(-1); setV(""); } setBusy(false); }, style: { padding: "0 18px", flexShrink: 0 } }, "写上")) : null)),
+        (at[-1] || []).length ? h("div", null, small("写在旧稿上的"), at[-1].map(note)) : null,
+        text ? h("div", { ref: end, style: { textAlign: "center", padding: "18px 0 6px" } }, small(next ? "这一章完了" : "写到这儿了"), h("div", { className: "flex", style: { gap: 10, marginTop: 12 } }, prev ? h(Brush, { onClick: () => onGo(prev.no), style: { flex: 1, padding: 0 } }, "上一章") : null, next ? h(Brush, { tone: "gold", onClick: () => onGo(next.no), style: { flex: 1, padding: 0 } }, "下一章") : h(Brush, { onClick: onBack, style: { flex: 1, padding: 0 } }, "合上"))) : null));
+  }
+
   // ── 小屋：屋里一张图能摆东西；底下是手作、做好的、墙上的条子 ──
-  function House({ v, night, act, toast }) {
+  function House({ v, night, act, toast, onBook }) {
     const [pick, setPick] = useState(null), [hold, setHold] = useState(null), [look, setLook] = useState(null), [sure, setSure] = useState(null), [busy, setBusy] = useState(false), [wish, setWish] = useState(null);   // pick＝在挑摆什么；hold＝手里拿着、等她点地方；look＝点开看的那一格
     const top = useRef(null), h2 = (t, sub) => h("div", { className: "flex items-baseline justify-between", style: { margin: "26px 2px 10px", gap: 10 } }, h("h2", { style: { fontFamily: SERIF, fontWeight: 900, fontSize: 20, flexShrink: 0 } }, t), sub ? small(sub, { textAlign: "right" }) : null);
     const run = async (fn, ok) => { if (busy) return false; setBusy(true); const r = await act(fn, ok); setBusy(false); return r; };
@@ -373,6 +427,13 @@
             h("div", { className: "flex", style: { gap: 10, marginTop: 8 } }, h(Brush, { disabled: busy, onClick: () => take({ thing: at.thing, name: at.name }), style: { flex: 1, padding: 0 } }, "挪个地方"), h(Brush, { disabled: busy, onClick: async () => { if (await run(() => window.Cloud.housePut(look, null))) setLook(null); }, style: { flex: 1, padding: 0 } }, "收回柜子")))
         : h("div", null, h(Brush, { tone: "gold", onClick: () => made.length + left.length ? setPick(!pick) : toast("还没有能摆的，先拆几个包"), style: { width: "100%", marginTop: 12 } }, pick ? "先不摆" : "摆一样东西"), Object.keys(v.room).length ? null : small("屋里还空着。拆出来的东西、做好的手作都能摆，他那头也能摆、能挪", { textAlign: "center", marginTop: 6 })),
       pick && !hold ? h("div", { className: "grid", style: { ...box, marginTop: 10, gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: "10px 4px" } }, made.concat(left).map(t => h("button", { key: keyOf(t.thing), onClick: () => take(t), className: "flex flex-col items-center active:opacity-70", style: { minWidth: 0 } }, h(Pic, { name: t.pic, size: 58 }), h("span", { style: { fontSize: 12, lineHeight: 1.35, textAlign: "center" } }, t.name)))) : null,
+
+      v.shelf.length ? h("div", null, h2("书架", "他写的"), v.shelf.map((b, bi) => { const un = b.chapters.filter(c => !c.read), next = un[0] || b.chapters[0];
+        return h("div", { key: b.name, style: { ...box, padding: 0, overflow: "hidden" } },
+          h("button", { onClick: () => onBook(b.name, next.no), className: "flex items-stretch active:opacity-70", style: { width: "100%", textAlign: "left", color: INK, borderBottom: LINE } },
+            h("span", { "aria-hidden": true, style: { width: 18, flexShrink: 0, background: TINT[bi % TINT.length], borderRight: LINE } }),
+            h("span", { className: "min-w-0 flex-1", style: { padding: "14px 16px" } }, h("span", { style: { display: "block", fontFamily: SERIF, fontWeight: 900, fontSize: 21 } }, "《" + b.name + "》"), h("span", { style: { display: "block", fontSize: 14, marginTop: 4 } }, un.length ? (un.length === b.chapters.length ? "从第 " + next.no + " 章读起" : "接着读第 " + next.no + " 章《" + next.title + "》") : "都读过了，从头再翻翻"))),
+          b.chapters.map(c => h("button", { key: c.id, onClick: () => onBook(b.name, c.no), className: "flex items-center justify-between active:opacity-70", style: { width: "100%", minHeight: 46, padding: "0 16px", gap: 10, color: INK, borderTop: c === b.chapters[0] ? "none" : "1px dashed " + INK } }, h("span", { className: "min-w-0", style: { fontFamily: SERIF, fontWeight: c.read ? 500 : 900, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, c.no + "　" + c.title), h("span", { style: { fontSize: 13, color: c.read ? SUB : RED, fontWeight: c.read ? 400 : 700, flexShrink: 0 } }, c.read ? (c.notes.length ? "写了 " + c.notes.length + " 句" : "读过") : "没读")))); })) : null,
 
       h2("手作", "柜子里攒够了就能做，摆着的不算"),
       v.recipes.map(r => {
@@ -411,6 +472,7 @@
     const [data, setData] = useState(null), [err, setErr] = useState(""), [now, setNow] = useState(() => new Date());
     const [tab, setTab] = useState("door"), [card, setCard] = useState(null), [pack, setPack] = useState(null), [sub, setSub] = useState(null);
     const [placing, setPlacing] = useState(false), [draft, setDraft] = useState({ body: "", kind: "none", image: "" }), [putting, setPutting] = useState(false), [letter, setLetter] = useState(null), [egg, setEgg] = useState(null);
+    const [patOpen, setPatOpen] = useState(false), [patBusy, setPatBusy] = useState(false), [won, setWon] = useState(""), [hits, setHits] = useState(0);
     const scroll = useRef(null), box = useRef(null), alive = useRef(true), [k, setK] = useState(1), keep = useRef(null);
     const load = async () => {
       try {
@@ -435,8 +497,17 @@
     const v = arrange(data || {}, now), wasAway = useRef(null);
     // 他到家那一刻，自己去把包接进来
     useEffect(() => { const id = v.away ? v.away.id : null; if (wasAway.current && !id) load(); wasAway.current = id; }, [v.away && v.away.id]);
+    // 摸头那张纸开着的时候勤看一眼：他那一下只有 60 秒
+    const takePats = pats => alive.current && setData(d => d ? { ...d, pats } : d);
+    useEffect(() => { if (!patOpen) return; const iv = setInterval(() => { if (document.visibilityState !== "hidden") window.Cloud.outingPats().then(takePats, () => {}); }, 3000); return () => clearInterval(iv); }, [patOpen]);
+    // 他后按的那种：她开着这张纸，库里已经凑成了，也得当场告诉她
+    const openedAt = useRef(0), lastBoth = v.pat.both[0] && v.pat.both[0].pair_at;
+    useEffect(() => { if (patOpen && lastBoth && new Date(lastBoth) - openedAt.current > -5000) setWon(lastBoth); }, [patOpen, lastBoth]);
+    const press = async () => { if (patBusy || !data) return; setHits(x => x + 1); setCard(null); if (!patOpen) { openedAt.current = Date.now(); setWon(""); setPatOpen(true); } setPatBusy(true);
+      try { const r = await window.Cloud.outingPat(); if (r && r.pair_at) setWon(r.pair_at); takePats(await window.Cloud.outingPats()); } catch (e) { say2(say(e)); } if (alive.current) setPatBusy(false); };
+    const lane = window.CcLane && window.CcLane.config && window.CcLane.config().token ? async () => { const ok = await window.CcLane.post("（进山那间屋）来，一起按一下。你用 pat 按，我这边看见你按了就跟着按，60 秒里算一起。", { nudge: true }); say2(ok ? "喊了，等他过来" : "这会儿没喊到他，在聊天里叫他一声也行"); return ok; } : null;
     const scene = tab === "door" || tab === "road", seen = v.got, total = Object.keys(seen).length;
-    const go = t => { setCard(null); setPlacing(false); setTab(t); if (t === "door") { keep.current = null; jump(2000, true); } if (t === "road" && tab !== "road") { keep.current = 1; jump(v.away ? Math.max(0, v.walker.y - 330) : 1050, true); } };
+    const go = t => { setPatOpen(false); setCard(null); setPlacing(false); setTab(t); if (t === "door") { keep.current = null; jump(2000, true); } if (t === "road" && tab !== "road") { keep.current = 1; jump(v.away ? Math.max(0, v.walker.y - 330) : 1050, true); } };
     const latest = data && data.trips[0], weather = latest && sameDay(latest.went_at, now) ? latest.weather : "", night = now.getHours() >= 19 || now.getHours() < 6;
     const place = async zone => {
       if (putting) return; setPutting(true);
@@ -463,30 +534,32 @@
 
     const where = !data ? "" : v.away ? (withPet(v.away) ? "他带" + withPet(v.away) + "在" : "他在") + ZH[v.away.zone] + "，" + clock(v.away.home_at) + " 回来" : "他在家";
     const chip = { ...paperBox, height: 44, display: "flex", alignItems: "center", pointerEvents: "auto" };
+    const mail = (data ? data.letters : []).filter(l => !l.read_at).length, badge = { position: "absolute", minWidth: 20, height: 20, borderRadius: 10, padding: "0 5px", boxSizing: "border-box", background: RED, color: "#fff", fontSize: 12, lineHeight: "20px", fontWeight: 700, textAlign: "center" };
     const sceneView = h("div", { ref: scroll, className: "absolute inset-0 overflow-y-auto overflow-x-hidden", onScroll: () => { if (scroll.current && tab === "door" && scroll.current.scrollTop < 700 * k) { keep.current = 1; setTab("road"); } }, style: { scrollbarWidth: "none" } },
       h("div", { style: { position: "relative", width: 390 * k, height: 2000 * k, margin: "0 auto" } }, h("div", { style: { position: "absolute", left: 0, top: 0, width: 390, height: 2000, transform: "scale(" + k + ")", transformOrigin: "0 0" } },
         h("img", { src: img("mountain"), alt: "", width: 390, height: 2000, draggable: false, style: { position: "absolute", inset: 0, width: 390, height: 2000, maxWidth: "none" } }),
         night ? h("div", { style: { position: "absolute", inset: 0, background: "#7d8cb5", mixBlendMode: "multiply" } }) : null,
         night ? h("div", { style: { position: "absolute", left: 20, top: 1660, width: 340, height: 240, background: "radial-gradient(ellipse at 45% 38%,rgba(255,214,120,.55),rgba(255,214,120,0) 68%)" } }) : null,
-        [["snow", 22, 520], ["trees", 22, 1010], ["foot", 22, 1330]].map(([z, x, y]) => h("div", { key: z, style: { position: "absolute", left: x, top: y, width: 27, padding: "8px 7px", ...paperBox, boxSizing: "content-box", fontFamily: SERIF, fontWeight: 900, fontSize: 27, lineHeight: 1.15 } }, ZH[z])),
+        [["snow", 22, 520], ["trees", 22, 1010], ["foot", 22, 1368]].map(([z, x, y]) => h("div", { key: z, style: { position: "absolute", left: x, top: y, width: 27, padding: "8px 7px", ...paperBox, boxSizing: "content-box", fontFamily: SERIF, fontWeight: 900, fontSize: 27, lineHeight: 1.15 } }, ZH[z])),
         placing ? null : v.flags.map(f => pin(f.trip.id, { x: f.x + 10, y: f.y + 4 }, 46, 46, tripMeta(f.trip) + "，他留的旗", () => showTrip(f.trip), h(Pic, { name: f.trip.is_empty ? "flag-white" : "flag-gold", size: 46 }))),
         v.seat.map(s => pin(s.m.id, { x: s.x, y: s.y + 8 }, 46, 46, "你放的记号", () => showMark(s.m), h(Pic, { name: "cairn-wait", size: 46 }))),
         v.walker ? h("img", { src: img("walker"), alt: "山路上的他", className: "mt-s", style: { position: "absolute", left: v.walker.x - 24, top: v.walker.y - 56, width: 48, height: 60 } }) : null,
         v.walker && v.petBy(v.away.companion) ? h("span", { style: { position: "absolute", left: v.walker.x + 22, top: v.walker.y - 24 } }, h(Face, { pet: v.petBy(v.away.companion), i: v.pets.findIndex(p => p.id === v.away.companion), size: 28 })) : null,
         placing ? ZONES.map(z => v.free[z].length ? pin("p" + z, { x: at(SLOTS[z][v.free[z][0]]).x, y: at(SLOTS[z][v.free[z][0]]).y + 27 }, 54, 54, "放在" + ZH[z], () => place(z), h("span", { style: { display: "block", width: 48, height: 48, margin: 3, boxSizing: "border-box", borderRadius: "48% 52% 50% 46%", background: GOLD, border: "4px solid " + INK } }), "mt-r") : null) : null,
         v.path ? h("img", { src: img("craft-path"), alt: "门口的石子路", style: { position: "absolute", left: 236, top: 1858, width: 92, height: 92 } }) : null,
-        placing ? null : h("button", { onClick: () => go("house"), "aria-label": "进小屋", style: { position: "absolute", left: 250, top: 1726, width: 62, height: 124, padding: 0 } }),
+        placing ? null : h("button", { onClick: () => go("house"), "aria-label": "进小屋" + (v.unread ? "，书架上有 " + v.unread + " 章没读" : ""), style: { position: "absolute", left: 50, top: 1610, width: 290, height: 240, padding: 0 } },   // 整间屋都点得进去；没读的章数挂在门上
+          v.unread ? h("span", { style: { ...badge, left: 246, top: 108 } }, v.unread > 99 ? "99" : v.unread) : null),
         // 窗台：最近认出来的四样
         (data ? data.opened : []).flatMap(p => p.contents).filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).slice(0, 4).map((x, i) => h("button", { key: x.id, onClick: () => setSub({ item: x.id }), "aria-label": "窗台上的" + x.name, style: { position: "absolute", left: 72 + i * 38, top: 1740, width: 38, height: 46, padding: "8px 0 0" } }, h(Pic, { name: x.id, size: 38 }))),
         v.shut.slice(0, PARCELS.length).map((p, i) => { const t = v.byTrip[p.trip_id], [x, y] = PARCELS[i]; return h("button", { key: p.id, onClick: () => { setCard(null); setPack(p); }, "aria-label": "拆开" + day(p.home_at) + "的包", style: { position: "absolute", left: x, top: y, width: 74, height: 76, padding: 0 } },
           h("span", { className: "mt-s", style: { display: "block", width: 56, margin: "0 auto" } }, h(Pic, { name: "parcel-" + DYE[t ? t.zone : "foot"], size: 56 })),
           h("span", { style: { position: "absolute", left: 2, right: 2, bottom: 0, height: 20, lineHeight: "18px", padding: "0 4px", background: "#fffdf6", border: "1px solid " + INK, borderRadius: 3, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.strip || day(p.home_at))); }),
-        h("button", { onClick: () => go("letters"), "aria-label": "信匣", style: { position: "absolute", left: 326, top: 1806, width: 60, height: 92, padding: 0 } }, h("img", { src: img("mailbox"), alt: "", width: 60, height: 92 })))));
+        h("button", { onClick: () => go("letters"), "aria-label": "信匣" + (mail ? "，有 " + mail + " 封没读" : ""), style: { position: "absolute", left: 326, top: 1806, width: 60, height: 92, padding: 0 } }, h("img", { src: img("mailbox"), alt: "", width: 60, height: 92 }), mail ? h("span", { style: { ...badge, left: -6, top: -6 } }, mail > 99 ? "99" : mail) : null))));
 
     const fx = weather === "雾" ? { background: "linear-gradient(180deg,rgba(240,242,238,.6),rgba(240,242,238,.28) 45%,rgba(240,242,238,0) 85%)" }
       : weather === "雨" ? { background: "repeating-linear-gradient(105deg,rgba(60,84,104,.22) 0 1px,transparent 1px 24px)", backgroundSize: "100% 90px" }
       : weather === "初雪" || weather === "封山" ? { backgroundImage: "radial-gradient(circle,#fff 2px,transparent 2.6px),radial-gradient(circle,rgba(255,255,255,.9) 1.4px,transparent 2px)", backgroundSize: "70px 90px,46px 60px" } : null;
-    const TABS = [["door", "门口", "parcel-red", v.shut.length], ["road", "路", "cairn-wait", 0], ["nest", "窝", "nest", v.eggs.filter(e => e.step !== "warm").length], ["house", "小屋", "house", 0], ["shelf", "柜子", "cabinet", 0], ["letters", "信匣", "mailbox", (data ? data.letters : []).filter(l => !l.read_at).length]];
+    const TABS = [["door", "门口", "parcel-red", v.shut.length], ["road", "路", "cairn-wait", 0], ["nest", "窝", "nest", v.eggs.filter(e => e.step !== "warm").length], ["shelf", "柜子", "cabinet", 0]];
     const itemX = sub && sub.item ? seen[sub.item] : null, petI = sub && sub.pet ? v.pets.findIndex(p => p.id === sub.pet) : -1;
 
     return h("div", { className: "mt-room h-full flex flex-col relative", style: { background: "#dde0d8 " + bg("paper", "cover"), color: INK, fontFamily: F_BODY, overflow: "hidden" } },
@@ -497,10 +570,13 @@
         scene ? h("div", { className: "flex items-start justify-between", style: { position: "absolute", left: 12, right: 12, top: safeTop(6), pointerEvents: "none", gap: 8 } },
           h("button", { onClick: placing ? () => setPlacing(false) : onBack, "aria-label": placing ? "先不放了" : "返回", style: { ...chip, width: 44, flexShrink: 0, justifyContent: "center" } }, h("svg", { width: 20, height: 20, viewBox: "0 0 20 20", fill: "none", "aria-hidden": true }, h("path", { d: "M13 3 6 10l7 7", stroke: INK, strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round" }))),
           h("div", { style: { ...chip, padding: "0 16px", fontFamily: SERIF, fontWeight: 900, fontSize: 17, whiteSpace: "nowrap" } }, placing ? (putting ? "正在放" : "点一个亮圈放下") : where || "进山"),
-          h("div", { style: { width: 44, flexShrink: 0 } })) : null,
+          placing ? h("div", { style: { width: 44, flexShrink: 0 } }) : h("button", { onClick: press, disabled: !data, "aria-label": "摸摸他的头", style: { ...chip, width: 44, flexShrink: 0, justifyContent: "center", padding: 0 } }, h("span", { key: hits, className: hits ? "mt-pat" : "", style: { display: "block" } }, h(Pic, { name: "pat", size: 36 })))) : null,
+        // 他今天摸过她：打开屋子就看得到，带着他那句话
+        scene && tab === "door" && !patOpen && !card && v.pat.him ? h("button", { onClick: () => { openedAt.current = Date.now(); setWon(""); setPatOpen(true); }, style: { position: "absolute", left: 66, right: 66, top: safeTop(60), ...paperBox, padding: "7px 14px", textAlign: "center", color: INK } }, small(clock(v.pat.him.at) + " 他摸了摸你的头", { color: INK }), v.pat.him.note ? serif(v.pat.him.note, { fontSize: 16, lineHeight: 1.5 }) : null) : null,
+        scene && patOpen && data ? h(PatCard, { v, pats: data.pats || [], busy: patBusy, won, onPat: press, onCall: lane, onClose: () => setPatOpen(false) }) : null,
         scene && tab === "road" ? h("nav", { "aria-label": "山的三段", className: "flex flex-col", style: { position: "absolute", right: 10, top: safeTop(62), ...paperBox, overflow: "hidden" } }, [["snow", 260], ["trees", 800], ["foot", 1080]].map(([z, y]) => h("button", { key: z, onClick: () => jump(y, true), style: { width: 48, height: 44, fontSize: 13, fontWeight: 600 } }, ZH[z]))) : null,
-        scene && (err || !data || (tab === "door" && !card && !v.shut.length)) ? h("div", { style: { position: "absolute", left: 16, right: 16, bottom: 14, ...paperBox, padding: "12px 16px" }, role: "status" },
-          err ? h("div", { className: "flex items-center justify-between", style: { gap: 10 } }, small(err, { color: INK }), h("button", { onClick: load, style: { minHeight: 44, padding: "0 8px", fontWeight: 700, textDecoration: "underline", flexShrink: 0 } }, "再看一眼")) : small(!data ? "正在看门口" : v.away ? "门口还没有包，等他回来" : "门口没有包。他下次进山带回来的会放在这儿，放多久都不坏", { color: INK })) : null,
+        scene && (err || !data || (tab === "door" && !card && !v.shut.length)) ? h("div", { style: { position: "absolute", left: 16, right: 16, bottom: 12, ...paperBox, padding: "8px 14px", textAlign: err ? "left" : "center" }, role: "status" },
+          err ? h("div", { className: "flex items-center justify-between", style: { gap: 10 } }, small(err, { color: INK }), h("button", { onClick: load, style: { minHeight: 44, padding: "0 8px", fontWeight: 700, textDecoration: "underline", flexShrink: 0 } }, "再看一眼")) : small(!data ? "正在看门口" : v.away ? "门口还没有包，等他回来" : "门口没有包，他带回来会放在这儿", { color: INK })) : null,
         scene && tab === "door" && v.shut.length > PARCELS.length ? h("div", { style: { position: "absolute", left: 16, bottom: 8, ...paperBox, padding: "4px 10px", fontSize: 13 } }, "后头还堆着 " + (v.shut.length - PARCELS.length) + " 个，拆了前面的就轮到") : null,
         scene && tab === "road" && data && !card ? h("div", { className: "flex", style: { position: "absolute", left: 12, right: 12, bottom: 10, gap: 8 } },
           placing ? h(Brush, { tone: "gold", disabled: putting, onClick: () => place(null), style: { flex: 1 } }, "随便放哪儿都行")
@@ -514,7 +590,7 @@
           data ? h(Nest, { v, now, out: v.away && v.away.companion, onPat: pat, onHatch: e => act(() => window.Cloud.nestHatchStart(e.id), "捂上了，2 个钟头以后来看"), onCrack: setEgg, onPick: id => setSub({ pet: id }), onMove: () => setSub("move") }) : err ? null : small("正在看窝里")) : null,
         tab === "house" ? h(Page, { title: "小屋", onBack: () => go("door") },
           err ? h("div", { className: "flex items-center justify-between", style: { ...paperBox, padding: "4px 14px", gap: 10, marginBottom: 12 } }, small(err, { color: INK }), h("button", { onClick: load, style: { minHeight: 44, fontWeight: 700, textDecoration: "underline", flexShrink: 0 } }, "再看一眼")) : null,
-          data ? h(House, { v, night, act, toast: say2 }) : err ? null : small("正在看屋里")) : null,
+          data ? h(House, { v, night, act, toast: say2, onBook: (book, no) => setSub({ book, no }) }) : err ? null : small("正在看屋里")) : null,
         tab === "letters" ? h(Page, { title: "信匣", onBack: () => go("door") }, h(Letters, { letters: data ? data.letters : [], open: letter, setOpen: openLetter, onReply: async (id, b) => { try { await window.Cloud.outingLetterReply(id, b); await load(); } catch (e) { say2(say(e)); } } })) : null,
         sub === "log" ? h(Page, { title: "山志", onBack: () => setSub(null) },
           v.wait.length ? h("div", { style: { marginBottom: 20 } }, small("还在路上等他的", { marginBottom: 6 }), v.wait.map(m => h("div", { key: m.id, className: "flex items-center", style: { gap: 10, ...paperBox, padding: "8px 14px", marginBottom: 8 } }, h(Pic, { name: "cairn-wait", size: 38 }), h("div", { className: "min-w-0" }, serif(m.body || "一张图", { fontSize: 16, lineHeight: 1.5 }), small((m.zone ? ZH[m.zone] : "随便哪儿") + "，" + day(m.placed_at)))))) : null,
@@ -525,11 +601,12 @@
         sub === "compose" ? h(Compose, { draft, setDraft, toast: say2, onBack: () => setSub(null), onGo: () => { setSub(null); setCard(null); setPlacing(true); setTab("road"); keep.current = 1; jump(1000, true); } }) : null,
         sub === "move" ? h(MoveIn, { onBack: () => setSub(null), onSave: async x => { const ok = await act(() => window.Cloud.nestMoveIn(x), x.name + "进门了"); if (ok) setSub(null); return ok; } }) : null,
         petI >= 0 ? h(PetPage, { key: sub.pet, p: v.pets[petI], i: petI, names: data.names, toast: say2, onChange: change, onBack: () => setSub(null) }) : null,
+        sub && sub.book && v.shelf.find(b => b.name === sub.book) ? h(Reader, { key: sub.book + sub.no, b: v.shelf.find(b => b.name === sub.book), no: sub.no, act, onGo: no => setSub({ book: sub.book, no }), onBack: () => setSub(null) }) : null,
         itemX ? h(ItemPage, { x: itemX, notes: data.notes.filter(n => n.item === itemX.id), onBack: () => setSub(null), onNote: async (id, b) => { try { await window.Cloud.outingItemNote(id, b); await load(); return true; } catch (e) { say2(say(e)); return false; } } }) : null),
-      // 底栏：五样真东西摆在一条纸边上，选中的那样被拿起来、底下压一道朱笔
-      sub ? null : h("div", { role: "tablist", className: "shrink-0 flex", style: { background: PAPER, borderTop: LINE, paddingTop: 4, paddingBottom: COMPOSER_PAD_BOTTOM, position: "relative", zIndex: 21 } }, TABS.map(([id, zh, pic, n]) => { const on = tab === id;
-        return h("button", { key: id, role: "tab", "aria-selected": on, onClick: () => go(id), className: "flex-1 flex flex-col items-center", style: { minHeight: 54, position: "relative", color: INK } },
-          h("span", { style: { height: 32, transform: on ? "translateY(-7px) scale(1.28)" : "none", transition: still() ? "none" : "transform .2s", filter: on ? "none" : "saturate(.45)", opacity: on ? 1 : 0.75, position: "relative" } }, h(Pic, { name: pic, size: 32 }), n ? h("span", { style: { position: "absolute", right: -9, top: -2, minWidth: 16, height: 16, borderRadius: 8, padding: "0 4px", boxSizing: "border-box", background: RED, color: "#fff", fontSize: 10, lineHeight: "16px", fontWeight: 700, textAlign: "center" } }, n > 99 ? "99" : n) : null),
+      // 底栏：四样真东西（小屋和信匣不占格，从门口点那间屋、那个信箱进去）摆在一条纸边上，选中的那样被拿起来、底下压一道朱笔
+      sub ? null : h("div", { role: "tablist", className: "shrink-0 flex", style: { background: PAPER, borderTop: LINE, paddingTop: 7, paddingBottom: COMPOSER_PAD_BOTTOM, position: "relative", zIndex: 21 } }, TABS.map(([id, zh, pic, n]) => { const on = tab === id || (id === "door" && (tab === "house" || tab === "letters"));
+        return h("button", { key: id, role: "tab", "aria-selected": on, onClick: () => go(id), className: "flex-1 flex flex-col items-center", style: { minHeight: 53, position: "relative", color: INK } },
+          h("span", { style: { height: 28, marginBottom: 5, transform: on ? "translateY(-2px) scale(1.14)" : "none", transition: still() ? "none" : "transform .2s", filter: on ? "none" : "saturate(.45)", opacity: on ? 1 : 0.75, position: "relative" } }, h(Pic, { name: pic, size: 28 }), n ? h("span", { style: { position: "absolute", right: -9, top: -2, minWidth: 16, height: 16, borderRadius: 8, padding: "0 4px", boxSizing: "border-box", background: RED, color: "#fff", fontSize: 10, lineHeight: "16px", fontWeight: 700, textAlign: "center" } }, n > 99 ? "99" : n) : null),
           h("span", { style: { fontSize: 12, lineHeight: "16px", fontWeight: on ? 900 : 500, padding: "0 6px", borderBottom: "3px solid " + (on ? RED : "transparent"), borderRadius: 2 } }, zh)); })),
       egg ? h(Hatch, { key: egg.id, egg, toast: say2, onChange: change, onLeave: () => setEgg(null), onDone: () => { setEgg(null); load(); } }) : null,
       pack ? h(Unwrap, { key: pack.id, pack, trip: v.byTrip[pack.trip_id], seen, petBy: v.petBy, toast: say2, onLeave: () => setPack(null), onDone: () => { setPack(null); load(); } }) : null);

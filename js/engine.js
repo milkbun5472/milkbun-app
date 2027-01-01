@@ -571,7 +571,43 @@ function netFailMsg(e, kind) {
     + "③ 网不通、梯子刚断、或者手机浏览器把这个地址拦了。先重试一次：同样的设置常常第二次就过。"
     + "原始报错：" + String((e && e.message) || e).slice(0, 80);
 }
-async function fetchT(url, options, ms) {
+// 等模型回话的时候切出去，这一枪别断（她 2027-01-01）：网页的 fetch 在 app 挂起那一刻就断了，
+//   新壳由壳来发、壳来收，等的时候 app 一直醒着（tools/ios-shell 的 Carrier），收完网页接着往下走。
+//   壳交回来的是【整段】：流式的那几种照样包成 Response，底下 pumpSSE 一行行读，一个字不用改。
+//   不走这条的：边收边念的（onDelta，要的就是增量）；旧壳、网页、安卓。
+//   ⚠️这里不挂网页自己的超时钟：挂起再醒来时那只钟会抢在回话前头响，把收好的话判成超时。时限交给壳数。
+function carryHandler(url, opts) {
+  if (opts && typeof opts.onDelta === "function" && !opts.carryWhole) return null;   // carryWhole：虽然写着 onDelta，界面上没人看增量，整段收也行
+  if (typeof window === "undefined" || !window.__qqShellCaps || !window.__qqShellCaps.carry) return null;
+  if (!/^https:/i.test(String(url))) return null;
+  const h = nativeHttpHandler();
+  return h && typeof h.postMessage === "function" ? h : null;
+}
+async function carryFetch(h, url, init, ms, opts) {
+  const told = !!(opts && opts.tag === "聊天" && window.Notify && window.Notify.isOn());
+  const r = await h.postMessage({ carry: true, url: String(url), method: init.method || "POST", headers: init.headers || {}, body: init.body || "",
+    timeoutMs: ms || 120000, ...(told ? { fallback: "回话收到了，点开看" } : {}) });
+  if (r && r.timeout) throw new Error("请求超时，请重试（模型或网络太慢）");
+  if (!r || r.error || !(r.status >= 200)) throw new Error(netFailMsg((r && r.error) || "empty response"));
+  const ct = Object.keys(r.headers || {}).find(k => k.toLowerCase() === "content-type");
+  return new Response(r.status === 204 || r.status === 304 ? null : String(r.text || ""), { status: r.status, headers: { "content-type": (ct && r.headers[ct]) || "application/json" } });
+}
+// 告诉壳这会儿还有几轮没写完（lane 数＋还没开 lane 的备料）：壳据此决定切走之后要不要一直醒着
+const carryBusy = { lanes: 0, early: 0, sent: 0 };
+function carryTellBusy() {
+  const n = carryBusy.lanes + carryBusy.early;
+  if (n === carryBusy.sent || !window.__qqShellCaps || !window.__qqShellCaps.turns) return;
+  carryBusy.sent = n;
+  const h = nativeHttpHandler();
+  if (h) try { Promise.resolve(h.postMessage({ carryTurns: n })).catch(() => {}); } catch (e) {}
+}
+if (typeof window !== "undefined") window.LlmCarry = { handler: carryHandler, send: carryFetch,
+  turns: n => { carryBusy.lanes = Math.max(0, Number(n) || 0); carryTellBusy(); },
+  early: d => { carryBusy.early = Math.max(0, carryBusy.early + d); carryTellBusy(); },
+  log: async () => { const h = nativeHttpHandler(); const r = h ? await h.postMessage({ carryLog: true }) : null; return (r && r.log) || ""; } };
+async function fetchT(url, options, ms, opts) {
+  const carry = carryHandler(url, opts);
+  if (opts && carry) return carryFetch(carry, url, options, ms, opts);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms || 120000);
   try {
@@ -1164,7 +1200,10 @@ async function callAI(p, system, messages, opts) {
     messages = await Promise.all(messages.map(async m => !m || !Array.isArray(m.imageDataUrls) ? m
       : { ...m, imageDataUrls: await Promise.all(m.imageDataUrls.map(u => /^data:image\/gif/i.test(String(u || "")) ? gifFirstFramePng(u) : u)) }));
   }
-  const once = () => !o.signal ? callAIOnce(p, system, messages, o) : userAborted() ? Promise.reject(abortErr())
+  // 每一枪都告诉壳「还没完」，不只聊天：造 app 这类一步接一步的，上一步在后台收完、下一步在后台开写，壳得接着撑（她 2027-01-01 年末信造 app 断在第二步）
+  const carry1 = d => { try { if (typeof window !== "undefined" && window.LlmCarry && window.LlmCarry.early) window.LlmCarry.early(d); } catch (e) {} };
+  const once = async () => { carry1(1); try { return await once0(); } finally { carry1(-1); } };
+  const once0 = () => !o.signal ? callAIOnce(p, system, messages, o) : userAborted() ? Promise.reject(abortErr())
     : Promise.race([callAIOnce(p, system, messages, o), new Promise((_, rej) => o.signal.addEventListener("abort", () => rej(abortErr()), { once: true }))]);
   try {
     const first = await once();
@@ -1312,7 +1351,7 @@ async function callAIOnce(p, system, messages, opts) {
   // 密钥住 Supabase secrets，浏览器一个字不存；函数只认 Lisa 本人登录态+域名白名单
   const viaProxy = p.proxyRef ? (url, bodyObj, xh) => {
     if (!(typeof window !== "undefined" && window.Cloud && window.Cloud.llmProxyFetch)) throw new Error("云端代理不可用：要先登录云同步");
-    return window.Cloud.llmProxyFetch(String(p.proxyRef).trim().toUpperCase(), url, bodyObj, xh, reqTimeout);
+    return window.Cloud.llmProxyFetch(String(p.proxyRef).trim().toUpperCase(), url, bodyObj, xh, reqTimeout, "POST", opts);
   } : null;
   if (fmt === "anthropic") {
     // ⭐prompt 缓存降房租（v48.34，小克两步方案只做第①步；第②步「重排稳定段」她拍板不做——现在的顺序活人感对，不动）：
@@ -1386,7 +1425,7 @@ async function callAIOnce(p, system, messages, opts) {
       if (!_noExt) headers["anthropic-beta"] = "extended-cache-ttl-2025-04-11"; // 1h 缓存的 beta 门（GA 后无害）
       const r = viaProxy
         ? await viaProxy(base + "/v1/messages", body, _noExt ? { "anthropic-version": "2023-06-01" } : { "anthropic-version": "2023-06-01", "anthropic-beta": "extended-cache-ttl-2025-04-11" })
-        : await fetchT(base + "/v1/messages", { method: "POST", headers, body: JSON.stringify(body) }, reqTimeout);
+        : await fetchT(base + "/v1/messages", { method: "POST", headers, body: JSON.stringify(body) }, reqTimeout, opts);
       return await readAIJSON(r);
     };
     // ⚠️按次计费防双扣：某线路一旦被记过「不吃 temperature」就直接裸发，不再白扣一次
@@ -1554,7 +1593,7 @@ async function callAIOnce(p, system, messages, opts) {
           "x-goog-api-key": p.apiKey
         },
         body: JSON.stringify(gBody)
-      }, reqTimeout);
+      }, reqTimeout, opts);
       // 报错时谷歌回的是普通 JSON（不是 event-stream），同一个响应直接按 JSON 读，不用再发一枪。
       if (!(stream && /text\/event-stream/i.test((r.headers && r.headers.get("content-type")) || ""))) return await readAIJSON(r);
       // 收完之后拼回跟一次性接口【一模一样】的形状，底下的 partsOf / 思考过滤 / 工具回合一个字都不用改。
@@ -1673,7 +1712,7 @@ async function callAIOnce(p, system, messages, opts) {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json", Authorization: "Bearer " + p.apiKey }, giftHeaders(p, opts)),
       body: JSON.stringify(body)
-    }, reqTimeout);
+    }, reqTimeout, opts);
     if (wantStream && /text\/event-stream/i.test(r.headers.get("content-type") || "")) {
       let text = "", usage = null, error = null, sseModel = "", streamDone = false, finishAt = 0, finishReason = "stop";
       // 思考链也要边收边攒（她 2026-12-04 开了全局流式之后）：一次给完那条路是从
@@ -11449,7 +11488,9 @@ async function ttsSynthOne(text, voiceId, opts) {
 // ElevenLabs 换成它认的 <break time="0.5s" />，Fish 不认标签，换成省略号让它自己停一下。
 // 情绪参数只有 MiniMax 有，这两家不传；语速照音色库里调的那一档。
 async function ttsSynthOther(a, txt, vid, spd) {
-  const ttsOaUrl = a => (a.oaBase || "https://api.openai.com") + "/v1/audio/speech";
+  // 地址多填了一截也认（群友 2027-01-01「模思弄不了」）：末尾的斜杠、/v1、/v1/audio/speech 都削掉再拼，
+  //   免得拼成 …/v1/v1/audio/speech 报 404。模思自家平台填 https://api.mosi.cn
+  const ttsOaUrl = a => String(a.oaBase || "https://api.openai.com").trim().replace(/\/+$/, "").replace(/\/v1(\/audio\/speech)?$/i, "").replace(/\/+$/, "") + "/v1/audio/speech";
   const ttsProvName = a => a.provider === "fish" ? "Fish Audio" : a.provider === "openai" ? "语音接口（OpenAI 格式）" : "ElevenLabs";
   let r;
   // 这家不让网页直连（跨域）时，借 MCP 那一个「转接」（她自己的 Cloudflare Worker）替手机去连，音频用 base64 带回来（群友 2026-11-30：MOSS 的 api.mosi.cn「Failed to fetch」）。
@@ -11483,7 +11524,9 @@ async function ttsSynthOther(a, txt, vid, spd) {
     const oaReq = fmt => viaFetch(ttsOaUrl(a), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.oaKey },
-      body: JSON.stringify({ model: a.oaModel || "gpt-4o-mini-tts", input: txt.replace(TTS_MARK_PAUSE, "…"), voice: vid || a.oaVoice || "alloy", ...(/moss/i.test(String(a.oaModel || "")) ? { voice_id: vid || a.oaVoice || "" } : {}), response_format: fmt, /* MOSI 自家平台（音色在 Mossland）认的是 voice_id；只给 moss 模型加，OpenAI 官方不收多余字段 */ speed: Math.max(0.25, Math.min(4, spd || 1)) })
+      body: JSON.stringify({ model: a.oaModel || "gpt-4o-mini-tts",
+        // 模思 moss-tts-1.5-flash 认自己的停顿记号 [pause 0.5s]：我们的 <#0.5#> 换过去，别家照旧换成省略号
+        input: /moss-tts-1\.5/i.test(String(a.oaModel || "")) ? txt.replace(TTS_MARK_PAUSE, m => "[pause " + Math.max(0.1, Math.min(10, Number((m.match(/\d+(?:\.\d+)?/) || ["0.5"])[0]))) + "s]") : txt.replace(TTS_MARK_PAUSE, "…"), voice: vid || a.oaVoice || "alloy", ...(/moss/i.test(String(a.oaModel || "")) ? { voice_id: vid || a.oaVoice || "" } : {}), response_format: fmt, /* MOSI 自家平台（音色在 Mossland）认的是 voice_id；只给 moss 模型加，OpenAI 官方不收多余字段 */ speed: Math.max(0.25, Math.min(4, spd || 1)) })
     }, 60000);
     r = await oaReq("mp3");
     if (!r.ok && r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403 && r.status !== 429) { const r2 = await oaReq("wav"); if (r2.ok) { r = r2; r._wav = true; } }
