@@ -46521,6 +46521,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     } catch (e) {}
     // 自动落盘：她挑过文件夹才会动，没挑就什么都不做。只读存档、只写那个文件夹。
     try { if (window.AutoBackup) window.AutoBackup.start(); } catch (e) {}
+    if (!window.__credentialVaultError && window.__credentialVaultLocked) { try { window.toast && window.toast("⚠️ 有 " + window.__credentialVaultLocked + " 条线路的密钥在这台手机上读不出来了。线路都还在，去「设置 · 文字模型」点编辑，把密钥重新填一次就能用", 8000); } catch (e) {} }
     if (!window.__credentialVaultError) return;
     try { window.toast && window.toast("⚠️ 本机 API 凭证金库打不开：" + window.__credentialVaultError + "——各条线路的密钥要去「设置 · API」重新填一次"); } catch (e) {}
   }, 2500);

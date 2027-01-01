@@ -7310,7 +7310,7 @@ function ImageApiConfig({ toast }) {
         main
           ? h("div", { "data-wk": "block", style: { marginTop: 7, alignSelf: "flex-start", fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.bg2, background: t.ink, borderRadius: 999, padding: "3px 9px" } }, "现在用的是这一站")
           : h("button", { onClick: e => { e.stopPropagation(); switchSite(p.id); }, className: "active:opacity-60", style: { marginTop: 7, alignSelf: "flex-start", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.line, borderRadius: 999, padding: "3px 9px", background: "transparent" } }, "设为主用"),
-        h("div", { className: "flex", style: { gap: 9, marginTop: "auto", paddingTop: 9 } },
+        h("div", { className: "flex", style: { gap: 9, flexWrap: "wrap", whiteSpace: "nowrap", marginTop: "auto", paddingTop: 9 } },
           h("button", { onClick: e => { e.stopPropagation(); openSite(p.id); }, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.ink } }, "编辑"),
           h("button", { onClick: e => { e.stopPropagation(); addSite(true, p); }, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, "复制副本"),
           store.profiles.length > 1 ? h("button", { onClick: e => { e.stopPropagation(); removeSite(p.id); }, style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#b55b51" } }, "删除") : null));
@@ -7341,7 +7341,7 @@ function ImageApiConfig({ toast }) {
         return h("div", { "data-wk": "block", key: p.id, onClick: () => switchSite(p.id), className: "active:opacity-75", style: { minHeight: 112, padding: "12px", borderRadius: 15, cursor: "pointer", background: t.bg, border: "1.5px solid " + (selected ? t.ink : t.line), display: "flex", flexDirection: "column" } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (p.enabled && p.baseUrl && p.apiKey ? "● " : "○ ") + (p.name || "未命名")),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.model || "还没选模型"),
-          h("div", { className: "flex", style: { gap: 10, marginTop: "auto", paddingTop: 8 } },
+          h("div", { className: "flex", style: { gap: 10, flexWrap: "wrap", whiteSpace: "nowrap", marginTop: "auto", paddingTop: 8 } },
             h("button", { onClick: e => { e.stopPropagation(); switchSite(p.id); }, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, selected ? "编辑中" : "编辑"),
             h("button", { onClick: e => { e.stopPropagation(); addSite(true, p); }, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, "复制副本"),
             store.profiles.length > 1 ? h("button", { onClick: e => { e.stopPropagation(); removeSite(p.id); }, style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#b55b51" } }, "删除") : null));
@@ -8446,7 +8446,8 @@ function ApiConfig({
         ((servedAll || {})[p.id] || {}).verdict === "diff"
           ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#a4442e", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "⚠ 实际给的是 " + servedAll[p.id].got)
           : null,
-        h("div", { className: "flex items-center", style: { gap: 9, marginTop: "auto", paddingTop: 10 } },
+        p.baseUrl && !p.apiKey ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#a4442e", marginTop: 3 } }, "还没填密钥") : null,
+        h("div", { className: "flex items-center", style: { gap: 9, flexWrap: "wrap", whiteSpace: "nowrap", marginTop: "auto", paddingTop: 10 } },
           h("button", { onClick: e => { e.stopPropagation(); setCurId(p.id); setEditing(true); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "编辑"),
           h("button", { onClick: e => { e.stopPropagation(); duplicateProfile(p); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub } }, "复制副本"),
           list.length > 1 ? h("button", { onClick: e => { e.stopPropagation(); removeProfile(p); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, "删除") : null,
@@ -8496,7 +8497,7 @@ function ApiConfig({
       } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name || "未命名配置"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.45, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.model || "还没选择模型"),
-        h("div", { className: "flex items-center", style: { gap: 10, marginTop: "auto", paddingTop: 10 } },
+        h("div", { className: "flex items-center", style: { gap: 10, flexWrap: "wrap", whiteSpace: "nowrap", marginTop: "auto", paddingTop: 10 } },
           h("button", { onClick: e => { e.stopPropagation(); setCurId(p.id); setModels([]); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: selected ? t.ink : t.sub } }, selected ? "编辑中" : "编辑"),
           h("button", { onClick: e => { e.stopPropagation(); duplicateProfile(p); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub } }, "复制副本"),
           list.length > 1 ? h("button", { onClick: e => { e.stopPropagation(); removeProfile(p); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, "删除") : null,
