@@ -16972,6 +16972,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         if (typeof w !== "string" || actSlotOf(w) != null || !/actslot\d+/.test(w)) return acc.concat([w]);
         return acc.concat(w.split(/(actslot\d+)/).map(x => x.trim()).filter(x => x && !/^[\s\p{P}]+$/u.test(x)));
       }, []);
+      // 动作前面那泡停在逗号上（她 2027-01-01 截图：「行了，」单独一泡、下面接一行动作）：话到这儿先停，逗号换成句末不带标点
+      words = words.map((w, k) => typeof w === "string" && actSlotOf(w) == null && actSlotOf(words[k + 1]) != null ? w.replace(/[，,、；;]\s*$/, "") : w);
       const _yueFill = _bilingualOn && typeof translateToZh === "function"
         ? words.map(w => { const lg = !_biZh.get(bilingualKey(w)) && !_biCovered.has(bilingualKey(w)) && typeof w === "string" && emoteSlotOf(w) == null && voiceSlotOf(w) == null && actSlotOf(w) == null ? (hanLangOf(char) ? hanLineLang(w) : translatableLang(w)) : "";
             return lg ? translateToZh(w, lg, { noModel: true }).then(r => (r && r.zh) || "").catch(() => "") : null; })
