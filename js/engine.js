@@ -11488,7 +11488,9 @@ async function ttsSynthOne(text, voiceId, opts) {
 // ElevenLabs 换成它认的 <break time="0.5s" />，Fish 不认标签，换成省略号让它自己停一下。
 // 情绪参数只有 MiniMax 有，这两家不传；语速照音色库里调的那一档。
 async function ttsSynthOther(a, txt, vid, spd) {
-  const ttsOaUrl = a => (a.oaBase || "https://api.openai.com") + "/v1/audio/speech";
+  // 地址多填了一截也认（群友 2027-01-01「模思弄不了」）：末尾的斜杠、/v1、/v1/audio/speech 都削掉再拼，
+  //   免得拼成 …/v1/v1/audio/speech 报 404。模思自家平台填 https://api.mosi.cn
+  const ttsOaUrl = a => String(a.oaBase || "https://api.openai.com").trim().replace(/\/+$/, "").replace(/\/v1(\/audio\/speech)?$/i, "").replace(/\/+$/, "") + "/v1/audio/speech";
   const ttsProvName = a => a.provider === "fish" ? "Fish Audio" : a.provider === "openai" ? "语音接口（OpenAI 格式）" : "ElevenLabs";
   let r;
   // 这家不让网页直连（跨域）时，借 MCP 那一个「转接」（她自己的 Cloudflare Worker）替手机去连，音频用 base64 带回来（群友 2026-11-30：MOSS 的 api.mosi.cn「Failed to fetch」）。
@@ -11522,7 +11524,9 @@ async function ttsSynthOther(a, txt, vid, spd) {
     const oaReq = fmt => viaFetch(ttsOaUrl(a), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.oaKey },
-      body: JSON.stringify({ model: a.oaModel || "gpt-4o-mini-tts", input: txt.replace(TTS_MARK_PAUSE, "…"), voice: vid || a.oaVoice || "alloy", ...(/moss/i.test(String(a.oaModel || "")) ? { voice_id: vid || a.oaVoice || "" } : {}), response_format: fmt, /* MOSI 自家平台（音色在 Mossland）认的是 voice_id；只给 moss 模型加，OpenAI 官方不收多余字段 */ speed: Math.max(0.25, Math.min(4, spd || 1)) })
+      body: JSON.stringify({ model: a.oaModel || "gpt-4o-mini-tts",
+        // 模思 moss-tts-1.5-flash 认自己的停顿记号 [pause 0.5s]：我们的 <#0.5#> 换过去，别家照旧换成省略号
+        input: /moss-tts-1\.5/i.test(String(a.oaModel || "")) ? txt.replace(TTS_MARK_PAUSE, m => "[pause " + Math.max(0.1, Math.min(10, Number((m.match(/\d+(?:\.\d+)?/) || ["0.5"])[0]))) + "s]") : txt.replace(TTS_MARK_PAUSE, "…"), voice: vid || a.oaVoice || "alloy", ...(/moss/i.test(String(a.oaModel || "")) ? { voice_id: vid || a.oaVoice || "" } : {}), response_format: fmt, /* MOSI 自家平台（音色在 Mossland）认的是 voice_id；只给 moss 模型加，OpenAI 官方不收多余字段 */ speed: Math.max(0.25, Math.min(4, spd || 1)) })
     }, 60000);
     r = await oaReq("mp3");
     if (!r.ok && r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403 && r.status !== 429) { const r2 = await oaReq("wav"); if (r2.ok) { r = r2; r._wav = true; } }
