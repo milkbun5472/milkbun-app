@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.170";
+const APP_VERSION = "v92.171";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -14836,7 +14836,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       const _gapH = _lastAnyInteractionTs ? (Date.now() - _lastAnyInteractionTs) / 3600000 : 0;
       // 她按「回复」让他先开口、隔了很久没新消息的那种（她同一天「过很久我按回复键让他先说话他也不会开新话题」）也一样
       const longGapHint = (opts.proactive ? proactiveFreshStart : contMode && !firstWord) && _gapH >= 6 && !opts.promise && !opts.phoneAs
-        ? "\n\n【隔了约 " + Math.round(_gapH) + " 小时】上回聊的那件事已经过去了：这次开一个新的话头，说你此刻想说的事。不提 Ta 多久没来找你、多久没说话。" : "";
+        ? (timeAwareFor(charId) ? "\n\n【隔了约 " + Math.round(_gapH) + " 小时】" : "\n\n【这一次】") + "上回聊的那件事已经过去了：这次开一个新的话头，说你此刻想说的事。不提 Ta 多久没来找你、多久没说话。" : "";
       const proactiveHintAll = proactiveHint + offTailHint + openerAvoid + longGapHint + (opts.proactive && !currentlyTogetherWithChar(charId) ? lastMeetFact(charId) : "") + (opts.proactive && currentlyTogetherWithChar(charId)
         ? "\n【此刻你们在一起】这一次不是隔着手机发消息：你人就在" + uName + "身边，是你自己先开口跟她说话——话是当面说出口的，她是听见的。不说「发消息」「看到你消息」「打字」这类隔着手机的话。"
         : "") + (opts.proactive
