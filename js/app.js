@@ -10405,7 +10405,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const personId = offlinePersonId(scopeKey), roomId = String(scopeKey).split("::room::")[1];
     return window.ChatRooms.get(personId, roomId);
   };
-  const pOffline = (scopeKey, updater) => setOfflines(prev => {
+  // 开机时本机的文字库还没读完（她 2027-01-01「小房间里的线下总是丢」）：这时读到的是旧的那份，拿它当底写回去会把新的盖掉。
+  //   等读完了再写；打开线下那一下也等读完了再换成读到的那份
+  const offVaultWait = fn => { if (typeof txtVaultState === "function" && typeof txtVaultReady === "function" && !txtVaultState().done) { txtVaultReady(15000).then(() => fn(), () => fn()); return true; } return false; };
+  const pOffline = (scopeKey, updater) => { if (offVaultWait(() => pOffline(scopeKey, updater))) return; pOfflineNow(scopeKey, updater); };
+  const pOfflineNow = (scopeKey, updater) => setOfflines(prev => {
     // ⚠️内存里还没这个人的线下（这次开 App 还没进过他的线下）就先从存储读，绝不拿 [] 当底（2026-10-08 群友：
     //   「往期只能看到最近一次的了」）。约会、旅行、扭蛋兑线下、地图上撞见这几条入口直接 startOffline，
     //   不走 openOffline 那道先读存储的门——拿 [] 当底再存回去，往期就被「只有新这一场」整份盖掉了。
@@ -10431,6 +10435,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const list = loadJSON("x_offline:" + scopeKey, []);
     setOfflines(prev => ({ ...prev, [scopeKey]: list }));
     offlinesRef.current = { ...offlinesRef.current, [scopeKey]: list };
+    offVaultWait(() => { const l2 = loadJSON("x_offline:" + scopeKey, []); offlinesRef.current = { ...offlinesRef.current, [scopeKey]: l2 }; setOfflines(prev => ({ ...prev, [scopeKey]: l2 })); });
     setOfflineRoomId(rid);
     setOfflineChar(char);
   };
@@ -12376,7 +12381,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const log = ((isG ? groupChatsRef.current[ownerId] : chatsRef.current[threadKey]) || [])[msgIndex];
     if (!log || log.kind !== "offlinelog") return;
     const list = isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, []) || [])
-      : (offlinesRef.current[ownerId] || loadJSON("x_offline:" + ownerId, []) || []);
+      : (offlinesRef.current[threadKey || ownerId] || loadJSON("x_offline:" + (threadKey || ownerId), []) || []);   // 小房间的线下存在房间那一份（她 2027-01-01「小房间里的线下总是丢」）
     if (offlineLogSessionFor(list, log)) { if (!quiet) toast("这一场还在往期里，不用放"); return offlineLogSessionFor(list, log); }
     const raw = String(log.transcript || "").trim();
     if (!raw) { if (!quiet) toast("这张卡上没存原话，放不回去"); return null; }
@@ -12401,7 +12406,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const sess = { id: log.ofs || ("off_card_" + endTs), startTs, endTs, styleKey: "default", stylePrompt: "", taste: "", customNotes: [],
       summary: String(log.content || ""), cardRestored: true, msgs };
     const put = l => [...l, sess].sort((x, y) => (y.startTs || 0) - (x.startTs || 0));
-    if (isG) pGOffline(ownerId, l => put(l)); else pOffline(ownerId, l => put(l));
+    if (isG) pGOffline(ownerId, l => put(l)); else pOffline(threadKey || ownerId, l => put(l));
     if (!quiet) toast("放回往期了" + (raw.length >= TRANSCRIPT_KEEP_MAX - 20 ? "：这一场太长，卡上只留了后半截" : ""));
     return sess;
   };
@@ -12413,7 +12418,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const prev = log.prevSummary, ofs = log.ofs, since = Number(log.resumTs || 0);
     const back = m => { const { prevSummary, resumTs, ...rest } = m; return { ...rest, content: prev }; };
     if (isG) { pGChat(ownerId, p => p.map((m, i) => i === msgIndex ? back(m) : m)); if (ofs) pGOffline(ownerId, list => list.map(x => x.id === ofs ? { ...x, summary: prev } : x)); }
-    else { pChat(threadKey, p => p.map((m, i) => i === msgIndex ? back(m) : m)); if (ofs) pOffline(ownerId, list => list.map(x => x.id === ofs ? { ...x, summary: prev } : x)); }
+    else { pChat(threadKey, p => p.map((m, i) => i === msgIndex ? back(m) : m)); if (ofs) pOffline(threadKey || ownerId, list => list.map(x => x.id === ofs ? { ...x, summary: prev } : x)); }
     if (ofs && since) saveMemLib((memLibRef.current || []).filter(x => !(x && x.ofs === ofs && Number(x.ts || 0) >= since)));
     toast("换回上一版了");
   };
@@ -12423,7 +12428,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (!log || log.kind !== "offlinelog") return;
     // 往期里没这一场（群友 2026-12-11：频道结束线下时掉线，卡上有原话，重新总结却说找不到）：往期那张表没读进来的先从存档读；
     //   真没了就照卡上存的原话放回往期再总结——跟「放回往期」同一条路
-    let sess = offlineLogSessionFor(isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, [])) : (offlinesRef.current[ownerId] || loadJSON("x_offline:" + ownerId, [])), log);
+    let sess = offlineLogSessionFor(isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, [])) : (offlinesRef.current[threadKey || ownerId] || loadJSON("x_offline:" + (threadKey || ownerId), [])), log);
     if (!sess) sess = restoreOfflineFromCard(kind, ownerId, threadKey, msgIndex, true);
     if (!sess) { toast("找不到这场线下的记录了，卡上也没存原话，没法补总结"); return; }
     const group = isG ? groups.find(g => g.id === ownerId) : null;
@@ -12456,7 +12461,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       pGChat(ownerId, p => p.map((m, i) => i === msgIndex ? { ...m, content: summary, ofs: sess.id, prevSummary: _prevSum, resumTs: _resumTs } : m));
       toast(interopOn ? "已补记入记忆库" : "已补上总结（记忆只留在本群）");
     } else {
-      pOffline(ownerId, list => list.map(x => x.id === sess.id ? { ...x, summary: summary } : x));
+      pOffline(threadKey || ownerId, list => list.map(x => x.id === sess.id ? { ...x, summary: summary } : x));
       addMemEntry({ text: summary, tags: ["线下"], charIds: [ownerId], knownBy: [ownerId], source: "auto", ofs: sess.id });
       details.forEach(dt => addMemEntry({ text: dt, tags: ["线下", "细节"], charIds: [ownerId], knownBy: [ownerId], source: "auto", ofs: sess.id }));
       opens.forEach(op => addMemEntry({ text: op, tags: ["线下", "约定"], charIds: [ownerId], knownBy: [ownerId], source: "auto", open: true, ofs: sess.id }));
