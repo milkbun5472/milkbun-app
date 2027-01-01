@@ -6739,8 +6739,12 @@ function TtsApiConfig({ toast, characters, onAssignVoice }) {
     if (oaFetching) return;
     if (!c.oaKey) { window.__toast && window.__toast("先填密钥再拉"); return; }
     setOaFetching(true);
+    // 模思自家平台没有模型列表（群友 2027-01-01「模思弄不了」）：认出是它就直接摆它文档里那两个
+    const mosi = /mosi\.cn|moss\.cn/i.test(String(c.oaBase || ""));
+    const MOSI_MODELS = ["moss-tts-1.5-flash", "moss-tts-1.0-pro"];
     try {
-      const all = await fetchModelList({ baseUrl: c.oaBase || "https://api.openai.com", apiKey: c.oaKey });
+      const all = await fetchModelList({ baseUrl: c.oaBase || "https://api.openai.com", apiKey: c.oaKey }).catch(e => { if (mosi) return []; throw e; });
+      if (mosi && !(all || []).length) { setOaList(MOSI_MODELS); window.__toast && window.__toast("模思没给列表，摆了它的两个语音模型，点模型框挑"); return; }
       // 语音模型名里多半带 tts／speech／audio／voice；挑得出就只摆这些，挑不出（有的站名字不带）就全摆
       const voiceish = (all || []).filter(m => /tts|speech|audio|voice|sound|moss|cosy|fish|index/i.test(m));
       const show = voiceish.length ? voiceish : (all || []);
