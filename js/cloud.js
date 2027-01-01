@@ -1517,7 +1517,7 @@
     // ⚠️没拆的包只取布条和日子，contents 一个字都不下来——她自己这头也等拆了才知道
     async outingHouse() {
       const user = await this.outingUser();
-      const [shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, pats, book] = await Promise.all([
+      const [shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, pats, books, bookMarks, book] = await Promise.all([
         this.outingAll(user, "outing_packs", "id,trip_id,home_at,strip", "home_at", q => q.is("opened_at", null)),
         this.outingAll(user, "outing_packs", "id,trip_id,home_at,strip,opened_at,contents", "home_at", q => q.not("opened_at", "is", null)),
         this.outingAll(user, "outing_trips", "id,zone,weather,night,went_at,home_at,is_empty,note,companion,fork,chose,bring", "went_at"),
@@ -1534,9 +1534,11 @@
         this.outingAll(user, "outing_house", "id,spot,thing,who,at", "at"),
         this.outingAll(user, "outing_wishes", "id,want,body,placed_at,found_at,found_pack,gone_at", "placed_at"),
         this.outingPats(),
+        this.outingAll(user, "outing_books", "id,book,no,title,written_at", "written_at"),   // 正文翻到哪章取哪章
+        this.outingAll(user, "outing_book_marks", "id,chapter,para,quote,body,at", "at"),
         client.from("outing_book").select("k,v").then(r => { if (r.error) throw r.error; const o = {}; (r.data || []).forEach(x => { o[x.k] = x.v; }); return o; })
       ]);
-      return { shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, pats, book };
+      return { shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, pats, books, bookMarks, book };
     },
     // 拆：回来的就是包里的东西。别处先拆过了就把那一份取回来，不算错
     async outingOpen(id) {
@@ -1612,6 +1614,23 @@
       const { error } = await client.from("outing_pets").insert({ user_id: user.id, origin: "moved", first_name: x.name, species: x.species, came: x.came || "没记", named: x.named || "没记" });
       if (error) throw error.code === "23505" ? new Error("窝里已经有一只叫这个名字的了") : error;
     },
+    // ---- 他写的书（建表在 supabase/outing_books.sql）----
+    async bookBody(id) {
+      await this.outingUser();
+      const { data, error } = await client.from("outing_books").select("body").eq("id", id).maybeSingle();
+      if (error || !data) throw error || new Error("没找到这一章");
+      return data.body;
+    },
+    async bookRead(id) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_book_marks").insert({ user_id: user.id, chapter: id });
+      if (error && error.code !== "23505") throw error;
+    },
+    async bookNote(id, para, quote, body) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_book_marks").insert({ user_id: user.id, chapter: id, para: para, quote: quote, body: String(body || "").trim() });
+      if (error) throw error;
+    },
     // ---- 摸头和一起按（建表在 supabase/outing_pats.sql）---- 几点按的、凑没凑成都由库里的钟说了算
     async outingPats() { return this.outingAll(await this.outingUser(), "outing_pats", "id,who,day,at,counted,note,pair_at", "at"); },
     async outingPat() {
@@ -1666,7 +1685,7 @@
       if (!client) return null;
       const user = await this.outingUser(), out = {};
       for (const [t, by] of [["outing_trips", "went_at"], ["outing_packs", "home_at"], ["outing_marks", "placed_at"], ["outing_letters", "written_at"], ["outing_item_notes", "written_at"],
-        ["outing_pets", "arrived_at"], ["outing_pet_changes", "written_at"], ["outing_eggs", "home_at"], ["outing_tends", "at"], ["outing_crafts", "made_at"], ["outing_used", "at"], ["outing_house", "at"], ["outing_wishes", "placed_at"], ["outing_pats", "at"]])
+        ["outing_pets", "arrived_at"], ["outing_pet_changes", "written_at"], ["outing_eggs", "home_at"], ["outing_tends", "at"], ["outing_crafts", "made_at"], ["outing_used", "at"], ["outing_house", "at"], ["outing_wishes", "placed_at"], ["outing_pats", "at"], ["outing_books", "written_at"], ["outing_book_marks", "at"]])
         out[t] = await this.outingAll(user, t, "*", by);
       return out;
     },

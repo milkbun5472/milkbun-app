@@ -113,3 +113,11 @@ test("摸头：只能经库里那一步按，几点和凑没凑成都由库说�
   const w = J(box.window.mountainArrange({ pats: rows }, new Date(2027, 0, 9, 12))).pat; assert.deepEqual([w.herDays, w.hisDays, w.both.length], [0, 0, 1]);
   for (const n of ["pat", "pat-two"]) assert.ok(fs.existsSync(`img/mountain/${n}.webp`), n);
 });
+
+// ── 书架 ──
+test("书架：一章只认最新那版，旧稿上的批注还在；读没读看这一版；稿子谁也盖不掉", () => {
+  const q = fs.readFileSync("supabase/outing_books.sql", "utf8"); assert.match(q, /grant select, insert on public\.outing_books to service_role/); assert.doesNotMatch(q, /grant[^;]*(delete|update on public\.outing_books )/i);
+  assert.ok(!mt.includes("炮楼")); for (const t of ["outing_books", "outing_book_marks"]) assert.ok(part.includes('["' + t + '"'), t); assert.doesNotMatch(part.match(/outing_books", "([^"]+)", "written_at"/)[1], /body/);
+  const c = (id, no, title) => ({ id, book: "书", no, title, written_at: "x" }), d = { books: [c("b2", 2, "二改"), c("c", 3, "三"), c("b1", 2, "二"), c("a", 1, "一")], bookMarks: [{ id: "n", chapter: "b1", para: 0, quote: "头", body: "字" }, { id: "r1", chapter: "b1" }, { id: "r2", chapter: "a" }] };
+  const v = J(box.window.mountainArrange(d, new Date())); assert.deepEqual(v.shelf[0].chapters.map(x => [x.no, x.title, x.read, x.notes.length]), [[1, "一", true, 0], [2, "二改", false, 1], [3, "三", false, 0]]); assert.equal(v.unread, 2);
+});
