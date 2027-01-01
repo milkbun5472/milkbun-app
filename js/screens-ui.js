@@ -8799,7 +8799,8 @@ function SenseConfig({
     }
   }), notifOn ? h("button", { onClick: () => { if (window.Notify && window.Notify.test(0)) toast && toast("几秒内会弹一条，可以先锁屏等着看"); },
     style: { border: "none", background: "transparent", color: t.accent, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", minHeight: 40 } }, "测试通知") : null, window.__qqShellCaps && window.__qqShellCaps.turns ? h("button", { onClick: async () => { try { const s = await window.LlmCarry.log(); if (!s) { toast && toast("还没有记录：等回复时切走一次再来"); return; } await navigator.clipboard.writeText(s); toast && toast("已复制，里面只有时间和状态，没有聊天内容"); } catch (e) { toast && toast("没复制成，再点一次"); } },
-    style: { border: "none", background: "transparent", color: t.fog, fontFamily: F_BODY, fontSize: 12, minHeight: 40 } }, "复制切走记录") : null)), h("div", {
+    style: { border: "none", background: "transparent", color: t.fog, fontFamily: F_BODY, fontSize: 12, minHeight: 40 } }, "复制切走记录") : null, window.__qqShellCaps && window.__qqShellCaps.probe ? h("button", { onClick: async () => { const why = await window.LlmCarry.probe(); toast && toast(why || "开始了，现在锁屏，3 分钟后会弹结果。不调模型、不花钱", 5000); },
+    style: { border: "none", background: "transparent", color: t.fog, fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", minHeight: 40 } }, "后台试验") : null)), h("div", {
     className: "flex items-center justify-between py-4",
     style: { borderBottom: `1px solid ${t.line}` }
   }, h("div", { style: { paddingRight: 12 } }, h("div", {

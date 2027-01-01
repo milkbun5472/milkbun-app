@@ -68,3 +68,10 @@ test("年末的信造 app：写着 onDelta 也交给壳整段收；每一枪都�
   await once(async () => 1)(); await assert.rejects(once(async () => { throw new Error("x"); })());
   assert.deepEqual(seen, [1, -1, 1, -1]);
 });
+test("后台试验：只有新壳露按钮；id 在 plist 名单里、每次全新；试验不动正常那条路", () => {
+  const ui = fs.readFileSync(__dirname + "/../js/screens-ui.js", "utf8"), d = __dirname + "/../tools/ios-shell/LisaPhone/LisaPhone/";
+  assert.match(ui, /__qqShellCaps\.probe \? h\("button"/);
+  assert.match(fs.readFileSync(d + "Info.plist", "utf8"), /<string>\$\(PRODUCT_BUNDLE_IDENTIFIER\)\.carry\.\*<\/string>/);
+  const sw = fs.readFileSync(d + "AppDelegate.swift", "utf8");
+  assert.match(sw, /"\.carry\." \+ UUID\(\)\.uuidString/); assert.match(sw, /if probing && !working \{ return \}/);
+});

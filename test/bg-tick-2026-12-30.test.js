@@ -46,7 +46,7 @@ test("跑完先排下一次，否则这一次就是最后一次", () => {
 
 test("Info.plist 两样缺一不可：缺 fetch 不给窗口，缺白名单 register 当场崩", () => {
   assert.match(plist, /<string>fetch<\/string>/);
-  assert.match(plist, /<key>BGTaskSchedulerPermittedIdentifiers<\/key><array><string>com\.lisa\.xiaoshouji\.tick<\/string><\/array>/);
+  assert.match(plist, /<key>BGTaskSchedulerPermittedIdentifiers<\/key><array><string>com\.lisa\.xiaoshouji\.tick<\/string>/);
   // 白名单里那个 id 必须跟代码里那个一字不差
   assert.match(sw, /static let bgTaskId = "com\.lisa\.xiaoshouji\.tick"/);
 });

@@ -604,6 +604,7 @@ function carryTellBusy() {
 if (typeof window !== "undefined") window.LlmCarry = { handler: carryHandler, send: carryFetch,
   turns: n => { carryBusy.lanes = Math.max(0, Number(n) || 0); carryTellBusy(); },
   early: d => { carryBusy.early = Math.max(0, carryBusy.early + d); carryTellBusy(); },
+  probe: async () => { const h = nativeHttpHandler(); const r = h ? await h.postMessage({ carryProbe: true }) : null; return r ? String(r.why || "") : "壳没接"; },
   log: async () => { const h = nativeHttpHandler(); const r = h ? await h.postMessage({ carryLog: true }) : null; return (r && r.log) || ""; } };
 async function fetchT(url, options, ms, opts) {
   const carry = carryHandler(url, opts);
