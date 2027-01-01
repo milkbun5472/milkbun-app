@@ -18,5 +18,5 @@ test("重写主动开口那一轮照主动那条路重写；隔久了开新话�
 });
 
 test("她按回复让他先开口、隔了很久没新消息，也照隔久了开新话头", () => {
-  assert.match(app, /const longGapHint = \(opts\.proactive \? proactiveFreshStart : contMode && !firstWord\) && _gapH >= 6/);
+  assert.match(app, /const longGapHint = !_noClockPro && \(opts\.proactive \? proactiveFreshStart : contMode && !firstWord\) && _gapH >= 6/);
 });
