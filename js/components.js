@@ -18870,7 +18870,7 @@ function YearLetterExtras({ yid, pp, fc, who, character }) {
       h("div", { style: { fontFamily: F_BODY, fontSize: fz(10.5), opacity: .5, marginTop: 6 } }, ok.length ? "勾上的记成你们说好的事，" + who + " 会记得" : "想一起做的就勾上，" + who + " 会记得")) : null,
     it.fortune ? h("div", { "data-wk": "yearletterfortune", style: { display: "flex", flexDirection: "column", alignItems: "center", margin: "24px 26px 0", color: ink } },
       // 新年签（她 2026-12-27「签能不能也做好看点」）：深蓝签头烫金「新年签」和一颗星，签名压在金圈里；签身米白、两道折痕、金线双框，签文竖排
-      h("div", { style: { position: "relative", width: 168, boxSizing: "border-box", background: "linear-gradient(180deg,#fdfbf7 0%,#f1ede5 100%)", borderRadius: 3, boxShadow: "0 10px 22px rgba(20,25,45,.18), 0 1px 3px rgba(20,25,45,.15)", overflow: "hidden", color: "#3a2d20" } },
+      h("div", { style: { position: "relative", width: "fit-content", minWidth: 168, maxWidth: "100%", boxSizing: "border-box", background: "linear-gradient(180deg,#fdfbf7 0%,#f1ede5 100%)", borderRadius: 3, boxShadow: "0 10px 22px rgba(20,25,45,.18), 0 1px 3px rgba(20,25,45,.15)", overflow: "hidden", color: "#3a2d20" } },
         h("div", { style: { position: "relative", padding: "12px 0 26px", textAlign: "center", backgroundImage: dk ? "linear-gradient(160deg,#ddd2bd,#c9bba0)" : "url(assets/yearletter/snow.png), linear-gradient(160deg,#26375e,#1b2748)", backgroundSize: dk ? "100% 100%" : "160px 120px, 100% 100%", color: dk ? "#2a3550" : "#efe6d4" } },
           h("div", { "aria-hidden": "true", style: { fontSize: fz(10), color: "#cbbb9c" } }, "✦"),
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: fz(13), letterSpacing: ".6em", paddingLeft: ".6em", marginTop: 2 } }, "新年签")),
@@ -18880,9 +18880,12 @@ function YearLetterExtras({ yid, pp, fc, who, character }) {
             display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F_DISPLAY, fontSize: fz(String(it.fortune.level).length > 2 ? 13 : 17), color: "#7d6a4e", letterSpacing: ".06em", lineHeight: 1.15, textAlign: "center", padding: 4, boxSizing: "border-box" } }, T(it.fortune.level)) : null,
         h("div", { style: { position: "relative", margin: "14px 10px 12px", padding: "16px 0", border: "1px solid rgba(142,122,92,.4)", outline: "1px solid rgba(142,122,92,.22)", outlineOffset: 3, display: "flex", justifyContent: "center",
             backgroundImage: "linear-gradient(to bottom, transparent 32%, rgba(120,90,50,.08) 33%, transparent 34.5%, transparent 65%, rgba(120,90,50,.08) 66%, transparent 67.5%)" } },
-          h("div", { style: { fontFamily: fc, fontSize: fz(14.5), lineHeight: 2, writingMode: "vertical-rl", whiteSpace: "pre-line", letterSpacing: ".18em" } },
+          // 竖排只给中文、日文（群友 2027-01-01 截图：拉丁文签竖着排，一列比签还宽，左右都被切掉）：别的文字横着居中排；竖排点开译文变宽时横着滚，不切
+          (() => { const po = String(it.fortune.poem || "").split(/[|｜]/)[0], vert = (po.match(/[\u4e00-\u9fff\u3040-\u30ff]/g) || []).length > (po.match(/[A-Za-z\u0400-\u04ff\uac00-\ud7af]/g) || []).length;
+            return h("div", { style: vert ? { fontFamily: fc, fontSize: fz(14.5), lineHeight: 2, writingMode: "vertical-rl", whiteSpace: "pre-line", letterSpacing: ".18em", maxWidth: "100%", overflowX: "auto" }
+              : { fontFamily: fc, fontSize: fz(14), lineHeight: 1.85, whiteSpace: "pre-line", textAlign: "center", padding: "0 12px", wordBreak: "break-word" } },
             // 签文每句「原文 | 中文」（群友 2027-01-01 截图：竖排里竖线变成一道横杠，中文跟原文挤在同一列、一句拆到两列）：拆开，竖排只摆原文，中文交给翻译键
-            (() => { const pb = typeof ylBiSplit === "function" ? ylBiSplit(it.fortune.poem) : { o: it.fortune.poem, z: "" }; return typeof transShow === "function" ? transShow(pb.o.trim(), pb.z.trim() || undefined) : pb.o; })())),
+            (() => { const pb = typeof ylBiSplit === "function" ? ylBiSplit(it.fortune.poem) : { o: it.fortune.poem, z: "" }; return typeof transShow === "function" ? transShow(pb.o.trim(), pb.z.trim() || undefined) : pb.o; })()); })()),
         h("div", { "aria-hidden": "true", style: { textAlign: "center", fontSize: fz(9), color: "#8e7a5c", letterSpacing: ".5em", paddingBottom: 10 } }, "✦ ✦ ✦")),
       it.fortune.read ? h("div", { style: { fontFamily: fc, fontSize: fz(13.5), lineHeight: 1.75, marginTop: 12, opacity: .85, textAlign: "center", maxWidth: 280 } }, T(it.fortune.read)) : null) : null,
     it.photo && (it.photo.imgKey || it.photo.imgUrl) ? h("div", { "data-wk": "yearletterphoto", style: { margin: "24px 26px 0", color: ink } },

@@ -610,5 +610,5 @@ test("时刻里年末的信能「回放那一晚」：零点、信封、拆封�
 test("新年签：签名长了换成椭圆签牌；签文「原文 | 中文」拆开，竖排只摆原文，中文走翻译键", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
   const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
-  assert.ok(ex.includes("String(it.fortune.level).length > 3 ?") && ex.includes("ylBiSplit(it.fortune.poem)") && !ex.includes("maxHeight: 300, letterSpacing"));
+  assert.ok(ex.includes("String(it.fortune.level).length > 3 ?") && ex.includes("ylBiSplit(it.fortune.poem)") && !ex.includes("maxHeight: 300, letterSpacing") && ex.includes("vert ? { fontFamily: fc") && ex.includes('width: "fit-content", minWidth: 168'));
 });
