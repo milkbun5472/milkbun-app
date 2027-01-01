@@ -77,7 +77,7 @@ test("优先苹果的继续处理任务：离开前就要、id 每次全新且�
   assert.match(f("private func playSilence()", "\n  }\n"), /if grant != nil \|\|/);
   assert.match(f("private func grantLost()", "\n  }\n"), /playSilence\(\)/);
   assert.match(f("private func letGo()", "\n  }\n"), /endGrant\(/);
-  assert.match(sw, /static let useSystemCard = false/, "自用版不挂进度卡（她嫌碍事）");
+  assert.match(sw, /static let useSystemCard = true/, "进度卡她说留着");
   assert.match(f("func appLeaving()", "let id ="), /Self\.useSystemCard/);
   assert.ok(!/carryProbe/.test(sw + eng));
 });
