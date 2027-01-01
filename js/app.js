@@ -2225,7 +2225,7 @@ function App() {
   }, [activeChar, activeGroup, characters, groups, kinshipCards, activeCardId]);
   // 预览台开关：工作台按下「去这一页看看」时挂上，回程条按下时摘掉。
   useEffect(() => {
-    const open = info => setThemePeek(info && info.page ? { page: String(info.page), zh: String(info.zh || info.page) } : null);
+    const open = info => setThemePeek(info && info.page ? { page: String(info.page), zh: String(info.zh || info.page), back: info.back || "", styleId: info.styleId || "" } : null);
     window.__themePeekOpen = open;
     return () => { if (window.__themePeekOpen === open) delete window.__themePeekOpen; };
   }, []);
@@ -23241,6 +23241,32 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     return out;
   };
   // 工作间里TA说的话（她 2026-12-24「一起造」）：TA 知道做到哪一步、页面上有哪些字，写代码不归TA
+  // 造物集·美化（她 2027-01-01）：跟秋秋或角色边聊边写一页的 CSS。挂点说明用主题工作台「复制给别的 AI」那一份（aiBrief），不另写一套
+  const makerStyle = async o => {
+    const TS = window.ThemeStudio, brief = TS && TS.aiBrief ? TS.aiBrief(o.page === "all" ? "" : o.page, o.css || "") : "";
+    const me = userName(profile), talk = (o.rows || []).map(r => r.role === "note" ? "（" + r.content + "）" : (r.role === "user" ? me : "你") + "：" + r.content).join("\n");
+    const task = "【要美化的】" + o.zh + "\n" + (o.css ? "【现在这一版 CSS】\n" + o.css + "\n" : "") + "【你们在这儿说过的】\n" + talk + "\n"
+      + (o.images && o.images.length ? "【跟着的图】是" + me + "发来的参考，照它的感觉来。\n" : "")
+      + "照" + me + "最后那几句改：css 交回改好以后的【整份】CSS（只用上面列出的挂点，每条声明带 !important；没要改就原样交回）；say 是你跟" + me + "说的话，一条一个气泡，短一点，说你改了什么或者问一句拿不准的；name 给这一件起个四到八个字的名字（已经有了就写原来的）。";
+    const schema = "{\"say\":[\"话\"],\"css\":\"整份 CSS\",\"name\":\"名字\"}";
+    let d;
+    if (o.partner && o.partner !== "qiu") {
+      const char = (characters || []).find(c => c && c.id === o.partner), api = char && apiFor(char.id);
+      if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
+      d = await runProbe(api, ctxFor(char), { voice: true, tag: "maker", logLabel: "造物集·一起美化", images: o.images || [],
+        instruction: "你和" + me + "正用手机上「造物集」的美化，一起给手机里的一页换样子，边做边发消息聊。" + me + "拿主意，你有想法就说。CSS 你会写，照下面的规矩写。\n" + brief + "\n" + task + stampVoice(char, true), schemaHint: schema });
+    } else {
+      if (!active) throw new Error("请先到设置配置 API");
+      const raw = await callAI(active, "你是秋秋，一只帮人装修手机 App 的小鸟，说话活泼、简短。现在陪" + me + "给 App 的一页写 CSS。\n" + brief + "\n" + task + "\n只输出合法 JSON：" + schema,
+        [{ role: "user", content: "照上面的改。", ...(o.images && o.images.length ? { imageDataUrls: o.images } : {}) }], { logLabel: "造物集·美化" });
+      d = typeof extractJSON === "function" ? extractJSON(raw) : JSON.parse(String(raw).replace(/^[^{]*/, "").replace(/[^}]*$/, ""));
+    }
+    const say = (Array.isArray(d && d.say) ? d.say : [d && d.say]).map(x => String(x == null ? "" : x).trim()).filter(Boolean);
+    const cssOut = String((d && d.css) || "").replace(/^```[a-z]*\s*|```\s*$/g, "").trim();
+    if (TS && TS.unsafeReason && cssOut) { const why = TS.unsafeReason(cssOut); if (why) throw new Error("这版 CSS 不能用：" + why); }
+    if (!say.length && !cssOut) throw new Error("没写出东西来，再说一次");
+    return { say, css: cssOut, name: String((d && d.name) || "").trim() };
+  };
   const makerDesk = async o => {
     const char = (characters || []).find(c => c && c.id === o.id), api = char && apiFor(char.id);
     if (!char) throw new Error("这个人不在了"); if (!api) throw new Error("请先到设置配置 API");
@@ -44751,7 +44777,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     money: makerMoney,
     groups: (groups || []).filter(x => x && !x.spaceId && !x.roomOf),
     loreEntries: loreEntries,
-    onDesk: makerDesk, onDeskMem: makerDeskMem, onChat: makerChat,
+    onDesk: makerDesk, onDeskMem: makerDeskMem, onChat: makerChat, onStyle: makerStyle,
     onBond: makerBond,
     onCloset: makerCloset,
     onSchedule: makerSchedule,
@@ -46420,7 +46446,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onClose: () => { bdayCardSeen(bdayCard); setBdayCard(null); }
   }), themePeek && h(ThemePeekBar, {
     zh: themePeek.zh,
-    onBack: () => { setThemePeek(null); setConfigPage("themeStudio"); setScreen("config"); }
+    onBack: () => { const pk = themePeek; setThemePeek(null); if (pk && pk.back === "maker") { window.__openSub = { screen: "maker", sub: "__style:" + (pk.styleId || "") }; setScreen("maker"); return; } setConfigPage("themeStudio"); setScreen("config"); }
   }), /*#__PURE__*/React.createElement(Toast, {
     msg: toastMsg
   }), h(MsgBanners, {
