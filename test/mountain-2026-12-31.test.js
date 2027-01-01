@@ -121,3 +121,9 @@ test("书架：一章只认最新那版，旧稿上的批注还在；读没读�
   const c = (id, no, title) => ({ id, book: "书", no, title, written_at: "x" }), d = { books: [c("b2", 2, "二改"), c("c", 3, "三"), c("b1", 2, "二"), c("a", 1, "一")], bookMarks: [{ id: "n", chapter: "b1", para: 0, quote: "头", body: "字" }, { id: "r1", chapter: "b1" }, { id: "r2", chapter: "a" }] };
   const v = J(box.window.mountainArrange(d, new Date())); assert.deepEqual(v.shelf[0].chapters.map(x => [x.no, x.title, x.read, x.notes.length]), [[1, "一", true, 0], [2, "二改", false, 1], [3, "三", false, 0]]); assert.equal(v.unread, 2);
 });
+
+test("小屋不占底栏，从门口那间屋进；没读的章数挂在门上", () => {
+  const s = fs.readFileSync("js/mountain.js", "utf8"), tabs = s.match(/const TABS = .*/)[0];
+  assert.ok(!tabs.includes('"house"')); assert.equal((tabs.match(/\["\w+", "/g) || []).length, 5);
+  const door = s.slice(s.indexOf('onClick: () => go("house")')).slice(0, 700); assert.ok(door.includes("v.unread"));
+});
