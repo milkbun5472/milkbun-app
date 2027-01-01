@@ -3970,8 +3970,8 @@ function Forum({
       h("div", { "data-wk": "block", style: { position: "absolute", top: safeTop(46), right: 12, zIndex: 41, minWidth: 168, padding: 5, borderRadius: 10, background: FORUM_SKIN.paper, border: "1px solid " + FORUM_SKIN.line, boxShadow: "0 12px 28px rgba(39,49,38,.18)", animation: "qqIn .16s ease both" } },
         [tab !== "关注" && ["刷新", tab === "发现" ? "网友来发笔记，话题随机" : "网友来发帖", () => onGenBoard(tab === "发现" ? xhsRandBoard() : tab)],
          onGenCharPosts && ["请TA们发帖", tab === "关注" || tab === "发现" ? "你的 char，自己挑吧" : "你的 char，发到「" + tab + "」", () => onGenCharPosts(tab === "发现" ? "关注" : tab)],
-         // 「关注」「发现」也能指定（群友 2027-01-01 问怎么没有「指定」）：跟「请TA们发帖」一样，TA们自己挑发到哪
-         onGenCharPosts && ["指定谁来发", tab === "关注" || tab === "发现" ? "勾几个 char，他们自己挑发到哪" : "勾几个 char，发到「" + tab + "」", () => setWhoPick([])],
+         // 「关注」也能指定（群友 2027-01-01）：TA们自己挑发到哪；「发现」只刷随机的，不放点名（她 2027-01-01「拿掉」）
+         onGenCharPosts && tab !== "发现" && ["指定谁来发", tab === "关注" ? "勾几个 char，他们自己挑发到哪" : "勾几个 char，发到「" + tab + "」", () => setWhoPick([])],
          onDeletePosts && ["多选", "点几帖勾上，一起收藏或删掉", () => setPick([])]]
           .filter(Boolean).map((x, k) => h("button", { key: k, onClick: () => { setRefreshMenu(false); x[2](); }, className: "w-full text-left active:opacity-60",
             style: { display: "block", minHeight: 44, padding: "7px 11px", borderRadius: 7, borderTop: k ? "1px solid " + FORUM_SKIN.line : "none" } },
