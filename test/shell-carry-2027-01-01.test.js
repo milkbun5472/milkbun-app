@@ -1,0 +1,50 @@
+// 等模型回话时切出去，这一枪由壳来收，不断（她 2027-01-01）。
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("fs"), vm = require("vm");
+const eng = fs.readFileSync(__dirname + "/../js/engine.js", "utf8");
+const cut = (a, b) => { const i = eng.indexOf(a), j = eng.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return eng.slice(i, j); };
+const code = cut("function nativeHttpHandler()", "async function nativeProviderFetch(") + cut("function isNetFail(", "async function pumpSSE(") + cut("async function pumpSSE(", "function recordUsage(");
+function world({ caps = { carry: true }, vis = "visible", reply, notif = true } = {}) {
+  const sent = [], fetched = [];
+  const window = { __qqShellCaps: caps, Notify: { isOn: () => notif }, webkit: { messageHandlers: { nativeHttp: { postMessage: async m => { sent.push(m); return reply; } } } } };
+  const ctx = vm.createContext({ window, document: { visibilityState: vis, hidden: false, addEventListener() {}, removeEventListener() {} }, Response, AbortController, setTimeout, clearTimeout, TextDecoder, console,
+    fetch: async u => { fetched.push(u); return new Response("{}"); } });
+  vm.runInContext(code, ctx);
+  return { ctx, sent, fetched };
+}
+const U = "https://x.test/v1/chat/completions", I = { method: "POST", headers: { A: "b" }, body: "{}" };
+
+test("新壳：交给壳跑，流式整段也能照旧一行行读", async () => {
+  const w = world({ reply: { status: 200, headers: { "Content-Type": "text/event-stream" }, text: "data: 一\n\ndata: 二\n\n" } });
+  const r = await w.ctx.fetchT(U, I, 300000, { tag: "聊天" });
+  assert.equal(w.fetched.length, 0); assert.equal(w.sent[0].carry, true); assert.equal(w.sent[0].timeoutMs, 300000); assert.ok(w.sent[0].fallback);
+  assert.match(r.headers.get("content-type"), /event-stream/);
+  const lines = []; await w.ctx.pumpSSE(r, {}, l => { if (l) lines.push(l); });
+  assert.deepEqual(lines, ["data: 一", "data: 二"]);
+});
+test("这几种照旧走网页 fetch：旧壳、边收边念、http、没带 opts", async () => {
+  for (const [o, url, opts] of [[{ caps: { camera: true } }, U, {}], [{}, U, { onDelta() {} }], [{}, "http://x.test/a", {}], [{}, U, undefined]]) {
+    const w = world(o); await w.ctx.fetchT(url, I, 1000, opts);
+    assert.equal(w.sent.length, 0); assert.equal(w.fetched.length, 1);
+  }
+});
+test("没开通知、或不是聊天那一枪：不带兜底通知", async () => {
+  const ok = { status: 200, headers: {}, text: "{}" };
+  let w = world({ reply: ok, notif: false }); await w.ctx.fetchT(U, I, 1, { tag: "聊天" }); assert.equal(w.sent[0].fallback, undefined);
+  w = world({ reply: ok }); await w.ctx.fetchT(U, I, 1, { tag: "日记" }); assert.equal(w.sent[0].fallback, undefined);
+});
+test("壳报超时、报断线、报状态码，各说各的", async () => {
+  await assert.rejects(world({ reply: { error: "cancelled", timeout: true } }).ctx.fetchT(U, I, 1, {}), /请求超时/);
+  await assert.rejects(world({ reply: { error: "offline" } }).ctx.fetchT(U, I, 1, {}), /连接中断了/);
+  const r = await world({ reply: { status: 429, headers: {}, text: '{"error":{}}' } }).ctx.fetchT(U, I, 1, {});
+  assert.equal(r.status, 429);
+});
+test("三种协议和云端代理都带上了 opts；壳挂了牌子也认 carry", () => {
+  const once = cut("async function callAIOnce(", "\n}\n");
+  assert.equal((once.match(/reqTimeout, opts\)/g) || []).length, 3);
+  assert.match(once, /reqTimeout, "POST", opts\)/);
+  const cloud = fs.readFileSync(__dirname + "/../js/cloud.js", "utf8");
+  assert.equal((cloud.match(/= carried\(/g) || []).length, 2);
+  const sw = fs.readFileSync(__dirname + "/../tools/ios-shell/LisaPhone/LisaPhone/AppDelegate.swift", "utf8");
+  assert.ok(!/URLSessionConfiguration\.background\(/.test(sw), "系统后台传输会自己重发，按次计费会多扣");
+  assert.match(sw, /__qqShellCaps=\{[^}]*carry:true/); assert.match(sw, /body\["carry"\] as\? Bool == true/);
+});

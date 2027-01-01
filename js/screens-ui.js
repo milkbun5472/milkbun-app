@@ -8784,7 +8784,7 @@ function SenseConfig({
     style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink }
   }, "后台通知（试用）"), h("div", {
     style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 }
-  }, "切到别处后，单聊回复按气泡通知；系统暂停或关闭网页后不保证送达。iPhone 请先添加到主屏幕并从图标打开；Android、电脑需浏览器支持并允许通知。通知可能显示聊天内容。")), h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 8, flexShrink: 0 } }, h(Toggle, {
+  }, window.__qqShellCaps && window.__qqShellCaps.carry ? "等回复的时候可以切出去或锁屏，收到了会弹通知。别把 app 从后台划掉，划掉这一次就断了。通知可能显示聊天内容。" : "切到别处后，单聊回复按气泡通知；系统暂停或关闭网页后不保证送达。iPhone 请先添加到主屏幕并从图标打开；Android、电脑需浏览器支持并允许通知。通知可能显示聊天内容。")), h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 8, flexShrink: 0 } }, h(Toggle, {
     on: notifOn,
     onChange: v => {
       if (!window.Notify || !window.Notify.supported()) { toast && toast((window.Notify && window.Notify.whyUnsupported && window.Notify.whyUnsupported()) || "此设备/浏览器不支持通知"); return; }

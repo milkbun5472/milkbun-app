@@ -22,7 +22,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     let req = BGAppRefreshTaskRequest(identifier: Self.bgTaskId)
     req.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
     try? BGTaskScheduler.shared.submit(req)
+    Carrier.shared.appWentAway()
   }
+  func applicationWillEnterForeground(_ application: UIApplication) { Carrier.shared.appCameBack() }
   func application(_ application: UIApplication,
                    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
     // 后台也让「他攒够思念了」那一轮跑起来（她 2026-12-30：「就开着后台该来就来呗」）。
@@ -46,6 +48,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
   // AppDelegate 在后台窗口里要找得到这一个:壳只有一个页面,不做多实例
   static weak var current: ShellViewController?
+  static func setAudioCategory() {
+    try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
+  }
   var webView: WKWebView!
   var themeObs: NSKeyValueObservation?
   let home = URL(string: "https://milkbun5472.github.io/milkbun-app/index.html")!
@@ -71,7 +76,7 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     // 静音保活的资格证:playback 类别 + mixWithOthers,不抢别的 app 的声音
     // 真声通话(2026-08-25)要录音:.playback 只出不进,换 .playAndRecord;
     // defaultToSpeaker=通话外放不憋听筒,mixWithOthers 保住静音保活不抢别家声音
-    try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
+    Self.setAudioCategory()
     let cfg = WKWebViewConfiguration()
     cfg.allowsInlineMediaPlayback = true
     cfg.mediaTypesRequiringUserActionForPlayback = []
@@ -99,7 +104,7 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     webView.configuration.userContentController.addUserScript(fakeStandalone)
     // 壳会什么，原样告诉网页（2026-10-05 补摄像头）：Info.plist 里有 NSCameraUsageDescription 才写 camera:true。
     // ⚠️没有这条声明的旧壳一申请镜头，iOS 会当场把 App 杀掉——所以网页只认这个牌子，不靠猜。
-    let caps = WKUserScript(source: "window.__qqShellCaps={camera:true};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    let caps = WKUserScript(source: "window.__qqShellCaps={camera:true,carry:true};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
     webView.configuration.userContentController.addUserScript(caps)
     // 电量（2026-12-27）：苹果的网页读不到，壳替它读。网页那头照标准的 navigator.getBattery 用，不用另写一套
     UIDevice.current.isBatteryMonitoringEnabled = true
@@ -362,6 +367,14 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     }
     var request = URLRequest(url: url)
     request.httpMethod = (body["method"] as? String) ?? "GET"
+    // carry:等模型回话的那一枪,切出去也要接着收(见文件尾 Carrier)
+    if body["carry"] as? Bool == true {
+      for (name, value) in (body["headers"] as? [String: Any]) ?? [:] { request.setValue(String(describing: value), forHTTPHeaderField: name) }
+      Carrier.shared.start(request, body: Data(((body["body"] as? String) ?? "").utf8),
+                           timeout: ((body["timeoutMs"] as? NSNumber)?.doubleValue ?? 300000) / 1000,
+                           fallback: body["fallback"] as? String, reply: { replyHandler($0, nil) })
+      return
+    }
     let timeoutMs = (body["timeoutMs"] as? NSNumber)?.doubleValue ?? 180000
     request.timeoutInterval = min(max(timeoutMs / 1000.0, 5), 300)
     if let headers = body["headers"] as? [String: Any] {
@@ -411,6 +424,7 @@ class ShellViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         DispatchQueue.main.async { replyHandler(["permission": ok ? "granted" : "denied"], nil) }
       }
     case "show":
+      Carrier.shared.pageSpoke()
       let c = UNMutableNotificationContent()
       c.title = (d["title"] as? String) ?? "秋秋\u{673A}"
       c.body = (d["body"] as? String) ?? ""
@@ -560,4 +574,124 @@ extension ShellViewController: UNUserNotificationCenterDelegate {
     webView?.evaluateJavaScript(js, completionHandler: nil)
     completionHandler()
   }
+}
+
+// ── 切出去也接着收的那一枪(2027-01-01)──────────────────────────────
+// 她:「我发了什么消息然后在等待 api 的时候我退出后台不会被杀」。
+// 网页自己的 fetch 在 app 挂起那一刻就断了。这里由壳来发、壳来收;有枪在路上时切出去,
+// 就放一段无声的音频让 app 一直醒着,收完、网页拆完气泡就停。整段回话交还网页,网页照常弹通知。
+// ⚠️不许换成 background URLSession:它六十几秒没收到字节就自己把请求重发一遍
+//   (2027-01-01 实测 150 秒的回话发了 3 次),按次计费的线路会多扣钱。
+// 边界:收的是【整段】,没有逐字增量(通话那种边收边念的不走这儿);她上划杀掉 app 就没人接了。
+final class Carrier: NSObject {
+  static let shared = Carrier()
+  private var tasks: [Int: URLSessionDataTask] = [:]   // 只在主线程动
+  private var hold: UIBackgroundTaskIdentifier = .invalid
+  private var player: AVAudioPlayer?
+  private var serial = 0
+  private var spoke = false
+
+  private let session: URLSession = {
+    let c = URLSessionConfiguration.ephemeral
+    c.timeoutIntervalForRequest = 900    // 思考型模型几分钟不吐一个字节很常见,真正的时限由下面那只钟数
+    c.timeoutIntervalForResource = 900
+    return URLSession(configuration: c, delegate: nil, delegateQueue: .main)
+  }()
+
+  func start(_ base: URLRequest, body: Data, timeout: Double, fallback: String?, reply: @escaping ([String: Any]) -> Void) {
+    var req = base
+    req.timeoutInterval = 900
+    if !body.isEmpty { req.httpBody = body }
+    var id = 0
+    let task = session.dataTask(with: req) { [weak self] data, response, error in
+      guard let self else { return }
+      self.tasks[id] = nil
+      self.landed(fallback: error == nil ? fallback : nil)
+      if let error {
+        let e = error as NSError
+        reply(["error": e.localizedDescription, "timeout": e.code == NSURLErrorCancelled || e.code == NSURLErrorTimedOut])
+        return
+      }
+      guard let http = response as? HTTPURLResponse else { reply(["error": "non_http_response"]); return }
+      var headers: [String: String] = [:]
+      for (k, v) in http.allHeaderFields { headers[String(describing: k)] = String(describing: v) }
+      reply(["status": http.statusCode, "headers": headers, "text": String(decoding: data ?? Data(), as: UTF8.self)])
+    }
+    id = task.taskIdentifier
+    tasks[id] = task
+    task.resume()
+    if UIApplication.shared.applicationState == .background { stayAwake() }   // 连着的第二枪
+    DispatchQueue.main.asyncAfter(deadline: .now() + min(max(timeout, 5), 900)) { [weak self] in self?.tasks[id]?.cancel() }
+  }
+
+  // 切出去那一刻还有枪在路上
+  func appWentAway() { if !tasks.isEmpty { stayAwake() } }
+  // 回到前台就不用撑着了
+  func appCameBack() { letGo() }
+  // 网页已经自己弹了那条带原话的,就不用兜底那句
+  func pageSpoke() { spoke = true }
+
+  private func stayAwake() {
+    serial += 1   // 作废上一次「收完再等一会儿就睡」
+    if hold == .invalid {
+      hold = UIApplication.shared.beginBackgroundTask(withName: "carry") { [weak self] in
+        guard let self else { return }
+        let t = self.hold; self.hold = .invalid
+        UIApplication.shared.endBackgroundTask(t)   // 系统给的半分钟到头了,后面靠那段无声音频
+      }
+    }
+    guard player == nil else { return }
+    let s = AVAudioSession.sharedInstance()
+    // 只出不进、跟别家混着放:不打断她正听的歌,蓝牙耳机也不会被切成通话音质
+    try? s.setCategory(.playback, options: [.mixWithOthers])
+    try? s.setActive(true)
+    player = try? AVAudioPlayer(data: Self.silence)
+    player?.numberOfLoops = -1
+    player?.play()
+  }
+
+  // 收完一枪:再醒 20 秒,让网页拆气泡、弹通知;这期间网页又发一枪就接着撑
+  private func landed(fallback: String?) {
+    guard UIApplication.shared.applicationState == .background else { return }
+    stayAwake()
+    spoke = false
+    let mine = serial
+    // app 醒着不等于网页醒着:挂一段没跑完的 JS,系统才让网页进程一起跑
+    ShellViewController.current?.webView?.callAsyncJavaScript("await new Promise(r=>setTimeout(r,20000))", arguments: [:], in: nil, in: .page, completionHandler: nil)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+      guard let self, self.serial == mine, self.tasks.isEmpty else { return }
+      guard let fallback, !self.spoke, UIApplication.shared.applicationState == .background else { self.letGo(); return }
+      let c = UNMutableNotificationContent()
+      c.title = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? ""
+      c.body = fallback
+      c.sound = .default
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "carry-done", content: c, trigger: nil)) { _ in
+        DispatchQueue.main.async { if self.serial == mine { self.letGo() } }
+      }
+    }
+  }
+
+  private func letGo() {
+    serial += 1
+    if player != nil {
+      player?.stop()
+      player = nil
+      ShellViewController.setAudioCategory()
+    }
+    let t = hold
+    hold = .invalid
+    if t != .invalid { UIApplication.shared.endBackgroundTask(t) }
+  }
+
+  // 一秒钟的无声 wav(8kHz 单声道 16 位)
+  private static let silence: Data = {
+    let n: UInt32 = 16000
+    var d = Data()
+    func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+    func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+    d.append(contentsOf: Array("RIFF".utf8)); u32(36 + n); d.append(contentsOf: Array("WAVEfmt ".utf8))
+    u32(16); u16(1); u16(1); u32(8000); u32(16000); u16(2); u16(16)
+    d.append(contentsOf: Array("data".utf8)); u32(n); d.append(Data(count: Int(n)))
+    return d
+  }()
 }

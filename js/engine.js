@@ -571,7 +571,31 @@ function netFailMsg(e, kind) {
     + "③ 网不通、梯子刚断、或者手机浏览器把这个地址拦了。先重试一次：同样的设置常常第二次就过。"
     + "原始报错：" + String((e && e.message) || e).slice(0, 80);
 }
-async function fetchT(url, options, ms) {
+// 等模型回话的时候切出去，这一枪别断（她 2027-01-01）：网页的 fetch 在 app 挂起那一刻就断了，
+//   新壳由壳来发、壳来收，等的时候 app 一直醒着（tools/ios-shell 的 Carrier），收完网页接着往下走。
+//   壳交回来的是【整段】：流式的那几种照样包成 Response，底下 pumpSSE 一行行读，一个字不用改。
+//   不走这条的：边收边念的（onDelta，要的就是增量）；旧壳、网页、安卓。
+//   ⚠️这里不挂网页自己的超时钟：挂起再醒来时那只钟会抢在回话前头响，把收好的话判成超时。时限交给壳数。
+function carryHandler(url, opts) {
+  if (opts && typeof opts.onDelta === "function") return null;
+  if (typeof window === "undefined" || !window.__qqShellCaps || !window.__qqShellCaps.carry) return null;
+  if (!/^https:/i.test(String(url))) return null;
+  const h = nativeHttpHandler();
+  return h && typeof h.postMessage === "function" ? h : null;
+}
+async function carryFetch(h, url, init, ms, opts) {
+  const told = !!(opts && opts.tag === "聊天" && window.Notify && window.Notify.isOn());
+  const r = await h.postMessage({ carry: true, url: String(url), method: init.method || "POST", headers: init.headers || {}, body: init.body || "",
+    timeoutMs: ms || 120000, ...(told ? { fallback: "回话收到了，点开看" } : {}) });
+  if (r && r.timeout) throw new Error("请求超时，请重试（模型或网络太慢）");
+  if (!r || r.error || !(r.status >= 200)) throw new Error(netFailMsg((r && r.error) || "empty response"));
+  const ct = Object.keys(r.headers || {}).find(k => k.toLowerCase() === "content-type");
+  return new Response(r.status === 204 || r.status === 304 ? null : String(r.text || ""), { status: r.status, headers: { "content-type": (ct && r.headers[ct]) || "application/json" } });
+}
+if (typeof window !== "undefined") window.LlmCarry = { handler: carryHandler, send: carryFetch };
+async function fetchT(url, options, ms, opts) {
+  const carry = carryHandler(url, opts);
+  if (opts && carry) return carryFetch(carry, url, options, ms, opts);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms || 120000);
   try {
@@ -1312,7 +1336,7 @@ async function callAIOnce(p, system, messages, opts) {
   // 密钥住 Supabase secrets，浏览器一个字不存；函数只认 Lisa 本人登录态+域名白名单
   const viaProxy = p.proxyRef ? (url, bodyObj, xh) => {
     if (!(typeof window !== "undefined" && window.Cloud && window.Cloud.llmProxyFetch)) throw new Error("云端代理不可用：要先登录云同步");
-    return window.Cloud.llmProxyFetch(String(p.proxyRef).trim().toUpperCase(), url, bodyObj, xh, reqTimeout);
+    return window.Cloud.llmProxyFetch(String(p.proxyRef).trim().toUpperCase(), url, bodyObj, xh, reqTimeout, "POST", opts);
   } : null;
   if (fmt === "anthropic") {
     // ⭐prompt 缓存降房租（v48.34，小克两步方案只做第①步；第②步「重排稳定段」她拍板不做——现在的顺序活人感对，不动）：
@@ -1386,7 +1410,7 @@ async function callAIOnce(p, system, messages, opts) {
       if (!_noExt) headers["anthropic-beta"] = "extended-cache-ttl-2025-04-11"; // 1h 缓存的 beta 门（GA 后无害）
       const r = viaProxy
         ? await viaProxy(base + "/v1/messages", body, _noExt ? { "anthropic-version": "2023-06-01" } : { "anthropic-version": "2023-06-01", "anthropic-beta": "extended-cache-ttl-2025-04-11" })
-        : await fetchT(base + "/v1/messages", { method: "POST", headers, body: JSON.stringify(body) }, reqTimeout);
+        : await fetchT(base + "/v1/messages", { method: "POST", headers, body: JSON.stringify(body) }, reqTimeout, opts);
       return await readAIJSON(r);
     };
     // ⚠️按次计费防双扣：某线路一旦被记过「不吃 temperature」就直接裸发，不再白扣一次
@@ -1554,7 +1578,7 @@ async function callAIOnce(p, system, messages, opts) {
           "x-goog-api-key": p.apiKey
         },
         body: JSON.stringify(gBody)
-      }, reqTimeout);
+      }, reqTimeout, opts);
       // 报错时谷歌回的是普通 JSON（不是 event-stream），同一个响应直接按 JSON 读，不用再发一枪。
       if (!(stream && /text\/event-stream/i.test((r.headers && r.headers.get("content-type")) || ""))) return await readAIJSON(r);
       // 收完之后拼回跟一次性接口【一模一样】的形状，底下的 partsOf / 思考过滤 / 工具回合一个字都不用改。
@@ -1673,7 +1697,7 @@ async function callAIOnce(p, system, messages, opts) {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json", Authorization: "Bearer " + p.apiKey }, giftHeaders(p, opts)),
       body: JSON.stringify(body)
-    }, reqTimeout);
+    }, reqTimeout, opts);
     if (wantStream && /text\/event-stream/i.test(r.headers.get("content-type") || "")) {
       let text = "", usage = null, error = null, sseModel = "", streamDone = false, finishAt = 0, finishReason = "stop";
       // 思考链也要边收边攒（她 2026-12-04 开了全局流式之后）：一次给完那条路是从

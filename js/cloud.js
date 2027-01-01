@@ -1736,18 +1736,22 @@
       localStorage.setItem("x_llmProxyDirect", JSON.stringify(v));
       return v;
     },
-    async llmProxyFetch(ref, url, body, extraHeaders, timeout, method) {
+    async llmProxyFetch(ref, url, body, extraHeaders, timeout, method, opts) {
+      // opts 只有模型回话那一枪会带（engine.js callAIOnce）：新壳里由壳来收，切出去也不断
+      const carried = (to, init) => { const C = opts && window.LlmCarry, h = C && C.handler(to, opts); return h ? C.send(h, to, init, timeout, opts) : null; };
       const direct = this.llmProxyDirect();
       if (direct) {
+        const init0 = {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(direct.secret ? { "x-proxy-secret": direct.secret } : {}) },
+          body: JSON.stringify({ ref: ref, url: url, body: body, extraHeaders: extraHeaders || {}, method: method || "POST" })
+        };
+        const c0 = carried(direct.url, init0);
+        if (c0) return await c0;
         const ctrl0 = new AbortController();
         const tm0 = setTimeout(() => ctrl0.abort(), timeout || 120000);
         try {
-          return await fetch(direct.url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", ...(direct.secret ? { "x-proxy-secret": direct.secret } : {}) },
-            body: JSON.stringify({ ref: ref, url: url, body: body, extraHeaders: extraHeaders || {}, method: method || "POST" }),
-            signal: ctrl0.signal
-          });
+          return await fetch(direct.url, { ...init0, signal: ctrl0.signal });
         } catch (e) {
           if (ctrl0.signal.aborted || (e && e.name === "AbortError") || /fetch.*abort/i.test(String(e && e.message || ""))) {
             throw new Error("请求超时，请重试（模型或直连保险柜响应太慢）");
@@ -1759,15 +1763,17 @@
       const { data: sess } = await client.auth.getSession();
       const token = sess && sess.session && sess.session.access_token;
       if (!token) throw new Error("未登录云同步——云端代理要先验明是你本人");
+      const init = {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: VPS_SUPABASE_ANON_KEY, Authorization: "Bearer " + token },
+        body: JSON.stringify({ ref: ref, url: url, body: body, extraHeaders: extraHeaders || {}, method: method || "POST" })
+      };
+      const c = carried(VPS_SUPABASE_URL + "/functions/v1/llm-proxy", init);
+      if (c) return await c;
       const ctrl = new AbortController();
       const tm = setTimeout(() => ctrl.abort(), timeout || 120000);
       try {
-        return await fetch(VPS_SUPABASE_URL + "/functions/v1/llm-proxy", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", apikey: VPS_SUPABASE_ANON_KEY, Authorization: "Bearer " + token },
-          body: JSON.stringify({ ref: ref, url: url, body: body, extraHeaders: extraHeaders || {}, method: method || "POST" }),
-          signal: ctrl.signal
-        });
+        return await fetch(VPS_SUPABASE_URL + "/functions/v1/llm-proxy", { ...init, signal: ctrl.signal });
       } catch (e) {
         // Safari/WebKit 有时不会给标准 AbortError，而只报「fetch is aborted」。
         // 以我们自己的 signal 为准，别把浏览器英文底层错误直接漏给用户。
