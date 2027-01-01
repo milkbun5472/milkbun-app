@@ -598,3 +598,11 @@ test("修小报也管显示不对：样式写在 <style> 里、不露代码", ()
   const i = app.indexOf('if (kind === "reportFix") {'), seg = app.slice(i, i + 1200);
   assert.ok(seg.includes("样式写在 <style> 里，页面上不露出代码和标签") && seg.includes("显示不对"));
 });
+
+test("时刻里年末的信能「回放那一晚」：零点、信封、拆封再演一遍，不调用，拆完打开信", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const sk = fs.readFileSync(path.join(__dirname, "..", "js", "shike.js"), "utf8");
+  const rp = cp.slice(cp.indexOf("function YlReplay("), cp.indexOf("window.YlReplay = YlReplay"));
+  assert.ok(rp.includes("h(YlMidnight,") && rp.includes("openWith: () => new Promise(r => setTimeout(r, 1600))") && !/runProbe|callAI/.test(rp));
+  assert.ok(sk.includes('"回放那一晚"') && sk.includes("h(YlReplay, { year: ylPlay.year"));
+});

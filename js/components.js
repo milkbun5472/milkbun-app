@@ -19299,6 +19299,23 @@ function YearLetterTrySetting() {
     open && done ? appDialogPortal(h(YearLetterSheet, { yid: { year: "try", cid: c.id }, postYear: it.yr ? it.yr + 1 : 0, title: it.title, body: it.body, who: c.remark || c.name, character: c, font: it.font, paper: it.paper, sheet: it.sheet, year: it.label || "试写", onClose: () => setOpen(false) }),
       () => setOpen(false), "yearletter") : null);
 }
+// 回放那一晚（她 2027-01-01「时刻回看信那里能不能搞个回播动画」）：零点倒数、烟花、信封落下、点引线拆封，拆完接着打开那封信。
+//   信早就写好了，拆封那一段不调用，只是照原样再演一遍；手机开了「减弱动态效果」就直接打开信
+function YlReplay({ year, character, onRead, onClose }) {
+  const [stage, setStage] = useState("mid");   // mid → box
+  const fz = n => "calc(" + n + "px * var(--app-fs, 1))";
+  useEffect(() => { ylFestiveCss(); ylAudioUnlock(); if (ylReduced()) onRead && onRead(); }, []);
+  if (ylReduced()) return null;
+  return h(React.Fragment, null,
+    stage === "mid" ? h(YlMidnight, { year, count: 1, onLand: () => setStage("box"), onDone: () => {} }) : null,
+    stage === "box" ? appDialogPortal(h("div", { onClick: e => e.stopPropagation(), style: { width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", alignItems: "center" } },
+        h(YlNightSky),
+        h("div", { style: { position: "relative", zIndex: 1, color: "#f6e2b4", fontFamily: F_DISPLAY, fontSize: fz(17), marginBottom: 14 } }, "有 1 封信寄到了"),
+        h("div", { style: { position: "relative", zIndex: 1, width: "100%", animation: "yldrop .9s cubic-bezier(.3,.9,.4,1) .1s both" } },
+          h(YearLetterEnvelope, { c: character, it: { status: "sealed" }, year, openWith: () => new Promise(r => setTimeout(r, 1600)), onRead: () => onRead && onRead() }))),
+      () => onClose && onClose(), "yearletter") : null);
+}
+if (typeof window !== "undefined") window.YlReplay = YlReplay;
 // 设置·动 里「看新年动画（假的信）」（她 2026-12-26「给一个开口给我看动画，塞一个假数据的信进来看完整的」）：
 //   零点倒数 → 信箱里一封假信 → 点引线拆封（假装他写三秒）→ 展开一封写好的假信；全程不花调用、不碰真信
 const YL_DEMO_CHAR = { id: "__yldemo", name: "示例", remark: "示例" };
