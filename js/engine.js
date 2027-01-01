@@ -5800,7 +5800,7 @@ function buildBundle(ctx, opts) {
   if (!ctx.notRoleplay && ctx.dreamEcho && ctx.dreamEcho.trim()) parts.push(ctx.dreamEcho.trim());
   if (_wb.topic) parts.push("【世界书 · 这一轮聊到的】\n" + _wb.topic);
   if (memory && memory.trim()) parts.push("【长期记忆摘要（过往对话浓缩）】\n" + memory.trim());
-  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib) : (ctx.memLib || "");
+  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false }) : (ctx.memLib || "");
   if (ctx.extMem && String(ctx.extMem).trim()) parts.push("【外置记忆库·这一轮搜到的（她在别处也用着这份记忆；跟上面的记忆是同一段人生，对不上时以聊天里发生的为准）】\n" + String(ctx.extMem).trim());
   if (ctx.diaryRecall && String(ctx.diaryRecall).trim()) parts.push(String(ctx.diaryRecall).trim());   // 日记当补充记忆（app.js diaryRecallFor）
   if (memLibText && memLibText.trim()) parts.push("【记忆库·相关条目（你和 " + uName + " 之间沉淀的关键事实，请自然记住并保持一致）】\n" + memLibText.trim() + "\n⚠️这些是【背景】、不是要你照演一遍的剧本：记住它们只为【前后连贯】，绝不是要你去【复刻】里头那些具体的事——别因为记忆里做过某道菜、说过某句话、有过某个举动，就每次都重复同一道菜／同一句招牌话／同一个动作。生活是往前走的，这一刻该有这一刻新的、具体的内容；记忆用来「不忘」、不是用来「重演」。");
@@ -6333,7 +6333,9 @@ function memEventsLoad() { const v = loadJSON("x_memEvents", null); return v && 
 function memEventOf(id, box) { const b = box || memEventsLoad(), k = b.of[String(id)]; return k && b.ev[k] ? Object.assign({ id: k }, b.ev[k]) : null; }
 // 这个人还没了结的那几件事（最近动过的在前），给提取那一枪看
 function memOpenEvents(charId, n) { const b = memEventsLoad(); return Object.keys(b.ev).map(k => Object.assign({ id: k }, b.ev[k])).filter(e => e && !e.done && String(e.charId) === String(charId)).sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, n || 12); }
-function formatMemLib(entries) {
+function formatMemLib(entries, fmo) {
+  // 关了时间感知（她 2027-01-01「关了时间感知应该不知道过了多久」）：记忆上不挂「几天前／记于哪天」
+  const noClock = !!(fmo && fmo.noClock);
   const isPastMem = e => !!(e && (e.past || (Array.isArray(e.tags) && e.tags.indexOf("过去") >= 0)));
   const arr = entries || [];
   const recallMeta = arr && arr.__recallMeta;
@@ -6365,8 +6367,8 @@ function formatMemLib(entries) {
     }
     // 虚拟时间开着时，「记于哪天、几天前」也按这只钟算（她 2026-10-11：「记忆库也要改」）
     const _vm = typeof vclockMap === "function" ? vclockMap : (x => x);
-    const dateAnchor = window.TemporalAnchor ? window.TemporalAnchor.anchor(e.text, _vm(e.ts), _vm(Date.now())) : "";
-    const dateStamp = window.TemporalAnchor && window.TemporalAnchor.stamp ? window.TemporalAnchor.stamp(_vm(e.ts), _vm(Date.now())) : "";
+    const dateAnchor = !noClock && window.TemporalAnchor ? window.TemporalAnchor.anchor(e.text, _vm(e.ts), _vm(Date.now())) : "";
+    const dateStamp = !noClock && window.TemporalAnchor && window.TemporalAnchor.stamp ? window.TemporalAnchor.stamp(_vm(e.ts), _vm(Date.now())) : "";
     const lane = recallMeta && recallMeta.kindById && recallMeta.kindById[String(e.id)] === "association" ? "〔顺带联想到〕" : "";
     const goneMark = memExpired(e) ? "〔那时候的状况·多半已经过去了〕" : "";
     return "· " + lane + e.text + openMark + goneMark + tags + (dateStamp ? " " + dateStamp : "") + (dateAnchor ? " " + dateAnchor : "") + _x.out;
@@ -13008,7 +13010,7 @@ async function generateOfflineGroup(p, ctx, session) {
   const relLines = members.map(c => directedRelationLines(c, ctx.rels, ctx.chars, ctx.profile)).join("\n") + (ctx.maskNote ? "\n" + ctx.maskNote : "");
   // 群 OOC 立的长期规矩：线上 replyGroup 有，线下也必须带着（否则一进线下角色就把规矩全忘了）
   const gDirs = directivesFor(ctx.directives, true);   // 群线下：只管线上打字的那几条不带
-  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib) : (ctx.memLib || "");
+  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false }) : (ctx.memLib || "");
   const onlinePrelude = (session.onlinePrelude || []).map(m => {
     const who = m.role === "user" ? userName : m.role === "narration" ? "旁白" : (m.senderName || "群成员");
     return who + "：" + String(m.content || "").replace(/\s+/g, " ").trim();
