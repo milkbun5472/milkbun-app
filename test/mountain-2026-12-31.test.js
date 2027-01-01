@@ -13,7 +13,7 @@ test("没拆的包不把里头是什么拿下来", () => {
 });
 test("只追加：这一头没有删除，改的只有「只写一次」的格子", () => {
   assert.doesNotMatch(part, /\.delete\(|\.upsert\(/);
-  assert.equal((part.match(/\.update\(/g) || []).length, 4);
+  assert.equal((part.match(/\.update\(/g) || []).length, 6);
   assert.doesNotMatch(sql, /grant[^;]*delete/i); assert.match(sql, /grant update \(opened_at\) on public\.outing_packs to authenticated/);
 });
 test("到点了才有包；拆过的算进柜子、同一趟不重复记；灰影和记号各归各位", () => {
@@ -80,4 +80,27 @@ test("品种有自家画的样子，图都在", () => { const a = [...mt.matchAl
 test("蛋里孵的 9 样图都在，界面照编号认", () => {
   for (const z of ["foot", "trees", "snow"]) for (const g of [0, 1, 2]) assert.ok(fs.existsSync(`img/mountain/pet-egg-${z}-${g}.webp`), z + g);
   assert.match(mt, /species_id \|\| ""/); assert.match(part, /outing_pets", "[^"]*species_id/); assert.match(nest, /species_id, grade\)/);
+});
+
+// ── 小屋（第 17 节）──
+const house = fs.readFileSync("supabase/outing_house.sql", "utf8"), thick = fs.readFileSync("supabase/outing_thick.sql", "utf8");
+const IT = (id, kind, grade = 0) => ({ id, name: id, kind, zone: "foot", grade });
+test("小屋只追加；路上遇到的全部她那头读不到，方子和名字界面里不写死", () => {
+  assert.doesNotMatch(house + thick, /grant[^;]*delete/i); assert.doesNotMatch(thick, /outing_finds to authenticated/); assert.ok(!part.includes("outing_finds"));
+  assert.match(house, /grant update \(given_at\) on public\.outing_crafts to authenticated/); assert.doesNotMatch(house, /grant insert[^;]*outing_crafts to authenticated/);
+  for (const n of ["一串山楂", "菌子汤", "树脂灯", "松塔风铃"]) assert.ok(!mt.includes(n), "写死了：" + n);
+  for (const t of ["outing_crafts", "outing_used", "outing_house", "outing_wishes"]) assert.ok(part.includes('["' + t + '"'), "导出漏了 " + t);
+});
+test("摆的地方两边对得上，图都在", () => {
+  const sp = mt.match(/const SPOTS = \{([^}]+)\}/)[1].match(/[\u4e00-\u9fa5]+(?=:)/g), db = house.match(/check \(spot in \(([^)]+)\)/)[1].match(/[\u4e00-\u9fa5]+/g); assert.deepEqual(sp, db);
+  for (const r of JSON.parse(house.match(/'recipes', '(\[[\s\S]*?\])'::jsonb/)[1])) assert.ok(fs.existsSync(`img/mountain/${r.id}.webp`), r.id); for (const n of ["house", "house-room"]) assert.ok(fs.existsSync(`img/mountain/${n}.webp`), n);
+});
+test("柜子里还剩几样、屋里怎么摆：用掉的减掉，挪走的原来那格就空，塞给他的不在屋里", () => {
+  const d = { opened: [{ id: "p", trip_id: "t", home_at: "2026-12-30T00:00:00Z", contents: [IT("a", "果"), IT("a", "果"), IT("b", "羽")] }], used: [{ pack_id: "p", idx: 0 }], book: { recipes: [{ id: "x", name: "某", use: ["place", "give"], needs: [] }] },
+    crafts: [{ id: "1", recipe: "x" }, { id: "2", recipe: "x", given_at: "z" }], house: [{ spot: "桌左", thing: { craft: "2" } }, { spot: "墙左", thing: { pack: "p", i: 2 } }, { spot: "桌右", thing: { pack: "p", i: 2 } }, { spot: "地上左", thing: { pack: "p", i: 0 } }, { spot: "桌中", thing: { craft: "1" } }] };
+  const v = J(box.window.mountainArrange(d, new Date("2026-12-31T00:00:00Z"))); assert.equal(v.got.a.n, 2); assert.equal(v.got.a.left, 1); assert.deepEqual(Object.keys(v.room).sort(), ["墙左", "桌中"].sort()); assert.equal(v.room["桌中"].name, "某");
+});
+test("挑料：寻常的、多的先用，摆着的不动，不够就不做", () => {
+  const u = (k, id, kind, grade = 0) => ({ key: k, thing: k, x: IT(id, kind, grade), home: k }), units = [u("1", "a", "羽"), u("2", "b", "羽"), u("3", "b", "羽"), u("4", "c", "羽", 2), u("5", "s", "石")], go = (needs, placed = {}) => { const r = box.window.mountainPickUses({ needs }, units, placed); return r && J(r).map(x => x.key); };
+  assert.deepEqual(go([{ kind: "羽", n: 2 }]), ["2", "1"]); assert.deepEqual(go([{ kind: "羽", n: 2 }], { 1: 1, 2: 1 }), ["3", "4"]); assert.equal(go([{ item: "a", n: 2 }]), null); assert.deepEqual(go([{ item: "a", n: 1 }, { kind: "羽", n: 1 }]), ["1", "2"]);
 });

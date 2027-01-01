@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.171";
+const APP_VERSION = "v92.177";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -10405,7 +10405,11 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const personId = offlinePersonId(scopeKey), roomId = String(scopeKey).split("::room::")[1];
     return window.ChatRooms.get(personId, roomId);
   };
-  const pOffline = (scopeKey, updater) => setOfflines(prev => {
+  // 开机时本机的文字库还没读完（她 2027-01-01「小房间里的线下总是丢」）：这时读到的是旧的那份，拿它当底写回去会把新的盖掉。
+  //   等读完了再写；打开线下那一下也等读完了再换成读到的那份
+  const offVaultWait = fn => { if (typeof txtVaultState === "function" && typeof txtVaultReady === "function" && !txtVaultState().done) { txtVaultReady(15000).then(() => fn(), () => fn()); return true; } return false; };
+  const pOffline = (scopeKey, updater) => { if (offVaultWait(() => pOffline(scopeKey, updater))) return; pOfflineNow(scopeKey, updater); };
+  const pOfflineNow = (scopeKey, updater) => setOfflines(prev => {
     // ⚠️内存里还没这个人的线下（这次开 App 还没进过他的线下）就先从存储读，绝不拿 [] 当底（2026-10-08 群友：
     //   「往期只能看到最近一次的了」）。约会、旅行、扭蛋兑线下、地图上撞见这几条入口直接 startOffline，
     //   不走 openOffline 那道先读存储的门——拿 [] 当底再存回去，往期就被「只有新这一场」整份盖掉了。
@@ -10431,6 +10435,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const list = loadJSON("x_offline:" + scopeKey, []);
     setOfflines(prev => ({ ...prev, [scopeKey]: list }));
     offlinesRef.current = { ...offlinesRef.current, [scopeKey]: list };
+    offVaultWait(() => { const l2 = loadJSON("x_offline:" + scopeKey, []); offlinesRef.current = { ...offlinesRef.current, [scopeKey]: l2 }; setOfflines(prev => ({ ...prev, [scopeKey]: l2 })); });
     setOfflineRoomId(rid);
     setOfflineChar(char);
   };
@@ -12376,7 +12381,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const log = ((isG ? groupChatsRef.current[ownerId] : chatsRef.current[threadKey]) || [])[msgIndex];
     if (!log || log.kind !== "offlinelog") return;
     const list = isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, []) || [])
-      : (offlinesRef.current[ownerId] || loadJSON("x_offline:" + ownerId, []) || []);
+      : (offlinesRef.current[threadKey || ownerId] || loadJSON("x_offline:" + (threadKey || ownerId), []) || []);   // 小房间的线下存在房间那一份（她 2027-01-01「小房间里的线下总是丢」）
     if (offlineLogSessionFor(list, log)) { if (!quiet) toast("这一场还在往期里，不用放"); return offlineLogSessionFor(list, log); }
     const raw = String(log.transcript || "").trim();
     if (!raw) { if (!quiet) toast("这张卡上没存原话，放不回去"); return null; }
@@ -12401,7 +12406,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const sess = { id: log.ofs || ("off_card_" + endTs), startTs, endTs, styleKey: "default", stylePrompt: "", taste: "", customNotes: [],
       summary: String(log.content || ""), cardRestored: true, msgs };
     const put = l => [...l, sess].sort((x, y) => (y.startTs || 0) - (x.startTs || 0));
-    if (isG) pGOffline(ownerId, l => put(l)); else pOffline(ownerId, l => put(l));
+    if (isG) pGOffline(ownerId, l => put(l)); else pOffline(threadKey || ownerId, l => put(l));
     if (!quiet) toast("放回往期了" + (raw.length >= TRANSCRIPT_KEEP_MAX - 20 ? "：这一场太长，卡上只留了后半截" : ""));
     return sess;
   };
@@ -12413,7 +12418,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     const prev = log.prevSummary, ofs = log.ofs, since = Number(log.resumTs || 0);
     const back = m => { const { prevSummary, resumTs, ...rest } = m; return { ...rest, content: prev }; };
     if (isG) { pGChat(ownerId, p => p.map((m, i) => i === msgIndex ? back(m) : m)); if (ofs) pGOffline(ownerId, list => list.map(x => x.id === ofs ? { ...x, summary: prev } : x)); }
-    else { pChat(threadKey, p => p.map((m, i) => i === msgIndex ? back(m) : m)); if (ofs) pOffline(ownerId, list => list.map(x => x.id === ofs ? { ...x, summary: prev } : x)); }
+    else { pChat(threadKey, p => p.map((m, i) => i === msgIndex ? back(m) : m)); if (ofs) pOffline(threadKey || ownerId, list => list.map(x => x.id === ofs ? { ...x, summary: prev } : x)); }
     if (ofs && since) saveMemLib((memLibRef.current || []).filter(x => !(x && x.ofs === ofs && Number(x.ts || 0) >= since)));
     toast("换回上一版了");
   };
@@ -12423,7 +12428,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     if (!log || log.kind !== "offlinelog") return;
     // 往期里没这一场（群友 2026-12-11：频道结束线下时掉线，卡上有原话，重新总结却说找不到）：往期那张表没读进来的先从存档读；
     //   真没了就照卡上存的原话放回往期再总结——跟「放回往期」同一条路
-    let sess = offlineLogSessionFor(isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, [])) : (offlinesRef.current[ownerId] || loadJSON("x_offline:" + ownerId, [])), log);
+    let sess = offlineLogSessionFor(isG ? (groupOfflinesRef.current[ownerId] || loadJSON("x_goffline:" + ownerId, [])) : (offlinesRef.current[threadKey || ownerId] || loadJSON("x_offline:" + (threadKey || ownerId), [])), log);
     if (!sess) sess = restoreOfflineFromCard(kind, ownerId, threadKey, msgIndex, true);
     if (!sess) { toast("找不到这场线下的记录了，卡上也没存原话，没法补总结"); return; }
     const group = isG ? groups.find(g => g.id === ownerId) : null;
@@ -12456,7 +12461,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       pGChat(ownerId, p => p.map((m, i) => i === msgIndex ? { ...m, content: summary, ofs: sess.id, prevSummary: _prevSum, resumTs: _resumTs } : m));
       toast(interopOn ? "已补记入记忆库" : "已补上总结（记忆只留在本群）");
     } else {
-      pOffline(ownerId, list => list.map(x => x.id === sess.id ? { ...x, summary: summary } : x));
+      pOffline(threadKey || ownerId, list => list.map(x => x.id === sess.id ? { ...x, summary: summary } : x));
       addMemEntry({ text: summary, tags: ["线下"], charIds: [ownerId], knownBy: [ownerId], source: "auto", ofs: sess.id });
       details.forEach(dt => addMemEntry({ text: dt, tags: ["线下", "细节"], charIds: [ownerId], knownBy: [ownerId], source: "auto", ofs: sess.id }));
       opens.forEach(op => addMemEntry({ text: op, tags: ["线下", "约定"], charIds: [ownerId], knownBy: [ownerId], source: "auto", open: true, ofs: sess.id }));
@@ -14723,7 +14728,9 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       // 问题、明确约定或仍成立的开环，才允许自然接回旧线。
       const _lastVisibleTs = history.length ? Number(history[history.length - 1].ts) || 0 : 0;
       const _lastAnyInteractionTs = Math.max(_lastVisibleTs, latestSharedInteractionTs(charId));
-      const proactiveFreshStart = !!opts.proactive && (!_lastAnyInteractionTs || Date.now() - _lastAnyInteractionTs >= 40 * 60000);
+      // 关了时间感知（她 2027-01-01「关了就连隔了一阵都不知道」）：不分「隔了一阵」还是「紧挨着」，主动开口那几句都不提时间过去了多少
+      const _noClockPro = !timeAwareFor(charId);
+      const proactiveFreshStart = !!opts.proactive && !_noClockPro && (!_lastAnyInteractionTs || Date.now() - _lastAnyInteractionTs >= 40 * 60000);
       // 约回（v56.49）：TA自己说过「等我 xxx 再找你」，现在到点了。这跟「攒够思念忽然想聊」
       // 不是一回事——TA是【说好了要回来】，所以开口方式也不同：直接兑现那句话。
       const promiseHint = opts.promise ? ("\n\n【此刻·你说好了要回来找 Ta】刚才你亲口说过：等" + (opts.promise.about || "忙完这阵") + "就来找 Ta。现在那件事结束了，你回来了。"
@@ -14826,6 +14833,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
             + "像真人隔一阵重新来敲门，说新的话。"
           : firstWord
             ? "\n\n【此刻·聊天框里的第一句】你们在这儿还一句话都没说过，Ta 在等你先开口。照你此刻的处境、你俩是什么关系、你对 Ta 知道多少，自然地说第一句，像人开口，不是名片。"
+            : _noClockPro ? "\n\n【此刻】用户还没发新消息" + (opts.proactive ? "，是你主动找 Ta" : "，你想接着自己刚才那几句继续说") + "。你不看钟，不知道离上面最后一句过了多久；顺着聊天记录接着说、追问，或者换个话题都行，说多说少照你此刻想说多少。说新的话，主动开口。"
             : "\n\n【此刻】用户还没发新消息" + (opts.proactive ? "，是你主动找 Ta" : "，你想接着自己刚才那几句继续说") + "。这仍是紧挨着上一轮的同一段聊天，可自然接着说、追问、调侃或换个小话题，说多说少照你此刻想说多少。说新的话，主动开口。")
         : "";
       // ⚠️并进 proactiveHint 本身，不另起一个变量：多一个变量就多一处会忘记接上
@@ -14835,7 +14843,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
       //   放在这一段最后，离输出最近：前面「上次聊到哪儿你记得、顺着开口也行」那句管隔得不久的
       const _gapH = _lastAnyInteractionTs ? (Date.now() - _lastAnyInteractionTs) / 3600000 : 0;
       // 她按「回复」让他先开口、隔了很久没新消息的那种（她同一天「过很久我按回复键让他先说话他也不会开新话题」）也一样
-      const longGapHint = (opts.proactive ? proactiveFreshStart : contMode && !firstWord) && _gapH >= 6 && !opts.promise && !opts.phoneAs
+      const longGapHint = !_noClockPro && (opts.proactive ? proactiveFreshStart : contMode && !firstWord) && _gapH >= 6 && !opts.promise && !opts.phoneAs
         ? (timeAwareFor(charId) ? "\n\n【隔了约 " + Math.round(_gapH) + " 小时】" : "\n\n【这一次】") + "上回聊的那件事已经过去了：这次开一个新的话头，说你此刻想说的事。不提 Ta 多久没来找你、多久没说话。" : "";
       const proactiveHintAll = proactiveHint + offTailHint + openerAvoid + longGapHint + (opts.proactive && !currentlyTogetherWithChar(charId) ? lastMeetFact(charId) : "") + (opts.proactive && currentlyTogetherWithChar(charId)
         ? "\n【此刻你们在一起】这一次不是隔着手机发消息：你人就在" + uName + "身边，是你自己先开口跟她说话——话是当面说出口的，她是听见的。不说「发消息」「看到你消息」「打字」这类隔着手机的话。"
@@ -16171,6 +16179,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
           ? "（我们还没说过话。你先开口，说第一句，）"
           : proactiveFreshStart
           ? "（我暂时没有新消息。你已经过了一阵自己的生活，现在忽然想来找我：默认自然另开一个此刻的新话题；只有确有未解决的事才续旧话题。主动发消息。）"
+          : _noClockPro ? "（我还没发新消息。你主动来找我，顺着聊天记录接着说或者换个话题都行，主动发消息，说新的。）"
           : "（我还没回你新消息，请顺着你刚才自己的话自然接着说、追问或调侃一句，主动发消息，说新的。）" });
       }
       // Phase 1：把【实时背景(时间/好感/心情/世界书/记忆/近况) + 详细任务串】拼到最后一条用户消息上——落在历史缓存断点之后、不碰缓存。

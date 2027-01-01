@@ -10,3 +10,9 @@ test("记忆不挂几天前、主动开口不报几小时", () => {
   assert.match(eng, /const dateStamp = !noClock && window\.TemporalAnchor/);
   assert.match(app, /\(timeAwareFor\(charId\) \? "\\n\\n【隔了约 "/);
 });
+
+test("关了时间感知：主动开口不分隔了一阵还是紧挨着", () => {
+  assert.match(app, /const proactiveFreshStart = !!opts\.proactive && !_noClockPro/);
+  assert.match(app, /你不看钟，不知道离上面最后一句过了多久/);
+  assert.match(app, /const longGapHint = !_noClockPro/);
+});
