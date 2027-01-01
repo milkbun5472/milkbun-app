@@ -178,8 +178,8 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: fs(13), color: c.sub } }, "「" + app.name + "」" + (app.src === "mine" ? "" : " · 别人做的 app")),
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: fs(40), lineHeight: 1.25, margin: "8px 0 4px", overflowWrap: "anywhere" } }, (pay ? "" : "+ ") + yuan(v.amount)),
         v.was ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(12.5), color: c.sub, marginBottom: 6 } }, "原价 " + v.was + "，按大概的汇率折的") : null,
-        h("div", { style: { fontFamily: F_BODY, fontSize: fs(16.5), lineHeight: 1.5, overflowWrap: "anywhere" } }, v.title),
-        v.note ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, lineHeight: 1.6, marginTop: 8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, v.note) : null),
+        h("div", { style: { fontFamily: F_BODY, fontSize: fs(16.5), lineHeight: 1.5, overflowWrap: "anywhere" } }, typeof transShow === "function" ? transShow(v.title) : v.title),
+        v.note ? h("div", { style: { fontFamily: F_BODY, fontSize: fs(13.5), color: c.sub, lineHeight: 1.6, marginTop: 8, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } }, typeof transShow === "function" ? transShow(v.note) : v.note) : null),
       pay ? [h(Small, { key: "t", c, top: 20 }, "用什么付"), row("me", "我的钱包", poor && by === "me" ? "还能花 " + yuan(have) + "，差 " + yuan(v.amount - have) : have >= v.amount ? "付完还能花 " + yuan(have - v.amount) : "还能花 " + yuan(have)),
         ...cards.map(x => row(x.charId, x.name + "的亲属卡", "还能刷 " + yuan(x.remain) + (x.remain < v.amount ? "，不够" : "，花的是TA的钱，TA会看到这一笔"), x.remain < v.amount)), h(Small, { key: "e", c, top: 16 }, by === "me" ? "点了才扣，钱包账单里记一笔。" : "点了才扣，记在TA那张卡的账单里。")]
         : h(Small, { c, top: 18 }, back ? (v.by === "me" ? "退回你的钱包。" : "当时刷的是" + (kin ? kin.remark || kin.name : "TA") + "的亲属卡，钱退回TA账上，额度也还回去。") + (v.amount < v.paid ? "这一笔当时付了 " + yuan(v.paid) + "。" : "") : "点了才进账，记进你的钱包账单。"),

@@ -72,6 +72,9 @@
     let album = [];
     // 照片说明是跟着图一起回去的（导入那头就写在图库那一支里），不带图就别带它
     try { if (!noImages && typeof idbAlbumEntries === "function") album = await idbAlbumEntries(); } catch (e) {}
+    // 进山那间屋的东西住在云上的行表里，不在本机：跟着一起带走。读不到就在说明里讲明白，不悄悄少
+    let outing = null, outingMiss = false;
+    try { if (window.Cloud && window.Cloud.outingExport) outing = await window.Cloud.outingExport(); } catch (e) { outingMiss = true; }
     const blob = new Blob([JSON.stringify({
       __archive: 1,
       version: 4,
@@ -80,7 +83,8 @@
       vault: vault,
       selfies: selfies,
       album: album,
-      videos: videos
+      videos: videos,
+      ...(outing ? { outing: outing } : {})
     }, null, 2)], {
       type: "application/json"
     });
@@ -92,8 +96,9 @@
       + (videoCount ? "、" + videoCount + " 段动态形象视频" : "")
       + (videoWanted && !videoCount ? "；⚠️动态形象的视频没读出来，这份备份里没有视频" : "")
       + (missing ? "；⚠️有 " + missing + " 张图只剩门牌、图本身找不到了" : "") + "）";
+    const outingSay = outing ? "；带着进山那间屋：" + outing.outing_trips.length + " 趟、" + outing.outing_packs.length + " 个包、" + outing.outing_letters.length + " 封信、窝里 " + outing.outing_pets.length + " 只" : outingMiss ? "；⚠️进山那间屋这回没连上，这份里没有它" : "";
     const name = "archive-backup-" + new Date().toISOString().slice(0, 10) + ".json";
-    return { name: name, text: await blob.text(), what: what };
+    return { name: name, text: await blob.text(), what: outingSay ? what.replace(/）$/, outingSay + "）") : what };
   }
 
   const g = (typeof window !== "undefined") ? window : globalThis;

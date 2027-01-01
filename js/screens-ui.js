@@ -2742,6 +2742,8 @@ function Forum({
   const [altProfile, setAltProfile] = useState(null); // 角色小号公开足迹；页面不暴露背后真身
   const [altEdit, setAltEdit] = useState(null), [altBusy, setAltBusy] = useState(false); // 换个网名：null＝收着，字符串＝正在改的草稿
   const [pmId, setPmId] = useState(null);            // 打开的私信会话
+  // 键盘顶掉私信（群友 2027-01-01「在论坛私信里输入消息的时候，键盘会把屏幕顶上去」）：跟单聊同一个 useBrowserKbPad，键盘弹起时在底下垫出被压住的那一截，输入栏和最近几条留在键盘上面
+  const forumKbRef = typeof useBrowserKbPad === "function" ? useBrowserKbPad() : null;
   const [pmText, setPmText] = useState("");
   const [fwd, setFwd] = useState(null);              // 转发中的帖子
 
@@ -3880,7 +3882,7 @@ function Forum({
   //   头像左半边和返回键都不见了）。里头该修的照修，但这一道得先拦住整页跑偏。
   // 美化钩子（群里 2026-10-10：「论坛的面板没法改颜色，让秋秋生了应用了也没有用」）——
   //   原来整页只有帖子和楼层里的小零件挂着钩子，底色、顶栏、版块那排、底栏、设置一个都对不上，秋秋写什么都落空。
-  return h("div", { "data-wk": "forumpage", "data-nav": nav, "data-sub": inSub ? "1" : "0", className: "h-full flex flex-col relative", style: { background: FORUM_SKIN.bg, color: FORUM_SKIN.ink, overflowX: "hidden" } },
+  return h("div", { ref: forumKbRef, "data-wk": "forumpage", "data-nav": nav, "data-sub": inSub ? "1" : "0", className: "h-full flex flex-col relative", style: { background: FORUM_SKIN.bg, color: FORUM_SKIN.ink, overflowX: "hidden" } },
     boardSortPage,
     // 紧凑居中顶栏：左右等宽，论坛不再是普通列表左上角的一行大字。
     h(Head, { zh: title, sub: (!inSub && nav === "home" && !cardLayout) ? "街坊的告示板" : "",
@@ -7308,7 +7310,7 @@ function ImageApiConfig({ toast }) {
         main
           ? h("div", { "data-wk": "block", style: { marginTop: 7, alignSelf: "flex-start", fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: t.bg2, background: t.ink, borderRadius: 999, padding: "3px 9px" } }, "现在用的是这一站")
           : h("button", { onClick: e => { e.stopPropagation(); switchSite(p.id); }, className: "active:opacity-60", style: { marginTop: 7, alignSelf: "flex-start", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.line, borderRadius: 999, padding: "3px 9px", background: "transparent" } }, "设为主用"),
-        h("div", { className: "flex", style: { gap: 9, marginTop: "auto", paddingTop: 9 } },
+        h("div", { className: "flex", style: { gap: 9, flexWrap: "wrap", whiteSpace: "nowrap", marginTop: "auto", paddingTop: 9 } },
           h("button", { onClick: e => { e.stopPropagation(); openSite(p.id); }, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.ink } }, "编辑"),
           h("button", { onClick: e => { e.stopPropagation(); addSite(true, p); }, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, "复制副本"),
           store.profiles.length > 1 ? h("button", { onClick: e => { e.stopPropagation(); removeSite(p.id); }, style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#b55b51" } }, "删除") : null));
@@ -7339,7 +7341,7 @@ function ImageApiConfig({ toast }) {
         return h("div", { "data-wk": "block", key: p.id, onClick: () => switchSite(p.id), className: "active:opacity-75", style: { minHeight: 112, padding: "12px", borderRadius: 15, cursor: "pointer", background: t.bg, border: "1.5px solid " + (selected ? t.ink : t.line), display: "flex", flexDirection: "column" } },
           h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14.5px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (p.enabled && p.baseUrl && p.apiKey ? "● " : "○ ") + (p.name || "未命名")),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.model || "还没选模型"),
-          h("div", { className: "flex", style: { gap: 10, marginTop: "auto", paddingTop: 8 } },
+          h("div", { className: "flex", style: { gap: 10, flexWrap: "wrap", whiteSpace: "nowrap", marginTop: "auto", paddingTop: 8 } },
             h("button", { onClick: e => { e.stopPropagation(); switchSite(p.id); }, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, selected ? "编辑中" : "编辑"),
             h("button", { onClick: e => { e.stopPropagation(); addSite(true, p); }, style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub } }, "复制副本"),
             store.profiles.length > 1 ? h("button", { onClick: e => { e.stopPropagation(); removeSite(p.id); }, style: { marginLeft: "auto", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "#b55b51" } }, "删除") : null));
@@ -8444,7 +8446,8 @@ function ApiConfig({
         ((servedAll || {})[p.id] || {}).verdict === "diff"
           ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#a4442e", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, "⚠ 实际给的是 " + servedAll[p.id].got)
           : null,
-        h("div", { className: "flex items-center", style: { gap: 9, marginTop: "auto", paddingTop: 10 } },
+        p.baseUrl && !p.apiKey ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#a4442e", marginTop: 3 } }, "还没填密钥") : null,
+        h("div", { className: "flex items-center", style: { gap: 9, flexWrap: "wrap", whiteSpace: "nowrap", marginTop: "auto", paddingTop: 10 } },
           h("button", { onClick: e => { e.stopPropagation(); setCurId(p.id); setEditing(true); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.ink } }, "编辑"),
           h("button", { onClick: e => { e.stopPropagation(); duplicateProfile(p); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub } }, "复制副本"),
           list.length > 1 ? h("button", { onClick: e => { e.stopPropagation(); removeProfile(p); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, "删除") : null,
@@ -8494,7 +8497,7 @@ function ApiConfig({
       } },
         h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(15.5px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.name || "未命名配置"),
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: t.fog, lineHeight: 1.45, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p.model || "还没选择模型"),
-        h("div", { className: "flex items-center", style: { gap: 10, marginTop: "auto", paddingTop: 10 } },
+        h("div", { className: "flex items-center", style: { gap: 10, flexWrap: "wrap", whiteSpace: "nowrap", marginTop: "auto", paddingTop: 10 } },
           h("button", { onClick: e => { e.stopPropagation(); setCurId(p.id); setModels([]); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: selected ? t.ink : t.sub } }, selected ? "编辑中" : "编辑"),
           h("button", { onClick: e => { e.stopPropagation(); duplicateProfile(p); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.sub } }, "复制副本"),
           list.length > 1 ? h("button", { onClick: e => { e.stopPropagation(); removeProfile(p); }, style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.tint } }, "删除") : null,
@@ -13658,6 +13661,7 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
   const [sugOn, setSugOn] = useState(() => !loadJSON("x_emoteSuggestOff", false));
   // TA 看图还是看字（她 2026-12-09）：聊天、群聊、朋友圈里她发的表情包，开了就把图送给 TA 看；默认只给「[表情] 关键词」
   const [seeImg, setSeeImg] = useState(() => !!loadJSON("x_emoteSeeImg", false));
+  const [shufOn, setShufOn] = useState(() => !!loadJSON("x_emoteShuffleOn", false));   // 每轮打乱给 TA 看的顺序（2026-12-31）
   const t = useTheme();
   const list = packs || [];
   const [moveCopy, setMoveCopy] = useState(false);
@@ -13748,6 +13752,11 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "让 TA 看见表情包的图"),
           h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, seeImg ? "聊天、群聊、朋友圈里你发的表情包，TA 看得到那张图" : "关着时 TA 只看到表情包的名字，不看图，也省一点读图的用量")),
         h(Toggle, { on: seeImg, wk: "emoseeimgtoggle", onChange: v => { const on = typeof v === "boolean" ? v : !seeImg; setSeeImg(on); saveJSON("x_emoteSeeImg", on); } })),
+      h("div", { "data-wk": "emoshufrow", className: "flex items-center justify-between", style: { marginTop: 14, gap: 12 } },
+        h("div", { className: "min-w-0" },
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, "每轮打乱给 TA 看的顺序"),
+          h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.fog, marginTop: 2 } }, shufOn ? "靠后的那几版也常被挑到；某个人想固定几版在前，去 TA 的聊天设置「表情包排列」" : "关着时照表情库的顺序给 TA 看，TA 更爱挑靠前的那几版")),
+        h(Toggle, { on: shufOn, wk: "emoshuftoggle", onChange: v => { const on = typeof v === "boolean" ? v : !shufOn; setShufOn(on); saveJSON("x_emoteShuffleOn", on); } })),
       // 让 TA 出一套自己的表情包（她 2026-10-13）：挑人 → 一次生图九张，存进「TA 的表情」那一组
       onMakeSet ? h("div", { "data-wk": "emomakeset", style: { marginTop: 14 } },
         h("button", { onClick: () => setSetPick(v => !v), disabled: !!setBusy, className: "w-full active:opacity-70 disabled:opacity-50",

@@ -9,3 +9,7 @@ test("发之前把粘进正文的动作占位拆回来", () => {
   const split = w => w.split(/(actslot\d+)/).map(x => x.trim()).filter(x => x && !/^[\s\p{P}]+$/u.test(x));
   assert.deepEqual(split("算了，actslot0"), ["算了，", "actslot0"]);
 });
+
+test("动作前面那泡停在逗号上：逗号去掉", () => {
+  assert.match(app, /actSlotOf\(words\[k \+ 1\]\) != null \? w\.replace\(\/\[，,、；;\]\\s\*\$\/, ""\) : w/);
+});

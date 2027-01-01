@@ -12,7 +12,7 @@ test("投递：只在一月、一年一次、只投聊过天的正式角色；�
   assert.ok(app.includes("const ylDate = (ts, cid) => new Date(typeof vclockMap === \"function\" ? vclockMap(ts, cid) : ts);"));
   assert.ok(!/runProbe|callAI/.test(seg), "投的时候不许花钱");
   assert.ok(seg.includes('kind: "yearletter", year, content: "[年末的信] 还封着", contextExcluded: true'));
-  assert.ok(app.includes("const ylChatted = c => !!(c && !c.npc && (chatsRef.current[c.id] || []).some(m => m && m.role === \"user\"));"));
+  assert.ok(app.includes("const ylChatted = c => !!(c && !c.npc && ((chatsRef.current[c.id] || []).some(m => m && m.role === \"user\") || ylGroupsOf(c.id).some("));   // 2026-12-31 群里聊过也算
 });
 test("拆开：写好的落回私聊那张、进上下文；聊天历史认得这一封", () => {
   assert.ok(app.includes('pChat(c.id, l => l.map(m => m && m.kind === "yearletter" && m.year === year ? { ...m, title: r.title, content: r.body, font: r.font, paper: r.paper, sheet: r.sheet, opened: true, contextExcluded: false } : m));'));
@@ -62,7 +62,7 @@ test("年末的信：左边一个词、右边一大段中文的竖线不当译�
 
 test("年末的信：一段里好几句各带竖线，一截一截配回去", () => {
   const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("const _bb", i));
+  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("  return biSplit;\n})();", i));
   const biSplit = new Function(src + "; return biSplit;")();
   const r = biSplit("hey lisa, | 嗨 Lisa，\n\nbiscuit is snoring on my foot, so i'm writing this. | Biscuit正趴在脚背上打呼，干脆给你写封信。weird to think it's over already. | 想想挺神奇的，这就过去了。\n\nRiley | Riley");
   assert.equal(r.o, "hey lisa,\n\nbiscuit is snoring on my foot, so i'm writing this. weird to think it's over already.\n\nRiley");
@@ -85,7 +85,7 @@ test("年末的信：主屏小信封能 ❌ 掉，这一年不再挂", () => {
 
 test("年末的信：中文信里外文口头禅挂的竖线让给右边的中文", () => {
   const comp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("const _bb", i));
+  const i = comp.indexOf("const biPair"), src = comp.slice(i, comp.indexOf("  return biSplit;\n})();", i));
   const biSplit = new Function(src + "; return biSplit;")();
   const r = biSplit("Methinks | 我琢磨着，时间过得还真快。十二月初你来找我算第一卦。\n\n小满老说我像在搞赛博迷信，Nay | 不然，我只是习惯了等你的消息。");
   assert.equal(r.o, "我琢磨着，时间过得还真快。十二月初你来找我算第一卦。\n\n小满老说我像在搞赛博迷信，不然，我只是习惯了等你的消息。");
@@ -199,7 +199,7 @@ test("写歌词照歌的写法：意象、留白，真事当底子不逐件交�
 
 test("信封里那几样各长各的样子：小卡片能翻、清单打勾、竖签、剪报不挂工具条、编曲默认收起", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes('ylFlipIn') && cp.includes('writingMode: "vertical-rl"') && cp.includes("h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs") && cp.includes('frame("yearletterreport", "年度小报"') && cp.includes('compact: true'));
+  assert.ok(cp.includes('ylFlipIn') && cp.includes('writingMode: "vertical-rl"') && cp.includes("h(HtmlCardBox, { html: ylCssWrap(it.zine), bare: true, ls: it.zineLs") && cp.includes('frame("yearletterreport", "年度小报"') && cp.includes('compact: true'));
   assert.ok(cp.includes('"《", T(it.song.title || "无题"), "》"'));
 });
 
@@ -245,7 +245,7 @@ test("新年合照：认真拍、不自拍、两身都郑重，拍法跟卡池�
 
 test("老信上已经做好的小东西还照样显示（贴成剪报、走造物集小窗）", () => {
   const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
-  assert.ok(cp.includes("h(HtmlCardBox, { html: it.zine, bare: true, ls: it.zineLs") && cp.includes('frame("yearletterreport", "年度小报"'));
+  assert.ok(cp.includes("h(HtmlCardBox, { html: ylCssWrap(it.zine), bare: true, ls: it.zineLs") && cp.includes('frame("yearletterreport", "年度小报"'));
 });
 
 test("合照底下他的想法默认收着，点「他是怎么想这张的」才展开", () => {
@@ -486,7 +486,7 @@ test("回信：她挑信纸写一封（寄出不改、一封一次），点了�
   const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
   assert.ok(ex.includes("h(YlFoldedReply,") && ex.includes("h(YlReplyView, { mine: true") && ex.includes("h(YlReplyComposer,") && ex.includes("YL.hisReply(yid.year, yid.cid)"));
   const rl = cp.slice(cp.indexOf("function YlReplyLetter("), cp.indexOf("function YlReplyComposer("));
-  assert.ok(rl.includes("transShow(v)"));
+  assert.ok(rl.includes("transShow("));
 });
 
 test("聊天上下文里年末的信带上夹着的和后来做的：小东西、字、明年的事、签、合照、歌、小报、app", () => {
@@ -531,4 +531,84 @@ test("他写回信时也看得到原信里夹的和后来做的", () => {
 test("最后一分半里才打开也能卡准：一打开就看，之后两秒看一回", () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
   assert.ok(app.includes("const iv2 = setInterval(ylArmMidnight, 2000); ylArmMidnight();"));
+});
+
+test("年末信合照底下能「存这张」，走 saveImgOriginal 存原图", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = cp.indexOf('"yearletterphotosave"'); assert.ok(i > 0 && cp.slice(i, i + 500).includes("saveImgOriginal(ref"));
+});
+
+test("年末的信里「他是怎么想这张的」这类按钮字跟着性别走", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
+  assert.ok(ex.includes("characterText(character, t)"));
+  for (const t of ["他是怎么想这张的", "让他编个曲", "让他唱出来", "他唱给你听"]) assert.ok(ex.includes('P("' + t + '")'), t);
+  assert.ok(cp.includes('h(YearLetterExtras, { yid, pp, fc, who: who || "TA", character })'));
+});
+
+test("烟花不堆成一团：看不见或火花太多时不放新的", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const fx = cp.slice(cp.indexOf("function ylFx("), cp.indexOf("function YlFxLayer("));
+  assert.ok(fx.includes("document.hidden) || P.length > 900") && fx.includes("burst(x, y, o) { if (busy()) return;") && fx.includes("rocket(x0, y1, o) { if (busy()) return;"));
+});
+
+test("双语的明年想做的事、小东西、签、标题不再被截掉中文那半", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const seg = app.slice(app.indexOf("const ylWrite = async"), app.indexOf("try { window.__yearLetter = {"));
+  assert.ok(!/map\(x => String\(x \|\| ""\)\.trim\(\)\.slice\(0, 60\)/.test(seg) && !seg.includes(".trim().slice(0, 30)") && !seg.includes(".trim().slice(0, 12)"));
+});
+
+test("写到一半 App 被划掉：重开把「正在落笔」放回封着，点一下重新写", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes('const ylSess = useRef(') && app.includes('items[k].status === "writing") { items[k] = { ...items[k], status: "sealed" }'));
+  assert.ok(app.includes('(it.status === "writing" && it.wSess === ylSess.current)) return it;'));
+});
+
+test("信只翻了前几段：不交残缺的译文，整封交给翻译键", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = cp.indexOf("const biSplit = x => {"), seg = cp.slice(i, i + 700);
+  assert.ok(seg.includes("miss = true") && seg.includes("hit && !miss ?"));
+});
+
+test("他的回信也走年末信那套「原文 | 中文」拆法", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  assert.ok(cp.includes("const ylBiSplit = (() => {") && cp.includes("const biSplit = ylBiSplit;"));
+  const rl = cp.slice(cp.indexOf("function YlReplyLetter("), cp.indexOf("function YlReplyView("));
+  assert.ok(rl.includes("ylBiSplit(v)"));
+});
+
+test("群里聊过也寄，写信时带上群里那一年的话", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  assert.ok(app.includes("const ylGroupsOf = cid =>") && app.includes("ylGroupsOf(c.id).some(g =>"));
+  const w = app.slice(app.indexOf("const ylWrite = async"), app.indexOf("const ylOpen = async"));
+  assert.ok(w.includes("【这一年你们在群里说过的话（节选）】") && w.includes("(gBlock ? gBlock.trim()"));
+});
+
+test("小报的样式漏了 <style> 外壳时包回去", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const i = cp.indexOf("function ylCssWrap"), src = cp.slice(i, cp.indexOf("if (typeof window", i));
+  const f = new Function(src + "; return ylCssWrap;")();
+  assert.ok(f("<html><head>.a { color: red; }</head><body><div>x</div></body></html>").includes("<style>.a { color: red; }</style>"));
+  assert.equal(f("<style>a{}</style><div>x</div>"), "<style>a{}</style><div>x</div>");
+  assert.ok(cp.includes("html: ylCssWrap(it.report)"));
+});
+
+test("修小报也管显示不对：样式写在 <style> 里、不露代码", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8");
+  const i = app.indexOf('if (kind === "reportFix") {'), seg = app.slice(i, i + 1200);
+  assert.ok(seg.includes("样式写在 <style> 里，页面上不露出代码和标签") && seg.includes("显示不对"));
+});
+
+test("时刻里年末的信能「回放那一晚」：零点、信封、拆封再演一遍，不调用，拆完打开信", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const sk = fs.readFileSync(path.join(__dirname, "..", "js", "shike.js"), "utf8");
+  const rp = cp.slice(cp.indexOf("function YlReplay("), cp.indexOf("window.YlReplay = YlReplay"));
+  assert.ok(rp.includes("h(YlMidnight,") && rp.includes("openWith: () => new Promise(r => setTimeout(r, 1600))") && !/runProbe|callAI/.test(rp));
+  assert.ok(sk.includes('"回放那一晚"') && sk.includes("h(YlReplay, { year: ylPlay.year"));
+});
+
+test("新年签：签名长了换成椭圆签牌；签文「原文 | 中文」拆开，竖排只摆原文，中文走翻译键", () => {
+  const cp = fs.readFileSync(path.join(__dirname, "..", "js", "components.js"), "utf8");
+  const ex = cp.slice(cp.indexOf("function YearLetterExtras("), cp.indexOf("function YearLetterBox("));
+  assert.ok(ex.includes("String(it.fortune.level).length > 3 ?") && ex.includes("ylBiSplit(it.fortune.poem)") && !ex.includes("maxHeight: 300, letterSpacing") && ex.includes("vert ? { fontFamily: fc") && ex.includes('width: "fit-content", minWidth: 168'));
 });

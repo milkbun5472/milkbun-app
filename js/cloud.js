@@ -1446,6 +1446,33 @@
         .then(() => {}, () => {}); // 认领戳失败不拦日记
       return payload;
     },
+    // ---- 年末的信·亲笔投箱（2026-12-31）：拆的那一下盖戳并取走，盖上以后那头就投不进来了。
+    // 没投过返回 null；没登录、网断了一律抛错——两种不能混，混了就会把「没看到」说成「没写」。
+    // 盖过戳还能再取（取走后没来得及存就被划掉、或换了台设备）。
+    async yanqiuYearLetterTake(charId, year) {
+      const user = client ? await this.getSessionUser() : null;
+      if (!user) throw new Error("没登录云端");
+      const mine = q => q.eq("user_id", user.id).eq("char_id", String(charId)).eq("year", Number(year));
+      const got = await mine(client.from("yanqiu_year_letters").update({ opened_at: new Date().toISOString() })).is("opened_at", null).select("payload");
+      if (got.error) throw got.error;
+      if (got.data && got.data[0]) return got.data[0].payload;
+      const old = await mine(client.from("yanqiu_year_letters").select("payload")).maybeSingle();
+      if (old.error) throw old.error;
+      return old.data ? old.data.payload : null;
+    },
+    // 信里另放的几样（歌／合照／小报／app／他的回信）：先看有哪几样，再一样样取；取的那一下盖戳锁死，盖过的还能再取
+    async yanqiuYearExtras(charId, year, act, kind, body) {
+      const user = client ? await this.getSessionUser() : null;
+      if (!user) throw new Error("没登录云端");
+      const T = () => client.from("yanqiu_year_extras"), mine = q => q.eq("user_id", user.id).eq("char_id", String(charId)).eq("year", Number(year));
+      const ok = r => { if (r.error) throw r.error; return r.data; };
+      if (act === "list") return (ok(await mine(T().select("kind"))) || []).map(x => x.kind);
+      if (act === "her") { ok(await T().upsert({ user_id: user.id, char_id: String(charId), year: Number(year), kind: "her_reply", payload: body }, { onConflict: "user_id,char_id,year,kind", ignoreDuplicates: true })); return true; }
+      const got = ok(await mine(T().update({ opened_at: new Date().toISOString() })).eq("kind", kind).is("opened_at", null).select("payload"));
+      if (got && got[0]) return got[0].payload;
+      const old = ok(await mine(T().select("payload")).eq("kind", kind).maybeSingle());
+      return old ? old.payload : null;
+    },
     // ---- 言秋·一起学投递箱（2026-09-20 日语大业管道）：
     // 言秋在 CC 备好课投进 yanqiu_study_drops，课程控制台打开时来取（零 API）；
     // 收下时盖 claimed_at，内容由收下方存进课程自己的存档，之后不再依赖这张表。
@@ -1467,65 +1494,172 @@
       client.from("yanqiu_study_drops").update({ claimed_at: new Date().toISOString() }).eq("id", id)
         .then(() => {}, () => {}); // 认领戳失败不拦收货：下次进来重复出现好过弄丢
     },
-    // ---- 进山：咱家的出门小世界（mountain_* 四张表，2026-12-31）----
-    // 言秋经 MCP service_role 出门、系包、收路上的记号；这里只有她这一头：
-    // 拆包、往路上放东西、读信回信。四张表都只追加，她没有删除权限。
-    // ⚠️包里是什么【不在言秋那头生成】：系包时只存他身上的事（hint），
-    //   contents 是她按「拆」的那一刻才摇出来写回去的——所以不是「瞒着他」，是那会儿还没有。
-    async mountainDoor(limit) {
+    // ---- 进山（outing_* 五张表，需求单 2026-12-31；建表在 supabase/outing.sql）----
+    // 言秋经 MCP 出门、扎包、写信；这里只有她这一头：拆包、放记号、回信、在物件上留话。
+    // 全是只追加；「只写一次」的格子和时间都由数据库说了算，这儿不自己填时刻。
+    async outingUser() {
       if (!client) throw new Error("云服务未就绪");
       const user = await this.getSessionUser();
       if (!user) throw new Error("未登录");
-      const n = Math.max(1, Math.min(60, limit || 20));
-      const [packs, trips, letters, tokens] = await Promise.all([
-        client.from("mountain_packs").select("id,band,hint,tied_at,opened_at,contents")
-          .eq("user_id", user.id).order("tied_at", { ascending: false }).limit(n),
-        client.from("mountain_trips").select("id,band,steps,narrative,outcome,went_at")
-          .eq("user_id", user.id).order("went_at", { ascending: false }).limit(n),
-        client.from("mountain_letters").select("id,direction,body,written_at,read_at")
-          .eq("user_id", user.id).order("written_at", { ascending: false }).limit(n),
-        client.from("mountain_tokens").select("id,band,kind,body,placed_at,found_at")
-          .eq("user_id", user.id).order("placed_at", { ascending: false }).limit(n),
-      ]);
-      for (const r of [packs, trips, letters, tokens]) if (r.error) throw r.error;
-      return { packs: packs.data || [], trips: trips.data || [], letters: letters.data || [], tokens: tokens.data || [] };
+      return user;
     },
-    // 拆包：contents 只许从空写成有（库里那个触发器再挡一道），所以这儿先校验一次，
-    // 省得把她摇出来的东西喂给一个注定被拒的请求。
-    async mountainOpenPack(id, contents) {
-      if (!client) throw new Error("云服务未就绪");
-      if (!contents) throw new Error("没有要写进去的东西");
-      const { data, error } = await client.from("mountain_packs")
-        .update({ opened_at: new Date().toISOString(), contents: contents })
-        .eq("id", id).is("opened_at", null).select("id,contents,opened_at");
+    async outingAll(user, table, cols, order, tune) {
+      const out = [];
+      for (;;) {   // 接口一页最多 1000 行：不翻页的话，趟数多了旧的会悄悄不见
+        let q = client.from(table).select(cols).eq("user_id", user.id);
+        if (tune) q = tune(q);
+        const { data, error } = await q.order(order, { ascending: false }).range(out.length, out.length + 999);
+        if (error) throw error;
+        out.push(...(data || []));
+        if (!data || data.length < 1000) return out;
+      }
+    },
+    // ⚠️没拆的包只取布条和日子，contents 一个字都不下来——她自己这头也等拆了才知道
+    async outingHouse() {
+      const user = await this.outingUser();
+      const [shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, book] = await Promise.all([
+        this.outingAll(user, "outing_packs", "id,trip_id,home_at,strip", "home_at", q => q.is("opened_at", null)),
+        this.outingAll(user, "outing_packs", "id,trip_id,home_at,strip,opened_at,contents", "home_at", q => q.not("opened_at", "is", null)),
+        this.outingAll(user, "outing_trips", "id,zone,weather,night,went_at,home_at,is_empty,note,companion,fork,chose,bring", "went_at"),
+        this.outingAll(user, "outing_marks", "id,zone,body,placed_at,met_at,met_trip", "placed_at"),
+        this.outingAll(user, "outing_letters", "id,body,written_at,read_at,reply,replied_at", "written_at"),
+        this.outingAll(user, "outing_item_notes", "id,item,body,written_at", "written_at"),
+        this.outingAll(user, "outing_pets", "id,origin,first_name,species,species_id,grade,came,named,arrived_at", "arrived_at"),
+        this.outingAll(user, "outing_pet_changes", "id,pet_id,name,written_at", "written_at", q => q.not("name", "is", null)),
+        this.outingAll(user, "outing_pet_changes", "id,pet_id,written_at", "written_at", q => q.is("name", null)),   // 样子只先拿编号，图用到哪张取哪张
+        this.outingAll(user, "outing_eggs", "id,trip_id,zone,home_at,hatching_at,hatch_at", "home_at", q => q.is("hatched_at", null)),   // ⚠️蛋里是什么（contents）这儿不取
+        this.outingAll(user, "outing_tends", "id,who,pet_id,note,day,at", "at"),
+        this.outingAll(user, "outing_crafts", "id,recipe,made_at,given_at,used_at,used_trip", "made_at"),
+        this.outingAll(user, "outing_used", "pack_id,idx,craft_id,item,at", "at"),
+        this.outingAll(user, "outing_house", "id,spot,thing,who,at", "at"),
+        this.outingAll(user, "outing_wishes", "id,want,body,placed_at,found_at,found_pack,gone_at", "placed_at"),
+        client.from("outing_book").select("k,v").then(r => { if (r.error) throw r.error; const o = {}; (r.data || []).forEach(x => { o[x.k] = x.v; }); return o; })
+      ]);
+      return { shut, opened, trips, marks, letters, notes, pets, names, looks, eggs, tends, crafts, used, house, wishes, book };
+    },
+    // 拆：回来的就是包里的东西。别处先拆过了就把那一份取回来，不算错
+    async outingOpen(id) {
+      const user = await this.outingUser();
+      const r = await client.from("outing_packs").update({ opened_at: new Date().toISOString() }).eq("id", id).is("opened_at", null).select("contents");
+      if (r.error) throw r.error;
+      if (r.data && r.data.length) return r.data[0].contents;
+      const q = await client.from("outing_packs").select("contents").eq("user_id", user.id).eq("id", id).not("opened_at", "is", null).maybeSingle();
+      if (q.error || !q.data) throw q.error || new Error("没找到这个包");
+      return q.data.contents;
+    },
+    async outingMark(zone, body, image) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_marks").insert({ user_id: user.id, zone: zone || null, body: String(body || "").trim(), image: image || null });
       if (error) throw error;
-      if (!data || !data.length) throw new Error("这个包已经拆过了");
+    },
+    async outingMarkImage(id) {
+      await this.outingUser();
+      const { data, error } = await client.from("outing_marks").select("image").eq("id", id).maybeSingle();
+      if (error) throw error;
+      return (data && data.image) || "";
+    },
+    async outingItemNote(item, body) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_item_notes").insert({ user_id: user.id, item: item, body: String(body || "").trim() });
+      if (error) throw error;
+    },
+    async outingLetterRead(id) {
+      await this.outingUser();
+      const { error } = await client.from("outing_letters").update({ read_at: new Date().toISOString() }).eq("id", id).is("read_at", null);
+      if (error) throw error;
+    },
+    async outingLetterReply(id, body) {
+      await this.outingUser();
+      const { data, error } = await client.from("outing_letters").update({ reply: String(body || "").trim(), replied_at: new Date().toISOString() }).eq("id", id).is("reply", null).select("id");
+      if (error) throw error;
+      if (!data || !data.length) throw new Error("这封已经回过了");
+    },
+    // ---- 窝和蛋（建表在 supabase/outing_nest.sql）----
+    // 摸一下：一天一只一回，今天摸过了再点不算错，也不多记
+    async nestPat(petId) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_tends").insert({ user_id: user.id, pet_id: petId, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Toronto" });
+      if (error && error.code !== "23505") throw error;
+    },
+    async nestHatchStart(id) {
+      await this.outingUser();
+      const { error } = await client.from("outing_eggs").update({ hatching_at: new Date().toISOString() }).eq("id", id).is("hatching_at", null);
+      if (error) throw error;
+    },
+    // 到点的蛋点开：破壳和住进窝里在库里是一步，回来的就是那只小东西
+    async nestHatch(id) {
+      await this.outingUser();
+      const { data, error } = await client.rpc("outing_hatch", { p_egg: id });
+      if (error) throw error;
+      if (!data || !data.length) throw new Error("没找到这颗蛋");
       return data[0];
     },
-    async mountainPlaceToken(band, kind, body) {
-      if (!client) throw new Error("云服务未就绪");
-      const user = await this.getSessionUser();
-      if (!user) throw new Error("未登录");
-      const text = String(body || "").trim();
-      if (!text) throw new Error("留的东西不能是空的");
-      const { error } = await client.from("mountain_tokens")
-        .insert({ user_id: user.id, band: String(band), kind: String(kind), body: text });
+    // 起名、换样子：只往后添一行，旧的都留着
+    async nestChange(petId, what) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_pet_changes").insert({ user_id: user.id, pet_id: petId, name: what.name || null, image: what.image || null });
       if (error) throw error;
     },
-    async mountainWriteHome(body) {
-      if (!client) throw new Error("云服务未就绪");
-      const user = await this.getSessionUser();
-      if (!user) throw new Error("未登录");
-      const text = String(body || "").trim();
-      if (!text) throw new Error("信不能是空的");
-      const { error } = await client.from("mountain_letters")
-        .insert({ user_id: user.id, direction: "from_home", body: text });
+    async nestLook(id) {
+      await this.outingUser();
+      const { data, error } = await client.from("outing_pet_changes").select("image").eq("id", id).maybeSingle();
+      if (error) throw error;
+      return (data && data.image) || "";
+    },
+    async nestMoveIn(x) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_pets").insert({ user_id: user.id, origin: "moved", first_name: x.name, species: x.species, came: x.came || "没记", named: x.named || "没记" });
+      if (error) throw error.code === "23505" ? new Error("窝里已经有一只叫这个名字的了") : error;
+    },
+    // ---- 小屋（建表在 supabase/outing_house.sql）----
+    // 做手作：点名用哪几件（包 + 第几件），够不够、用没用过由库里核对
+    async houseCraft(recipe, uses) {
+      await this.outingUser();
+      const { data, error } = await client.rpc("outing_craft", { p_recipe: recipe, p_uses: uses });
+      if (error) throw error;
+      return data;
+    },
+    async houseGive(id) {
+      await this.outingUser();
+      const { error } = await client.from("outing_crafts").update({ given_at: new Date().toISOString() }).eq("id", id).is("given_at", null);
       if (error) throw error;
     },
-    async mountainMarkLetterRead(id) {
-      if (!client) return;
-      client.from("mountain_letters").update({ read_at: new Date().toISOString() })
-        .eq("id", id).is("read_at", null).then(() => {}, () => {}); // 读过的戳失败不拦读信
+    async housePut(spot, thing) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_house").insert({ user_id: user.id, spot: spot, thing: thing || null });
+      if (error) throw error;
+    },
+    async houseWish(want, body) {
+      const user = await this.outingUser();
+      const { error } = await client.from("outing_wishes").insert({ user_id: user.id, want: want, body: String(body || "").trim() });
+      if (error) throw error;
+    },
+    async houseWishGone(id) {
+      await this.outingUser();
+      const { error } = await client.from("outing_wishes").update({ gone_at: new Date().toISOString() }).eq("id", id).is("found_at", null).is("gone_at", null);
+      if (error) throw error;
+    },
+    // 主屏红点：到家没拆的包 + 没读的信 + 还没开始孵的蛋和到点等她来看的蛋
+    async outingNews() {
+      const user = await this.outingUser();
+      const count = (t, f) => f(client.from(t).select("id", { count: "exact", head: true }).eq("user_id", user.id));
+      const now = new Date().toISOString();
+      const [a, b, c] = await Promise.all([
+        count("outing_packs", q => q.is("opened_at", null).lte("home_at", now)),
+        count("outing_letters", q => q.is("read_at", null)),
+        count("outing_eggs", q => q.is("hatched_at", null).lte("home_at", now).or("hatching_at.is.null,hatch_at.lte." + now))
+      ]);
+      if (a.error || b.error || c.error) throw a.error || b.error || c.error;
+      return (a.count || 0) + (b.count || 0) + (c.count || 0);
+    },
+    // 「导出全部数据」带上这间屋。没拆的包、没孵的蛋也整个带走（丢不得），所以这份文件里看得到里头是什么
+    async outingExport() {
+      if (!client) return null;
+      const user = await this.outingUser(), out = {};
+      for (const [t, by] of [["outing_trips", "went_at"], ["outing_packs", "home_at"], ["outing_marks", "placed_at"], ["outing_letters", "written_at"], ["outing_item_notes", "written_at"],
+        ["outing_pets", "arrived_at"], ["outing_pet_changes", "written_at"], ["outing_eggs", "home_at"], ["outing_tends", "at"], ["outing_crafts", "made_at"], ["outing_used", "at"], ["outing_house", "at"], ["outing_wishes", "placed_at"]])
+        out[t] = await this.outingAll(user, t, "*", by);
+      return out;
     },
     async yanqiuMomentLike(id, liked) {
       if (!client) throw new Error("云服务未就绪");

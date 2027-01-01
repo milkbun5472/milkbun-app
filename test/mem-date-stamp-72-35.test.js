@@ -37,7 +37,7 @@ test("脏时间戳不许胡说", () => {
 });
 
 test("记忆库每一条都挂上它，而且不顶掉原来那个相对词锚", () => {
-  const i = engine.indexOf("function formatMemLib(entries) {");
+  const i = engine.indexOf("function formatMemLib(entries, fmo) {");
   assert.ok(i > 0, "抠不出 formatMemLib");
   const seg = engine.slice(i, engine.indexOf("\n}", engine.indexOf("hasOpen", i)));
   assert.ok(/TemporalAnchor\.stamp\(_vm\(e\.ts\), _vm\(Date\.now\(\)\)\)/.test(seg), "没给每条挂戳");
@@ -53,7 +53,7 @@ test("记忆库每一条都挂上它，而且不顶掉原来那个相对词锚",
 
 // 她 2026-10-11：演以前的事那间房记下的、带「过去」标签的，不挂「几天前」，挂那间房填的时候
 test("以前的事不挂日期戳，挂〔以前的事·那时候〕", () => {
-  const i = engine.indexOf("function formatMemLib(entries) {");
+  const i = engine.indexOf("function formatMemLib(entries, fmo) {");
   const seg = engine.slice(i, engine.indexOf("\n}", engine.indexOf("hasOpen", i)) + 2);
   // formatMemLib 现在会问 memExpired（短期状态过期注明），从源码原样抠出来一起跑
   const ei = engine.indexOf("function memExpired(");
