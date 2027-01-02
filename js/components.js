@@ -21029,13 +21029,14 @@ function EmoteBubble({ url, keyword, max }) {
   const [tries, setTries] = useState(0);
   url = own || stickerSrc(raw); // 从相册选的表情存的是 iv_ 引用（本机图库），先换成能显示的地址
   const [broken, setBroken] = useState(false);
+  const [again, setAgain] = useState(0);        // 裂了点一下再取一次
   useEffect(() => { setBroken(false); setTries(0); }, [raw]);
   useEffect(() => {
     if (url || typeof raw !== "string" || raw.indexOf("iv_") !== 0 || typeof imgVaultFetchBlob !== "function") return;
     let dead = false;
     imgVaultFetchBlob(raw).then(b => { if (!dead && b) setOwn(URL.createObjectURL(b)); else if (!dead) setBroken(true); }).catch(() => { if (!dead) setBroken(true); });
     return () => { dead = true; };
-  }, [raw, url]);
+  }, [raw, url, again]);
   const onErr = () => {
     if (tries < 2 && /^https?:/i.test(url || "")) { const n = tries + 1; setTimeout(() => setTries(n), 1500 * n); return; }
     setBroken(true);
@@ -21043,13 +21044,13 @@ function EmoteBubble({ url, keyword, max }) {
   if (!url && !broken) return h("div", { style: { width: max || 116, height: max || 116, borderRadius: 12, background: t.bg2, opacity: .6 } });
   const kw = keyword || "表情";
   max = max || 116;
-  if (broken) return h("div", {
-    style: { width: max, height: max, borderRadius: 12, background: t.bg2, border: "1px dashed " + t.line,
+  if (broken) return h("div", { "data-wk": "emotebroken", onClick: e => { e.stopPropagation(); setOwn(""); setTries(0); setBroken(false); setAgain(n => n + 1); },
+    style: { width: max, height: max, borderRadius: 12, background: t.bg2, border: "1px dashed " + t.line, cursor: "pointer",
       display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, padding: 8, boxSizing: "border-box" }
   },
     h("div", { style: { fontSize: "calc(22px * var(--app-fs, 1))", opacity: 0.45, lineHeight: 1 } }, "🖼"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub, textAlign: "center", lineHeight: 1.3, wordBreak: "break-all", maxHeight: 30, overflow: "hidden" } }, kw),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: t.fog } }, "图裂了"));
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: t.fog } }, "图裂了 · 点一下再试"));
   // 无尺寸的 SVG data URI（只有 viewBox、没 width/height）在只给 maxWidth/maxHeight 的 img 里没有固有尺寸→0×0 看不见。
   // 给 SVG 显式 width（height:auto 按 viewBox 比例走）兜底，raster 图仍按固有尺寸 max 内约束、保持长宽比。
   const isSvg = /^data:image\/svg/i.test(url || "");

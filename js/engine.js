@@ -9766,8 +9766,10 @@ function imgBlobBroken(url) {
 function resolveImg(v) { if (!v || typeof v !== "string") return v; if (v.indexOf("iv_") === 0) { const u = _imgCache().get(v); if (!u) _imgPullMiss(v); return u || ""; } return v; }
 // 取图统一兜底(单11,2026-08-14):iOS IDB 写后立读偶发返 null(v47.36 案卷),但 imgToVault 存图时
 // 已把 objectURL 放进内存缓存——仓库装聋就从内存拿,本会话刚挂的图绝不再因时序丢失;两路皆空才算真 miss。
+// ⚠️图库那一下可能永远不回话（另一个标签页占着库、壳那头没应答），等它的那张图就一直转（她 2027-01-02「表情包有人一直加载不出来」）：
+//   最多等 10 秒，不回就当这一下没拿到，往下走内存那份；都没有就交给调用处显示「图裂了」、能再点一次
 async function imgVaultFetchBlob(ref) {
-  try { const b = await idbVaultGet(ref); if (b) return b; } catch (e) {}
+  try { const b = await Promise.race([idbVaultGet(ref), new Promise(r => setTimeout(() => r(null), 10000))]); if (b) return b; } catch (e) {}
   try { const u = _imgCache().get(ref); if (u) return await (await fetch(u)).blob(); } catch (e) {}
   return null;
 }
