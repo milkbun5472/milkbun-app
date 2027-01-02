@@ -1038,6 +1038,14 @@ function idbDrop(name, ver) {
   try { if (db) db.close(); } catch (e) {}
   delete _idbPool[k];
 }
+// 一笔事务没成，手机到底报的什么（她 2027-01-03 转来：群友一直弹「没存进手机」，句尾却没有原因）。
+//   ⚠️某一条写入出错时，事件先冒到事务上，那一刻 tx.error 还是 null，真原因在出错的那条请求（ev.target.error）上；
+//   只读 tx.error 就永远拿到空的，「存储满了」也认不出来，被说成「手机这一下没写进去」。
+//   用法一律 tx.onabort = tx.onerror = ev => rej(txErr(ev, tx))：只接 onerror 的话，提交那一下被系统取消（满了常走这条）连报都不报。
+function txErr(ev, tx) {
+  const t = ev && ev.target;
+  return (t && t.error) || (tx && tx.error) || new Error("IndexedDB " + ((ev && ev.type) || "abort"));
+}
 // 一笔读写走这里：连接死了就丢掉重开再跑一次（只重一次，别把真失败拖成死循环）
 function idbWith(name, ver, upgrade, run) {
   return idbKeep(name, ver, upgrade).then(run)
@@ -1053,7 +1061,7 @@ function makeTextStore(dbName, storeName) {
   const run = (mode, fn) => idbWith(dbName, 1, up, db => new Promise((res, rej) => {
     const tx = db.transaction(storeName, mode), rq = fn(tx.objectStore(storeName));
     tx.oncomplete = () => res(rq && mode === "readonly" ? (rq.result || "") : undefined);
-    tx.onabort = tx.onerror = () => rej(tx.error || new Error("text store abort"));
+    tx.onabort = tx.onerror = ev => rej(txErr(ev, tx));
   }));
   return {
     put: (id, text) => run("readwrite", st => st.put(text, id)),

@@ -478,7 +478,7 @@ function idbAudioOpen() {
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
-async function idbAudioPut(k, blob) { const db = await idbAudioOpen(); return new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+async function idbAudioPut(k, blob) { const db = await idbAudioOpen(); return new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); }); }
 async function idbAudioGet(k) { const db = await idbAudioOpen(); return new Promise((res, rej) => { const tx = db.transaction("aud", "readonly"); const rq = tx.objectStore("aud").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); }); }
 async function idbAudioDel(k) { const db = await idbAudioOpen(); return new Promise(res => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
 // 从网易云链接/分享文案/裸ID里抠出歌曲 id
@@ -2789,7 +2789,7 @@ function App() {
       storageWarnTs.current = now;
       const what = /^x_g?chat:/.test(String(k)) ? "刚才的聊天" : /^x_g?offline:/.test(String(k)) ? "刚才的线下" : "刚改的东西";
       // 没满就别叫人清图（群友 2026-11-01：「怎么只清理掉聊天记录的图片」）——不满时多半是 iOS 那一下卡住，过一会儿下一次保存会补上
-      toast("⚠️ " + what + "没存进手机" + (full ? "（存储满了）：现在关掉重开会丢。先去 设置 → 数据 → 导入与导出 导出一份，再删掉些用不上的旧聊天、同人文腾地方" : "：手机这一下没写进去，别关 app。再发一条消息（或者让 TA 回一句）就会把刚才那些一起重存一遍。已经自己重存过一次也没成；老是弹这句就先去 设置 → 数据 → 导入与导出 导出一份，看看手机储存空间是不是快满了，再把 app 从后台划掉重开" + (why ? "（手机报的是：" + why + "）" : "")), 12000);
+      toast("⚠️ " + what + "没存进手机" + (full ? "（存储满了）：现在关掉重开会丢。先去 设置 → 数据 → 导入与导出 导出一份，再去手机自己的设置里看储存空间，快满了先清手机；手机没满就删掉些用不上的旧聊天、同人文" : "：手机这一下没写进去，别关 app。再发一条消息（或者让 TA 回一句）就会把刚才那些一起重存一遍。已经自己重存过一次也没成；老是弹这句就先去 设置 → 数据 → 导入与导出 导出一份，看看手机储存空间是不是快满了，再把 app 从后台划掉重开" + (why ? "（手机报的是：" + why + "）" : "")), 12000);
     };
     return () => { if (window.__storageFull) delete window.__storageFull; if (window.__saveFailed) delete window.__saveFailed; };
   }, []);
