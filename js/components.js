@@ -10269,6 +10269,16 @@ function Messages({
     if (hit) jumpLetter(hit);
   };
   const jumpLetter = L => { try { const el = document.getElementById("mcontact-" + L); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); setCurLetter(L); } catch (e) {} };
+  // 进聊天再退回来，列表停在原来那儿（她 2027-01-02「每次还得重新下滑」）：每个标签各记一份，只记在这次开着的内存里
+  useEffect(() => {
+    const el = listRef.current; if (!el) return;
+    const mem = window.__mlScroll || (window.__mlScroll = {}), k = String(tab || "");
+    const want = mem[k] || 0;
+    if (want) { el.scrollTop = want; requestAnimationFrame(() => { if (el.scrollTop < want - 2) el.scrollTop = want; }); setTimeout(() => { if (el.scrollTop < want - 2) el.scrollTop = want; }, 120); }
+    const on = () => { mem[k] = el.scrollTop; };
+    el.addEventListener("scroll", on, { passive: true });
+    return () => el.removeEventListener("scroll", on);
+  }, [tab]);
   // 滚到哪一段，索引上那一格就跟着上墨——不然这条尺只是一排能点的字
   useEffect(() => {
     const el = listRef.current;
@@ -23894,7 +23904,8 @@ function OffCardBody({ m, msgIndex, t, char, clockId, meProfile, members, canOpe
           groupShot ? (m.third ? "这一幕" : "大家的合影") : (m.senderName || (spk && spk.name) || "") + (m.third ? " · 这一幕" : m.photoKind === "part" ? " · " + PHOTO_PART_ZH : m.photoKind === "view" ? " · " + PHOTO_VIEW_ZH : m.photoKind === "group" ? " · 大家的合影" : m.photoKind === "duo" ? " · 我俩" : m.photoKind === "other" ? " · 我替 TA 拍的" : m.photoKind === "me" ? " · 给你拍的" : m.photoKind === "drawback" ? " · 接着画的" : " · 自拍")),
         timeEl,
         // 她 2026-10-02：「线下的图不能编辑重roll」——重拍＝照原描述再画；改描述＝存下就照新描述重画。话一个字不动。
-        ((editable || photoEditable) && onReroll && !m.pending) ? h("button", { onClick: () => onReroll(m.id), disabled: sending, className: "active:opacity-50 disabled:opacity-30", title: "重拍这张" }, h(IRefresh, { size: 15, color: t.fog })) : null,
+        // 卡在「拍照中」超过 6 分钟的（站子没回、App 被关过）也算没拍成，照样能只重拍这张（留言板 2027-01-02：只能连这一段的字一起重来）
+        ((editable || photoEditable) && onReroll && (!m.pending || Date.now() - (Number(m.pendingSince || m.ts) || 0) > 360000)) ? h("button", { "data-wk": "offshotreshoot", onClick: () => onReroll(m.id), disabled: sending, className: "active:opacity-50 disabled:opacity-30", title: "重拍这张" }, h(IRefresh, { size: 15, color: t.fog })) : null,
         ((editable || photoEditable) && onEdit && !m.pending) ? h("button", { onClick: () => { setTxt(m.desc || ""); setEditing(true); }, className: "active:opacity-50", title: "改画面描述" }, h(IPencil, { size: 15, color: t.fog })) : null,
         (editable && onDelete) ? h("button", { onClick: () => requestAppConfirm("删掉这张照片？", "删了找不回来。", () => onDelete(m.id, msgIndex), "删掉"), className: "active:opacity-50", title: "删除" }, h(ITrash, { size: 15, color: t.fog })) : null),
       editing ? h("div", { className: "mb-2" },
