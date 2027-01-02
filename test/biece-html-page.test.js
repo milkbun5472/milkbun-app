@@ -30,3 +30,12 @@ test("接上了：先认网页再解析，别册把它传进去", () => {
   assert.match(R("js/engine.js"), /probe\.pre === "function"[^\n]*\n  let parsed = extractJSON\(raw\)/);
   assert.match(R("js/app.js"), /pre: raw => window\.BieceKit\.pageOf\(raw\), instruction: _bIns/);
 });
+test("格式选互动网页：提示词换成交一整份 HTML，进度记在这一篇上", () => {
+  const app = R("js/app.js"), eng = R("js/engine.js");
+  assert.match(bc, /isPage\(st\) \? PAGE_RULE : ""/); assert.match(bc, /pick\(\[\{ k: "text", zh: "普通文字" \}, \{ k: "page", zh: "互动网页" \}\]/);
+  assert.match(bc, /bare: true,[^\n]*ls: st\.ls, onLs: v => patchOne\(st\.id, \(\) => \(\{ ls: v \}\)\)/);
+  assert.match(app, /window\.BieceKit\.isPage\(st\) \? \{ \.\.\.LONG_WRITE, rawOut:/);
+  assert.match(eng, /probe\.rawOut \? probe\.rawOut : "只输出合法 JSON/);
+  const r = K.pageOf('<!DOCTYPE html><html><head><title>雨</title><meta name="description" content="雨里接她"></head><body></body></html>');
+  assert.equal(r.gist, "雨里接她");
+});

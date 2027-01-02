@@ -16284,7 +16284,7 @@ function HtmlCard({ html, onAct, maxH }) {
 // 模型写长网页时偶尔把一个结尾标签折成两行（她 2026-12-26 的小报：</scrip 换行 t>），浏览器认不出，后面的脚本整段不跑、也不报错；
 //   放进小窗、全屏、存文件之前都先接回去
 const htmlTagMend = v => String(v == null ? "" : v).replace(/<\/([a-zA-Z]+)[ \t]*[\r\n]+[ \t]*([a-zA-Z]*)[ \t]*>/g, "</$1$2>").replace(/<([a-zA-Z]+)[ \t]*[\r\n]+[ \t]*([a-zA-Z]+)(?=[\s>])/g, (m, a, b) => /^(script|style|div|span|section|button|body|html|head)$/i.test(a + b) ? "<" + a + b : m);
-function HtmlCardBox({ html: rawHtml, bare, onError, fileName, ls, onLs }) {
+function HtmlCardBox({ html: rawHtml, bare, onError, fileName, ls, onLs, boxH }) {
   const html = htmlTagMend(rawHtml);
   const t = useTheme();
   // bare 的小窗里报错了告诉外面（她 2026-12-26「又打不开」：页面脚本坏了，点了没反应，外面一点不知道）
@@ -16323,7 +16323,7 @@ function HtmlCardBox({ html: rawHtml, bare, onError, fileName, ls, onLs }) {
     h("button", { type: "button", "data-wk": "htmlcardfullclose", onClick: () => setFull(false), "aria-label": "退出全屏",
       style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", right: 12, width: 34, height: 34, borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(16), lineHeight: "34px" } }, "\u2715")), document.body) : null;
   if (bare) return h("div", { "data-wk": "htmlcardbox", "data-part": "bare", style: { width: "100%", minWidth: 0 } },
-    h("iframe", { ref: frameA, "data-wk": "htmlcardbareframe", srcDoc: bareDoc, sandbox: bareSandbox, referrerPolicy: "no-referrer", title: "小东西", style: { display: "block", width: "100%", height: 460, border: "none", background: "#fff", colorScheme: "light" } }),
+    h("iframe", { ref: frameA, "data-wk": "htmlcardbareframe", srcDoc: bareDoc, sandbox: bareSandbox, referrerPolicy: "no-referrer", title: "小东西", style: { display: "block", width: "100%", height: boxH || 460, border: "none", background: "#fff", colorScheme: "light" } }),
     h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 14, marginTop: 6 } },
       // 存成一个 .html 文件（她 2026-12-26「小报不能存代码文件吗」）：手机上弹分享面板（iPhone 选「存储到文件」），不支持的就下载
       h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "file", className: "active:opacity-60",

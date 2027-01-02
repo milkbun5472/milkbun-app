@@ -14060,7 +14060,7 @@ async function runProbeInner(p, ctx, probe) {
   // probe.voice = true 的那几处换成【就是TA本人在打字】，料一个字不少（同一个 bundle）。
   const head = probe.voice
     ? "你就是「" + ((ctx.char && ctx.char.name) || "TA") + "」本人。下面写的是你的一切：你的人设、你此刻的心情、你和对方最近说过的话。\n"
-      + "你不是在分析这个人，你【就是】这个人，正拿着手机打字。输出要严格按 JSON，但每一句正文都是你亲口打出来的话——"
+      + "你不是在分析这个人，你【就是】这个人，正拿着手机打字。" + (probe.rawOut ? "交什么照最后【输出】那一条，" : "输出要严格按 JSON，但") + "每一句正文都是你亲口打出来的话——"
       + "该长就长、该只回两个字就两个字，语气跟着你此刻的心情走，别写成一条条冷静的判词。"
       // 点名「她」是谁（群友 2026-10-22：情书、悄悄话写给了他认识的另一个角色）：任务里只写「用户／她／对方」，
       //   他上下文里还有别的人，模型就会挑一个现成的名字。所有「TA亲口写给她」的那几处共用这一句。
@@ -14092,7 +14092,7 @@ async function runProbeInner(p, ctx, probe) {
   // probe.intimate：亲口说出来的成人内容（电台深夜台，她 2026-12-05「深夜台又开始网文用词了」）——只要亲密场景反模板那一份；story 已经带了的不再发
   const _intimateLayer = probe.intimate && !probe.story && !ctx.notRoleplay ? "\n\n" + INTIMATE_ANTI_CLICHE : "";
   const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + _storyLayers + _intimateLayer + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
-  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + _proseLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
+  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + _proseLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】" + (probe.rawOut ? probe.rawOut : "只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint);   // rawOut：这一次不要 JSON（别册的互动网页），配 probe.pre 收
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，
   // 好几个推演（相册 25 张、书架 30 本）都被它悄悄截过。
@@ -14148,8 +14148,9 @@ async function runProbeInner(p, ctx, probe) {
   // probe.once：只要一枪的那种——没解析出来就直接报，不再补打
   if (!parsed && !probe.once && failRetryOn()) {
     try {
-      const again = await callAI(p, system + "\n\n【⚠️上一次的输出没能解析】只输出一个合法 JSON 对象：不要 markdown 代码块、不要前后多说一个字、所有括号引号都要闭合。",
+      const again = await callAI(p, system + (probe.rawOut ? "\n\n【⚠️上一次交回来的不对】" + probe.rawOut : "\n\n【⚠️上一次的输出没能解析】只输出一个合法 JSON 对象：不要 markdown 代码块、不要前后多说一个字、所有括号引号都要闭合。"),
         [{ role: "user", content: "重来一次。" }], { maxTokens: want, tag: _tag, logFrom: probe.logFrom });
+      if (typeof probe.pre === "function") { const got = probe.pre(String(again || "")); if (got) return got; }
       parsed = extractJSON(again);
       if (parsed) return parsed;
       raw = again;
