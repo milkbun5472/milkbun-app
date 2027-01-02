@@ -435,7 +435,7 @@
       return r() < RATE.SR / (1 - p) ? "SR" : "R";
     }
     st.pulls++; st.sinceSSR++; st.sinceSR++;
-    // 常驻池的 SSR 档（她 2026-12-15）：5% / 10% / 20%，保底跟着缩；限定池、生日池不走这里的档（调用处只给常驻池传 ssrRate）
+    // SSR 档（她 2026-12-15）：5% / 10% / 20%，保底跟着缩；混池、单人池、限定池都走（限定池 2027-01-02 起），生日池、纪念日池走上面那一支
     const lv = ssrLevelOf(opts && opts.ssrRate);   // 旧的 15%/30% 档往下落到最近那一档
     let pSSR = lv.rate;
     if (st.sinceSSR >= lv.soft) pSSR += (st.sinceSSR - lv.soft + 1) * 0.06;   // 快到保底那几抽每抽多 6%

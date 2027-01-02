@@ -941,7 +941,7 @@
       if (!how) { toast("邮资不够：单抽 " + C().PRICE_ONE + "，十连 " + C().PRICE_TEN + "。多聊聊天就攒起来了"); return; }
       const now = Date.now(), cards = [];
       for (let i = 0; i < n; i++) {
-        const rar = bd ? C().rollRarity(s, { bday: bd.key, isDay: bd.win.isDay }) : C().rollRarity(s, lim ? null : { ssrRate: opt.ssrRate });
+        const rar = bd ? C().rollRarity(s, { bday: bd.key, isDay: bd.win.isDay }) : C().rollRarity(s, { ssrRate: opt.ssrRate });
         // 出了 SSR、池里又不止一个人：八成落到这池里 SSR 最少的人身上（限定池一期一人一张，免得老抽到重复；大混池先补齐、再补张数少的）
         let cid = pool0[Math.floor(Math.random() * pool0.length)];
         if (rar === "SSR" && pool0.length > 1) {
@@ -976,8 +976,8 @@
         fresh.reduce((p, c) => p.then(() => onDraw(c.id)), Promise.resolve());
       });
     };
-    // 常驻池照设置里那一档的保底数（她 2027-01-02「选了20% 然后我抽了33张都没有」：原来哪个池都写着 60 抽保底，看不出那个选项管不管这一池）
-    const ssrLv = C().ssrLevelOf(lim ? 0 : opt.ssrRate), ssrLeft = ssrLv.hard - (st.sinceSSR || 0);
+    // 混池、单人池、限定池都照设置里那一档（她 2027-01-02「要」：限定池也归它管）（她 2027-01-02「选了20% 然后我抽了33张都没有」：原来哪个池都写着 60 抽保底，看不出那个选项管不管这一池）
+    const ssrLv = C().ssrLevelOf(opt.ssrRate), ssrLeft = ssrLv.hard - (st.sinceSSR || 0);
     const chip = (on, label, onClick, key) => h("button", { key, onClick, "data-on": on ? "1" : "0", className: "active:opacity-70 shrink-0",
       style: { padding: "7px 12px", borderRadius: 6, border: "1px solid " + (on ? "#2f5d4a" : "rgba(47,42,34,.22)"), background: on ? "#2f5d4a" : "rgba(47,42,34,.06)", color: on ? "#15121f" : "rgba(47,42,34,.8)", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, label);
     const charOf = id => characters.find(c => c.id === id);
@@ -1502,9 +1502,9 @@
           onChange: e => setPaintDraft(e.target.value), onBlur: () => { if (paintDraft != null) { const v = paintDraft.trim(); setOpt({ paint: v }); setPaintDraft(null); } },
           style: { width: "100%", marginTop: 8, padding: "9px 12px", borderRadius: 10, border: "1px solid rgba(47,42,34,.22)", background: "rgba(47,42,34,.07)", color: "#2f2a22", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }),
         h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "只管以后画的和重画的卡面，画好的不会变。"),
-        h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "常驻池出 SSR 的概率"),
+        h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "出 SSR 的概率"),
         h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 6 } }, C().SSR_LEVELS.map(x => chip(C().ssrLevelOf(opt.ssrRate).rate === x.rate, Math.round(x.rate * 100) + "%（" + x.hard + " 抽保底）", () => setOpt({ ssrRate: x.rate }), "ssr" + x.rate))),
-        h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "只管混池和单人池；限定池、生日池、纪念日池照旧。SSR 的剧情最长，出得越多，抽卡花的调用越多。"),
+        h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "混池、单人池、限定池都照这个；生日池、纪念日池照旧。SSR 的剧情最长，出得越多，抽卡花的调用越多。"),
         h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "今天的信由谁来寄（不勾就是所有人里随机）"),
         peoplePick((opt.letterPick || []).filter(id => characters.some(c => c.id === id)), (id, on) => { const cu = opt.letterPick || []; setOpt({ letterPick: on ? cu.filter(x => x !== id) : cu.concat(id) }); }),
         h("div", { className: "flex items-center justify-between", style: { marginTop: 18 } },
@@ -1545,7 +1545,7 @@
           const pi = k => G[k][0] + " / " + G[k][1];
           return h("div", null,
             blk("三档卡", [["R　你不在时，他一个人的一刻"], ["SR　你俩的一小段，卡上印着他一句台词"], ["SSR　分节、带选项的剧情，等级越高路越多"]]),
-            blk("概率与保底", [["R / SR / SSR", "70% / 25% / 5%"], ["SSR 保底（所有常驻和限时池通用）", "60 抽必出"], ["50 抽起 SSR 概率往上加"], ["每十抽至少一张", "SR"],
+            blk("概率与保底", [["R / SR / SSR", (75 - Math.round(ssrLv.rate * 100)) + "% / 25% / " + Math.round(ssrLv.rate * 100) + "%"], ["SSR 保底（混池、单人池、限时池通用）", ssrLv.hard + " 抽必出"], [ssrLv.soft + " 抽起 SSR 概率往上加"], ["每十抽至少一张", "SR"],
               ["生日池、纪念日池 SSR", Math.round(B.rate * 100) + "%，当天 " + Math.round(B.dayRate * 100) + "%"], ["生日池、纪念日池保底（单独算）", B.hard + " 抽必出"],
               ["限定 SSR 每人一期（一年）一张，重复的折成", C().DUPE_INK + " 印泥"]]),
             blk("寄一封 · 寄一版", [["单抽", C().PRICE_ONE + " 邮资"], ["十连", C().PRICE_TEN + " 邮资"], ["单抽先用单抽券"],
@@ -1761,7 +1761,7 @@
                 h("div", { style: { marginTop: 4 } }, b.force ? (typeof characterText === "function" ? characterText(bd.char, "求过情了，下一封就是他的生日 SSR") : "求过情了，下一封就是他的生日 SSR") : "再寄出 " + Math.max(1, H - n) + " 封，必得" + (bd.anniv ? "一张你们的纪念日 SSR" : bd.mine ? "一张你的生日 SSR" : (typeof characterText === "function" ? characterText(bd.char, "他的生日 SSR") : "他的生日 SSR")))); })()
             : "这一池 SSR " + Math.round(ssrLv.rate * 100) + "% · 再抽 " + Math.max(1, ssrLeft) + " 次一定出 · 每十抽至少一张 SR"),
         lim || bd ? h("div", { "data-wk": "stamplimitnote", style: { margin: "-2px 0 6px", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } },
-          (lim ? "这一期" : "这个生日") + "每个人只有一张限定 SSR，再抽到他的就折成 " + C().DUPE_INK + " 印泥" + (C().ssrLevelOf(opt.ssrRate).rate > C().SSR_LEVELS[0].rate ? "。你设的 " + Math.round(C().ssrLevelOf(opt.ssrRate).rate * 100) + "% 只管混池和单人池，不管这一池" : "")) : null,
+          (lim ? "这一期" : "这个生日") + "每个人只有一张限定 SSR，再抽到他的就折成 " + C().DUPE_INK + " 印泥") : null,
         bd && !bd.mine && !bd.anniv && C().canBeg(st, bd.key) ? h("div", { className: "flex justify-center" }, h("button", { "data-wk": "stampbeg", disabled: begging, onClick: () => doBeg(), className: "active:opacity-70 disabled:opacity-50",
           style: { marginTop: 2, padding: "6px 16px", borderRadius: 999, border: "1px solid #b0566e", color: "#b0566e", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, begging ? (typeof characterText === "function" ? characterText(bd.char, "他在想…") : "他在想…") : (typeof characterText === "function" ? characterText(bd.char, "去跟他求个情") : "去跟他求个情"))) : null,
         begLine ? h("div", { "data-wk": "stampbegline", onClick: () => setBegLine(""), style: { margin: "8px 20px 0", padding: "10px 14px", borderRadius: 12, background: "rgba(176,86,110,.12)", border: "1px solid rgba(176,86,110,.4)", color: "#2f2a22", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", lineHeight: 1.7 } }, typeof begLine === "string" ? begLine : [begLine.who + "：", transShow(begLine.line)]) : null),
