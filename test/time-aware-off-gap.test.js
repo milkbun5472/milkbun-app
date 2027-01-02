@@ -6,7 +6,7 @@ const path = require("node:path");
 const R = f => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
 const eng = R("js/engine.js"), app = R("js/app.js");
 test("记忆不挂几天前、主动开口不报几小时", () => {
-  assert.equal((eng.match(/formatMemLib\(ctx\.memLib, \{ noClock: ctx\.timeAware === false \}\)/g) || []).length, 2);
+  assert.equal((eng.match(/formatMemLib\(ctx\.memLib, \{ noClock: ctx\.timeAware === false && !ctx\.memDates \}\)/g) || []).length, 2);
   assert.match(eng, /const dateStamp = !noClock && window\.TemporalAnchor/);
   assert.match(app, /\(timeAwareFor\(charId\) \? "\\n\\n【隔了约 "/);
 });

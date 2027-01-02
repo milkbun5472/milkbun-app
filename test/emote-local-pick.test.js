@@ -8,7 +8,7 @@ test("表情库能从相册选图：存进本机图库，关键词取文件名",
   assert.match(s, /onAddImages/);
   assert.match(s, /multiple: true, onChange: pickImages/);
   assert.match(s, /imgToVault/);
-  assert.match(s, /stickerSrc\(em\.url\)/);
+  assert.match(s, /h\(StickerImg, \{ raw: em\.url/);
 });
 
 test("表情渲染会先解析 iv_ 引用", () => {

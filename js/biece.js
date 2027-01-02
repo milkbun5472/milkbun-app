@@ -48,6 +48,39 @@
   // 换行被写成了字面的「\n」（她 2026-12-06 贴的顾朝那篇：段与段之间是一串「\n\n」）：模型把 JSON 转义多转了一层。
   //   存之前还原成真换行；已经存下的老篇读的时候也还原
   const unesc = v => String(v || "").replace(/\\r\\n|\\n/g, "\n").replace(/\\t/g, " ");
+  // 正文里带整页网页的：脚本里的 \n 是代码，换成真换行整页脚本就坏了（她 2027-01-02 别册截图）。本来就有真换行的那种原样留着
+  const bodyOf = v => { const t = String(v || ""); return /<script|<!doctype|<html/i.test(t) && t.indexOf("\n") >= 0 ? t : unesc(t); };
+  // 给人数字数、给下一段当前情用的字：网页只留看得见的字
+  const plainOf = v => { const t = bodyOf(v); return /<[a-z!][^>]*>/i.test(t) ? t.replace(/<(script|style|head)\b[\s\S]*?(<\/\1\s*>|$)/gi, " ").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim() : t; };
+  // 梗里要的是网页，模型就直接交了一整页 HTML、没装进 JSON（她 2027-01-02：「没写成：解析失败：```html <!DOCTYPE html>…」）：
+  //   写全了的当场收成一篇；写到一半断的交回 { half }，由 gen 那头从断的地方接着写，不从头再来
+  function pageOf(raw) {
+    const t = String(raw || ""), at = t.search(/<!doctype\s+html|<html\b/i);
+    if (at < 0 || /^\s*(?:```(?:json)?\s*)?\{/.test(t.slice(0, at))) return null;
+    const end = t.search(/<\/html\s*>/i), html = end < 0 ? t.slice(at) : t.slice(at, end) + "</html>";
+    if (end < 0) return { half: html };
+    const tm = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
+    const dm = /<meta[^>]+name=["']description["'][^>]*content="([^"]*)"/i.exec(html);
+    const before = t.slice(0, at).replace(/```[ \t]*html?\s*$/i, "").trim();
+    return { title: tm ? S(tm[1].replace(/<[^>]*>/g, "")).slice(0, 40) : "", body: (before ? before + "\n\n" : "") + html, gist: dm ? S(dm[1]).slice(0, 80) : "" };
+  }
+  // 断了的那页接着写：more(写好的这一截) 交回后面的。两次还没完（或不许再试）就把前面写好的收个尾：半截脚本去掉，看得见的字够多才算一篇
+  async function finishPage(half, more, max) {
+    let all = String(half || "").replace(/\n?```\s*$/, "");
+    for (let k = 0; k < max && !/<\/html\s*>/i.test(all); k++) {
+      let b = ""; try { b = String(await more(all) || ""); } catch (e) { b = String((e && e.partial) || ""); if (!b) break; }
+      b = b.replace(/^\s*```(?:html)?[ \t]*\n/i, "").replace(/\n?```\s*$/, ""); if (!b.trim()) break;
+      if (/^\s*<!doctype\s+html/i.test(b)) { all = b.trim(); continue; }   // 没接着写、从头重写了一份：用新的
+      let n = Math.min(600, all.length, b.length); while (n >= 12 && all.slice(-n) !== b.slice(0, n)) n--;
+      all += n >= 12 ? b.slice(n) : b;
+    }
+    const got = pageOf(all); if (got && !got.half) return got;
+    const lo = all.toLowerCase(); let t = all;
+    for (const g of ["script", "style"]) { const o = lo.lastIndexOf("<" + g); if (o >= 0 && lo.indexOf("</" + g, o) < 0) t = t.slice(0, Math.min(t.length, o)); }
+    t = t.replace(/<[^>]*$/, "") + "\n</body></html>";
+    if (plainOf(t).replace(/\s/g, "").length < 300) throw new Error("这篇是一整页网页，写到一半断了（写出了 " + all.length + " 个字）。点「重写」再来一次，或者换个写得长的模型、篇幅挑短一点");
+    return Object.assign(pageOf(t), { cut: true });
+  }
   // 人称：TA 和你各是第几人称（1 我／2 你／3 他她）。旧稿只有 pov，照它折算
   const personsOf = st => {
     let ta = Number(st && st.taP), me = Number(st && st.meP);
@@ -116,7 +149,7 @@
     const prior = load().filter(x => x.seriesId === st.seriesId || x.id === st.seriesId).filter(x => (x.seq || 1) < st.seq && x.body).sort((a, b) => (a.seq || 1) - (b.seq || 1));
     if (!prior.length) return "";
     const last = prior[prior.length - 1], nameOf = id => { const x = prior.find(y => y.writerId === id && y.writerName); return (x && x.writerName) || (ctx.namesById && ctx.namesById[id]) || "别人"; };
-    const lastBody = unesc(String(last.body || "")), cut = lastBody.length > 8000 ? "（前面略）……" + lastBody.slice(-8000) : lastBody;
+    const lastBody = plainOf(last.body), cut = lastBody.length > 8000 ? "（前面略）……" + lastBody.slice(-8000) : lastBody;
     const relay = last.writerId && last.writerId !== st.writerId;
     return "【这是一个接着写的故事，你写的是第 " + st.seq + " 段】下面是前面写过的。照着接：人物、已经发生的事、称呼、定下的设定都不改，不把前情重讲一遍，也不推翻前面写过的。\n" +
       prior.slice(0, -1).map(x => "· 第 " + (x.seq || 1) + " 段《" + S(x.title) + "》（" + nameOf(x.writerId) + "写）：" + S(x.gist)).join("\n") + (prior.length > 1 ? "\n" : "") +
@@ -137,6 +170,8 @@
   function pickCtx(ctx, st) {
     const out = Object.assign({}, ctx);
     NEVER.concat(memOn(st) ? [] : MEM).forEach(k => { out[k] = k === "memLib" ? [] : k === "geo" ? null : ""; });
+    // 记忆上的日期照带（她 2027-01-02「别册记忆库带着日期的了吧」）：哪件事先、哪件事后、隔了多久，写旧事才不乱。TA 自己关了时间感知的还是不带
+    out.memDates = out.timeAware !== false;
     out.timeAware = false;   // 此刻几点几号也不带：不然每篇都落在写的这一天
     // 愿望板接在「你俩的档案」后面同一格里：称呼、梗、约定留着，只摘掉愿望那一段
     if (out.coupleArchive) out.coupleArchive = String(out.coupleArchive).split(/\n*【你俩的愿望板/)[0];
@@ -145,6 +180,13 @@
   // 这个人最近写过的几篇（不算同一个故事接着写的）：给 TA 看一眼，这篇别又写回去
   const recentOf = st => load().filter(x => x && x.id !== st.id && x.status === "done" && x.gist && x.writerId === st.writerId && !(st.seriesId && x.seriesId === st.seriesId) && x.id !== st.prevId)
     .sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 5);
+  // 互动网页（她 2027-01-02「我们能支持 js css 的格式番外吗」→「做吧」）：同一篇番外，交出来的是一页能点的网页
+  const isPage = st => !!(st && st.fmt === "page");
+  const PAGE_RULE = "【这一篇做成一页能点的网页】故事照上面写，文字还是主角；翻页、点开、选哪条路、拖一拖这些动作，都跟故事里正在发生的事对得上，读的人的手参与进去。样子从这个故事里长出来：这个年代、这个地方、这个人会留下的是什么东西，页面就像什么东西。\n"
+    + "· HTML、CSS、JS 都写在这一份里，图形用 CSS、SVG、canvas 现画，字体用系统自带的，整页不连网也完整。\n"
+    + "· 在手机竖屏上看，宽度从 320 到 430 都合适，正文字号 16px 以上，能点的地方至少 44px 高、看得出能点；长的内容在页面里往下滑。\n"
+    + "· 读到哪一页、选过什么用 localStorage 记着，再打开接着看；也留一个从头再看的地方。\n"
+    + "· 每条路都走得到头，走完能回去换一条；故事的字先写在页面里，脚本只管显示和动。代码写得紧凑，篇幅留给故事。";
   function instruction(st, ctx) {
     const me = ctx.userName || "她", w = ctx.writerName || "你";
     const cast = (ctx.cast || []).map(c => "〔" + c.name + "的人设〕\n" + (c.brief || "（没写）") + (c.mem ? "\n〔" + c.name + "记得的事（番外不必照搬，拿来把人写准）〕\n" + c.mem : "")).join("\n\n");
@@ -202,14 +244,15 @@
       // 她的样子这一块撤掉了（她 2026-12-06「会不会就是因为强调外貌所以更加这样了」）：专门开一格写她长什么样、穿什么、
       //   别借衣着写她，等于每篇都把「她的外貌和衣服」摆到最显眼的地方——加了以后宽大衣服反而一篇不落。外貌只在人设、记忆里自然带着
       ctx.relLines ? "【他们之间是什么关系（关系网里写好的，照这个写）】\n" + ctx.relLines : "",
-      "【写法】" + pov + "叙述；" + ((st.seq || 1) > 1 ? "这一段接着前面写：要有自己的起伏和落点，故事可以留着往下走的口子，但别停在半句上" : "一篇写完、有头有尾，不要写成连载开头") + "；约 " + clampLen(st.len) + " 字，宁可写足也别草草收尾。分段写，段与段之间空一行。",
+      "【写法】" + pov + "叙述；" + ((st.seq || 1) > 1 ? "这一段接着前面写：要有自己的起伏和落点，故事可以留着往下走的口子，但别停在半句上" : "一篇写完、有头有尾，不要写成连载开头") + "；约 " + clampLen(st.len) + " 字，宁可写足也别草草收尾。" + (isPage(st) ? "字数算的是读的人看得到的字，代码不算。" : "分段写，段与段之间空一行。"),
       // 节奏：线下那份「本场口味」原样拿来（没挑就是三样都「自然」，那一份本身也压着「环境→动作→心理→台词→收尾」的固定顺序）；
       //   那份是按「这一拍」写的，这里说明一句：放在整篇上就是每一场
       typeof offlineTasteBlock === "function" ? "【节奏和写法】（下面说的「这一拍」，在这篇里指每一场）" + offlineTasteBlock(st.taste || {}) : "",
       styleText(st.styleIds),
       // 创作小稿（她 2026-12-05「搞那种创作小稿让他先想好要注意什么」）：动笔前先想清楚，再写正文。
       //   没用线下那套「首稿→自修」：那要把整篇写两遍，几千字的番外两遍写下来会撞输出上限；小稿只有几行
-      "【先打小稿，再动笔】正文之前先写 plan：这篇的创作小稿，几行就够——" +
+      isPage(st) ? PAGE_RULE : "",
+      isPage(st) ? "" : "【先打小稿，再动笔】正文之前先写 plan：这篇的创作小稿，几行就够——" +
         "① 这篇最要紧的那一刻是什么；② 这一回里人物真正做的选择是什么（不是性格标签，是这次具体做了什么）；" +
         "③ 照你自己的写法，这篇最容易滑进哪几处现成写法（身体反应、比喻、装扮、旁白替人物下结论……挑这篇真会碰上的），各自打算怎么写；" +
         "④ 是什么让局面变了——得是人物自己做了什么、或者本来就该发生的事，不靠刚好撞上的巧合（刚好有召回、刚好有人路过、刚好收到消息）；" +
@@ -221,7 +264,8 @@
       // 最后一眼（她 2026-12-06 看完 v90.953 那篇：换料的几条起效了，夹在中间的字词习惯照样被冲掉）：离输出最近的几句模型最听，
       //   这几条在叙事反八股里都有，这里只用一句话再说一遍；不点名任何画面
       "【交稿前最后看一眼】① 全篇一个加程度的「极」都不许有（极其、极度、极为、极了、至极、极＋形容词），要加程度用「很」「特别」；② 一句话、一件事落地后，不接「屋里静了／只剩某某声」那一拍，直接写人怎么反应；③ 段落开头别一连串都是「我」「你」；④ 最后一句停在人的动作或话上，不拿窗外、天气、屋里的声音收。",
-      "【交出来的东西】plan：上面那份创作小稿（⑥ 写了就照着写，正文里冒出来的感官开场都算没照小稿）；title：这篇的题目（自己起）；body：正文全文；gist：一句话说这篇写了什么（不超过 60 字，给以后的你自己看）。"
+      isPage(st) ? "【交出来的东西】只交这一整份 HTML：从 <!DOCTYPE html> 开始，到 </html> 结束。<title> 写这篇的题目（自己起）；<head> 里放一句 <meta name=\"description\" content=\"一句话说这篇写了什么，不超过 60 字\">。"
+        : "【交出来的东西】plan：上面那份创作小稿（⑥ 写了就照着写，正文里冒出来的感官开场都算没照小稿）；title：这篇的题目（自己起）；body：正文全文；gist：一句话说这篇写了什么（不超过 60 字，给以后的你自己看）。"
     ].filter(Boolean).join("\n\n");
   }
   const SCHEMA = "{\"plan\":\"动笔前的创作小稿，几行\",\"title\":\"题目\",\"body\":\"正文全文，段与段之间空一行\",\"gist\":\"一句话写了什么\"}";
@@ -233,9 +277,9 @@
     const list = load(); save(list.some(x => x.id === id) ? list.map(x => x.id === id ? base : x) : [base].concat(list));
     try {
       const d = await gen(base, instruction);
-      const body = unesc(S(d && d.body));
+      const body = bodyOf(S(d && d.body));
       if (!body) throw new Error("这次没写出东西来，再试一次");
-      patchOne(id, () => ({ status: "done", title: S(d.title).slice(0, 40) || "无题", body, gist: S(d.gist).slice(0, 80), plan: unesc(S(d.plan)).slice(0, 1500), doneTs: Date.now() }));
+      patchOne(id, () => ({ status: "done", cut: !!d.cut, title: S(d.title).slice(0, 40) || "无题", body, gist: S(d.gist).slice(0, 80), plan: unesc(S(d.plan)).slice(0, 1500), doneTs: Date.now() }));
       if (onDone) onDone(Object.assign({}, base, load().find(x => x.id === id) || {}));
       return true;
     } catch (e) {
@@ -393,7 +437,7 @@
     { k: "focus", zh: "看什么", opts: [{ k: "", zh: "自然" }, { k: "dialogue", zh: "对话" }, { k: "action", zh: "行动" }, { k: "atmosphere", zh: "氛围" }] },
     { k: "density", zh: "疏密", opts: [{ k: "", zh: "自然" }, { k: "airy", zh: "留白" }, { k: "rich", zh: "丰富" }] }
   ];
-  const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", taP: 1, meP: 2, len: 4000, remember: false, styleIds: [], loreMode: "auto", loreIds: [], useMem: true };
+  const BLANK = { writerId: "", castIds: [], withMe: true, prompt: "", setting: "", taP: 1, meP: 2, len: 4000, remember: false, styleIds: [], loreMode: "auto", loreIds: [], useMem: true, fmt: "text" };
   // cont：接着哪一段写（续写／接力）。这时候不读也不存草稿：人、背景、人称、长短、文风先照上一段摆好，梗空着，执笔人可以换
   function Compose({ t, chars, props, onDone, cont }) {
     const d0 = cont ? {} : (lj(DRAFT, null) || {});
@@ -402,7 +446,7 @@
     //   换人接力时这串人都留着（原来前一棒的执笔人会从故事里消失）；接手的人本来就在故事里才出场，不在就只执笔——开关可以改
     const storyPeople = cont ? (() => { const ids = []; seriesOf(cont).forEach(x => [x.writerIn !== false ? x.writerId : ""].concat(x.castIds || []).forEach(id => { if (id && ids.indexOf(id) < 0) ids.push(id); })); return ids; })() : [];
     const [f, setF] = useState(() => cont
-      ? Object.assign({}, BLANK, { writerId: cont.writerId, writerIn: cont.writerIn !== false, castIds: storyPeople.filter(id => id !== cont.writerId), withMe: cont.withMe !== false, prompt: "", setting: cont.setting || "", taP: cont.taP || 1, meP: cont.meP || 2, len: cont.len || 4000, remember: false, styleIds: (cont.styleIds || []).slice(), taste: cont.taste, loreMode: cont.loreMode || "auto", loreIds: (cont.loreIds || []).slice(), useMem: memOn(cont) })
+      ? Object.assign({}, BLANK, { writerId: cont.writerId, writerIn: cont.writerIn !== false, castIds: storyPeople.filter(id => id !== cont.writerId), withMe: cont.withMe !== false, prompt: "", setting: cont.setting || "", taP: cont.taP || 1, meP: cont.meP || 2, len: cont.len || 4000, remember: false, styleIds: (cont.styleIds || []).slice(), taste: cont.taste, loreMode: cont.loreMode || "auto", loreIds: (cont.loreIds || []).slice(), useMem: memOn(cont), fmt: isPage(cont) ? "page" : "text" })
       : Object.assign({}, BLANK, { writerId: (chars[0] || {}).id || "" }, d0));
     const [busy, setBusy] = useState(false);
     const [presetName, setPresetName] = useState(null);   // null＝没在存；字符串＝正在起名
@@ -428,7 +472,7 @@
     const styles = styleChoices();
     const go = async () => {
       if (!writer || busy) return; setBusy(true); keep();
-      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice(), taste: Object.assign({}, f.taste || {}), writerName: writer.name, writerIn: cont ? f.writerIn !== false : true, loreMode: ["pick", "none"].indexOf(f.loreMode) >= 0 ? f.loreMode : "auto", loreIds: f.loreMode === "pick" ? (f.loreIds || []).slice() : [], useMem: memOn(f) };
+      const st = { id: uid(), ts: Date.now(), writerId: writer.id, castIds: f.castIds.filter(id => id !== writer.id), withMe: !!f.withMe, prompt: S(f.prompt).slice(0, PROMPT_MAX), setting: S(f.setting).slice(0, 600), taP: personsOf(f).ta, meP: personsOf(f).me, len: clampLen(f.len), remember: !!f.remember, styleIds: (f.styleIds || []).slice(), taste: Object.assign({}, f.taste || {}), writerName: writer.name, writerIn: cont ? f.writerIn !== false : true, loreMode: ["pick", "none"].indexOf(f.loreMode) >= 0 ? f.loreMode : "auto", loreIds: f.loreMode === "pick" ? (f.loreIds || []).slice() : [], useMem: memOn(f), fmt: isPage(f) ? "page" : "text" };
       if (cont) { // 接上那个系列：第一段补上自己的 seriesId／seq，新这段排在最后
         const sid = seriesKey(cont); if (!cont.seriesId) patchOne(cont.id, () => ({ seriesId: sid, seq: 1 }));
         Object.assign(st, { seriesId: sid, seq: contSeq, prevId: cont.id }); }
@@ -465,6 +509,8 @@
         onChange: e => { set({ prompt: e.target.value.slice(0, PROMPT_MAX) }); if (typeof fitTextarea === "function") fitTextarea(e.target, 420); },
         style: Object.assign({}, field, { marginTop: 8, padding: "10px 12px", border: "1px solid " + t.line, borderRadius: 12, lineHeight: 1.7, resize: "none", minHeight: 120 }) }),
       h("div", { style: { textAlign: "right", fontFamily: F_BODY, fontSize: fs(10.5), color: t.fog, marginTop: 4 } }, f.prompt.length + " / " + PROMPT_MAX),
+      label("格式", isPage(f) ? "一页能点的网页：翻页、选分支、拆信封，想怎么玩写在梗里。页面长，写断了会接着写，最多多花两次调用" : "一篇文章，从头读到尾"),
+      pick([{ k: "text", zh: "普通文字" }, { k: "page", zh: "互动网页" }], isPage(f) ? "page" : "text", k => { set({ fmt: k }); }, "biecefmt"),
       label("世界／背景", "可空：古风、校园、末世、换了身份……"),
       h("input", { "data-wk": "biecesetting", value: f.setting, onChange: e => set({ setting: e.target.value.slice(0, 600) }), onBlur: keep, placeholder: "不写就照梗里的来", style: field }),
       // 这篇读哪些世界书（群友 2026-12-23）：照平常／只用我挑的／都不读；续写照上一段的选
@@ -563,13 +609,16 @@
       catch (err) { if (props.toast) props.toast("这张图没存上，换一张试试"); } };
     useEffect(() => { ensureFont(cfg.font); }, [cfg.font]);
     const nm = writer ? writer.name : "TA";
-    const redo = () => write(Object.assign({}, st, { title: "", body: "", gist: "", plan: "" }), props.gen, done => { if (done.memId && props.onRemember) props.onRemember(done); });
+    const redo = () => write(Object.assign({}, st, { title: "", body: "", gist: "", plan: "", ls: null }), props.gen, done => { if (done.memId && props.onRemember) props.onRemember(done); });
     // 番外正文里夹着一块 HTML（她 2026-12-29「做吧」）：正文照旧一段段排，那块 HTML 画成卡片接在正文后面，不再整串代码露出来
-    const _bh = typeof proseHtmlSplit === "function" ? proseHtmlSplit(unesc(String(st.body || ""))) : null;
-    const paras = (_bh ? _bh.rest : unesc(String(st.body || ""))).split(/\n\s*\n|\n/).map(S).filter(Boolean);
+    const _bh = typeof proseHtmlSplit === "function" ? proseHtmlSplit(bodyOf(st.body)) : null;
+    const paras = (_bh ? _bh.rest : bodyOf(st.body)).split(/\n\s*\n|\n/).map(S).filter(Boolean);
     // 被线路拦下、捡回来的那一篇：正文后面说一声没写完
-    const cutEl = st.cut ? h("div", { "data-wk": "biececut", style: { margin: "18px 0 6px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.7 } }, "（写到这里被线路拦下了，后面没写完；想要完整的就重写一篇）") : null;
-    const htmlEl = _bh && typeof HtmlCardBox === "function" ? h("div", { "data-wk": "biecehtml", style: { margin: "14px 0 18px" } }, h(HtmlCardBox, { html: _bh.html })) : null;
+    const cutEl = st.cut ? h("div", { "data-wk": "biececut", style: { margin: "18px 0 6px", textAlign: "center", fontFamily: F_BODY, fontSize: fs(11.5), color: P.fog, lineHeight: 1.7 } }, "（写到这里断了，后面没写完；想要完整的就重写一篇）") : null;
+    const htmlEl = _bh && typeof HtmlCardBox === "function" ? h("div", { "data-wk": "biecehtml", style: { margin: "14px 0 18px" } }, /<!doctype|<html|<script/i.test(_bh.html)
+      // 整页的、带脚本的走造物集同一个小窗：看到哪、选过什么记在这一篇上（st.ls）；光是一张小卡片的照旧按内容高
+      ? h(HtmlCardBox, { html: _bh.html, bare: true, boxH: "min(72vh, 640px)", fileName: st.title || "番外", ls: st.ls, onLs: v => patchOne(st.id, () => ({ ls: v })) })
+      : h(HtmlCardBox, { html: _bh.html })) : null;
     const link = (lb, onClick, wkp, col) => h("button", Object.assign({ onClick, className: "active:opacity-50", style: { minHeight: 36, fontFamily: F_BODY, fontSize: fs(13), color: col || P.ink, textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: P.fog } }, wkp), lb);
     const chip = (on, lb, onClick, wkp, st2) => h("button", Object.assign({ onClick, className: "active:opacity-60", style: Object.assign({ flexShrink: 0, minHeight: 34, padding: "0 4px", fontSize: fs(13), color: on ? P.ink : P.fog, borderBottom: "2px solid " + (on ? P.ink : "transparent") }, st2) }, wkp), lb);
     // 正文能长按选字复制（她 2026-12-14「是开放可以复制正文」）：全 app 默认不让选字，这一页的题目和正文单独放开
@@ -584,7 +633,7 @@
       h(Head, { zh: "", onBack, bg: P.bg, ink: P.ink, right: h("span", { className: "flex items-center" },
         // 存图走公共那一颗（日记、情书、查手机同一个）：整篇连纸一起画成一张长图进相册
         st.body && typeof PhoneShotBtn === "function" ? h(PhoneShotBtn, { color: P.ink, name: (st.title || "别册") + "·" + nm }) : null,
-        st.body && typeof saveTextFile === "function" ? h("button", { "data-wk": "biecetxt", onClick: () => saveTextFile((st.title || "别册") + ".txt", (st.title || "") + "\n" + nm + " 写\n\n" + paras.join("\n\n"), "text/plain;charset=utf-8"), className: "active:opacity-50", style: { minWidth: 36, height: 36, fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "导出") : null,
+        st.body && typeof saveTextFile === "function" ? h("button", { "data-wk": "biecetxt", onClick: () => saveTextFile((st.title || "别册") + ".txt", (st.title || "") + "\n" + nm + " 写\n\n" + paras.join("\n\n") + (_bh ? "\n\n" + plainOf(_bh.html) : ""), "text/plain;charset=utf-8"), className: "active:opacity-50", style: { minWidth: 36, height: 36, fontFamily: F_BODY, fontSize: fs(12), color: P.ink } }, "导出") : null,
         h("button", { "data-wk": "bieceaa", onClick: () => setAa(v => !v), className: "active:opacity-50", style: { minWidth: 40, height: 34, fontFamily: "Georgia,serif", fontSize: fs(16), color: P.ink } }, "Aa")) }),
       // 换纸、字体、字号（展开在顶上，不是半窗）
       aa ? h("div", { "data-wk": "biecestyleset", style: { padding: "4px 20px 12px", borderBottom: "1px solid " + P.fog + "55" } },
@@ -623,7 +672,7 @@
             h("div", { "aria-hidden": "true", style: { width: 36, height: 1.5, background: P.ink, opacity: .7, margin: "22px 0 24px" } }),
             paras.map((p, i) => h("p", { key: i, style: Object.assign({}, body, { fontSize: fs(cfg.size), color: P.ink, lineHeight: 1.95, textIndent: "2em", margin: "0 0 .7em", textAlign: "justify", wordBreak: "break-word" }) }, tx(p))), htmlEl, cutEl,
             h("div", { style: Object.assign({}, body, { fontSize: fs(13), color: P.ink, textAlign: "right", marginTop: 26, opacity: .85 }) }, "—— " + nm),
-            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, textAlign: "center", marginTop: 34, letterSpacing: ".1em" } }, dayOf(st.ts) + " · " + String(st.body || "").replace(/\s/g, "").length + " 字")) : null,
+            h("div", { style: { fontFamily: F_BODY, fontSize: fs(10.5), color: P.fog, textAlign: "center", marginTop: 34, letterSpacing: ".1em" } }, dayOf(st.ts) + " · " + plainOf(st.body).replace(/\s/g, "").length + " 字")) : null,
           st.body && lay !== "book" ? h(React.Fragment, null,
             st.cover ? h("div", { "data-wk": "biececover", style: { position: "relative", width: "62%", maxWidth: 300, aspectRatio: "2 / 3", margin: "10px auto 6px", borderRadius: "3px 8px 8px 3px", overflow: "hidden", boxShadow: "inset 7px 0 0 rgba(0,0,0,.12), 0 14px 24px -14px rgba(0,0,0,.55)" } }, h(CoverImg, { k: st.cover })) : null,
             h("div", { style: Object.assign({}, body, { fontSize: fs(cfg.size + 7), color: P.ink, lineHeight: 1.4, textAlign: "center", marginTop: 18, wordBreak: "break-all" }) }, tx(st.title || "无题")),
@@ -650,6 +699,6 @@
             link(sure ? "真的删掉" : "删掉", () => { if (!sure) { setSure(true); return; } if (st.memId && props.onForget) props.onForget(st); save(load().filter(x => x.id !== st.id)); onGone(); }, { "data-wk": "biecedel" }, sure ? "#b0503f" : P.fog)) : null)));
   }
 
-  window.BieceKit = { MEM, NEVER, memOn, pickCtx, recentOf, unesc, drawCover, personsOf, clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
+  window.BieceKit = { isPage, pageOf, finishPage, MEM, NEVER, memOn, pickCtx, recentOf, unesc, drawCover, personsOf, clampLen, KEY, CFG, load, save, patchOne, cfgOf, setCfg, styleText, instruction, write, SCHEMA, PROMPT_MAX, PAPERS };
   window.BieceApp = Biece;
 })();

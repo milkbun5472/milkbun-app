@@ -13809,7 +13809,7 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
             h("div", { "data-wk": "emopackcover", style: { width: 76, height: on ? 76 : 62, borderRadius: 10, overflow: "hidden", position: "relative",
               background: STICKER_PAPER, border: (on ? 3 : 1) + "px solid " + (on ? "#fff" : t.line),
               boxShadow: on ? "0 7px 15px rgba(0,0,0,.20)" : "none", opacity: on ? 1 : 0.5 } },
-              first ? h("img", { src: stickerSrc(first.url), referrerPolicy: "no-referrer", loading: "lazy", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" }, onError: e => { e.target.style.display = "none"; } })
+              first ? h(StickerImg, { raw: first.url, loading: "lazy", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" }, onFail: e => { e.target.style.display = "none"; } })
                 : h("div", { className: "w-full h-full flex items-center justify-center", style: { fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "#a79c86" } }, "空版")),
             h("div", { "data-wk": "emopackname", className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: on ? t.ink : t.fog, marginTop: 5, textAlign: "center" } }, p.name));
         })),
@@ -13872,7 +13872,7 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
                   boxShadow: on ? "none" : "0 4px 9px rgba(0,0,0,.16)",
                   transform: on ? "none" : "rotate(" + tiltById(em.id) + "deg)", transition: "transform .16s" } },
                   h("div", { style: { width: "100%", aspectRatio: "1", position: "relative" } },
-                    h("img", { src: stickerSrc(em.url), referrerPolicy: "no-referrer", loading: "lazy", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" }, onError: e => { e.target.style.display = "none"; } }),
+                    h(StickerImg, { raw: em.url, loading: "lazy", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" }, onFail: e => { e.target.style.display = "none"; } }),
                     (packCoverOf(pack) || {}).id === em.id && h("span", { "data-wk": "emotilecover", style: { position: "absolute", left: 5, bottom: 5, fontFamily: F_BODY, fontSize: "calc(10px * var(--app-fs, 1))", color: "#fff", background: "rgba(0,0,0,.52)", borderRadius: 6, padding: "1px 6px" } }, "封面"),
                     on && h("span", { "data-wk": "emotilecheck", style: { position: "absolute", top: 5, right: 5, width: 20, height: 20, borderRadius: 999, background: t.accent, color: "#fff", fontSize: "calc(12px * var(--app-fs, 1))", display: "flex", alignItems: "center", justifyContent: "center" } }, "✓")),
                   h("div", { "data-wk": "emotilename", className: "truncate", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: STICKER_INK, padding: "5px 7px" } }, em.keyword)));
@@ -13932,7 +13932,7 @@ function EmoteMatrix({ onExportPacks, onMakeGif, packs, characters, onBack, onAd
             h("button", { "data-wk": "emoexportbtn", "data-part": "all", onClick: () => onExportPacks(list.map(x => x.id)), className: "flex-1 active:opacity-70", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, border: "1px solid " + t.line, borderRadius: 14, padding: "12px 0" } }, "导出全部表情包")) : null,
           h("button", { "data-wk": "emodelpack", onClick: () => requestAppConfirm("撕掉「" + pack.name + "」这一版？", "这一版上贴着的表情会一起没了。", () => onDeletePack(pack.id), "撕掉"), className: "w-full active:opacity-70", style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.accent, border: "1px solid " + t.accent, borderRadius: 14, padding: "14px 0" } }, "撕掉这一版"))));
 }
-function importEmotesOk(text) { return /(https?:\/\/\S+)|data:image\//.test(String(text || "")); }
+function importEmotesOk(text) { return /data:image\//.test(String(text || "")) || emoteLinkLines(text).length > 0; }
 
 // ============================================================
 // 收藏 Favorites —— 按角色查看收藏的聊天消息
@@ -13977,7 +13977,7 @@ function Favorites({ favorites, characters, onBack, onDelete }) {
               h("span", { "data-wk": "favcardmeta", style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: SCRAP_FOG } }, (f.role === "user" ? "我" : (c.remark || c.name)) + " · " + fmtStamp(f.ts)),
               h("button", { "data-wk": "favdelbtn", onClick: () => onDelete(f.id), className: "active:opacity-60", style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: "#a8503f" } }, "揭下来")),
             f.kind === "emote" && f.url
-              ? h("img", { "data-wk": "favsticker", src: stickerSrc(f.url), referrerPolicy: "no-referrer", loading: "lazy", style: { maxWidth: 110, maxHeight: 110, borderRadius: 4, display: "block" }, onError: e => { e.target.style.display = "none"; } })
+              ? h(StickerImg, { "data-wk": "favsticker", raw: f.url, loading: "lazy", style: { maxWidth: 110, maxHeight: 110, borderRadius: 4, display: "block" }, onFail: e => { e.target.style.display = "none"; } })
               : f.kind === "selfie"
               ? h(SelfieBubble, { m: f }) // 复用聊天里的自拍气泡：从 IndexedDB 读 imgKey，点开可放大
               : f.kind === "voice"

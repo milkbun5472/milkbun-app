@@ -941,7 +941,7 @@
       if (!how) { toast("邮资不够：单抽 " + C().PRICE_ONE + "，十连 " + C().PRICE_TEN + "。多聊聊天就攒起来了"); return; }
       const now = Date.now(), cards = [];
       for (let i = 0; i < n; i++) {
-        const rar = bd ? C().rollRarity(s, { bday: bd.key, isDay: bd.win.isDay }) : C().rollRarity(s, lim ? null : { ssrRate: opt.ssrRate });
+        const rar = bd ? C().rollRarity(s, { bday: bd.key, isDay: bd.win.isDay }) : C().rollRarity(s, { ssrRate: opt.ssrRate });
         // 出了 SSR、池里又不止一个人：八成落到这池里 SSR 最少的人身上（限定池一期一人一张，免得老抽到重复；大混池先补齐、再补张数少的）
         let cid = pool0[Math.floor(Math.random() * pool0.length)];
         if (rar === "SSR" && pool0.length > 1) {
@@ -976,7 +976,8 @@
         fresh.reduce((p, c) => p.then(() => onDraw(c.id)), Promise.resolve());
       });
     };
-    const ssrLeft = C().HARD_AT - (st.sinceSSR || 0);
+    // 混池、单人池、限定池都照设置里那一档（她 2027-01-02「要」：限定池也归它管）（她 2027-01-02「选了20% 然后我抽了33张都没有」：原来哪个池都写着 60 抽保底，看不出那个选项管不管这一池）
+    const ssrLv = C().ssrLevelOf(opt.ssrRate), ssrLeft = ssrLv.hard - (st.sinceSSR || 0);
     const chip = (on, label, onClick, key) => h("button", { key, onClick, "data-on": on ? "1" : "0", className: "active:opacity-70 shrink-0",
       style: { padding: "7px 12px", borderRadius: 6, border: "1px solid " + (on ? "#2f5d4a" : "rgba(47,42,34,.22)"), background: on ? "#2f5d4a" : "rgba(47,42,34,.06)", color: on ? "#15121f" : "rgba(47,42,34,.8)", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))" } }, label);
     const charOf = id => characters.find(c => c.id === id);
@@ -1501,9 +1502,9 @@
           onChange: e => setPaintDraft(e.target.value), onBlur: () => { if (paintDraft != null) { const v = paintDraft.trim(); setOpt({ paint: v }); setPaintDraft(null); } },
           style: { width: "100%", marginTop: 8, padding: "9px 12px", borderRadius: 10, border: "1px solid rgba(47,42,34,.22)", background: "rgba(47,42,34,.07)", color: "#2f2a22", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))" } }),
         h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "只管以后画的和重画的卡面，画好的不会变。"),
-        h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "常驻池出 SSR 的概率"),
-        h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 6 } }, C().SSR_LEVELS.map(x => chip((C().SSR_LEVELS.slice().reverse().find(L => (Number(opt.ssrRate) || 0) >= L.rate) || C().SSR_LEVELS[0]).rate === x.rate, Math.round(x.rate * 100) + "%（" + x.hard + " 抽保底）", () => setOpt({ ssrRate: x.rate }), "ssr" + x.rate))),
-        h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "只管混池和单人池；限定池、生日池、纪念日池照旧。SSR 的剧情最长，出得越多，抽卡花的调用越多。"),
+        h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "出 SSR 的概率"),
+        h("div", { className: "flex flex-wrap", style: { gap: 6, marginTop: 6 } }, C().SSR_LEVELS.map(x => chip(C().ssrLevelOf(opt.ssrRate).rate === x.rate, Math.round(x.rate * 100) + "%（" + x.hard + " 抽保底）", () => setOpt({ ssrRate: x.rate }), "ssr" + x.rate))),
+        h("div", { style: { marginTop: 6, fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "混池、单人池、限定池都照这个；生日池、纪念日池照旧。SSR 的剧情最长，出得越多，抽卡花的调用越多。"),
         h(Eyebrow, { style: { color: "rgba(47,42,34,.55)", marginTop: 18 } }, "今天的信由谁来寄（不勾就是所有人里随机）"),
         peoplePick((opt.letterPick || []).filter(id => characters.some(c => c.id === id)), (id, on) => { const cu = opt.letterPick || []; setOpt({ letterPick: on ? cu.filter(x => x !== id) : cu.concat(id) }); }),
         h("div", { className: "flex items-center justify-between", style: { marginTop: 18 } },
@@ -1544,7 +1545,7 @@
           const pi = k => G[k][0] + " / " + G[k][1];
           return h("div", null,
             blk("三档卡", [["R　你不在时，他一个人的一刻"], ["SR　你俩的一小段，卡上印着他一句台词"], ["SSR　分节、带选项的剧情，等级越高路越多"]]),
-            blk("概率与保底", [["R / SR / SSR", "70% / 25% / 5%"], ["SSR 保底（所有常驻和限时池通用）", "60 抽必出"], ["50 抽起 SSR 概率往上加"], ["每十抽至少一张", "SR"],
+            blk("概率与保底", [["R / SR / SSR", (75 - Math.round(ssrLv.rate * 100)) + "% / 25% / " + Math.round(ssrLv.rate * 100) + "%"], ["SSR 保底（混池、单人池、限时池通用）", ssrLv.hard + " 抽必出"], [ssrLv.soft + " 抽起 SSR 概率往上加"], ["每十抽至少一张", "SR"],
               ["生日池、纪念日池 SSR", Math.round(B.rate * 100) + "%，当天 " + Math.round(B.dayRate * 100) + "%"], ["生日池、纪念日池保底（单独算）", B.hard + " 抽必出"],
               ["限定 SSR 每人一期（一年）一张，重复的折成", C().DUPE_INK + " 印泥"]]),
             blk("寄一封 · 寄一版", [["单抽", C().PRICE_ONE + " 邮资"], ["十连", C().PRICE_TEN + " 邮资"], ["单抽先用单抽券"],
@@ -1568,9 +1569,9 @@
         h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: "#2f2a22" } }, "挑了 " + picked.length + " 张 · 熔掉得 " + ink + " 印泥"),
         h("div", { style: { marginTop: 2, fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } }, "R 一张 " + C().MELT_R + "、SR 一张 " + C().MELT_SR + " 印泥，盖过的印退一半；写过番外、画过满级面、动起来过的 SR 不能熔。熔掉的卡和卡面就没了，回不来。"),
         h("div", { className: "flex", style: { gap: 8, marginTop: 8 } },
-          h("button", { onClick: () => { const rs = album.filter(c => c.rarity === "R" && !c.writing).map(c => c.id); setMeltArm(false); setMeltSel(meltSel.length === rs.length ? [] : rs); }, style: { padding: "6px 12px", borderRadius: 999, border: "1px solid rgba(87,119,103,.4)", color: "#577767", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "这一页的 R 全选"),
+          h("button", { onClick: () => { const rs = album.filter(c => c.rarity === "R" && C().meltable(c)).map(c => c.id); setMeltArm(false); setMeltSel(meltSel.length === rs.length ? [] : rs); }, style: { padding: "6px 12px", borderRadius: 999, border: "1px solid rgba(87,119,103,.4)", color: "#577767", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "这一页的 R 全选"),
           h("button", { onClick: () => { setMeltSel(null); setMeltArm(false); }, style: { padding: "6px 12px", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", color: "rgba(47,42,34,.55)" } }, "取消"),
-          h("button", { "data-wk": "stampmeltgo", disabled: !picked.length, onClick: () => { if (!meltArm) { setMeltArm(true); return; } const r = C().melt(meltSel); (r.keys || []).forEach(k => { try { idbImgDel(k); idbImgDel("th_" + k); idbImgDel("th2_" + k); } catch (e) {} }); setMeltSel(null); setMeltArm(false); toast("熔了 " + r.n + " 张 R，得 " + r.ink + " 印泥"); },
+          h("button", { "data-wk": "stampmeltgo", disabled: !picked.length, onClick: () => { if (!meltArm) { setMeltArm(true); return; } const r = C().melt(meltSel); (r.keys || []).forEach(k => { try { idbImgDel(k); idbImgDel("th_" + k); idbImgDel("th2_" + k); } catch (e) {} }); setMeltSel(null); setMeltArm(false); toast("熔了 " + r.n + " 张，得 " + r.ink + " 印泥"); },
             className: "active:opacity-70 disabled:opacity-40", style: { marginLeft: "auto", padding: "6px 16px", borderRadius: 999, background: meltArm ? "#b23a2e" : "#285C4B", color: "#fff", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, meltArm ? "再点一次：熔掉" : "熔掉"))); })() : null;
     // 能挑来重写的（她 2026-12-09「为啥不给我重写」截图：挑了 0 张）：原来认死 writing 这个标记——写到一半断掉、标记没收的那几张就永远点不动；
     //   没写出字的那几张也挑不了，可它们才最该重写。现在只躲开【真的正在写】的那几张（跟熔卡同一个判断：超时就不算在写）
@@ -1599,7 +1600,8 @@
         right: reSel != null ? h("button", { "data-wk": "stampremode", onClick: () => { setReSel(null); setReAllArm(false); }, className: "active:opacity-70", style: { padding: "3px 10px", borderRadius: 999, border: "1px solid #b23a2e", color: "#b23a2e", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "取消")
           : h("div", { className: "flex", style: { gap: 6 } },
             meltSel == null && (st.cards || []).some(c => c.text) ? h("button", { "data-wk": "stampremode", onClick: () => { setReSel([]); setReAllArm(false); }, className: "active:opacity-70", style: { padding: "3px 10px", borderRadius: 999, border: "1px dashed rgba(87,119,103,.5)", color: "#577767", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, "重写") : null,
-            (st.cards || []).some(c => (c.rarity === "R" || c.rarity === "SR") && c.text) ? h("button", { "data-wk": "stampmeltbtn", onClick: () => { if (meltSel == null) { setMeltSel([]); setMeltArm(false); } else { setMeltSel(null); setMeltArm(false); } }, className: "active:opacity-70",
+            // 一张都没写过的也能融（留言板 2027-01-01「还没写就直接融掉」）：原来要有一张写好的，这颗才出来
+            (st.cards || []).some(c => c.rarity === "R" || c.rarity === "SR") ? h("button", { "data-wk": "stampmeltbtn", onClick: () => { if (meltSel == null) { setMeltSel([]); setMeltArm(false); } else { setMeltSel(null); setMeltArm(false); } }, className: "active:opacity-70",
           style: { padding: "3px 10px", borderRadius: 999, border: "1px " + (meltSel != null ? "solid #b23a2e" : "dashed rgba(87,119,103,.5)"), color: meltSel != null ? "#b23a2e" : "#577767", fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))" } }, meltSel != null ? "取消" : "融卡") : null) }),
       meltBar, reBar,
       h(ImgPickBar, { pick: imgPick, toast, allIds: album.filter(c => c.face).map(c => c.id), itemsOf: ids => { const out = [];
@@ -1757,7 +1759,7 @@
                 h("div", { className: "flex justify-between", style: { color: "#a0614a" } }, h("span", null, ann ? "纪念日 SSR 保底" : "生日 SSR 保底"), h("span", null, n + " / " + H)),
                 h("div", { style: { marginTop: 4, height: 3, borderRadius: 9, background: "rgba(47,42,34,.12)" } }, h("div", { style: { width: Math.min(100, n / H * 100) + "%", height: "100%", borderRadius: 9, background: "linear-gradient(90deg,#c98f74,#f6dcc8)" } })),
                 h("div", { style: { marginTop: 4 } }, b.force ? (typeof characterText === "function" ? characterText(bd.char, "求过情了，下一封就是他的生日 SSR") : "求过情了，下一封就是他的生日 SSR") : "再寄出 " + Math.max(1, H - n) + " 封，必得" + (bd.anniv ? "一张你们的纪念日 SSR" : bd.mine ? "一张你的生日 SSR" : (typeof characterText === "function" ? characterText(bd.char, "他的生日 SSR") : "他的生日 SSR")))); })()
-            : "再抽 " + Math.max(1, ssrLeft) + " 次一定出 SSR · 每十抽至少一张 SR"),
+            : "这一池 SSR " + Math.round(ssrLv.rate * 100) + "% · 再抽 " + Math.max(1, ssrLeft) + " 次一定出 · 每十抽至少一张 SR"),
         lim || bd ? h("div", { "data-wk": "stamplimitnote", style: { margin: "-2px 0 6px", textAlign: "center", fontFamily: F_BODY, fontSize: "calc(10.5px * var(--app-fs, 1))", color: "rgba(47,42,34,.5)" } },
           (lim ? "这一期" : "这个生日") + "每个人只有一张限定 SSR，再抽到他的就折成 " + C().DUPE_INK + " 印泥") : null,
         bd && !bd.mine && !bd.anniv && C().canBeg(st, bd.key) ? h("div", { className: "flex justify-center" }, h("button", { "data-wk": "stampbeg", disabled: begging, onClick: () => doBeg(), className: "active:opacity-70 disabled:opacity-50",

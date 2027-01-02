@@ -182,18 +182,7 @@
   // 「关键词 + 链接」的单子：一行一张，关键词写在链接前面，也能上一行写名字下一行写链接。
   //   跟 app 表情包管理页里「贴一串链接」认的是同一种写法，两头别各认各的。
   const emoteLines = text => {
-    const urlRe = /(https?:\/\/\S+)/;
-    const out = []; let pending = null;
-    for (const line of String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
-      const m = line.match(urlRe);
-      if (m) {
-        let kw = line.slice(0, m.index).replace(/[:：\s]+$/, "").trim();
-        if (!kw) kw = pending || "";
-        pending = null;
-        out.push({ keyword: (kw || "表情").slice(0, 20), url: m[1] });
-      } else { pending = line.replace(/[:：]\s*$/, "").replace(/^\d{1,3}\s*[.、．:：)）]\s*/, "").trim(); }
-    }
-    return out;
+    return emoteLinkLines(text).map(x => ({ keyword: x.keyword.slice(0, 20), url: x.url }));
   };
   const ACCEPT = {
     theme: ".json,application/json",

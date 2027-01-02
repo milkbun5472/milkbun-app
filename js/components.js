@@ -143,6 +143,13 @@ function RecallPeek({ m, label, center, btnStyle }) {
       m.reason ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6, color: t.sub, fontStyle: "italic", marginTop: 6, paddingTop: 6, borderTop: "1px dashed " + t.line } },
         "为什么撤：", typeof transShow === "function" ? transShow(m.reason) : m.reason) : null) : null);
 }
+// 表情图都从这一颗出屏：一种取法不行自动换下一种（见 engine.js 的 emoteLinkTries），全不行才叫 onFail
+function StickerImg({ raw, imgRef, onFail, ...rest }) {
+  const [st, setSt] = useState({ raw, i: 0 }), i = st.raw === raw ? st.i : 0;
+  const u = stickerSrc(raw), list = emoteLinkTries(u), cur = list[Math.min(i, list.length - 1)];
+  return h("img", { ...rest, key: i + "|" + cur.src, ref: imgRef, src: cur.src || undefined, referrerPolicy: cur.ref,
+    onError: e => { if (i + 1 < list.length) setSt({ raw, i: i + 1 }); else if (onFail) onFail(e); } });
+}
 function stickerSrc(v) { return v ? (typeof resolveImg === "function" ? resolveImg(v) : v) : ""; }
 // ── 一条消息的「状态挂点」（她 2026-09-30：美化自由度 A 档）──────────────────────
 //   写 CSS 的人原来只分得清「她的 / TA 的」。这里再给 msg / bubble 挂上：
@@ -1452,7 +1459,7 @@ function msgStickEl(m, isU, outside) {
   if (gs.length) {
     const mine = !isU && m.stick ? [m.stick] : [];
     return h("span", { "data-wk": "msgstick", "data-multi": "1", ref: msgStickFit, "data-out": outside ? "1" : undefined, style: { position: "absolute", top: -14, [isU ? "left" : "right"]: -10, height: 26, padding: "0 6px", borderRadius: 13, display: "flex", alignItems: "center", gap: 2, fontSize: 15, lineHeight: 1, background: "rgba(255,255,255,.92)", boxShadow: "0 1px 3px rgba(0,0,0,.18)", pointerEvents: "none", zIndex: 40, whiteSpace: "nowrap" } },
-      gs.concat(mine).slice(-5).map((x, k) => x.emoji ? h("span", { key: k }, x.emoji) : h("img", { key: k, src: stickerSrc(x.url), referrerPolicy: "no-referrer", alt: "", style: { width: 18, height: 18, objectFit: "contain" } })));
+      gs.concat(mine).slice(-5).map((x, k) => x.emoji ? h("span", { key: k }, x.emoji) : h(StickerImg, { key: k, raw: x.url, alt: "", style: { width: 18, height: 18, objectFit: "contain" } })));
   }
   // 她贴在TA气泡上的是 stick；TA贴在她气泡上的是 theirStick（同一个画法）
   // 表情包地址要过 stickerSrc（她 2026-11-28 截图贴上去是个裂图「?」）：从相册加的表情存在本机，存的是占位引用，直接塞 src 就裂
@@ -1460,7 +1467,7 @@ function msgStickEl(m, isU, outside) {
   if (!st || (!st.url && !st.emoji)) return null;
   // 小黄脸 emoji（她 2026-10-31：QQ 那种贴的其实是 emoji）：一个字，叠在角上
   if (st.emoji) return h("span", { "data-wk": "msgstick", "data-emoji": "1", ref: msgStickFit, "data-out": outside ? "1" : undefined, style: { position: "absolute", top: -14, [isU ? "left" : "right"]: -10, minWidth: 26, height: 26, padding: "0 3px", borderRadius: 13, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, lineHeight: 1, background: "rgba(255,255,255,.92)", boxShadow: "0 1px 3px rgba(0,0,0,.18)", pointerEvents: "none", zIndex: 40 } }, st.emoji);
-  return h("img", { "data-wk": "msgstick", ref: msgStickFit, "data-out": outside ? "1" : undefined, src: stickerSrc(st.url), referrerPolicy: "no-referrer", alt: st.keyword || "", style: { position: "absolute", top: -16, [isU ? "left" : "right"]: -12, width: 30, height: 30, objectFit: "contain", pointerEvents: "none", zIndex: 40, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.18))" } });
+  return h(StickerImg, { "data-wk": "msgstick", imgRef: msgStickFit, "data-out": outside ? "1" : undefined, raw: st.url, alt: st.keyword || "", style: { position: "absolute", top: -16, [isU ? "left" : "right"]: -12, width: 30, height: 30, objectFit: "contain", pointerEvents: "none", zIndex: 40, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.18))" } });
 }
 function bubbleSticker(isU) {
   const S = bubbleSkinNow();
@@ -2834,9 +2841,9 @@ function StickerPanel({ packs, emotes, onPick, onManage, caption, onCaption }) {
           shown.map(em => h("button", { key: (cur && cur.recent ? "r_" : "") + em.id, onClick: () => pick(em), className: "active:opacity-70",
             style: { border: "1px solid " + t.line, borderRadius: 10, overflow: "hidden", background: t.bg2, position: "relative" } },
             h("div", { style: { width: "100%", aspectRatio: "1" } },
-              h("img", { src: stickerSrc(em.url), referrerPolicy: "no-referrer", loading: "lazy", alt: em.keyword || "",
+              h(StickerImg, { raw: em.url, loading: "lazy", alt: em.keyword || "",
                 style: { width: "100%", height: "100%", objectFit: "cover", display: "block" },
-                onError: e => { e.target.style.display = "none"; } })),
+                onFail: e => { e.target.style.display = "none"; } })),
             // 描述印在图上（她 2026-10-16：「白底太大、字看不清，跟生成的表情包一样直接字印在上面」）：底边一行，白字描黑边
             caption && em.keyword ? h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 2, padding: "0 3px", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", fontWeight: 700, lineHeight: 1.25, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textShadow: "0 0 2px #000, 0 0 2px #000, 0 1px 3px rgba(0,0,0,.8)", pointerEvents: "none" } }, em.keyword) : null))),
     // 底下那一排：每一套一格，摆它自己的封面（第一张）。多了横着滑。
@@ -2853,8 +2860,8 @@ function StickerPanel({ packs, emotes, onPick, onManage, caption, onCaption }) {
                 h("svg", { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: on ? t.ink : t.fog, strokeWidth: 1.6, strokeLinecap: "round", "aria-hidden": "true" },
                   h("circle", { cx: 12, cy: 12, r: 8.4 }), h("path", { d: "M12 7.6V12l3 1.8" })))
             // ⚠️要过 stickerSrc：从相册贴的那些存在本机，裸 url 是个占位引用，直接塞 src 就是一张裂图（她 2026-09-30 截图）
-            : h("img", { src: stickerSrc((packCoverOf(pk) || {}).url), referrerPolicy: "no-referrer", loading: "lazy", alt: pk.name,
-                onError: e => { e.target.style.visibility = "hidden"; },
+            : h(StickerImg, { raw: (packCoverOf(pk) || {}).url, loading: "lazy", alt: pk.name,
+                onFail: e => { e.target.style.visibility = "hidden"; },
                 style: { width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: on ? 1 : .62 } }));
       })) : null);
 }
@@ -16277,7 +16284,7 @@ function HtmlCard({ html, onAct, maxH }) {
 // 模型写长网页时偶尔把一个结尾标签折成两行（她 2026-12-26 的小报：</scrip 换行 t>），浏览器认不出，后面的脚本整段不跑、也不报错；
 //   放进小窗、全屏、存文件之前都先接回去
 const htmlTagMend = v => String(v == null ? "" : v).replace(/<\/([a-zA-Z]+)[ \t]*[\r\n]+[ \t]*([a-zA-Z]*)[ \t]*>/g, "</$1$2>").replace(/<([a-zA-Z]+)[ \t]*[\r\n]+[ \t]*([a-zA-Z]+)(?=[\s>])/g, (m, a, b) => /^(script|style|div|span|section|button|body|html|head)$/i.test(a + b) ? "<" + a + b : m);
-function HtmlCardBox({ html: rawHtml, bare, onError, fileName, ls, onLs }) {
+function HtmlCardBox({ html: rawHtml, bare, onError, fileName, ls, onLs, boxH }) {
   const html = htmlTagMend(rawHtml);
   const t = useTheme();
   // bare 的小窗里报错了告诉外面（她 2026-12-26「又打不开」：页面脚本坏了，点了没反应，外面一点不知道）
@@ -16316,7 +16323,7 @@ function HtmlCardBox({ html: rawHtml, bare, onError, fileName, ls, onLs }) {
     h("button", { type: "button", "data-wk": "htmlcardfullclose", onClick: () => setFull(false), "aria-label": "退出全屏",
       style: { position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 10px)", right: 12, width: 34, height: 34, borderRadius: 17, background: "rgba(0,0,0,.55)", color: "#fff", border: "none", fontSize: fs(16), lineHeight: "34px" } }, "\u2715")), document.body) : null;
   if (bare) return h("div", { "data-wk": "htmlcardbox", "data-part": "bare", style: { width: "100%", minWidth: 0 } },
-    h("iframe", { ref: frameA, "data-wk": "htmlcardbareframe", srcDoc: bareDoc, sandbox: bareSandbox, referrerPolicy: "no-referrer", title: "小东西", style: { display: "block", width: "100%", height: 460, border: "none", background: "#fff", colorScheme: "light" } }),
+    h("iframe", { ref: frameA, "data-wk": "htmlcardbareframe", srcDoc: bareDoc, sandbox: bareSandbox, referrerPolicy: "no-referrer", title: "小东西", style: { display: "block", width: "100%", height: boxH || 460, border: "none", background: "#fff", colorScheme: "light" } }),
     h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 14, marginTop: 6 } },
       // 存成一个 .html 文件（她 2026-12-26「小报不能存代码文件吗」）：手机上弹分享面板（iPhone 选「存储到文件」），不支持的就下载
       h("button", { type: "button", "data-wk": "htmlcardtab", "data-part": "file", className: "active:opacity-60",
@@ -20186,7 +20193,7 @@ function EmoteSuggest({ hits, anchor, onPick }) {
       padding: 6, borderRadius: 14, background: t.bg2, border: "1px solid " + t.line, boxShadow: "0 6px 20px rgba(0,0,0,.14)" } },
     hits.map(em => h("button", { key: em.url, onMouseDown: e => e.preventDefault(), onClick: () => onPick(em), className: "active:opacity-70 shrink-0",
       style: { width: 58, height: 58, borderRadius: 10, padding: 0, background: t.bg, border: "none", overflow: "hidden" } },
-      h("img", { src: stickerSrc(em.url), alt: em.keyword || "", referrerPolicy: "no-referrer", style: { width: "100%", height: "100%", objectFit: "contain" } }))));
+      h(StickerImg, { raw: em.url, alt: em.keyword || "", style: { width: "100%", height: "100%", objectFit: "contain" } }))));
 }
 function DraftInput({ placeholder, inputStyle, inputProps, onSubmit, after, keepKey, emotePacks, onEmote, atList }) {
   const [draft, setDraftRaw] = useState(() => draftGet(keepKey));
@@ -21029,13 +21036,14 @@ function EmoteBubble({ url, keyword, max }) {
   const [tries, setTries] = useState(0);
   url = own || stickerSrc(raw); // 从相册选的表情存的是 iv_ 引用（本机图库），先换成能显示的地址
   const [broken, setBroken] = useState(false);
+  const [again, setAgain] = useState(0);        // 裂了点一下再取一次
   useEffect(() => { setBroken(false); setTries(0); }, [raw]);
   useEffect(() => {
     if (url || typeof raw !== "string" || raw.indexOf("iv_") !== 0 || typeof imgVaultFetchBlob !== "function") return;
     let dead = false;
     imgVaultFetchBlob(raw).then(b => { if (!dead && b) setOwn(URL.createObjectURL(b)); else if (!dead) setBroken(true); }).catch(() => { if (!dead) setBroken(true); });
     return () => { dead = true; };
-  }, [raw, url]);
+  }, [raw, url, again]);
   const onErr = () => {
     if (tries < 2 && /^https?:/i.test(url || "")) { const n = tries + 1; setTimeout(() => setTries(n), 1500 * n); return; }
     setBroken(true);
@@ -21043,13 +21051,13 @@ function EmoteBubble({ url, keyword, max }) {
   if (!url && !broken) return h("div", { style: { width: max || 116, height: max || 116, borderRadius: 12, background: t.bg2, opacity: .6 } });
   const kw = keyword || "表情";
   max = max || 116;
-  if (broken) return h("div", {
-    style: { width: max, height: max, borderRadius: 12, background: t.bg2, border: "1px dashed " + t.line,
+  if (broken) return h("div", { "data-wk": "emotebroken", onClick: e => { e.stopPropagation(); setOwn(""); setTries(0); setBroken(false); setAgain(n => n + 1); },
+    style: { width: max, height: max, borderRadius: 12, background: t.bg2, border: "1px dashed " + t.line, cursor: "pointer",
       display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, padding: 8, boxSizing: "border-box" }
   },
     h("div", { style: { fontSize: "calc(22px * var(--app-fs, 1))", opacity: 0.45, lineHeight: 1 } }, "🖼"),
     h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", color: t.sub, textAlign: "center", lineHeight: 1.3, wordBreak: "break-all", maxHeight: 30, overflow: "hidden" } }, kw),
-    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: t.fog } }, "图裂了"));
+    h("div", { style: { fontFamily: F_BODY, fontSize: "calc(9px * var(--app-fs, 1))", color: t.fog } }, "图裂了 · 点一下再试"));
   // 无尺寸的 SVG data URI（只有 viewBox、没 width/height）在只给 maxWidth/maxHeight 的 img 里没有固有尺寸→0×0 看不见。
   // 给 SVG 显式 width（height:auto 按 viewBox 比例走）兜底，raster 图仍按固有尺寸 max 内约束、保持长宽比。
   const isSvg = /^data:image\/svg/i.test(url || "");
@@ -21057,9 +21065,8 @@ function EmoteBubble({ url, keyword, max }) {
     ? { width: max, height: "auto", maxWidth: max, maxHeight: max, borderRadius: 12, display: "block", objectFit: "contain" }
     : { maxWidth: max, maxHeight: max, borderRadius: 12, display: "block", objectFit: "contain" };
   // 重试换一个查询参数，绕开浏览器记住的那次失败
-  const src = tries && /^https?:/i.test(url) ? url + (url.indexOf("?") > -1 ? "&" : "?") + "_r=" + tries : url;
-  return h("img", { key: src, src: src, alt: kw, title: kw, referrerPolicy: "no-referrer", loading: "lazy",
-    style: style, onError: onErr });
+  const src = tries && /^https?:/i.test(url) ? emoteLinkFix(url) + (url.indexOf("?") > -1 ? "&" : "?") + "_r=" + tries : url;
+  return h(StickerImg, { key: src, raw: src, alt: kw, title: kw, loading: "lazy", style: style, onFail: onErr });
 }
 // 长按一句话能做的事(v60.25 重做)
 //
@@ -29944,16 +29951,26 @@ function PhoneShotBtn({ color, name }) {
 //   只是挡一眼的门：数据本身没加密，忘了密码清掉 x_appLock 就没了（攻略里写着怎么办）。
 const APP_LOCK_KEY = "x_appLock", APP_LOCK_IDLE = 5 * 60 * 1000;
 const appLockHash = pin => { let x = 5381; String(pin || "").split("").forEach(ch => { x = ((x << 5) + x + ch.charCodeAt(0)) >>> 0; }); return "h" + x.toString(36); };
+// 密码页壁纸（她 2027-01-02「也搞个可以设置壁纸」「不用磨砂，整个替换掉这样能看图」）：存在这台设备上，一张缩过的图
+const APP_LOCK_WALL = "x_appLockWall";
+const appLockWall = () => { try { return String(loadJSON(APP_LOCK_WALL, "") || ""); } catch (e) { return ""; } };
 const appLockRead = () => { try { const v = loadJSON(APP_LOCK_KEY, null); return v && v.on && v.pin ? v : null; } catch (e) { return null; } };
-function AppLockPad({ title, sub, onDone, onCancel, err }) {
+function AppLockPad({ title, sub, onDone, onCancel, err, wall }) {
   const [v, setV] = useState("");
+  // 锁屏那一行时间日期：每半分钟走一格
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const i = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(i); }, []);
+  const ink = wall ? "#fff" : "#333", sh = wall ? "0 1px 3px rgba(0,0,0,.55)" : "none";
   const press = d => { const n = (v + d).slice(0, 4); setV(n); if (n.length === 4) setTimeout(() => { const ok = onDone(n); if (ok === false) setV(""); }, 120); };
   const key = (d, lab) => h("button", { key: lab || d, "data-wk": "applockkey", onClick: () => d === "del" ? setV(v.slice(0, -1)) : press(d), className: "active:opacity-60",
-    style: { width: 72, height: 72, borderRadius: 36, border: "1px solid rgba(0,0,0,.12)", background: "rgba(255,255,255,.7)", fontFamily: F_DISPLAY, fontSize: d === "del" ? 15 : 26, color: "#333" } }, lab || d);
-  return h("div", { "data-wk": "applock", style: { position: "fixed", inset: 0, zIndex: 100000, background: "var(--bg, #f7f4ee)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: "env(safe-area-inset-top) 16px env(safe-area-inset-bottom)" } },
-    h("div", { style: { fontFamily: F_DISPLAY, fontSize: 20, color: "#333" } }, title),
-    h("div", { style: { fontFamily: F_BODY, fontSize: 12.5, color: err ? "#c0503f" : "#888", minHeight: 18 } }, err || sub || ""),
-    h("div", { style: { display: "flex", gap: 14, margin: "4px 0 10px" } }, [0, 1, 2, 3].map(i => h("span", { key: i, style: { width: 14, height: 14, borderRadius: 7, border: "1.5px solid #555", background: i < v.length ? "#555" : "transparent" } }))),
+    style: { width: 72, height: 72, borderRadius: 36, border: wall ? "1.5px solid rgba(255,255,255,.85)" : "1px solid rgba(0,0,0,.12)", background: wall ? "transparent" : "rgba(255,255,255,.7)", fontFamily: F_DISPLAY, fontSize: d === "del" ? 15 : 26, color: ink, textShadow: sh } }, lab || d);
+  return h("div", { "data-wk": "applock", "data-wall": wall ? "1" : "0", style: { position: "fixed", inset: 0, zIndex: 100000, background: wall ? "#000 url(\"" + wall + "\") center / cover no-repeat" : "var(--bg, #f7f4ee)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: "env(safe-area-inset-top) 16px env(safe-area-inset-bottom)" } },
+    h("div", { "data-wk": "applockclock", style: { textAlign: "center", color: ink, textShadow: sh, marginBottom: 6 } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: 64, lineHeight: 1.05, fontVariantNumeric: "tabular-nums", letterSpacing: "-.02em" } }, String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0")),
+      h("div", { style: { fontFamily: F_BODY, fontSize: 15, marginTop: 4 } }, (now.getMonth() + 1) + "月" + now.getDate() + "日 星期" + "日一二三四五六"[now.getDay()])),
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: 20, color: ink, textShadow: sh } }, title),
+    h("div", { style: { fontFamily: F_BODY, fontSize: 12.5, color: err ? (wall ? "#ffd1c8" : "#c0503f") : (wall ? "rgba(255,255,255,.9)" : "#888"), textShadow: sh, minHeight: 18 } }, err || sub || ""),
+    h("div", { style: { display: "flex", gap: 14, margin: "4px 0 10px" } }, [0, 1, 2, 3].map(i => h("span", { key: i, style: { width: 14, height: 14, borderRadius: 7, border: "1.5px solid " + (wall ? "#fff" : "#555"), background: i < v.length ? (wall ? "#fff" : "#555") : "transparent", boxShadow: wall ? "0 1px 3px rgba(0,0,0,.4)" : "none" } }))),
     h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 72px)", gap: 16 } },
       ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(d => key(d)).concat([onCancel ? h("button", { key: "c", onClick: onCancel, style: { fontFamily: F_BODY, fontSize: 14, color: "#666", background: "transparent", border: "none" } }, "取消") : h("span", { key: "c" }), key("0"), key("del", "删除")])));
 }
@@ -29974,9 +29991,9 @@ function AppLockGate() {
   const hold = () => { tm = setTimeout(() => { saveJSON(APP_LOCK_KEY, { on: false }); setLocked(false); if (window.__toast) window.__toast("开屏密码关掉了，去设置里重新设一个"); }, 8000); };
   const let_ = () => clearTimeout(tm);
   return h(React.Fragment, null,
-    h(AppLockPad, { title: "输入开屏密码", err, onDone: pin => { if (appLockHash(pin) === L.pin) { setErr(""); setLocked(false); return true; } setErr("不对，再试一次"); return false; } }),
+    h(AppLockPad, { title: "输入开屏密码", err, wall: appLockWall(), onDone: pin => { if (appLockHash(pin) === L.pin) { setErr(""); setLocked(false); return true; } setErr("不对，再试一次"); return false; } }),
     h("div", { "data-wk": "applockforgot", onPointerDown: hold, onPointerUp: let_, onPointerLeave: let_, onPointerCancel: let_,
-      style: { position: "fixed", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom) + 18px)", zIndex: 100001, textAlign: "center", fontFamily: F_BODY, fontSize: 12, color: "#999", padding: 10, userSelect: "none", WebkitUserSelect: "none" } },
+      style: { position: "fixed", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom) + 18px)", zIndex: 100001, textAlign: "center", fontFamily: F_BODY, fontSize: 12, color: appLockWall() ? "rgba(255,255,255,.85)" : "#999", textShadow: appLockWall() ? "0 1px 3px rgba(0,0,0,.55)" : "none", padding: 10, userSelect: "none", WebkitUserSelect: "none" } },
       "忘了密码：按住这一行八秒"));
 }
 // 设置里那一行
@@ -29992,12 +30009,24 @@ function AppLockSetting() {
     if (window.__toast) window.__toast("开好了：打开 app、切走五分钟以上回来，都要输这四位");
     return true;
   };
-  return h("div", { "data-wk": "applockrow", className: "flex items-center justify-between py-4", style: { borderBottom: "1px solid " + t.line } },
+  const [wall, setWall] = useState(appLockWall), wallIn = useRef(null);
+  const pickWall = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+    try { const u = typeof resizeImageFile === "function" ? await resizeImageFile(f, 1400, .85) : await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+      if (!saveJSON(APP_LOCK_WALL, u)) throw new Error("存不下"); setWall(u); if (window.__toast) window.__toast("密码页壁纸换好了"); } catch (er) { if (window.__toast) window.__toast("这张没存上：" + ((er && er.message) || er)); } };
+  return h(React.Fragment, null, h("div", { "data-wk": "applockrow", className: "flex items-center justify-between py-4", style: { borderBottom: "1px solid " + t.line } },
     h("div", { style: { paddingRight: 12 } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "开屏密码"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } },
         "打开 app、切到别处五分钟以上再回来，都要先输四位数字。只挡别人顺手点开，数据本身没加密。" + (on ? "改密码：先关再开。" : ""))),
     h(Toggle, { on, onChange: v => { if (v) { setStep({}); setErr(""); } else { saveJSON(APP_LOCK_KEY, { on: false }); setOn(false); if (window.__toast) window.__toast("关掉了"); } } }),
-    step ? h(AppLockPad, { title: step.first ? "再输一遍" : "设一个四位密码", err, onDone: done, onCancel: () => { setStep(null); setErr(""); } }) : null);
+    step ? h(AppLockPad, { title: step.first ? "再输一遍" : "设一个四位密码", err, wall, onDone: done, onCancel: () => { setStep(null); setErr(""); } }) : null),
+    on ? h("div", { "data-wk": "applockwallrow", className: "flex items-center justify-between py-4", style: { borderBottom: "1px solid " + t.line, gap: 12 } },
+      h("div", { style: { flex: 1, minWidth: 0 } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "密码页壁纸"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } }, wall ? "整张铺满，只存在这台设备上" : "现在是纯底色，挑一张图铺满整页")),
+      wall ? h("div", { style: { width: 38, height: 56, borderRadius: 6, flexShrink: 0, background: "url(\"" + wall + "\") center / cover", border: "1px solid " + t.line } }) : null,
+      h("button", { "data-wk": "applockwallpick", onClick: () => wallIn.current && wallIn.current.click(), className: "active:opacity-60", style: { flexShrink: 0, minHeight: 36, padding: "0 12px", borderRadius: 8, border: "1px solid " + t.line, background: "transparent", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, wall ? "换一张" : "挑一张"),
+      wall ? h("button", { "data-wk": "applockwallclear", onClick: () => { saveJSON(APP_LOCK_WALL, ""); setWall(""); }, className: "active:opacity-60", style: { flexShrink: 0, minHeight: 36, padding: "0 6px", border: "none", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "不用了") : null,
+      h("input", { ref: wallIn, type: "file", accept: "image/*", style: { display: "none" }, onChange: pickWall })) : null);
 }
 if (typeof window !== "undefined") { window.AppLockGate = AppLockGate; window.AppLockSetting = AppLockSetting; }

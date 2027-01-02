@@ -20,7 +20,7 @@ const clampFx = (v, dflt, max) => {
   if (!Number.isFinite(n)) return dflt;
   return Math.max(0, Math.min(typeof max === "number" ? max : 60, Math.round(n)));
 };
-const APP_VERSION = "v92.202";
+const APP_VERSION = "v92.215";
 // 失败提示属于 UI 诊断，不属于任何角色亲历。显式标记照顾新消息，固定文案识别兼容旧记录。
 const contextAllowsMessage = m => !(window.ChatContextFilter && window.ChatContextFilter.isExcluded(m));
 // 论坛常驻网友：轻量公开身份，不是完整角色，也不读取任何人的私聊/记忆。
@@ -478,7 +478,7 @@ function idbAudioOpen() {
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
-async function idbAudioPut(k, blob) { const db = await idbAudioOpen(); return new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+async function idbAudioPut(k, blob) { const db = await idbAudioOpen(); return new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); }); }
 async function idbAudioGet(k) { const db = await idbAudioOpen(); return new Promise((res, rej) => { const tx = db.transaction("aud", "readonly"); const rq = tx.objectStore("aud").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); }); }
 async function idbAudioDel(k) { const db = await idbAudioOpen(); return new Promise(res => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
 // 从网易云链接/分享文案/裸ID里抠出歌曲 id
@@ -2789,7 +2789,7 @@ function App() {
       storageWarnTs.current = now;
       const what = /^x_g?chat:/.test(String(k)) ? "刚才的聊天" : /^x_g?offline:/.test(String(k)) ? "刚才的线下" : "刚改的东西";
       // 没满就别叫人清图（群友 2026-11-01：「怎么只清理掉聊天记录的图片」）——不满时多半是 iOS 那一下卡住，过一会儿下一次保存会补上
-      toast("⚠️ " + what + "没存进手机" + (full ? "（存储满了）：现在关掉重开会丢。先去 设置 → 数据 → 导入与导出 导出一份，再删掉些用不上的旧聊天、同人文腾地方" : "：手机这一下没写进去，别关 app。再发一条消息（或者让 TA 回一句）就会把刚才那些一起重存一遍。已经自己重存过一次也没成；老是弹这句就先去 设置 → 数据 → 导入与导出 导出一份，再把这句截图发群里" + (why ? "（手机报的是：" + why + "）" : "")), 12000);
+      toast("⚠️ " + what + "没存进手机" + (full ? "（存储满了）：现在关掉重开会丢。先去 设置 → 数据 → 导入与导出 导出一份，再去手机自己的设置里看储存空间，快满了先清手机；手机没满就删掉些用不上的旧聊天、同人文" : "：手机这一下没写进去，别关 app。再发一条消息（或者让 TA 回一句）就会把刚才那些一起重存一遍。已经自己重存过一次也没成；老是弹这句就先去 设置 → 数据 → 导入与导出 导出一份，看看手机储存空间是不是快满了，再把 app 从后台划掉重开" + (why ? "（手机报的是：" + why + "）" : "")), 12000);
     };
     return () => { if (window.__storageFull) delete window.__storageFull; if (window.__saveFailed) delete window.__saveFailed; };
   }, []);
@@ -40105,18 +40105,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const parseEmoteImport = text => {
     const _js = /^\s*[\[{]/.test(String(text || "")) ? parseEmoteJson(text) : null;
     if (_js && _js.length) return _js;
-    const urlRe = /(https?:\/\/\S+)/;
-    const lines = String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    const out = []; let pending = null;
-    for (const line of lines) {
-      const m = line.match(urlRe);
-      if (m) {
-        let kw = line.slice(0, m.index).replace(/[:：\s]+$/, "").trim();
-        if (!kw) kw = pending || "";
-        pending = null;
-        out.push({ id: "em_" + Date.now() + "_" + Math.floor(Math.random() * 100000), keyword: kw || "表情", url: m[1] });
-      } else { pending = line.replace(/[:：]\s*$/, "").replace(/^\d{1,3}\s*[.、．:：)）]\s*/, "").trim(); }
-    }
+    // 一行行的「关键词 + 链接」在 engine.js 的 emoteLinkLines 读，小窝那头也是它
+    const out = emoteLinkLines(text).map(x => ({ id: "em_" + Date.now() + "_" + Math.floor(Math.random() * 1e6), ...x }));
     return out;
   };
   // 把挑中的几版装成一份自带图的包：图从图库里读出来转成 data url 塞进去，换台手机、给别人都带得走。
@@ -44386,7 +44376,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         .concat(me && String(me.appearance || "").trim() ? [me.name + "：" + String(me.appearance).trim().slice(0, 600)] : []);
       return { text: lines.length ? "【画面里的人长这样】（脸、发色、瞳色、发型、体型照这里画；有参考照的脸照参考照，背影和侧影也要对得上）\n" + lines.join("\n") : "", refs: ppl.map(c => c.refPhoto).concat(me ? [me.refPhoto] : []).filter(Boolean).slice(0, GROUP_SHOT_MAX) }; },
     toast: toast,
-    gen: (st, instruction) => {
+    gen: async (st, instruction) => {
       const w = liveChars.find(c => c.id === st.writerId);
       if (!w) return Promise.reject(new Error("找不到执笔的人"));
       const cast = (st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).map(c => {
@@ -44407,9 +44397,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         : st.loreMode === "pick" ? (loreRef.current || []).filter(e => e && (st.loreIds || []).indexOf(e.id) >= 0).map(e => typeof loreLine === "function" ? loreLine(e) : String(e.payload || "")).join("\n\n")
         : loreForContext("creative", [w.id].concat(st.castIds || []), recentChatText(w) + "\n" + _bLoreText);
       // 近况、礼物、朋友圈那些不带（BieceKit.pickCtx）；记忆照这篇的梗去翻，不照最近聊天——不然每篇翻出来的都是同几条
-      return runProbe(offlineApiFor(w.id) || apiFor(w.id), { ...window.BieceKit.pickCtx(ctxFor(w, { loreScope: "creative", loreText: _bLoreText, ...(_bLoreText ? { queryText: _bLoreText } : {}) }), st), worldbook: _bLore, loreWith: () => _bLore, recentChat: "" }, { voice: true, prose: true, story: true, noBi: true, tag: "biece", logLabel: "别册·番外",
+      const _bApi = offlineApiFor(w.id) || apiFor(w.id);
         // 关系网里这几个人之间、跟她之间是什么关系（她 2026-12-05「写多人有把他们的关系带进去吗」）：群聊同一个取法，只取出场的这几位
-        instruction: instruction(st, { userName: userName(profileFor(w.id) || profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profileFor(w.id) || profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true }), schemaHint: window.BieceKit.SCHEMA });
+      const _bIns = instruction(st, { userName: userName(profileFor(w.id) || profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profileFor(w.id) || profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true });
+      const _bGot = await runProbe(_bApi, { ...window.BieceKit.pickCtx(ctxFor(w, { loreScope: "creative", loreText: _bLoreText, ...(_bLoreText ? { queryText: _bLoreText } : {}) }), st), worldbook: _bLore, loreWith: () => _bLore, recentChat: "" }, { voice: true, prose: true, story: true, noBi: true, tag: "biece", logLabel: "别册·番外",
+        ...(window.BieceKit.isPage(st) ? { ...LONG_WRITE, rawOut: "只输出这一整份 HTML，从 <!DOCTYPE html> 开始到 </html> 结束，前后不加别的话，不包 JSON。" } : {}), pre: raw => window.BieceKit.pageOf(raw), instruction: _bIns, schemaHint: window.BieceKit.SCHEMA });
+      // 交回来的是半截网页：从断的地方接着写（不许自动再试的就只收尾）
+      if (!_bGot || !_bGot.half) return _bGot;
+      return window.BieceKit.finishPage(_bGot.half, sofar => callAI(_bApi, _bIns, [{ role: "user", content: "交出这一篇，写成一整页 HTML。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }], { ...LONG_WRITE, noBi: true, tag: "biece", logLabel: "别册·番外" }), failRetryOn() ? 2 : 0);
     },
     // 进不进记忆由她定（她 2026-12-05「可以选进不进记忆」）：记成「给她写过这样一篇番外」，不当成真发生过
     onRemember: st => {

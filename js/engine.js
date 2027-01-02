@@ -274,7 +274,7 @@ function embApiReady() { const c = loadEmbApi(); return !!(c.enabled && c.baseUr
 function memVecHash(s) { let h = 5381; s = String(s || ""); for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36) + "_" + s.length; }
 function idbVecUp(db) { if (!db.objectStoreNames.contains("vec")) db.createObjectStore("vec"); }
 function idbVecWith(run) { return idbWith("x_memvec", 1, idbVecUp, run); }
-async function idbVecPut(k, val) { return idbVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
+async function idbVecPut(k, val) { return idbVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); }
 async function idbVecDel(k) { return idbVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
 async function idbVecClear() { return idbVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").clear(); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
 async function idbVecEntries() { return idbVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readonly"); const st = tx.objectStore("vec"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); })); }
@@ -461,7 +461,7 @@ function cosSim(a, b) {
 // ============================================================
 function loreEntryEmbedText(e) { return (((e.title || "") + " " + ((e.keyword || "").split(/[,，、|]/).join(" ")) + " " + String(e.payload || "")).trim()).slice(0, 420); }
 function idbLoreVecWith(run) { return idbWith("x_lorevec", 1, idbVecUp, run); }
-async function idbLoreVecPut(k, val) { return idbLoreVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
+async function idbLoreVecPut(k, val) { return idbLoreVecWith(db => new Promise((res, rej) => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").put(val, k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); }
 async function idbLoreVecDel(k) { return idbLoreVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readwrite"); tx.objectStore("vec").delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
 async function idbLoreVecEntries() { return idbLoreVecWith(db => new Promise(res => { const tx = db.transaction("vec", "readonly"); const st = tx.objectStore("vec"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); })); }
 function _loreVecCache() { if (typeof window === "undefined") return new Map(); return window.__loreVecCache || (window.__loreVecCache = new Map()); }
@@ -5839,7 +5839,7 @@ function buildBundle(ctx, opts) {
   if (!ctx.notRoleplay && ctx.dreamEcho && ctx.dreamEcho.trim()) parts.push(ctx.dreamEcho.trim());
   if (_wb.topic) parts.push("【世界书 · 这一轮聊到的】\n" + _wb.topic);
   if (memory && memory.trim()) parts.push("【长期记忆摘要（过往对话浓缩）】\n" + memory.trim());
-  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false }) : (ctx.memLib || "");
+  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false && !ctx.memDates }) : (ctx.memLib || "");
   if (ctx.extMem && String(ctx.extMem).trim()) parts.push("【外置记忆库·这一轮搜到的（她在别处也用着这份记忆；跟上面的记忆是同一段人生，对不上时以聊天里发生的为准）】\n" + String(ctx.extMem).trim());
   if (ctx.diaryRecall && String(ctx.diaryRecall).trim()) parts.push(String(ctx.diaryRecall).trim());   // 日记当补充记忆（app.js diaryRecallFor）
   if (memLibText && memLibText.trim()) parts.push("【记忆库·相关条目（你和 " + uName + " 之间沉淀的关键事实，请自然记住并保持一致）】\n" + memLibText.trim() + "\n⚠️这些是【背景】、不是要你照演一遍的剧本：记住它们只为【前后连贯】，绝不是要你去【复刻】里头那些具体的事——别因为记忆里做过某道菜、说过某句话、有过某个举动，就每次都重复同一道菜／同一句招牌话／同一个动作。生活是往前走的，这一刻该有这一刻新的、具体的内容；记忆用来「不忘」、不是用来「重演」。");
@@ -6418,7 +6418,7 @@ function formatMemLib(entries, fmo) {
   // ⚠️每条后面那个〔记于…〕不是装饰：不说这一句，模型会把整本记忆当成刚刚发生的事。
   const hasStamp = arr.some(e => e && Number(e.ts) > 0 && !isPastMem(e));
   const hasPast = arr.some(e => e && isPastMem(e));
-  const stampNote = hasStamp
+  const stampNote = hasStamp && !noClock
     ? "\n（⚠️每条末尾〔记于 某年某月某日·几天前〕说的是【这件事发生在那一天】，不是今天。"
       + "提起旧事要按它真正的时间说（「前几天」「上礼拜」「上个月」），绝不许把几天前的事说成今天刚发生的；"
       + "拿不准隔了多久就别硬安时间，含糊地说「之前」也比说错强。）"
@@ -7108,7 +7108,7 @@ async function remoteMediaGet(bucket, k) {
 async function remoteMediaDel(bucket, k) {
   try { if (window.Cloud && typeof window.Cloud.mediaDel === "function") await window.Cloud.mediaDel(bucket, k); } catch (e) {}
 }
-async function idbImgPutOnly(k, blob) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} return idbImgWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
+async function idbImgPutOnly(k, blob) { try { if (typeof window !== "undefined" && window.__idbUrlDrop) window.__idbUrlDrop(k); } catch (e) {} return idbImgWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); }
 async function idbImgPut(k, blob) { closetShotFromBlob(k, blob); await idbImgPutOnly(k, blob); await nativeMediaPut("selfies", k, blob); mediaQueueAdd("selfies", k); mediaDrain(4); }
 // 从后台回来，苹果有时把这条连接弄得不成也不败，读一张图能等到天荒地老（2026-12-26 群友白屏）：十秒没动静当它断了，丢掉重开再读一次
 async function idbImgGetOnly(k) { return idbImgWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readonly"); const rq = tx.objectStore("img").get(k), tm = setTimeout(() => rej(new Error("读图没有回音")), 10000); rq.onsuccess = () => { clearTimeout(tm); res(rq.result || null); }; rq.onerror = () => { clearTimeout(tm); rej(rq.error); }; })); }
@@ -9119,7 +9119,7 @@ const TTS_VOICES = [
 ];
 // ---- 音频缓存 IndexedDB（大二进制不进 localStorage/云同步）----
 function idbAudWith(run) { return idbWith("x_tts", 1, db => { if (!db.objectStoreNames.contains("aud")) db.createObjectStore("aud"); }, run); }
-async function idbAudPut(k, blob) { return idbAudWith(db => new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
+async function idbAudPut(k, blob) { return idbAudWith(db => new Promise((res, rej) => { const tx = db.transaction("aud", "readwrite"); tx.objectStore("aud").put(blob, k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); }
 async function idbAudGet(k) { return idbAudWith(db => new Promise((res, rej) => { const tx = db.transaction("aud", "readonly"); const rq = tx.objectStore("aud").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); })); }
 function ttsCacheKey(voiceId, text) { let hsh = 5381; const s = voiceId + "|" + text; for (let i = 0; i < s.length; i++) hsh = (hsh * 33 + s.charCodeAt(i)) >>> 0; return "tts_" + voiceId + "_" + hsh.toString(36) + "_" + s.length; }
 
@@ -9132,7 +9132,7 @@ function idbVaultUp(db) { if (!db.objectStoreNames.contains("img")) db.createObj
 function idbVaultOpen() { return idbKeep("x_imgvault", 2, idbVaultUp); }
 // 图库是最密的一条路（头像／壁纸／聊天图／朋友圈图全走它），读写一律走重试那一层
 function idbVaultWith(run) { return idbWith("x_imgvault", 2, idbVaultUp, run); }
-function idbVaultPutOnly(k, blob) { return idbVaultWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = () => rej(tx.error || new Error("vault put abort")); })); }
+function idbVaultPutOnly(k, blob) { return idbVaultWith(db => new Promise((res, rej) => { const tx = db.transaction("img", "readwrite"); tx.objectStore("img").put(blob, k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); }
 // ⚠️三层里【原生壳那一层原来只有 selfies 有】（她 2026-09-09 让我查生图有没有上 VPS
 //   时挖出来的）：idbImgPut 写完本机还会 nativeMediaPut("selfies")，读不到时也回原生壳要；
 //   vault 这一头两样都没有——而 vault 才是大头（头像/参考照/壁纸/聊天图/朋友圈图/
@@ -9146,7 +9146,7 @@ async function idbVaultDel(k) { await idbVaultWith(db => new Promise(res => { co
 async function idbVaultClear() { return idbVaultWith(db => new Promise(res => { const tx = db.transaction(["img", "album"], "readwrite"); tx.objectStore("img").clear(); tx.objectStore("album").clear(); tx.oncomplete = () => res(); tx.onerror = () => res(); })); }
 async function idbVaultEntries() { return idbVaultWith(db => new Promise(res => { const tx = db.transaction("img", "readonly"); const st = tx.objectStore("img"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => res([]); })); }
 // 真照片目录只存轻量索引，像素仍在 img store。删除目录项不删像素，避免误伤仍被聊天引用的照片。
-async function idbAlbumPut(meta) { if (!meta || !meta.imageRef) return; const old = await idbAlbumGet(meta.imageRef); const row = Object.assign({ imageRef: meta.imageRef, caption: "", source: "chat", createdAt: Date.now() }, old || {}, meta); return idbVaultWith(db => new Promise((res, rej) => { const tx = db.transaction("album", "readwrite"); tx.objectStore("album").put(row, row.imageRef); tx.oncomplete = () => res(row); tx.onerror = () => rej(tx.error); })); }
+async function idbAlbumPut(meta) { if (!meta || !meta.imageRef) return; const old = await idbAlbumGet(meta.imageRef); const row = Object.assign({ imageRef: meta.imageRef, caption: "", source: "chat", createdAt: Date.now() }, old || {}, meta); return idbVaultWith(db => new Promise((res, rej) => { const tx = db.transaction("album", "readwrite"); tx.objectStore("album").put(row, row.imageRef); tx.oncomplete = () => res(row); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); }
 async function idbAlbumGet(k) { return idbVaultWith(db => new Promise(res => { const tx = db.transaction("album", "readonly"); const rq = tx.objectStore("album").get(k); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); })); }
 async function idbAlbumEntries() { return idbVaultWith(db => new Promise(res => { const tx = db.transaction("album", "readonly"); const rq = tx.objectStore("album").getAll(); rq.onsuccess = () => res((rq.result || []).filter(r => r && !r.gone).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))); rq.onerror = () => res([]); })); }
 // 移出时在同一张表里留一张「移出过」的条子（gone:键）：「把以前聊天里的照片找回来」认得它，不再把她亲手移出的收回去
@@ -9290,12 +9290,12 @@ function _txtMirror() { const g = (typeof window !== "undefined") ? window : glo
 //   跟保险箱那层（walWith）是同一个形状、同一个病根；最吃紧的是开机 idbTxtAll 那一下——
 //   它失败一次，界面上就是一台空手机（群友 2026-11-02：「只剩第 28 天，人全没了」）。
 function idbTxtRun(run) { return idbWith("x_txtvault", 1, db => { if (!db.objectStoreNames.contains("txt")) db.createObjectStore("txt"); }, run); }
-function idbTxtPut(k, v) { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
+function idbTxtPut(k, v) { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").put(v, k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); }
 function idbTxtGet(k) { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readonly"); const rq = tx.objectStore("txt").get(k); rq.onsuccess = () => res(rq.result == null ? null : rq.result); rq.onerror = () => rej(rq.error); })); }
-function idbTxtDel(k) { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").delete(k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); }
-async function idbTxtClear() { try { await idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").clear(); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); })); } catch (e) {} try { _txtMirror().clear(); } catch (e) {} try { await walDeleteDurableTextKeys(); } catch (e) {} }
+function idbTxtDel(k) { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").delete(k); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); }
+async function idbTxtClear() { try { await idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readwrite"); tx.objectStore("txt").clear(); tx.oncomplete = () => res(); tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); } catch (e) {} try { _txtMirror().clear(); } catch (e) {} try { await walDeleteDurableTextKeys(); } catch (e) {} }
 // ⚠️读失败必须抛，不能当成「空的」：存档几乎全在这里，读失败当空 = 开机看见一台空手机。
-function idbTxtAll() { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readonly"); const st = tx.objectStore("txt"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onerror = () => rej(tx.error || new Error("文字库读不出来")); })); }
+function idbTxtAll() { return idbTxtRun(db => new Promise((res, rej) => { const tx = db.transaction("txt", "readonly"); const st = tx.objectStore("txt"); let ks = null, vs = null; const done = () => { if (ks && vs) res(ks.map((k, i) => [k, vs[i]])); }; const kq = st.getAllKeys(); const vq = st.getAll(); kq.onsuccess = () => { ks = kq.result || []; done(); }; vq.onsuccess = () => { vs = vq.result || []; done(); }; tx.onabort = tx.onerror = ev => rej(txErr(ev, tx)); })); }
 // 云恢复用：只替换备份里归文字仓管理的键；preserveKeys（如行表权威的 x_memLib）原样保留。
 // 完成后调用方才允许 reload，避免大线下记录异步写到一半被刷新截断。
 async function idbTxtApplySnapshot(data, preserveKeys) {
@@ -9763,11 +9763,62 @@ function imgBlobBroken(url) {
   try { URL.revokeObjectURL(url); } catch (e) {}
   _imgPullMiss(key);
 }
+// ── 表情包的链接（她 2027-01-02「链接版，别的小手机可以但是我们的不行」）──
+//   读清单：原来从 http 一直读到空格，链接后面贴着的标点、括号、引号、字全算进了链接里，图当然取不到。
+//   emoteLinkCut 切出真正的那一截；emoteLinkFix 连同几种「点开是网页」的写法换成图的直链；
+//   emoteLinkLines 读一整份清单（表情包导入、小窝共用这一份）；emoteLinkTries 是显示时依次试的几种取法。
+function emoteLinkCut(raw) {
+  let u = String(raw || "").trim().split(/[\s"'<>“”「」]/)[0];
+  const nx = /[\u3000-\u9fff\uff00-\uffef]https?:\/\//i.exec(u); if (nx) u = u.slice(0, nx.index + 1);   // 一行连着写了好几张
+  u = u.replace(/[，。、；：！？）】》’…,;:!)\]|]+$/, "");
+  const ext = /\.(?:jpe?g|png|gif|webp|avif|bmp|svg)(?=[，。、；：！？）】》（【,;)\]|\u4e00-\u9fff])/i.exec(u);
+  const tail = ext ? u.slice(ext.index + ext[0].length) : "";
+  if (ext && !/\.(?:jpe?g|png|gif|webp|avif|bmp|svg)(?:[?#].*)?$/i.test(tail)) return u.slice(0, ext.index + ext[0].length);
+  return /\.(?:jpe?g|png|gif|webp|avif|bmp|svg)$/i.test(u) ? u : u.split(/[，。；、]/)[0];
+}
+function emoteLinkFix(raw) {
+  if (typeof raw !== "string" || !/^\s*https?:\/\//i.test(raw)) return raw;
+  const u = emoteLinkCut(raw).replace(/&amp;/g, "&");
+  return u.replace(/^https?:\/\/github\.com\/([^/]+\/[^/]+)\/(?:blob|raw)\//i, "https://raw.githubusercontent.com/$1/")
+    .replace(/^https?:\/\/(?:www\.|m\.)?imgur\.com\/([A-Za-z0-9]{5,8})$/i, "https://i.imgur.com/$1.png");
+}
+function emoteLinkLines(text) {
+  const out = []; let pending = "";
+  const clean = s => { const md = /!?\[([^\]]*)\]\(\s*$/.exec(s), alt = /alt=["']([^"']+)["']/i.exec(s);
+    return (md ? md[1] : alt ? alt[1] : s.replace(/<[^>]*>?/g, " ").replace(/^[^<]*\/?>/, " ")).replace(/^[\s:：,，;；|"'“”=)\]]+|[\s:：,，;；|"'“”=]+$/g, ""); };
+  for (const l0 of String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
+    // 没写 https:// 的图链接（「开心 files.xx.moe/a.jpg」）替它补上
+    const line = /https?:\/\//i.test(l0) ? l0 : l0.replace(/(^|[\s:：，,])((?:[\w-]+\.)+[a-z]{2,8}\/\S+\.(?:jpe?g|png|gif|webp))/gi, "$1https://$2");
+    const got = []; let at = 0;
+    for (;;) {
+      const m = /https?:\/\/[^\s"'<>]+/i.exec(line.slice(at)); if (!m) break;
+      const cut = emoteLinkCut(m[0]); got.push({ before: clean(line.slice(at, at + m.index)), url: emoteLinkFix(cut) });
+      at += m.index + Math.max(8, cut.length);
+    }
+    if (!got.length) { pending = line.replace(/[:：]\s*$/, "").replace(/^\d{1,3}\s*[.、．:：)）]\s*/, "").trim(); continue; }
+    const rest = clean(line.slice(at)), after = /[\w\u4e00-\u9fff]/.test(rest) ? rest : "";
+    // 名字写在链接后面的那种清单（「链接 开心」）：头一个链接前面没字、上一行也没留名字，就往后认一位
+    const back = !got[0].before && !pending && !!after;
+    got.forEach((g, i) => { const kw = back ? (i + 1 < got.length ? got[i + 1].before : after) : g.before || (i ? "" : pending); out.push({ keyword: kw || "表情", url: g.url }); });
+    pending = "";
+  }
+  return out;
+}
+// 一条链接依次试：换成 https 取（https 的页面里 http 图会被拦）→ 带上来源再取一次（有的图床不带来源就不给）→ 原样的 http
+function emoteLinkTries(raw) {
+  const u = emoteLinkFix(raw); if (typeof u !== "string" || !/^https?:\/\//i.test(u)) return [{ src: u, ref: "no-referrer" }];
+  const s = u.replace(/^http:/i, "https:"), list = [{ src: s, ref: "no-referrer" }, { src: s, ref: "strict-origin-when-cross-origin" }];
+  if (s !== u) list.push({ src: u, ref: "no-referrer" });
+  if (raw.trim() !== u) list.push({ src: raw.trim(), ref: "no-referrer" });   // 切错了也不丢：原来那条再试一次
+  return list;
+}
 function resolveImg(v) { if (!v || typeof v !== "string") return v; if (v.indexOf("iv_") === 0) { const u = _imgCache().get(v); if (!u) _imgPullMiss(v); return u || ""; } return v; }
 // 取图统一兜底(单11,2026-08-14):iOS IDB 写后立读偶发返 null(v47.36 案卷),但 imgToVault 存图时
 // 已把 objectURL 放进内存缓存——仓库装聋就从内存拿,本会话刚挂的图绝不再因时序丢失;两路皆空才算真 miss。
+// ⚠️图库那一下可能永远不回话（另一个标签页占着库、壳那头没应答），等它的那张图就一直转（她 2027-01-02「表情包有人一直加载不出来」）：
+//   最多等 10 秒，不回就当这一下没拿到，往下走内存那份；都没有就交给调用处显示「图裂了」、能再点一次
 async function imgVaultFetchBlob(ref) {
-  try { const b = await idbVaultGet(ref); if (b) return b; } catch (e) {}
+  try { const b = await Promise.race([idbVaultGet(ref), new Promise(r => setTimeout(() => r(null), 10000))]); if (b) return b; } catch (e) {}
   try { const u = _imgCache().get(ref); if (u) return await (await fetch(u)).blob(); } catch (e) {}
   return null;
 }
@@ -13053,7 +13104,7 @@ async function generateOfflineGroup(p, ctx, session) {
   const relLines = members.map(c => directedRelationLines(c, ctx.rels, ctx.chars, ctx.profile)).join("\n") + (ctx.maskNote ? "\n" + ctx.maskNote : "");
   // 群 OOC 立的长期规矩：线上 replyGroup 有，线下也必须带着（否则一进线下角色就把规矩全忘了）
   const gDirs = directivesFor(ctx.directives, true);   // 群线下：只管线上打字的那几条不带
-  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false }) : (ctx.memLib || "");
+  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false && !ctx.memDates }) : (ctx.memLib || "");
   const onlinePrelude = (session.onlinePrelude || []).map(m => {
     const who = m.role === "user" ? userName : m.role === "narration" ? "旁白" : (m.senderName || "群成员");
     return who + "：" + String(m.content || "").replace(/\s+/g, " ").trim();
@@ -14009,7 +14060,7 @@ async function runProbeInner(p, ctx, probe) {
   // probe.voice = true 的那几处换成【就是TA本人在打字】，料一个字不少（同一个 bundle）。
   const head = probe.voice
     ? "你就是「" + ((ctx.char && ctx.char.name) || "TA") + "」本人。下面写的是你的一切：你的人设、你此刻的心情、你和对方最近说过的话。\n"
-      + "你不是在分析这个人，你【就是】这个人，正拿着手机打字。输出要严格按 JSON，但每一句正文都是你亲口打出来的话——"
+      + "你不是在分析这个人，你【就是】这个人，正拿着手机打字。" + (probe.rawOut ? "交什么照最后【输出】那一条，" : "输出要严格按 JSON，但") + "每一句正文都是你亲口打出来的话——"
       + "该长就长、该只回两个字就两个字，语气跟着你此刻的心情走，别写成一条条冷静的判词。"
       // 点名「她」是谁（群友 2026-10-22：情书、悄悄话写给了他认识的另一个角色）：任务里只写「用户／她／对方」，
       //   他上下文里还有别的人，模型就会挑一个现成的名字。所有「TA亲口写给她」的那几处共用这一句。
@@ -14041,7 +14092,7 @@ async function runProbeInner(p, ctx, probe) {
   // probe.intimate：亲口说出来的成人内容（电台深夜台，她 2026-12-05「深夜台又开始网文用词了」）——只要亲密场景反模板那一份；story 已经带了的不再发
   const _intimateLayer = probe.intimate && !probe.story && !ctx.notRoleplay ? "\n\n" + INTIMATE_ANTI_CLICHE : "";
   const _proseLayers = (probe.prose && !ctx.notRoleplay ? "\n\n" + NARRATIVE_ANTI_CLICHE : "") + _storyLayers + _intimateLayer + (probe.plan ? "\n\n" + PLAN_PLAIN_RULE : "");
-  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + _proseLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint;
+  const system = (probe.voiceThought ? thoughtHead : probe.voiceScene ? sceneHead : head) + "\n\n" + _bundle + _voiceLayers + _proseLayers + "\n\n【" + (probe.voice ? "这一次要写什么" : "推演任务") + "】\n" + probe.instruction + (ctx.notRoleplay ? "" : probeBiLine(ctx.char, probe)) + "\n\n【输出】" + (probe.rawOut ? probe.rawOut : "只输出合法 JSON，无 markdown 无多余文字：\n" + probe.schemaHint);   // rawOut：这一次不要 JSON（别册的互动网页），配 probe.pre 收
   // 她 2026-08-29：「全部 token 放开」。天花板不是预付款——按次计费下给大不多花一分钱，
   // 给小了只会截断正文，思考型模型的推理也从这里扣。默认 2600 是历史遗留，
   // 好几个推演（相册 25 张、书架 30 本）都被它悄悄截过。
@@ -14066,6 +14117,8 @@ async function runProbeInner(p, ctx, probe) {
       raw = await callAI(p, system, _start(), { tag: _tag, logFrom: probe.logFrom, ..._probeWait });
     }
   }
+  // probe.pre：先看一眼原文，不是 JSON 也认得的（别册直接交了一整页 HTML）当场收下；交回空的就照常往下解析
+  if (typeof probe.pre === "function") { try { const got = probe.pre(String(raw || "")); if (got) return got; } catch (_) {} }
   let parsed = extractJSON(raw);
   // 她 2026-08-29 报「深夜台第一次解析失败了第二次好了」——这类失败多半是这一次
   // 输出没收好（多写了一句话、JSON 少个括号），重来一次就好了。按次计费，
@@ -14095,8 +14148,9 @@ async function runProbeInner(p, ctx, probe) {
   // probe.once：只要一枪的那种——没解析出来就直接报，不再补打
   if (!parsed && !probe.once && failRetryOn()) {
     try {
-      const again = await callAI(p, system + "\n\n【⚠️上一次的输出没能解析】只输出一个合法 JSON 对象：不要 markdown 代码块、不要前后多说一个字、所有括号引号都要闭合。",
+      const again = await callAI(p, system + (probe.rawOut ? "\n\n【⚠️上一次交回来的不对】" + probe.rawOut : "\n\n【⚠️上一次的输出没能解析】只输出一个合法 JSON 对象：不要 markdown 代码块、不要前后多说一个字、所有括号引号都要闭合。"),
         [{ role: "user", content: "重来一次。" }], { maxTokens: want, tag: _tag, logFrom: probe.logFrom });
+      if (typeof probe.pre === "function") { const got = probe.pre(String(again || "")); if (got) return got; }
       parsed = extractJSON(again);
       if (parsed) return parsed;
       raw = again;
@@ -14886,7 +14940,7 @@ async function walPutVerified(key, str) {
     const tx = db.transaction("wal", "readwrite");
     tx.objectStore("wal").put({ v: str, ts: Date.now() }, key);
     tx.oncomplete = res;
-    tx.onabort = tx.onerror = () => rej(tx.error || new Error("wal tx abort"));
+    tx.onabort = tx.onerror = ev => rej(txErr(ev, tx));
   }));
   const back = await walGetRaw(key);
   return back === str;
@@ -14910,7 +14964,7 @@ function walDel(key) {
     const tx = db.transaction("wal", "readwrite");
     tx.objectStore("wal").delete(key);
     tx.oncomplete = res;
-    tx.onabort = tx.onerror = () => rej(tx.error || new Error("wal delete abort"));
+    tx.onabort = tx.onerror = ev => rej(txErr(ev, tx));
   }));
 }
 // 只在保险箱里还是【这一版】时才删（同一个事务里先读后删）。连着好几次保存同一个聊天时，
@@ -14920,7 +14974,7 @@ function walDelIf(key, str) {
     const tx = db.transaction("wal", "readwrite"), st = tx.objectStore("wal"), rq = st.get(key);
     rq.onsuccess = () => { if (rq.result && rq.result.v === str) st.delete(key); };
     tx.oncomplete = res;
-    tx.onabort = tx.onerror = () => rej(tx.error || new Error("wal delete abort"));
+    tx.onabort = tx.onerror = ev => rej(txErr(ev, tx));
   }));
 }
 async function walDeleteDurableTextKeys() {

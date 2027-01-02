@@ -420,6 +420,8 @@
     }
     return null;
   }
+  // 设的那个概率落在哪一档：抽卡、池子底下「再抽几次必出」、设置里亮哪颗，都问这一处
+  const ssrLevelOf = rate => { const want = Number(rate) || 0; return SSR_LEVELS.slice().reverse().find(x => want >= x.rate) || SSR_LEVELS[0]; };
   // 掷一张的稀有度。共用保底（sinceSSR/sinceSR）在 st 上，生日池另记在 st.bday[charId]
   function rollRarity(st, opts, rnd) {
     const r = rnd || Math.random;
@@ -433,8 +435,8 @@
       return r() < RATE.SR / (1 - p) ? "SR" : "R";
     }
     st.pulls++; st.sinceSSR++; st.sinceSR++;
-    // 常驻池的 SSR 档（她 2026-12-15）：5% / 10% / 20%，保底跟着缩；限定池、生日池不走这里的档（调用处只给常驻池传 ssrRate）
-    const want = Number(opts && opts.ssrRate) || 0, lv = SSR_LEVELS.slice().reverse().find(x => want >= x.rate) || SSR_LEVELS[0];   // 旧的 15%/30% 档往下落到最近那一档
+    // SSR 档（她 2026-12-15）：5% / 10% / 20%，保底跟着缩；混池、单人池、限定池都走（限定池 2027-01-02 起），生日池、纪念日池走上面那一支
+    const lv = ssrLevelOf(opts && opts.ssrRate);   // 旧的 15%/30% 档往下落到最近那一档
     let pSSR = lv.rate;
     if (st.sinceSSR >= lv.soft) pSSR += (st.sinceSSR - lv.soft + 1) * 0.06;   // 快到保底那几抽每抽多 6%
     if (st.sinceSSR >= lv.hard || r() < pSSR) { st.sinceSSR = 0; st.sinceSR = 0; return "SSR"; }
@@ -552,7 +554,7 @@
   // 剧情按等级解锁：SSR 每十级一节（1 级第一节，40 级结局，50 级隐藏的路）
   function ssrUnlocked(lv) { return { sections: Math.min(4, 1 + Math.floor(lv / 10)), ending: lv >= 40, hidden: lv >= 50 }; }
 
-  g.StampsCore = { PRICE_ONE, PRICE_TEN, RATE, SOFT_FROM, HARD_AT, SSR_LEVELS, SR_EVERY, BDAY, CAP, FULL_COST, GIFT, GAIN, LIMITED,
+  g.StampsCore = { PRICE_ONE, PRICE_TEN, RATE, SOFT_FROM, HARD_AT, SSR_LEVELS, ssrLevelOf, SR_EVERY, BDAY, CAP, FULL_COST, GIFT, GAIN, LIMITED,
     bdTicketCount, EXTRA_INK, buyExtra, MELT_R, MELT_SR, meltable, busyNow, meltValue, melt, dropCards, INK_PER_TEN, claimLetter, claimBdLetter, letterClaimed, cleanText, hasBody, writeStale, nextLimited, allLimited, DUPE_INK, UNLOCK, levelUp, canBeg, markBeg, load, save, gain, grantOnOpen, activeLimited, bdayWindow, rollRarity, pay, levelCost, isGate, gateBlocked, ssrUnlocked };
   // 各处喊一声就记上
   g.stampGain = gain; g.stampEarnFor = earnFor; g.stampEarnKindOf = earnKindOf;

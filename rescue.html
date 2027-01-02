@@ -27,7 +27,7 @@
 </section>
 <section id="logbox" hidden>
   <h2>出错记录</h2>
-  <p>这台手机最近记下来的出错（最多 30 条）。复制下来发群里，就能看出是卡在哪一步，不用猜。</p>
+  <p>这台手机最近记下来的出错（最多 30 条）。从这里能看出是卡在哪一步。</p>
   <pre id="logtext"></pre>
   <button id="copy">复制全部</button>
   <h2 style="margin-top:22px">测一下下载</h2>
@@ -39,7 +39,7 @@
 <script>
   // 目标版本只写这一处。以前散在六个地方，其中两处还是转义过的正则（53\.26），
   // 逐版 bump 的 sed 匹配不到字面量，于是它们悄悄停在旧版号上，救援页就永远校验失败。
-  const TARGET="92.202";
+  const TARGET="92.215";
 // 出错记录看得见（2026-11-03 立）：x_errlog 一直在记，但只有 console 里敲
 //   __errlog() 才看得到——群友白屏的时候谁也进不了 console，于是每一例都只能靠猜。
 //   救援页是白屏时唯一还能打开的页面，所以记录就摊在这儿，还能一键复制发群里。
@@ -167,7 +167,7 @@ async function showRaw(){
   //   ⚠️只读：开库不带版本号，库不存在时当场撤销创建（不然会建出一个没有表的空库，app 再也开不了它）。
   if (/[?&]raw=1/.test(location.search)) {
     document.querySelector("h1").textContent="仓库原样";
-    status.textContent="这一页只读，不改任何东西。看完点「存成文件」，把文件发给作者。";
+    status.textContent="这一页只读，不改任何东西。想留一份就点「存成文件」。";
     showRaw();
     return;
   }

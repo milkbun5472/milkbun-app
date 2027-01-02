@@ -7,5 +7,5 @@ test("重roll 把这一轮贴在她气泡上的表情一起撤（单聊、群聊
   assert.match(app, /\.map\(_gUnStick\);/);
 });
 test("贴上去的表情包地址过 stickerSrc，本机存的不裂图", () => {
-  assert.match(comp, /"data-wk": "msgstick", ref: msgStickFit, "data-out": outside \? "1" : undefined, src: stickerSrc\(st\.url\)/);
+  assert.match(comp, /"data-wk": "msgstick", imgRef: msgStickFit, "data-out": outside \? "1" : undefined, raw: st\.url/);
 });
