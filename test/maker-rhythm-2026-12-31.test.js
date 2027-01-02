@@ -91,5 +91,8 @@ test("取图不会永远挂着：保险仓和云上那两条都有时限（她 2
 });
 test("小人走快画：画质放低、不锁脸；没带画质档的线路不乱加参数，平时出图照旧（她 2027-01-02「小人画的还是好慢」）", () => {
   const e = R("js/engine.js"), i = e.indexOf("  const quick = !!(opts"), line = e.slice(i, e.indexOf("\n", e.indexOf("const qualityOverride = quick"))), q = (opts, a) => new Function("opts", "a", line + ";return qualityOverride")(opts, a);
-  assert.equal(q({ quick: true }, { quality: "medium" }), "low"); assert.equal(q({}, { quality: "medium" }), "medium"); assert.ok(!q({ quick: true }, {})); assert.equal(q({ quick: true }, { quality: "hd" }), "hd"); assert.match(e, /if \(!quick && !legacyShape/); assert.match(R("js/app.js"), /quick: !!o\.quick/); assert.match(js, /quick:true,saveAs:"w:fig"/);
+  assert.equal(q({ quick: true }, { quality: "medium" }), "low"); assert.equal(q({}, { quality: "medium" }), "medium"); assert.ok(!q({ quick: true }, {})); assert.equal(q({ quick: true }, { quality: "hd" }), "hd"); assert.match(e, /if \(!quick && !legacyShape/); assert.match(R("js/app.js"), /quick: !!o\.quick/);
+});
+test("小人照近在指尖那套画：十种画法一字不差，拿立绘当参考、先缩小再送（她 2027-01-02「你应该参考的是近在指尖怎么画」）", () => {
+  const q = x => /const QST=(\{[\s\S]*?own:\["自己写",""\]\})/.exec(x)[1]; assert.equal(q(js), q(R("造物集作品/近在指尖.html"))); assert.match(js, /ref\?\{who:\[\],images:\[ref\]\}:\{who:\[w\.id\]\}/); assert.match(js, /1024\/Math\.max/); assert.match(js, /#00FF00/);
 });
