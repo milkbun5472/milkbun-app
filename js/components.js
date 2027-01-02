@@ -29944,16 +29944,26 @@ function PhoneShotBtn({ color, name }) {
 //   只是挡一眼的门：数据本身没加密，忘了密码清掉 x_appLock 就没了（攻略里写着怎么办）。
 const APP_LOCK_KEY = "x_appLock", APP_LOCK_IDLE = 5 * 60 * 1000;
 const appLockHash = pin => { let x = 5381; String(pin || "").split("").forEach(ch => { x = ((x << 5) + x + ch.charCodeAt(0)) >>> 0; }); return "h" + x.toString(36); };
+// 密码页壁纸（她 2027-01-02「也搞个可以设置壁纸」「不用磨砂，整个替换掉这样能看图」）：存在这台设备上，一张缩过的图
+const APP_LOCK_WALL = "x_appLockWall";
+const appLockWall = () => { try { return String(loadJSON(APP_LOCK_WALL, "") || ""); } catch (e) { return ""; } };
 const appLockRead = () => { try { const v = loadJSON(APP_LOCK_KEY, null); return v && v.on && v.pin ? v : null; } catch (e) { return null; } };
-function AppLockPad({ title, sub, onDone, onCancel, err }) {
+function AppLockPad({ title, sub, onDone, onCancel, err, wall }) {
   const [v, setV] = useState("");
+  // 锁屏那一行时间日期：每半分钟走一格
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const i = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(i); }, []);
+  const ink = wall ? "#fff" : "#333", sh = wall ? "0 1px 3px rgba(0,0,0,.55)" : "none";
   const press = d => { const n = (v + d).slice(0, 4); setV(n); if (n.length === 4) setTimeout(() => { const ok = onDone(n); if (ok === false) setV(""); }, 120); };
   const key = (d, lab) => h("button", { key: lab || d, "data-wk": "applockkey", onClick: () => d === "del" ? setV(v.slice(0, -1)) : press(d), className: "active:opacity-60",
-    style: { width: 72, height: 72, borderRadius: 36, border: "1px solid rgba(0,0,0,.12)", background: "rgba(255,255,255,.7)", fontFamily: F_DISPLAY, fontSize: d === "del" ? 15 : 26, color: "#333" } }, lab || d);
-  return h("div", { "data-wk": "applock", style: { position: "fixed", inset: 0, zIndex: 100000, background: "var(--bg, #f7f4ee)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: "env(safe-area-inset-top) 16px env(safe-area-inset-bottom)" } },
-    h("div", { style: { fontFamily: F_DISPLAY, fontSize: 20, color: "#333" } }, title),
-    h("div", { style: { fontFamily: F_BODY, fontSize: 12.5, color: err ? "#c0503f" : "#888", minHeight: 18 } }, err || sub || ""),
-    h("div", { style: { display: "flex", gap: 14, margin: "4px 0 10px" } }, [0, 1, 2, 3].map(i => h("span", { key: i, style: { width: 14, height: 14, borderRadius: 7, border: "1.5px solid #555", background: i < v.length ? "#555" : "transparent" } }))),
+    style: { width: 72, height: 72, borderRadius: 36, border: wall ? "1.5px solid rgba(255,255,255,.85)" : "1px solid rgba(0,0,0,.12)", background: wall ? "transparent" : "rgba(255,255,255,.7)", fontFamily: F_DISPLAY, fontSize: d === "del" ? 15 : 26, color: ink, textShadow: sh } }, lab || d);
+  return h("div", { "data-wk": "applock", "data-wall": wall ? "1" : "0", style: { position: "fixed", inset: 0, zIndex: 100000, background: wall ? "#000 url(\"" + wall + "\") center / cover no-repeat" : "var(--bg, #f7f4ee)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: "env(safe-area-inset-top) 16px env(safe-area-inset-bottom)" } },
+    h("div", { "data-wk": "applockclock", style: { textAlign: "center", color: ink, textShadow: sh, marginBottom: 6 } },
+      h("div", { style: { fontFamily: F_DISPLAY, fontSize: 64, lineHeight: 1.05, fontVariantNumeric: "tabular-nums", letterSpacing: "-.02em" } }, String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0")),
+      h("div", { style: { fontFamily: F_BODY, fontSize: 15, marginTop: 4 } }, (now.getMonth() + 1) + "月" + now.getDate() + "日 星期" + "日一二三四五六"[now.getDay()])),
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: 20, color: ink, textShadow: sh } }, title),
+    h("div", { style: { fontFamily: F_BODY, fontSize: 12.5, color: err ? (wall ? "#ffd1c8" : "#c0503f") : (wall ? "rgba(255,255,255,.9)" : "#888"), textShadow: sh, minHeight: 18 } }, err || sub || ""),
+    h("div", { style: { display: "flex", gap: 14, margin: "4px 0 10px" } }, [0, 1, 2, 3].map(i => h("span", { key: i, style: { width: 14, height: 14, borderRadius: 7, border: "1.5px solid " + (wall ? "#fff" : "#555"), background: i < v.length ? (wall ? "#fff" : "#555") : "transparent", boxShadow: wall ? "0 1px 3px rgba(0,0,0,.4)" : "none" } }))),
     h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 72px)", gap: 16 } },
       ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(d => key(d)).concat([onCancel ? h("button", { key: "c", onClick: onCancel, style: { fontFamily: F_BODY, fontSize: 14, color: "#666", background: "transparent", border: "none" } }, "取消") : h("span", { key: "c" }), key("0"), key("del", "删除")])));
 }
@@ -29974,9 +29984,9 @@ function AppLockGate() {
   const hold = () => { tm = setTimeout(() => { saveJSON(APP_LOCK_KEY, { on: false }); setLocked(false); if (window.__toast) window.__toast("开屏密码关掉了，去设置里重新设一个"); }, 8000); };
   const let_ = () => clearTimeout(tm);
   return h(React.Fragment, null,
-    h(AppLockPad, { title: "输入开屏密码", err, onDone: pin => { if (appLockHash(pin) === L.pin) { setErr(""); setLocked(false); return true; } setErr("不对，再试一次"); return false; } }),
+    h(AppLockPad, { title: "输入开屏密码", err, wall: appLockWall(), onDone: pin => { if (appLockHash(pin) === L.pin) { setErr(""); setLocked(false); return true; } setErr("不对，再试一次"); return false; } }),
     h("div", { "data-wk": "applockforgot", onPointerDown: hold, onPointerUp: let_, onPointerLeave: let_, onPointerCancel: let_,
-      style: { position: "fixed", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom) + 18px)", zIndex: 100001, textAlign: "center", fontFamily: F_BODY, fontSize: 12, color: "#999", padding: 10, userSelect: "none", WebkitUserSelect: "none" } },
+      style: { position: "fixed", left: 0, right: 0, bottom: "calc(env(safe-area-inset-bottom) + 18px)", zIndex: 100001, textAlign: "center", fontFamily: F_BODY, fontSize: 12, color: appLockWall() ? "rgba(255,255,255,.85)" : "#999", textShadow: appLockWall() ? "0 1px 3px rgba(0,0,0,.55)" : "none", padding: 10, userSelect: "none", WebkitUserSelect: "none" } },
       "忘了密码：按住这一行八秒"));
 }
 // 设置里那一行
@@ -29992,12 +30002,24 @@ function AppLockSetting() {
     if (window.__toast) window.__toast("开好了：打开 app、切走五分钟以上回来，都要输这四位");
     return true;
   };
-  return h("div", { "data-wk": "applockrow", className: "flex items-center justify-between py-4", style: { borderBottom: "1px solid " + t.line } },
+  const [wall, setWall] = useState(appLockWall), wallIn = useRef(null);
+  const pickWall = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+    try { const u = typeof resizeImageFile === "function" ? await resizeImageFile(f, 1400, .85) : await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+      if (!saveJSON(APP_LOCK_WALL, u)) throw new Error("存不下"); setWall(u); if (window.__toast) window.__toast("密码页壁纸换好了"); } catch (er) { if (window.__toast) window.__toast("这张没存上：" + ((er && er.message) || er)); } };
+  return h(React.Fragment, null, h("div", { "data-wk": "applockrow", className: "flex items-center justify-between py-4", style: { borderBottom: "1px solid " + t.line } },
     h("div", { style: { paddingRight: 12 } },
       h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "开屏密码"),
       h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } },
         "打开 app、切到别处五分钟以上再回来，都要先输四位数字。只挡别人顺手点开，数据本身没加密。" + (on ? "改密码：先关再开。" : ""))),
     h(Toggle, { on, onChange: v => { if (v) { setStep({}); setErr(""); } else { saveJSON(APP_LOCK_KEY, { on: false }); setOn(false); if (window.__toast) window.__toast("关掉了"); } } }),
-    step ? h(AppLockPad, { title: step.first ? "再输一遍" : "设一个四位密码", err, onDone: done, onCancel: () => { setStep(null); setErr(""); } }) : null);
+    step ? h(AppLockPad, { title: step.first ? "再输一遍" : "设一个四位密码", err, wall, onDone: done, onCancel: () => { setStep(null); setErr(""); } }) : null),
+    on ? h("div", { "data-wk": "applockwallrow", className: "flex items-center justify-between py-4", style: { borderBottom: "1px solid " + t.line, gap: 12 } },
+      h("div", { style: { flex: 1, minWidth: 0 } },
+        h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(16px * var(--app-fs, 1))", color: t.ink } }, "密码页壁纸"),
+        h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", lineHeight: 1.5, color: t.fog, marginTop: 2 } }, wall ? "整张铺满，只存在这台设备上" : "现在是纯底色，挑一张图铺满整页")),
+      wall ? h("div", { style: { width: 38, height: 56, borderRadius: 6, flexShrink: 0, background: "url(\"" + wall + "\") center / cover", border: "1px solid " + t.line } }) : null,
+      h("button", { "data-wk": "applockwallpick", onClick: () => wallIn.current && wallIn.current.click(), className: "active:opacity-60", style: { flexShrink: 0, minHeight: 36, padding: "0 12px", borderRadius: 8, border: "1px solid " + t.line, background: "transparent", fontFamily: F_BODY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.ink } }, wall ? "换一张" : "挑一张"),
+      wall ? h("button", { "data-wk": "applockwallclear", onClick: () => { saveJSON(APP_LOCK_WALL, ""); setWall(""); }, className: "active:opacity-60", style: { flexShrink: 0, minHeight: 36, padding: "0 6px", border: "none", background: "transparent", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "不用了") : null,
+      h("input", { ref: wallIn, type: "file", accept: "image/*", style: { display: "none" }, onChange: pickWall })) : null);
 }
 if (typeof window !== "undefined") { window.AppLockGate = AppLockGate; window.AppLockSetting = AppLockSetting; }
