@@ -27,7 +27,7 @@
 </section>
 <section id="logbox" hidden>
   <h2>出错记录</h2>
-  <p>这台手机最近记下来的出错（最多 30 条）。复制下来发群里，就能看出是卡在哪一步，不用猜。</p>
+  <p>这台手机最近记下来的出错（最多 30 条）。从这里能看出是卡在哪一步。</p>
   <pre id="logtext"></pre>
   <button id="copy">复制全部</button>
   <h2 style="margin-top:22px">测一下下载</h2>
@@ -167,7 +167,7 @@ async function showRaw(){
   //   ⚠️只读：开库不带版本号，库不存在时当场撤销创建（不然会建出一个没有表的空库，app 再也开不了它）。
   if (/[?&]raw=1/.test(location.search)) {
     document.querySelector("h1").textContent="仓库原样";
-    status.textContent="这一页只读，不改任何东西。看完点「存成文件」，把文件发给作者。";
+    status.textContent="这一页只读，不改任何东西。想留一份就点「存成文件」。";
     showRaw();
     return;
   }
