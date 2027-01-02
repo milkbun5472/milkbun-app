@@ -22345,6 +22345,25 @@ function OfflinePastSessions({ sessions, t, onSelect, clockId }) {
             h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 3, lineHeight: 1.5 } }, String(s.summary || (s.msgs && s.msgs.length ? s.msgs.length + " 段" : "")).replace(/\s+/g, " ").slice(0, 60) || "点开回看"))), ended.length > pgN ? h(LoadMoreSentinel, { key: "more", onMore: () => setPgN(n => n + 30) }) : null);
 }
 
+// 同一个人在【别的房间】里的线下（群友 2027-01-02「小房间里的线下总是丢」）：那几场都还在，只是各归各的房，
+//   在主聊天里翻往期一句不提，看着就是没了。这里列出来：没散的能回去接着演，散了的、房已经删掉的能直接看
+function OfflineElsewhere({ list, t, clockId, onGo, onRead }) {
+  const [open, setOpen] = useState("");
+  const rows = (list || []).filter(r => r && (r.sessions || []).length);
+  if (!rows.length) return null;
+  return h("div", { "data-wk": "offelsewhere", style: { marginTop: 18 } },
+    h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(13px * var(--app-fs, 1))", color: t.fog, marginBottom: 8 } }, "在别的房间里的"),
+    rows.map(r => { const live = r.sessions.find(s => !s.endTs), on = open === r.key;
+      return h("div", { key: r.key, "data-wk": "offelsewhererow", "data-live": live ? "1" : "0", style: { marginBottom: 8, borderRadius: 10, border: "1px solid " + t.line, background: t.bg2 } },
+        h("div", { className: "flex items-center", style: { gap: 10, padding: "4px 12px" } },
+          h("button", { onClick: () => setOpen(on ? "" : r.key), className: "flex-1 text-left active:opacity-70", style: { minWidth: 0, minHeight: 44 } },
+            h("div", { style: { fontFamily: F_DISPLAY, fontSize: "calc(14px * var(--app-fs, 1))", color: t.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, r.name),
+            h("div", { style: { fontFamily: F_BODY, fontSize: "calc(11.5px * var(--app-fs, 1))", color: t.fog, marginTop: 1 } }, r.sessions.length + " 场" + (live ? " · 有一场还没散" : "") + (on ? " · 收起" : " · 点开看"))),
+          !r.gone && onGo ? h("button", { "data-wk": "offelsewherego", onClick: () => onGo(r.rid), className: "active:opacity-60 shrink-0", style: { minHeight: 40, padding: "0 4px", fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.tint } }, live ? "回去接着演" : "去那间") : null),
+        on ? h("div", { style: { padding: "0 10px 10px" } }, h(OfflinePastSessions, { sessions: r.sessions.map(s => s.endTs ? s : Object.assign({}, s, { endTs: 1, summary: "还没散的这一场，" + (s.msgs || []).length + " 段" })), t, clockId,
+          onSelect: s => onRead(Object.assign({}, r.sessions.find(x => x.id === s.id) || s, { __room: r.name })) })) : null); }));
+}
+
 // 两种线下会话共用选图表单；草稿与发送回调由各自会话持有。
 function OfflinePhotoPicker({ t, photoFileRef, photoImg, setPhotoImg, photoDesc, setPhotoDesc, sendPhoto, sending }) {
   return h("div", null,
@@ -22641,6 +22660,7 @@ function offRoundTag(sess) {
   return n ? " · 第 " + n + " 轮" : "";
 }
 function OfflineMode({
+  elsewhere, onGoRoom,   // 同一个人在别的房间里的线下：[{ key, rid, name, gone, sessions }]
   callIn,   // 叫人来（2026-12-30）：{ chars, spaces, go(ids, dest) }
   stateInline,   // (turnId) → 这一拍那张心声卡（线下设置开了「每一拍附心声卡」才有）
   onStopGen, onForward, fwdChars, fwdGroups,
@@ -23009,7 +23029,9 @@ function OfflineMode({
   const { winStart: offWin, winEnd: offEnd, growMore: offGrow, growDown: offDown, toLatest: offLatest, reveal: offReveal, startRef: offStartRef } = useChatWindow(scroller, _offN, (activeSession && activeSession.id) || "");
   // 查找记录点了这一场的某一张：只画那张前后一截、滚过去闪一下
   const offJump = i => { offReveal(i); setTimeout(() => offLocateCard(scroller.current, i, offStartRef.current), 260); };
-  if (readView) return h(OfflineSessionReader, { focusIdx: readView.__focus, session: readView, sessions, t, profile, char, onClose: () => setReadView(null), onDelSession, fmtStamp, onPinShike, onShootPast: onShootPast ? o => onShootPast(readView, o) : null, onReshoot: onRerollMsg && onEditMsg ? (mid, v) => (v == null ? onRerollMsg(mid) : onEditMsg(mid, v)) : null });
+  // 别的房间里的那几场（__room）：只读，改、删、补拍都得回那间房里做
+  const _rvAway = !!(readView && readView.__room);
+  if (readView) return h(OfflineSessionReader, { focusIdx: readView.__focus, session: readView, sessions: _rvAway ? [readView] : sessions, t, profile, char, onClose: () => setReadView(null), onDelSession: _rvAway ? null : onDelSession, fmtStamp, onPinShike, onShootPast: onShootPast && !_rvAway ? o => onShootPast(readView, o) : null, onReshoot: onRerollMsg && onEditMsg && !_rvAway ? (mid, v) => (v == null ? onRerollMsg(mid) : onEditMsg(mid, v)) : null });
 
   // ---- setup ----
   if (view === "setup") {
@@ -23026,7 +23048,8 @@ function OfflineMode({
         h(OfflineStylePresetSection, { t, presetOn, setPresetOn, presetId, setPresetId, onOpenStyleLab, styleKey, setStyleKey }),
         h(OfflineTastePanel, { t, compact: true, pace: sTastePace, setPace: setSTastePace, focus: sTasteFocus, setFocus: setSTasteFocus, density: sTasteDensity, setDensity: setSTasteDensity }),
         h("button", { "data-wk": "block", onClick: enter, className: "w-full py-3 mb-8", style: { fontFamily: F_BODY, fontSize: "calc(14px * var(--app-fs, 1))", background: t.ink, color: t.bg2, borderRadius: 8 } }, "进入线下 →"),
-        h(OfflineSetupHistory, { sessions, t, fmtStamp, onSelect: setReadView, onDelSession, who: cName })),
+        h(OfflineSetupHistory, { sessions, t, fmtStamp, onSelect: setReadView, onDelSession, who: cName }),
+        h(OfflineElsewhere, { list: elsewhere, t, clockId: char && char.id, onGo: onGoRoom, onRead: setReadView })),
       styleSheet && sheet("自定义文风预设", h(OfflineSetupStyleEditor, { t, editor: styleEditor })));
   }
 
@@ -23114,7 +23137,8 @@ function OfflineMode({
       h(OfflineSearch, { sessions, active: activeSession, t, fmtStamp, clockId: char && char.id,
         nameOf: m => m.role === "narration" ? "旁白" : m.role === "user" ? ((profile || {}).name || "我") : ((char && (char.remark || char.name)) || "TA"),
         onPick: (s, i) => { setPastOpen(false); if (activeSession && s.id === activeSession.id) offJump(i); else setReadView(Object.assign({}, s, { __focus: i })); } }),
-      h(OfflinePastSessions, { sessions, t, clockId: char && char.id, onSelect: s => { setPastOpen(false); setReadView(s); } }))),
+      h(OfflinePastSessions, { sessions, t, clockId: char && char.id, onSelect: s => { setPastOpen(false); setReadView(s); } }),
+      h(OfflineElsewhere, { list: elsewhere, t, clockId: char && char.id, onGo: rid => { setPastOpen(false); onGoRoom && onGoRoom(rid); }, onRead: s => { setPastOpen(false); setReadView(s); } }))),
     h("div", { ref: scroller, "data-wk": "offbody", className: "flex-1 overflow-y-auto px-4 py-3", onScroll: e => { const el = e.target; if (el.scrollTop < 320) offGrow(); if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) offDown(); }, style: Number(os.fontSize) ? { "--off-fs": Number(os.fontSize) + "px" } : undefined },
       h(ChatJumpArrows, { scroller, t, onTop: () => offReveal(0), onBottom: offLatest }),
       msgs.length === 0 && !sending && h("div", { className: "text-center mt-10", style: { fontFamily: F_BODY, fontSize: "calc(12.5px * var(--app-fs, 1))", color: t.fog } }, "场景已布置好，说点什么或让 Ta 先开口。"),

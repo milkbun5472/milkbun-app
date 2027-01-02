@@ -1469,7 +1469,7 @@ function App() {
       if (!activeChar || !window.ChatRooms) return "main";
       const pick = (settingsFor(activeChar.id) || {}).enterRoom;
       const rid = pick === "last" ? (loadJSON("x_lastRoom", {}) || {})[activeChar.id] : pick;
-      if (!rid || rid === "main") return "main";
+      if (!rid || rid === "main") return liveRoomOf(activeChar.id) || "main";
       const r = window.ChatRooms.get(activeChar.id, rid);
       return r && !r.main ? rid : "main";
     };
@@ -9213,6 +9213,29 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   // 从哪儿退的，下回回哪儿（她 2026-09-30：「在线下点退出键就应该离开到总信息页面，再点回来还是线下，
   //   除非主动回到线上再退出聊天框」）。记的是【这个聊天上次停在哪】：线下「离开」＝offline；
   //   在线下切回「说话」＝online。点进来时 offline 且那一场还没散，就直接回到那一场。
+  // 小房间里演到一半退出去，下回点这个人还回那间（群友 2027-01-02「过一会打开就都不见了」：那场好好存着，可重开 app 一律落在主聊天）。
+  //   要三样都对得上才回：上次待的就是那间、那场还没散而且比房里线上新、主聊天后来没有更新的话
+  const liveRoomOf = cid => {
+    try {
+      const rid = (loadJSON("x_lastRoom", {}) || {})[cid]; if (!rid || rid === "main" || !window.ChatRooms) return "";
+      const r = window.ChatRooms.get(cid, rid); if (!r || r.main) return "";
+      const sk = window.ChatRooms.chatKey(cid, rid), list = offlinesRef.current[sk] || loadJSON("x_offline:" + sk, []) || [], live = list.find(s => s && !s.endTs);
+      if (!live || !placeByLatest(list, chatsRef.current[sk] || loadJSON("x_chat:" + sk, []), lastPlaceOf(sk))) return "";
+      const at = Math.max(lastTsOf(live.msgs), Number(live.startTs || 0));
+      return lastTsOf(chatsRef.current[cid] || loadJSON("x_chat:" + cid, [])) > at ? "" : rid;
+    } catch (e) { return ""; }
+  };
+  // 这个人在别的房间里还有哪几场线下（主聊天也算一间）：往期那一页列出来。房间删掉了、线下还留着的也算
+  const offlineElsewhere = (cid, here) => {
+    if (!window.ChatRooms) return [];
+    const head = "x_offline:" + cid + "::room::", ids = new Set(["main"]), rooms = window.ChatRooms.list(cid).filter(r => r && !r.main);
+    rooms.forEach(r => ids.add(r.id));
+    const see = k => { if (String(k).indexOf(head) === 0) ids.add(String(k).slice(head.length)); };
+    try { if (window.__txtMirror) window.__txtMirror.forEach((v, k) => see(k)); Object.keys(localStorage).forEach(see); } catch (e) {}
+    return [...ids].map(rid => { const key = window.ChatRooms.chatKey(cid, rid), r = rooms.find(x => x.id === rid);
+      const sessions = key === here ? [] : (offlines[key] || loadJSON("x_offline:" + key, []) || []).filter(s => s && (s.msgs || []).some(m => m && m.role !== "narration"));
+      return { key, rid, gone: rid !== "main" && !r, name: rid === "main" ? "主聊天" : r ? (r.name || "没起名的房间") : "已经删掉的房间", sessions }; }).filter(x => x.sessions.length);
+  };
   const LAST_PLACE_KEY = "x_chatLastPlace";
   const lastPlaceOf = k => { try { return (loadJSON(LAST_PLACE_KEY, {}) || {})[k] || ""; } catch (e) { return ""; } };
   const setLastPlace = (k, where) => { try { const m = loadJSON(LAST_PLACE_KEY, {}) || {}; if (m[k] === where) return; m[k] = where; saveJSON(LAST_PLACE_KEY, m); } catch (e) {} };
@@ -12535,7 +12558,7 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
   const backRef = useRef(null);
   backRef.current = () => {
     if (stateCardOpen) { setStateCardOpen(false); return true; }
-    if (offlineChar || offlineGroup) { setOfflineChar(null); setOfflineGroup(null); return true; }
+    if (offlineChar || offlineGroup) { setOfflineChar(null); setOfflineRoomId("main"); setOfflineGroup(null); return true; }   // 房号一起放回去：留着的话，下一次掀开主线的线下会翻到那间房的
     if (editingChar) { setEditingChar(null); return true; }
     if (screen === "calendar" && calReturnRef.current) { leaveCalendar(); return true; }
     if (screen && screen !== "home") { if (!navBack()) goHome(); return true; }
@@ -46330,6 +46353,9 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
     onDelSession: (sid, idx) => offlineDelSession(activeOfflineScopeKey, sid, idx),
     onEnd: () => endOffline(activeOfflineScopeKey),
     // 小房间里不给（她：「小房间不给」）；跟他在关系网里连着的人排在前面
+    elsewhere: offlineElsewhere(offlineChar.id, activeOfflineScopeKey),
+    onGoRoom: rid => { const c0 = offlineChar, r = rid && rid !== "main" ? window.ChatRooms.get(c0.id, rid) : null; if (r && r.main) return;
+      setActiveRoomId(r ? rid : "main"); openOffline(c0, r); },
     callIn: offlineRoomId !== "main" ? null : { chars: (() => { const rels = loadJSON("x_rels", {}) || {}, tied = c => !!(offlineChar && (rels[offlineChar.id + "->" + c.id] || rels[c.id + "->" + offlineChar.id]));
       return (characters || []).filter(c => c && offlineChar && c.id !== offlineChar.id && !c.hidden).map((c, i) => ({ c, i, t: tied(c) ? 0 : 1 })).sort((x, y) => x.t - y.t || x.i - y.i).map(x => x.c); })(), spaces: (spaces || []).filter(Boolean), go: (ids, dest) => callInOffline(offlineChar.id, activeOfflineScopeKey, ids, dest) },
     // 「说话」切回线上＝下回从线上进；顶栏「离开」＝退到信息页，下回点进来还在线下（只记主线那一场）
