@@ -40105,18 +40105,8 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
   const parseEmoteImport = text => {
     const _js = /^\s*[\[{]/.test(String(text || "")) ? parseEmoteJson(text) : null;
     if (_js && _js.length) return _js;
-    const urlRe = /(https?:\/\/\S+)/;
-    const lines = String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    const out = []; let pending = null;
-    for (const line of lines) {
-      const m = line.match(urlRe);
-      if (m) {
-        let kw = line.slice(0, m.index).replace(/[:：\s]+$/, "").trim();
-        if (!kw) kw = pending || "";
-        pending = null;
-        out.push({ id: "em_" + Date.now() + "_" + Math.floor(Math.random() * 100000), keyword: kw || "表情", url: m[1] });
-      } else { pending = line.replace(/[:：]\s*$/, "").replace(/^\d{1,3}\s*[.、．:：)）]\s*/, "").trim(); }
-    }
+    // 一行行的「关键词 + 链接」在 engine.js 的 emoteLinkLines 读，小窝那头也是它
+    const out = emoteLinkLines(text).map(x => ({ id: "em_" + Date.now() + "_" + Math.floor(Math.random() * 1e6), ...x }));
     return out;
   };
   // 把挑中的几版装成一份自带图的包：图从图库里读出来转成 data url 塞进去，换台手机、给别人都带得走。

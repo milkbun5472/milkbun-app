@@ -9763,6 +9763,55 @@ function imgBlobBroken(url) {
   try { URL.revokeObjectURL(url); } catch (e) {}
   _imgPullMiss(key);
 }
+// ── 表情包的链接（她 2027-01-02「链接版，别的小手机可以但是我们的不行」）──
+//   读清单：原来从 http 一直读到空格，链接后面贴着的标点、括号、引号、字全算进了链接里，图当然取不到。
+//   emoteLinkCut 切出真正的那一截；emoteLinkFix 连同几种「点开是网页」的写法换成图的直链；
+//   emoteLinkLines 读一整份清单（表情包导入、小窝共用这一份）；emoteLinkTries 是显示时依次试的几种取法。
+function emoteLinkCut(raw) {
+  let u = String(raw || "").trim().split(/[\s"'<>“”「」]/)[0];
+  const nx = /[\u3000-\u9fff\uff00-\uffef]https?:\/\//i.exec(u); if (nx) u = u.slice(0, nx.index + 1);   // 一行连着写了好几张
+  u = u.replace(/[，。、；：！？）】》’…,;:!)\]|]+$/, "");
+  const ext = /\.(?:jpe?g|png|gif|webp|avif|bmp|svg)(?=[，。、；：！？）】》（【,;)\]|\u4e00-\u9fff])/i.exec(u);
+  const tail = ext ? u.slice(ext.index + ext[0].length) : "";
+  if (ext && !/\.(?:jpe?g|png|gif|webp|avif|bmp|svg)(?:[?#].*)?$/i.test(tail)) return u.slice(0, ext.index + ext[0].length);
+  return /\.(?:jpe?g|png|gif|webp|avif|bmp|svg)$/i.test(u) ? u : u.split(/[，。；、]/)[0];
+}
+function emoteLinkFix(raw) {
+  if (typeof raw !== "string" || !/^\s*https?:\/\//i.test(raw)) return raw;
+  const u = emoteLinkCut(raw).replace(/&amp;/g, "&");
+  return u.replace(/^https?:\/\/github\.com\/([^/]+\/[^/]+)\/(?:blob|raw)\//i, "https://raw.githubusercontent.com/$1/")
+    .replace(/^https?:\/\/(?:www\.|m\.)?imgur\.com\/([A-Za-z0-9]{5,8})$/i, "https://i.imgur.com/$1.png");
+}
+function emoteLinkLines(text) {
+  const out = []; let pending = "";
+  const clean = s => { const md = /!?\[([^\]]*)\]\(\s*$/.exec(s), alt = /alt=["']([^"']+)["']/i.exec(s);
+    return (md ? md[1] : alt ? alt[1] : s.replace(/<[^>]*>?/g, " ").replace(/^[^<]*\/?>/, " ")).replace(/^[\s:：,，;；|"'“”=)\]]+|[\s:：,，;；|"'“”=]+$/g, ""); };
+  for (const l0 of String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
+    // 没写 https:// 的图链接（「开心 files.xx.moe/a.jpg」）替它补上
+    const line = /https?:\/\//i.test(l0) ? l0 : l0.replace(/(^|[\s:：，,])((?:[\w-]+\.)+[a-z]{2,8}\/\S+\.(?:jpe?g|png|gif|webp))/gi, "$1https://$2");
+    const got = []; let at = 0;
+    for (;;) {
+      const m = /https?:\/\/[^\s"'<>]+/i.exec(line.slice(at)); if (!m) break;
+      const cut = emoteLinkCut(m[0]); got.push({ before: clean(line.slice(at, at + m.index)), url: emoteLinkFix(cut) });
+      at += m.index + Math.max(8, cut.length);
+    }
+    if (!got.length) { pending = line.replace(/[:：]\s*$/, "").replace(/^\d{1,3}\s*[.、．:：)）]\s*/, "").trim(); continue; }
+    const rest = clean(line.slice(at)), after = /[\w\u4e00-\u9fff]/.test(rest) ? rest : "";
+    // 名字写在链接后面的那种清单（「链接 开心」）：头一个链接前面没字、上一行也没留名字，就往后认一位
+    const back = !got[0].before && !pending && !!after;
+    got.forEach((g, i) => { const kw = back ? (i + 1 < got.length ? got[i + 1].before : after) : g.before || (i ? "" : pending); out.push({ keyword: kw || "表情", url: g.url }); });
+    pending = "";
+  }
+  return out;
+}
+// 一条链接依次试：换成 https 取（https 的页面里 http 图会被拦）→ 带上来源再取一次（有的图床不带来源就不给）→ 原样的 http
+function emoteLinkTries(raw) {
+  const u = emoteLinkFix(raw); if (typeof u !== "string" || !/^https?:\/\//i.test(u)) return [{ src: u, ref: "no-referrer" }];
+  const s = u.replace(/^http:/i, "https:"), list = [{ src: s, ref: "no-referrer" }, { src: s, ref: "strict-origin-when-cross-origin" }];
+  if (s !== u) list.push({ src: u, ref: "no-referrer" });
+  if (raw.trim() !== u) list.push({ src: raw.trim(), ref: "no-referrer" });   // 切错了也不丢：原来那条再试一次
+  return list;
+}
 function resolveImg(v) { if (!v || typeof v !== "string") return v; if (v.indexOf("iv_") === 0) { const u = _imgCache().get(v); if (!u) _imgPullMiss(v); return u || ""; } return v; }
 // 取图统一兜底(单11,2026-08-14):iOS IDB 写后立读偶发返 null(v47.36 案卷),但 imgToVault 存图时
 // 已把 objectURL 放进内存缓存——仓库装聋就从内存拿,本会话刚挂的图绝不再因时序丢失;两路皆空才算真 miss。

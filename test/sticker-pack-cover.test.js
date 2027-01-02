@@ -10,7 +10,7 @@ test("封面：挑过用挑的、挑的那张揭掉了退回第一张；底栏�
   assert.strictEqual(f({ emotes: [a, b] }), a);
   assert.strictEqual(f({ emotes: [a, b], cover: "b" }), b);
   assert.strictEqual(f({ emotes: [a], cover: "b" }), a);
-  assert.ok(comp.includes("src: stickerSrc((packCoverOf(pk) || {}).url)"));
+  assert.ok(comp.includes("h(StickerImg, { raw: (packCoverOf(pk) || {}).url"));
   assert.ok(scr.includes("onUpdatePack(pack.id, { cover: selEmotes[0] })"));
 });
 test("「挑几张」和「设成封面」包在 note 右边那一格里，不许把挑几张挤掉", () => {
@@ -38,7 +38,7 @@ test("① 管理页那一排缩略图跟着封面走，而且过 stickerSrc", ()
   assert.ok(seg.includes("const first = packCoverOf(p);"),
     "这一排必须走 packCoverOf，不许自己再写一遍「拿第一张」");
   assert.ok(!/\(p\.emotes \|\| \[\]\)\[0\]/.test(seg), "不许还留着写死拿第一张");
-  assert.ok(seg.includes("src: stickerSrc(first.url)"),
+  assert.ok(seg.includes("h(StickerImg, { raw: first.url"),
     "必须过 stickerSrc，不然从相册贴的那些是一张裂图");
 });
 

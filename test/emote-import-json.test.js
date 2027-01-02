@@ -2,7 +2,8 @@
 const test = require("node:test"), assert = require("node:assert"), fs = require("fs");
 const a = fs.readFileSync("js/app.js", "utf8"), ui = fs.readFileSync("js/screens-ui.js", "utf8");
 const i = a.indexOf("  const EMOTE_URL_KEYS"), j = a.indexOf("return out;\n  };", a.indexOf("const parseEmoteImport")) + 16;
-const parse = new Function(a.slice(i, j) + "\nreturn parseEmoteImport;")();
+const eng = fs.readFileSync("js/engine.js", "utf8"), lk = eng.slice(eng.indexOf("function emoteLinkCut("), eng.indexOf("// 一条链接依次试"));
+const parse = new Function(lk + a.slice(i, j) + "\nreturn parseEmoteImport;")();
 test("一个对象一张图：网址优先，名字取 name 这类", () => {
   const out = parse(JSON.stringify({ stickers: [{ name: "开心", imageData: "data:image/png;base64,AAA", originalUrl: "https://x.cn/a.png" }, { title: "哭", imageData: "data:image/gif;base64,BBB" }] }, null, 2));
   assert.deepStrictEqual(out.map(x => [x.keyword, x.url]), [["开心", "https://x.cn/a.png"], ["哭", "data:image/gif;base64,BBB"]]);

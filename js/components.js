@@ -143,6 +143,13 @@ function RecallPeek({ m, label, center, btnStyle }) {
       m.reason ? h("div", { style: { fontFamily: F_BODY, fontSize: "calc(12px * var(--app-fs, 1))", lineHeight: 1.6, color: t.sub, fontStyle: "italic", marginTop: 6, paddingTop: 6, borderTop: "1px dashed " + t.line } },
         "为什么撤：", typeof transShow === "function" ? transShow(m.reason) : m.reason) : null) : null);
 }
+// 表情图都从这一颗出屏：一种取法不行自动换下一种（见 engine.js 的 emoteLinkTries），全不行才叫 onFail
+function StickerImg({ raw, imgRef, onFail, ...rest }) {
+  const [st, setSt] = useState({ raw, i: 0 }), i = st.raw === raw ? st.i : 0;
+  const u = stickerSrc(raw), list = emoteLinkTries(u), cur = list[Math.min(i, list.length - 1)];
+  return h("img", { ...rest, key: i + "|" + cur.src, ref: imgRef, src: cur.src || undefined, referrerPolicy: cur.ref,
+    onError: e => { if (i + 1 < list.length) setSt({ raw, i: i + 1 }); else if (onFail) onFail(e); } });
+}
 function stickerSrc(v) { return v ? (typeof resolveImg === "function" ? resolveImg(v) : v) : ""; }
 // ── 一条消息的「状态挂点」（她 2026-09-30：美化自由度 A 档）──────────────────────
 //   写 CSS 的人原来只分得清「她的 / TA 的」。这里再给 msg / bubble 挂上：
@@ -1452,7 +1459,7 @@ function msgStickEl(m, isU, outside) {
   if (gs.length) {
     const mine = !isU && m.stick ? [m.stick] : [];
     return h("span", { "data-wk": "msgstick", "data-multi": "1", ref: msgStickFit, "data-out": outside ? "1" : undefined, style: { position: "absolute", top: -14, [isU ? "left" : "right"]: -10, height: 26, padding: "0 6px", borderRadius: 13, display: "flex", alignItems: "center", gap: 2, fontSize: 15, lineHeight: 1, background: "rgba(255,255,255,.92)", boxShadow: "0 1px 3px rgba(0,0,0,.18)", pointerEvents: "none", zIndex: 40, whiteSpace: "nowrap" } },
-      gs.concat(mine).slice(-5).map((x, k) => x.emoji ? h("span", { key: k }, x.emoji) : h("img", { key: k, src: stickerSrc(x.url), referrerPolicy: "no-referrer", alt: "", style: { width: 18, height: 18, objectFit: "contain" } })));
+      gs.concat(mine).slice(-5).map((x, k) => x.emoji ? h("span", { key: k }, x.emoji) : h(StickerImg, { key: k, raw: x.url, alt: "", style: { width: 18, height: 18, objectFit: "contain" } })));
   }
   // 她贴在TA气泡上的是 stick；TA贴在她气泡上的是 theirStick（同一个画法）
   // 表情包地址要过 stickerSrc（她 2026-11-28 截图贴上去是个裂图「?」）：从相册加的表情存在本机，存的是占位引用，直接塞 src 就裂
@@ -1460,7 +1467,7 @@ function msgStickEl(m, isU, outside) {
   if (!st || (!st.url && !st.emoji)) return null;
   // 小黄脸 emoji（她 2026-10-31：QQ 那种贴的其实是 emoji）：一个字，叠在角上
   if (st.emoji) return h("span", { "data-wk": "msgstick", "data-emoji": "1", ref: msgStickFit, "data-out": outside ? "1" : undefined, style: { position: "absolute", top: -14, [isU ? "left" : "right"]: -10, minWidth: 26, height: 26, padding: "0 3px", borderRadius: 13, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, lineHeight: 1, background: "rgba(255,255,255,.92)", boxShadow: "0 1px 3px rgba(0,0,0,.18)", pointerEvents: "none", zIndex: 40 } }, st.emoji);
-  return h("img", { "data-wk": "msgstick", ref: msgStickFit, "data-out": outside ? "1" : undefined, src: stickerSrc(st.url), referrerPolicy: "no-referrer", alt: st.keyword || "", style: { position: "absolute", top: -16, [isU ? "left" : "right"]: -12, width: 30, height: 30, objectFit: "contain", pointerEvents: "none", zIndex: 40, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.18))" } });
+  return h(StickerImg, { "data-wk": "msgstick", imgRef: msgStickFit, "data-out": outside ? "1" : undefined, raw: st.url, alt: st.keyword || "", style: { position: "absolute", top: -16, [isU ? "left" : "right"]: -12, width: 30, height: 30, objectFit: "contain", pointerEvents: "none", zIndex: 40, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.18))" } });
 }
 function bubbleSticker(isU) {
   const S = bubbleSkinNow();
@@ -2834,9 +2841,9 @@ function StickerPanel({ packs, emotes, onPick, onManage, caption, onCaption }) {
           shown.map(em => h("button", { key: (cur && cur.recent ? "r_" : "") + em.id, onClick: () => pick(em), className: "active:opacity-70",
             style: { border: "1px solid " + t.line, borderRadius: 10, overflow: "hidden", background: t.bg2, position: "relative" } },
             h("div", { style: { width: "100%", aspectRatio: "1" } },
-              h("img", { src: stickerSrc(em.url), referrerPolicy: "no-referrer", loading: "lazy", alt: em.keyword || "",
+              h(StickerImg, { raw: em.url, loading: "lazy", alt: em.keyword || "",
                 style: { width: "100%", height: "100%", objectFit: "cover", display: "block" },
-                onError: e => { e.target.style.display = "none"; } })),
+                onFail: e => { e.target.style.display = "none"; } })),
             // 描述印在图上（她 2026-10-16：「白底太大、字看不清，跟生成的表情包一样直接字印在上面」）：底边一行，白字描黑边
             caption && em.keyword ? h("div", { style: { position: "absolute", left: 0, right: 0, bottom: 2, padding: "0 3px", fontFamily: F_BODY, fontSize: "calc(11px * var(--app-fs, 1))", fontWeight: 700, lineHeight: 1.25, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textShadow: "0 0 2px #000, 0 0 2px #000, 0 1px 3px rgba(0,0,0,.8)", pointerEvents: "none" } }, em.keyword) : null))),
     // 底下那一排：每一套一格，摆它自己的封面（第一张）。多了横着滑。
@@ -2853,8 +2860,8 @@ function StickerPanel({ packs, emotes, onPick, onManage, caption, onCaption }) {
                 h("svg", { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: on ? t.ink : t.fog, strokeWidth: 1.6, strokeLinecap: "round", "aria-hidden": "true" },
                   h("circle", { cx: 12, cy: 12, r: 8.4 }), h("path", { d: "M12 7.6V12l3 1.8" })))
             // ⚠️要过 stickerSrc：从相册贴的那些存在本机，裸 url 是个占位引用，直接塞 src 就是一张裂图（她 2026-09-30 截图）
-            : h("img", { src: stickerSrc((packCoverOf(pk) || {}).url), referrerPolicy: "no-referrer", loading: "lazy", alt: pk.name,
-                onError: e => { e.target.style.visibility = "hidden"; },
+            : h(StickerImg, { raw: (packCoverOf(pk) || {}).url, loading: "lazy", alt: pk.name,
+                onFail: e => { e.target.style.visibility = "hidden"; },
                 style: { width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: on ? 1 : .62 } }));
       })) : null);
 }
@@ -20186,7 +20193,7 @@ function EmoteSuggest({ hits, anchor, onPick }) {
       padding: 6, borderRadius: 14, background: t.bg2, border: "1px solid " + t.line, boxShadow: "0 6px 20px rgba(0,0,0,.14)" } },
     hits.map(em => h("button", { key: em.url, onMouseDown: e => e.preventDefault(), onClick: () => onPick(em), className: "active:opacity-70 shrink-0",
       style: { width: 58, height: 58, borderRadius: 10, padding: 0, background: t.bg, border: "none", overflow: "hidden" } },
-      h("img", { src: stickerSrc(em.url), alt: em.keyword || "", referrerPolicy: "no-referrer", style: { width: "100%", height: "100%", objectFit: "contain" } }))));
+      h(StickerImg, { raw: em.url, alt: em.keyword || "", style: { width: "100%", height: "100%", objectFit: "contain" } }))));
 }
 function DraftInput({ placeholder, inputStyle, inputProps, onSubmit, after, keepKey, emotePacks, onEmote, atList }) {
   const [draft, setDraftRaw] = useState(() => draftGet(keepKey));
@@ -21058,9 +21065,8 @@ function EmoteBubble({ url, keyword, max }) {
     ? { width: max, height: "auto", maxWidth: max, maxHeight: max, borderRadius: 12, display: "block", objectFit: "contain" }
     : { maxWidth: max, maxHeight: max, borderRadius: 12, display: "block", objectFit: "contain" };
   // 重试换一个查询参数，绕开浏览器记住的那次失败
-  const src = tries && /^https?:/i.test(url) ? url + (url.indexOf("?") > -1 ? "&" : "?") + "_r=" + tries : url;
-  return h("img", { key: src, src: src, alt: kw, title: kw, referrerPolicy: "no-referrer", loading: "lazy",
-    style: style, onError: onErr });
+  const src = tries && /^https?:/i.test(url) ? emoteLinkFix(url) + (url.indexOf("?") > -1 ? "&" : "?") + "_r=" + tries : url;
+  return h(StickerImg, { key: src, raw: src, alt: kw, title: kw, loading: "lazy", style: style, onFail: onErr });
 }
 // 长按一句话能做的事(v60.25 重做)
 //
