@@ -5839,7 +5839,7 @@ function buildBundle(ctx, opts) {
   if (!ctx.notRoleplay && ctx.dreamEcho && ctx.dreamEcho.trim()) parts.push(ctx.dreamEcho.trim());
   if (_wb.topic) parts.push("【世界书 · 这一轮聊到的】\n" + _wb.topic);
   if (memory && memory.trim()) parts.push("【长期记忆摘要（过往对话浓缩）】\n" + memory.trim());
-  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false }) : (ctx.memLib || "");
+  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false && !ctx.memDates }) : (ctx.memLib || "");
   if (ctx.extMem && String(ctx.extMem).trim()) parts.push("【外置记忆库·这一轮搜到的（她在别处也用着这份记忆；跟上面的记忆是同一段人生，对不上时以聊天里发生的为准）】\n" + String(ctx.extMem).trim());
   if (ctx.diaryRecall && String(ctx.diaryRecall).trim()) parts.push(String(ctx.diaryRecall).trim());   // 日记当补充记忆（app.js diaryRecallFor）
   if (memLibText && memLibText.trim()) parts.push("【记忆库·相关条目（你和 " + uName + " 之间沉淀的关键事实，请自然记住并保持一致）】\n" + memLibText.trim() + "\n⚠️这些是【背景】、不是要你照演一遍的剧本：记住它们只为【前后连贯】，绝不是要你去【复刻】里头那些具体的事——别因为记忆里做过某道菜、说过某句话、有过某个举动，就每次都重复同一道菜／同一句招牌话／同一个动作。生活是往前走的，这一刻该有这一刻新的、具体的内容；记忆用来「不忘」、不是用来「重演」。");
@@ -6418,7 +6418,7 @@ function formatMemLib(entries, fmo) {
   // ⚠️每条后面那个〔记于…〕不是装饰：不说这一句，模型会把整本记忆当成刚刚发生的事。
   const hasStamp = arr.some(e => e && Number(e.ts) > 0 && !isPastMem(e));
   const hasPast = arr.some(e => e && isPastMem(e));
-  const stampNote = hasStamp
+  const stampNote = hasStamp && !noClock
     ? "\n（⚠️每条末尾〔记于 某年某月某日·几天前〕说的是【这件事发生在那一天】，不是今天。"
       + "提起旧事要按它真正的时间说（「前几天」「上礼拜」「上个月」），绝不许把几天前的事说成今天刚发生的；"
       + "拿不准隔了多久就别硬安时间，含糊地说「之前」也比说错强。）"
@@ -13104,7 +13104,7 @@ async function generateOfflineGroup(p, ctx, session) {
   const relLines = members.map(c => directedRelationLines(c, ctx.rels, ctx.chars, ctx.profile)).join("\n") + (ctx.maskNote ? "\n" + ctx.maskNote : "");
   // 群 OOC 立的长期规矩：线上 replyGroup 有，线下也必须带着（否则一进线下角色就把规矩全忘了）
   const gDirs = directivesFor(ctx.directives, true);   // 群线下：只管线上打字的那几条不带
-  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false }) : (ctx.memLib || "");
+  const memLibText = Array.isArray(ctx.memLib) ? formatMemLib(ctx.memLib, { noClock: ctx.timeAware === false && !ctx.memDates }) : (ctx.memLib || "");
   const onlinePrelude = (session.onlinePrelude || []).map(m => {
     const who = m.role === "user" ? userName : m.role === "narration" ? "旁白" : (m.senderName || "群成员");
     return who + "：" + String(m.content || "").replace(/\s+/g, " ").trim();

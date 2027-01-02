@@ -170,6 +170,8 @@
   function pickCtx(ctx, st) {
     const out = Object.assign({}, ctx);
     NEVER.concat(memOn(st) ? [] : MEM).forEach(k => { out[k] = k === "memLib" ? [] : k === "geo" ? null : ""; });
+    // 记忆上的日期照带（她 2027-01-02「别册记忆库带着日期的了吧」）：哪件事先、哪件事后、隔了多久，写旧事才不乱。TA 自己关了时间感知的还是不带
+    out.memDates = out.timeAware !== false;
     out.timeAware = false;   // 此刻几点几号也不带：不然每篇都落在写的这一天
     // 愿望板接在「你俩的档案」后面同一格里：称呼、梗、约定留着，只摘掉愿望那一段
     if (out.coupleArchive) out.coupleArchive = String(out.coupleArchive).split(/\n*【你俩的愿望板/)[0];
