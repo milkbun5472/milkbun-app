@@ -13289,6 +13289,10 @@ const LIVE_STATE_TTL = { wearing: 18 * 3600000, action: 45 * 60000, thought: 90 
     //   言秋的报错，以及她刚刚亲手做了什么、TA当场接一句的那几种。
     // 她在睡（她设的免打扰时段、勾了「不发主动消息」）：谁的由头都不开口，只放行她自己设的提醒
     if (opts && opts.proactive && !opts._bg && !opts.remind && quietNow("pro")) return false;
+    // 这个人的钟停着（虚拟时间暂停，speed 0）：时间不走，TA也不会自己找上门（留言板 2027-01-02「时间暂停了之后还是会主动发消息」）。她自己设的提醒照常
+    if (opts && opts.proactive && !opts._bg && !opts.remind && typeof vclockCfg === "function" && typeof vclockSeg === "function") {
+      try { const _n = Date.now(), _vc = vclockCfg(charId, _n), _sg = _vc ? vclockSeg(_vc, _n) : null; if (_sg && !_sg.real && Number(_sg.speed) === 0) return false; } catch (e) {}
+    }
     if (opts && opts.proactive && !opts._bg && !PROACTIVE_SLEEP_OK.some(k => opts[k])) {
       const _c = characters.find(c => c.id === charId);
       if (_c && sleepPhaseOf(_c) === "asleep") return false;
