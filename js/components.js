@@ -10269,6 +10269,16 @@ function Messages({
     if (hit) jumpLetter(hit);
   };
   const jumpLetter = L => { try { const el = document.getElementById("mcontact-" + L); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); setCurLetter(L); } catch (e) {} };
+  // 进聊天再退回来，列表停在原来那儿（她 2027-01-02「每次还得重新下滑」）：每个标签各记一份，只记在这次开着的内存里
+  useEffect(() => {
+    const el = listRef.current; if (!el) return;
+    const mem = window.__mlScroll || (window.__mlScroll = {}), k = String(tab || "");
+    const want = mem[k] || 0;
+    if (want) { el.scrollTop = want; requestAnimationFrame(() => { if (el.scrollTop < want - 2) el.scrollTop = want; }); setTimeout(() => { if (el.scrollTop < want - 2) el.scrollTop = want; }, 120); }
+    const on = () => { mem[k] = el.scrollTop; };
+    el.addEventListener("scroll", on, { passive: true });
+    return () => el.removeEventListener("scroll", on);
+  }, [tab]);
   // 滚到哪一段，索引上那一格就跟着上墨——不然这条尺只是一排能点的字
   useEffect(() => {
     const el = listRef.current;
