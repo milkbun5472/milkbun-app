@@ -80,3 +80,8 @@ test("教程：每种音都停下来教一回，按完再教下一个，练习�
   for (let i = 1; i < L.st.length; i++) assert.ok(L.st[i].t > L.st[i - 1].end + .2, L.st[i].title + " 来得太急"); const lp = [-9, -9], fr = [-9, -9]; for (const n of L.N.filter(n => !n.ta)) { const k = n.l < 2 ? 0 : 1; assert.ok(n.t >= fr[k] && n.t - lp[k] > .4, "一只手来不及 " + n.t); lp[k] = n.t; if (n.len) fr[k] = n.t + n.len; }
   assert.match(js, /if\(g\.tut\)return lessonEnd\(\)/); assert.ok(L.N.at(-1).t < 50, "一分钟以内");
 });
+test("要等的活都能先走开；小人底色没画成绿的也抠得掉，身上的白不误伤（她 2027-01-02「画小人会卡住怎么办」）", () => {
+  const key = new Function("clamp", js.slice(js.indexOf("function keyOut("), js.indexOf("// 把底抠掉")) + ";return keyOut")((v, a, b) => Math.max(a, Math.min(b, v))), W = 30, H = 30, mk = bg => { const d = new Uint8ClampedArray(W * H * 4); for (let n = 0; n < W * H; n++) { const x = n % W, y = n / W | 0, me = x > 8 && x < 22 && y > 5 && y < 26, c = me ? x > 12 && x < 17 && y > 12 && y < 17 ? [250, 246, 240] : [60, 40, 80] : bg; d.set([...c, 255], n * 4); } key(d, W, H); return (x, y) => d[(y * W + x) * 4 + 3]; };
+  for (const bg of [[0, 255, 0], [250, 246, 240], [120, 170, 210]]) { const a = mk(bg); assert.equal(a(1, 1), 0); assert.equal(a(28, 15), 0); assert.equal(a(10, 10), 255); assert.equal(a(14, 14), 255, "衣服上的白留着"); }
+  for (const w of ["在画", "在写歌", "在填词", "在问", "打得怎么样"]) assert.match(js, new RegExp('loading\\([^;]*' + w + '[^;]*,1\\)'), w + " 没有出去的路"); assert.match(js, /先去打歌/); assert.match(js, /got\("w:fig"\)/);
+});
