@@ -177,7 +177,7 @@
     + "\n【能用的能力】都挂在 window.qiu 上，全部返回 Promise，用 await："
     + "\n- qiu.write({ ask, who, chat, json, saveAs, onText })：让模型写一段东西。ask＝把要写什么、写多长、什么口气、现在的情况全说清楚；who＝要带上谁的资料，填 qiu.pick 选回来的 id 的数组，每个人的全套人设、和用户的关系、此刻的心情、在做什么、记忆、最近的聊天都会自动交给模型，不用自己去取，也不用在 ask 里描述这个人；写的东西里有谁、或者是写给谁、关于谁的，就一定要把TA放进 who，只在 ask 里写个名字模型不认识TA；跟谁都无关的内容才不填；chat 填 false＝这一次不带最近的聊天；json＝要结构化结果时写清楚每个键是什么，返回的就是解析好的对象，不填就返回一段文字；onText(到现在为止的全文)＝边写边显示，只给不带 json 的用；onPart(到现在为止写完整的那部分对象)＝带 json 时用：长的内容写成一个列表，写好一项就先给用户看、先让用户用，别让用户干等全部写完，最后以 write 返回的那一整份为准；saveAs＝写完自动存进这个名字底下，用户中途退出也不会丢。"
     + "\n- qiu.say({ who, ask })：让某一个角色本人说话，who 是一个 id，ask 说清楚眼下发生了什么；同样带着TA的全套人设、心情和记忆，返回TA说的那段话。"
-    + "\n- qiu.draw({ ask, who, size, saveAs })：画一张图，返回图片地址，直接给 <img> 的 src 或 CSS 背景用。ask＝画面里有什么、什么构图、什么画风或者要像照片，说清楚；who＝画里有谁，填选回来的 id 的数组，长相会照着他们的样子来；size 填 \"tall\" 竖、\"wide\" 横、\"square\" 方；saveAs 同上。一张要等一两分钟，等的时候给图留好位置、有动静。要留下来就 qiu.save 存那个地址。"
+    + "\n- qiu.draw({ ask, who, size, saveAs })：画一张图，返回图片地址，直接给 <img> 的 src 或 CSS 背景用。ask＝画面里有什么、什么构图、什么画风或者要像照片，说清楚；who＝画里有谁，填选回来的 id 的数组，长相会照着他们的样子来；size 填 \"tall\" 竖、\"wide\" 横、\"square\" 方；saveAs 同上。quick 填 true＝快画，省时间，脸没那么像，给 Q 版小人、图标、贴纸、小道具这种小图用，立绘和照片不要填。一张要等一两分钟，等的时候给图留好位置、有动静。要留下来就 qiu.save 存那个地址。"
     + "\n- qiu.lore({ max, title })：打开秋秋机的世界书让用户挑几条，返回 [{ id, name }]，内容不给 app 看；把 id 的数组填进 write、say、draw 的 lore 里，写的时候就会照着那几条设定来。选了角色的，角色自己绑的世界书本来就带着，不用再选。"
     + "\n- qiu.send({ title, text, image, to })：把一段内容转发到聊天里，变成用户发出去的一张卡。会先弹一页给用户看，由用户挑发给谁、点了才发；to 填一个 id 就先替用户选上；image 填图片地址，会当照片一起发。返回 true 或 false（用户没发）。"
     + "\n- qiu.remember({ who, text })：让角色记住一件事，记进TA的长期记忆，以后聊天时想得起来。text 用第三人称把谁、什么时候、发生了什么说完整，单独拿出来也看得懂；同样先给用户看、能改，点了才记。返回 true 或 false。这两样不花模型调用，放成按钮让用户自己点，不自动弹。"
@@ -617,7 +617,7 @@
       draw: async ([o]) => { o = o && typeof o === "object" ? o : { ask: S(o) }; const ask = S(o.ask).trim(); if (!ask) throw new Error("没说要画什么");
         const ids = allow(o.who), lore = loreOf(o), name = S(o.saveAs).trim();
         return work(async () => BG().start(taskOf(name || Math.random().toString(36).slice(2)), { label: "在画" }, async () => {
-          const u = await pr.current.onDraw({ app: app.name, ask: ask.slice(0, 4000), ids, lore, images: MH.pics(o.images), size: S(o.size) });
+          const u = await pr.current.onDraw({ app: app.name, ask: ask.slice(0, 4000), ids, lore, images: MH.pics(o.images), size: S(o.size), quick: o.quick === true });
           if (name && appOf(app.id)) await inLine(async () => putKept(app.id, name, await stow(app.id, u, known.current), known.current)); return u; })); },
       lore: ([o]) => new Promise(ok => setLorePick({ req: o || {}, done: ids => { setLorePick(null); const l = (ids || []).map(S); if (l.length) patchApp(app.id, { loreOk: [...new Set(((appOf(app.id) || {}).loreOk || []).concat(l))].slice(-200) });
         ok(l.map(id => { const e = (pr.current.loreEntries || []).find(x => x.id === id); return { id, name: S(e && e.title) || "没起名的一条" }; })); } })),

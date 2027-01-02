@@ -89,3 +89,7 @@ test("取图不会永远挂着：保险仓和云上那两条都有时限（她 2
   const e = R("js/engine.js"), i = e.indexOf("const mediaCap = "), code = e.slice(i, e.indexOf("\nasync function idbImgDel", i)); const run = (nat, far) => new Function("idbImgGetOnly", "nativeMediaGet", "remoteMediaGet", "idbImgPutOnly", "setTimeout", code + ";return idbImgGet")(async () => null, nat, far, async () => {}, (f, ms) => setTimeout(f, ms / 1000)); const never = () => new Promise(() => {});
   assert.equal(await run(never, never)("a"), null); assert.equal((await run(never, async () => ({ size: 3 }))("a")).size, 3); assert.match(js, /没取到，点一下再取/); assert.match(js, /D\.noly\?""/);
 });
+test("小人走快画：画质放低、不锁脸；没带画质档的线路不乱加参数，平时出图照旧（她 2027-01-02「小人画的还是好慢」）", () => {
+  const e = R("js/engine.js"), i = e.indexOf("  const quick = !!(opts"), line = e.slice(i, e.indexOf("\n", e.indexOf("const qualityOverride = quick"))), q = (opts, a) => new Function("opts", "a", line + ";return qualityOverride")(opts, a);
+  assert.equal(q({ quick: true }, { quality: "medium" }), "low"); assert.equal(q({}, { quality: "medium" }), "medium"); assert.ok(!q({ quick: true }, {})); assert.equal(q({ quick: true }, { quality: "hd" }), "hd"); assert.match(e, /if \(!quick && !legacyShape/); assert.match(R("js/app.js"), /quick: !!o\.quick/); assert.match(js, /quick:true,saveAs:"w:fig"/);
+});

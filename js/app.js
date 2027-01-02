@@ -23108,7 +23108,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
       + (own.length ? "【照着画的图】第 " + own.map((_, i) => own0 + i + 1).join("、") + " 张参考图是用户自己选的照片，里面有什么、什么样子照着来，怎么用看【画面】；【画面】说要换、要改的地方以【画面】为准，不照图里原来的画。\n" : "")
       + (typeof rareLookLine === "function" && who.length && rareLookLine(who) ? rareLookLine(who) + "\n" : "") + (hung ? "【世界设定】跟这张图有关的照着画，没关系的不管\n" + hung + "\n" : "") + (auto ? auto + "\n" : "")
       + "画面铺满整张图，不加边框、签名、水印；【画面】里没说要写的字就不写。";
-    const out = await generateSelfieImage(prompt, refs.length ? refs : null, { size: o.size === "wide" ? "1536x1024" : o.size === "square" ? "1024x1024" : "1024x1536", still: true });
+    const out = await generateSelfieImage(prompt, refs.length ? refs : null, { size: o.size === "wide" ? "1536x1024" : o.size === "square" ? "1024x1024" : "1024x1536", still: true, quick: !!o.quick });
     const blob = await imgOutBlob(out); if (!blob) throw new Error((out && out.err) || "没拿到图");
     return await resizeImageFile(blob, 1280, .88);
   };

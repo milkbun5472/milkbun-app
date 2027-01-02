@@ -8328,7 +8328,9 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
   const base = normalizedOpenAIBase(a.baseUrl);
   const root = openAICompatibleRoot(base);
   const size = (opts && opts.size) || a.size || "1024x1536";
-  const qualityOverride = (opts && opts.quality) || a.quality;
+  // quick＝快画：小人、贴纸这种不用一笔笔抠脸的，画质放低、参考照只借个样子（她 2027-01-02「小人画的还是好慢」）。只在本来就带画质档的线路上改，别的不动
+  const quick = !!(opts && opts.quick);
+  const qualityOverride = quick && /^(auto|medium|high|xhigh|max)$/i.test(String((opts && opts.quality) || a.quality || "")) ? "low" : (opts && opts.quality) || a.quality;
   const parseOut = async (r, rawTxt) => {
     let d;
     // 站子回了个空的（群友 2026-12-27 截图：「接口没返回 JSON：」冒号后面什么都没有）：原来只摆原文，空的就看不出是怎么回事。
@@ -8738,7 +8740,7 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
         // image 整个丢了（模型回「请上传参考图片」）。所以保留新形状为首选，一旦上游回话像
         // 「没收到图」，立刻用出事前验证过的老形状（ref.png + 不带 input_fidelity）重试。
         // 小时候的照片：参考照只是认人用的，不要求原样保脸（不然永远画回现在的年纪）
-        if (!legacyShape && !(typeof PHOTO_YOUNGER_MARK === "string" && String(promptText || "").indexOf(PHOTO_YOUNGER_MARK) >= 0)
+        if (!quick && !legacyShape && !(typeof PHOTO_YOUNGER_MARK === "string" && String(promptText || "").indexOf(PHOTO_YOUNGER_MARK) >= 0)
           && !(typeof PHOTO_OLDER_MARK === "string" && String(promptText || "").indexOf(PHOTO_OLDER_MARK) >= 0)
           && !(typeof PHOTO_POV_MARK === "string" && String(promptText || "").indexOf(PHOTO_POV_MARK) >= 0)) fd.append("input_fidelity", "high");
         const refFilename = (blob, i) => {
@@ -8764,7 +8766,7 @@ async function generateSelfieImageRaw(prompt, refPhotoDataUrl, opts) {
         if (opts && opts.gif && r && !r.ok && /frame|帧数|整数|integer/i.test(await r.clone().text().catch(() => ""))) {
           const imgs = [];
           for (const b of refBlobs) { try { imgs.push({ image_url: await blobToDataUrl(b) }); } catch (e) {} }
-          const jb = { model: a.model || "gpt-image-2", prompt: promptText, size, n: 1, images: imgs, input_fidelity: "high",
+          const jb = { model: a.model || "gpt-image-2", prompt: promptText, size, n: 1, images: imgs, input_fidelity: quick ? undefined : "high",
             output_format: "gif", frame_count: Math.max(2, Math.min(16, Number(opts.gifFrames) || 8)), frame_duration_ms: Math.max(40, Math.min(1000, Number(opts.gifMs) || 120)) };
           if (!rfOff) jb.response_format = "b64_json"; if (qualityOverride) jb.quality = qualityOverride;
           r = await fetch(root + "/images/edits", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.apiKey }, body: JSON.stringify(jb), signal: ctrl.signal });
