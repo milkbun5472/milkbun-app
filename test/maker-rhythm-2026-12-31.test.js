@@ -83,7 +83,7 @@ test("教程：每种音都停下来教一回，按完再教下一个，练习�
 test("要等的活都能先走开；小人底色没画成绿的也抠得掉，身上的白不误伤（她 2027-01-02「画小人会卡住怎么办」）", () => {
   const key = new Function("clamp", js.slice(js.indexOf("function keyOut("), js.indexOf("// 把底抠掉")) + ";return keyOut")((v, a, b) => Math.max(a, Math.min(b, v))), W = 30, H = 30, mk = bg => { const d = new Uint8ClampedArray(W * H * 4); for (let n = 0; n < W * H; n++) { const x = n % W, y = n / W | 0, me = x > 8 && x < 22 && y > 5 && y < 26, c = me ? x > 12 && x < 17 && y > 12 && y < 17 ? [250, 246, 240] : [60, 40, 80] : bg; d.set([...c, 255], n * 4); } key(d, W, H); return (x, y) => d[(y * W + x) * 4 + 3]; };
   for (const bg of [[0, 255, 0], [250, 246, 240], [120, 170, 210]]) { const a = mk(bg); assert.equal(a(1, 1), 0); assert.equal(a(28, 15), 0); assert.equal(a(10, 10), 255); assert.equal(a(14, 14), 255, "衣服上的白留着"); }
-  for (const w of ["在画", "在写歌", "在填词", "在问", "打得怎么样"]) assert.match(js, new RegExp('loading\\([^;]*' + w + '[^;]*,1\\)'), w + " 没有出去的路"); assert.match(js, /先去打歌/); assert.match(js, /got\("w:fig"\)/);
+  for (const w of ["在画", "在写歌", "在填词", "在问", "各自什么水平"]) assert.match(js, new RegExp('loading\\([^;]*' + w + '[^;]*,1\\)'), w + " 没有出去的路"); assert.match(js, /先去打歌/); assert.match(js, /got\("w:fig"\)/);
 });
 test("取图不会永远挂着：保险仓和云上那两条都有时限（她 2027-01-02 截图「咋这样」）", async () => {
   const e = R("js/engine.js"), i = e.indexOf("const mediaCap = "), code = e.slice(i, e.indexOf("\nasync function idbImgDel", i)); const run = (nat, far) => new Function("idbImgGetOnly", "nativeMediaGet", "remoteMediaGet", "idbImgPutOnly", "setTimeout", code + ";return idbImgGet")(async () => null, nat, far, async () => {}, (f, ms) => setTimeout(f, ms / 1000)); const never = () => new Promise(() => {});
@@ -95,4 +95,9 @@ test("小人走快画：画质放低、不锁脸；没带画质档的线路不�
 });
 test("小人照近在指尖那套画：十种画法一字不差，拿立绘当参考、先缩小再送（她 2027-01-02「你应该参考的是近在指尖怎么画」）", () => {
   const q = x => /const QST=(\{[\s\S]*?own:\["自己写",""\]\})/.exec(x)[1]; assert.equal(q(js), q(R("造物集作品/近在指尖.html"))); assert.match(js, /ref\?\{who:\[\],images:\[ref\]\}:\{who:\[w\.id\]\}/); assert.match(js, /1024\/Math\.max/); assert.match(js, /#00FF00/);
+});
+test("上榜不限人数、不花调用；照性子来是十六个人问一次，跟几首歌没关系（她 2027-01-02「这才12个人」「太花钱了吧」）", async () => {
+  const D = { crew: [] }, calls = [], A = v => Array.isArray(v) ? v : [], S = (v, n) => String(v == null ? "" : v).trim().slice(0, n || 400), cl = (v, a, b) => Math.max(a, Math.min(b, v)), no = () => {}, ppl = Array.from({ length: 40 }, (_, i) => ({ id: "c" + i, name: "人" + i }));
+  const W = new Function("D", "A", "S", "clamp", "qiu", "tinyAv", "dayN", "markOver", "keep", "board", "loading", "jobEnd", "toast", "bdOn", "let busy=false;" + js.slice(js.indexOf("const rng="), js.indexOf("// 一份分析")) + js.slice(js.indexOf("async function addCrew(){"), js.indexOf("// 记着谁在你上面")) + ";return{addCrew,knowCrew,rawOf}")(D, A, S, cl, { pick: async o => (assert.ok(o.max >= 100), ppl), write: async j => { calls.push(j); return { list: j.who.slice(0, -1).map(id => ({ name: "人" + id.slice(1), skill: 9, keen: 2, pass: ["哦"], beat: ["看"] })) }; } }, async () => "", () => 1, no, async () => {}, no, no, no, no, null);
+  await W.addCrew(); assert.equal(D.crew.length, 40); assert.equal(calls.length, 0, "上榜不花"); assert.ok(new Set(D.crew.map(c => c.sk)).size > 15, "水平拉得开"); await W.knowCrew(); assert.equal(calls.length, 3); assert.equal(W.rawOf().length, 0); assert.equal(D.crew[39].sk, 9); await W.knowCrew(); assert.equal(calls.length, 3, "问过的不再问");
 });
