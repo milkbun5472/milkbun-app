@@ -85,3 +85,7 @@ test("要等的活都能先走开；小人底色没画成绿的也抠得掉，�
   for (const bg of [[0, 255, 0], [250, 246, 240], [120, 170, 210]]) { const a = mk(bg); assert.equal(a(1, 1), 0); assert.equal(a(28, 15), 0); assert.equal(a(10, 10), 255); assert.equal(a(14, 14), 255, "衣服上的白留着"); }
   for (const w of ["在画", "在写歌", "在填词", "在问", "打得怎么样"]) assert.match(js, new RegExp('loading\\([^;]*' + w + '[^;]*,1\\)'), w + " 没有出去的路"); assert.match(js, /先去打歌/); assert.match(js, /got\("w:fig"\)/);
 });
+test("取图不会永远挂着：保险仓和云上那两条都有时限（她 2027-01-02 截图「咋这样」）", async () => {
+  const e = R("js/engine.js"), i = e.indexOf("const mediaCap = "), code = e.slice(i, e.indexOf("\nasync function idbImgDel", i)); const run = (nat, far) => new Function("idbImgGetOnly", "nativeMediaGet", "remoteMediaGet", "idbImgPutOnly", "setTimeout", code + ";return idbImgGet")(async () => null, nat, far, async () => {}, (f, ms) => setTimeout(f, ms / 1000)); const never = () => new Promise(() => {});
+  assert.equal(await run(never, never)("a"), null); assert.equal((await run(never, async () => ({ size: 3 }))("a")).size, 3); assert.match(js, /没取到，点一下再取/); assert.match(js, /D\.noly\?""/);
+});
