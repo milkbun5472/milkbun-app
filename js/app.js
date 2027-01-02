@@ -44376,7 +44376,7 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         .concat(me && String(me.appearance || "").trim() ? [me.name + "：" + String(me.appearance).trim().slice(0, 600)] : []);
       return { text: lines.length ? "【画面里的人长这样】（脸、发色、瞳色、发型、体型照这里画；有参考照的脸照参考照，背影和侧影也要对得上）\n" + lines.join("\n") : "", refs: ppl.map(c => c.refPhoto).concat(me ? [me.refPhoto] : []).filter(Boolean).slice(0, GROUP_SHOT_MAX) }; },
     toast: toast,
-    gen: (st, instruction) => {
+    gen: async (st, instruction) => {
       const w = liveChars.find(c => c.id === st.writerId);
       if (!w) return Promise.reject(new Error("找不到执笔的人"));
       const cast = (st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean).map(c => {
@@ -44397,9 +44397,14 @@ laterPromise:{"minutes":数字,"at":"HH:MM（说的是几点就填这个，不�
         : st.loreMode === "pick" ? (loreRef.current || []).filter(e => e && (st.loreIds || []).indexOf(e.id) >= 0).map(e => typeof loreLine === "function" ? loreLine(e) : String(e.payload || "")).join("\n\n")
         : loreForContext("creative", [w.id].concat(st.castIds || []), recentChatText(w) + "\n" + _bLoreText);
       // 近况、礼物、朋友圈那些不带（BieceKit.pickCtx）；记忆照这篇的梗去翻，不照最近聊天——不然每篇翻出来的都是同几条
-      return runProbe(offlineApiFor(w.id) || apiFor(w.id), { ...window.BieceKit.pickCtx(ctxFor(w, { loreScope: "creative", loreText: _bLoreText, ...(_bLoreText ? { queryText: _bLoreText } : {}) }), st), worldbook: _bLore, loreWith: () => _bLore, recentChat: "" }, { voice: true, prose: true, story: true, noBi: true, tag: "biece", logLabel: "别册·番外",
+      const _bApi = offlineApiFor(w.id) || apiFor(w.id);
         // 关系网里这几个人之间、跟她之间是什么关系（她 2026-12-05「写多人有把他们的关系带进去吗」）：群聊同一个取法，只取出场的这几位
-        instruction: instruction(st, { userName: userName(profileFor(w.id) || profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profileFor(w.id) || profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true }), schemaHint: window.BieceKit.SCHEMA });
+      const _bIns = instruction(st, { userName: userName(profileFor(w.id) || profile), writerName: w.name, namesById: Object.fromEntries(liveChars.map(c => [c.id, c.name])), cast, relLines: (() => { const ppl = [w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(Boolean)); return ppl.map(c => directedRelationLines(c, rels, ppl, profileFor(w.id) || profile)).filter(x => x && x.indexOf("暂无") < 0).join("\n"); })() }) + castVoiceLines([w].concat((st.castIds || []).map(id => liveChars.find(c => c.id === id)).filter(c => c && c.id !== w.id)), true, { noBi: true });
+      const _bGot = await runProbe(_bApi, { ...window.BieceKit.pickCtx(ctxFor(w, { loreScope: "creative", loreText: _bLoreText, ...(_bLoreText ? { queryText: _bLoreText } : {}) }), st), worldbook: _bLore, loreWith: () => _bLore, recentChat: "" }, { voice: true, prose: true, story: true, noBi: true, tag: "biece", logLabel: "别册·番外",
+        pre: raw => window.BieceKit.pageOf(raw), instruction: _bIns, schemaHint: window.BieceKit.SCHEMA });
+      // 交回来的是半截网页：从断的地方接着写（不许自动再试的就只收尾）
+      if (!_bGot || !_bGot.half) return _bGot;
+      return window.BieceKit.finishPage(_bGot.half, sofar => callAI(_bApi, _bIns, [{ role: "user", content: "交出这一篇，写成一整页 HTML。" }, { role: "assistant", content: sofar }, { role: "user", content: "写到一半断了。从断的那个字接着往下写，前面写过的不重复，也不说别的话。" }], { ...LONG_WRITE, noBi: true, tag: "biece", logLabel: "别册·番外" }), failRetryOn() ? 2 : 0);
     },
     // 进不进记忆由她定（她 2026-12-05「可以选进不进记忆」）：记成「给她写过这样一篇番外」，不当成真发生过
     onRemember: st => {

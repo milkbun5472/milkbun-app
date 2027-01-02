@@ -14117,6 +14117,8 @@ async function runProbeInner(p, ctx, probe) {
       raw = await callAI(p, system, _start(), { tag: _tag, logFrom: probe.logFrom, ..._probeWait });
     }
   }
+  // probe.pre：先看一眼原文，不是 JSON 也认得的（别册直接交了一整页 HTML）当场收下；交回空的就照常往下解析
+  if (typeof probe.pre === "function") { try { const got = probe.pre(String(raw || "")); if (got) return got; } catch (_) {} }
   let parsed = extractJSON(raw);
   // 她 2026-08-29 报「深夜台第一次解析失败了第二次好了」——这类失败多半是这一次
   // 输出没收好（多写了一句话、JSON 少个括号），重来一次就好了。按次计费，
